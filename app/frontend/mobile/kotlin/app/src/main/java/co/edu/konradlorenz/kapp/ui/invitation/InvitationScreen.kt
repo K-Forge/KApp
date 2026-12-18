@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -133,6 +134,10 @@ private fun Form(viewModel: InvitationViewModel, onBack: () -> Unit) {
         error = viewModel.errorShown(FormField.VisitorName),
         onLeave = { viewModel.leave(FormField.VisitorName) },
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        // Done on the last field sends the form when it is complete, as the button would.
+        actions = KeyboardActions(onDone = {
+            if (form.isValid && !viewModel.sending) viewModel.submit() else defaultKeyboardAction(ImeAction.Done)
+        }),
     )
 
     Text(
@@ -168,6 +173,7 @@ private fun FormTextField(
     error: FieldError?,
     onLeave: () -> Unit,
     keyboard: KeyboardOptions,
+    actions: KeyboardActions = KeyboardActions.Default,
     display: VisualTransformation = VisualTransformation.None,
     prefix: String? = null,
 ) {
@@ -180,6 +186,7 @@ private fun FormTextField(
         supportingText = (error?.let { messageOf(it) } ?: help)?.let { { Text(stringResource(it)) } },
         singleLine = true,
         keyboardOptions = keyboard,
+        keyboardActions = actions,
         visualTransformation = display,
         prefix = prefix?.let { { Text(it) } },
         modifier = Modifier
