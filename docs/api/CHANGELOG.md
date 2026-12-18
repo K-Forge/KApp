@@ -7,6 +7,21 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: map 3.9.0 (additive, #213)
+
+- **`verticalCode`** on `Space`, `SpaceRequest` and `LayoutSpace`: the same value on every floor for
+  one stair, lift or ramp, such as `EC-ESC-PRINCIPAL`. Optional. Only a type of the `CIRCULATION`
+  category may carry it (`400` otherwise), and at most one space per floor (`409`, or `400` inside a
+  layout save).
+- **`GET /api/map/buildings/{code}/vertical-cores`**: a building's stairs, lifts and ramps, each with
+  the floors it reaches, lowest first. A stair that reaches only some floors lists only those.
+
+The service, the seed data and the portal's editor follow in their own pull requests: until then the
+field is absent and the list is empty.
+
+**Migrating a client:** nothing breaks. A client that draws routes between floors groups spaces by
+`verticalCode`, or reads the list.
+
 ## November 2026: semaphore 2.0.2 (#250)
 
 - **Two rules on `PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}`**, for a plan
