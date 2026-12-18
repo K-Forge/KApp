@@ -1,12 +1,8 @@
 # Kotlin State
 
-> Owner: Kotlin. Refreshed by Core on 2026-11-17, `develop` at `1a08d52`. The screens table was checked against the
-> code on 2026-11-05; Inicio and Mapa against `develop` on 2026-11-17. Every screen checked on the dev server on
-> 2026-11-17 as the test student and the test professor (#230), with #238's branch on the emulator. The fixes from
-> testing (#232) checked on the emulator on 2026-11-19 against the dev server and in the demo.
->
-> **Since 2026-11-17 Santiago owns the Kotlin client**, working with his own agent session from the issues of the
-> Tercera entrega (#234). Start with "Next" below.
+> Owner: Kotlin. Refreshed by Core on 2026-12-18 from Kotlin's hand-over, `develop` at `126e0a7`. The screens table
+> was checked against the code on 2026-11-05 and on the dev server on 2026-11-17 (#230); the fixes from testing
+> (#232) on 2026-11-19. Start with "In flight" and "Next" below.
 
 ---
 
@@ -43,56 +39,41 @@ The last feature merged was #200 (2026-11-05), the first part of the floor rende
 
 ---
 
+## In flight
+
+| PR | Branch | What it does | State |
+|---|---|---|---|
+| #267 | `feature/encrypt-offline-cache` | Inicio's offline copies (`filesDir/offline/`) sealed with AES-GCM under their own Android Keystore key (`kapp.offline`), sharing `AesGcmCipher` with the session. Files are `<name>.sealed`; a file that cannot be opened is dropped; old `.json` copies are deleted unread; sign-out deletes the folder | Approved, green, checked on the emulator |
+| #274 | `feature/class-room-building` | #251 on the client: Inicio's next-class card and Horario's class sheet show the room's building ("Edificio Central") in place of "Sede Principal" when the map resolves the room. One map query per building and room, kept until sign-out | Approved, green, checked on the emulator 2026-12-18 |
+| #286 | `feature/visitor-and-no-role-polish` | Visitor (`ProfileRole.Guest`) and "Sin rol" polish: "Salir" asks first, since a pass works once; the map's intro tells a visitor until when the pass works; Done on the keyboard sends the visitor form; the first screen, Inicio's headline and the role label are pulled out and tested; the visitor session and every redemption failure are tested. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/visitor-pass/` | Opened ready 2026-12-18, each commit builds, 205 tests, checked on the emulator |
+
+Tests: 186 on `develop`; 200 with #267, 193 with #274, 205 with #286, each counted on its own branch.
+
+## Waiting on Brian
+
+- **Do not merge #279** (Dependabot, Gradle group). Like #264 before it, it brings Compose BOM 2026.12.00, whose
+  Compose 1.13 needs compileSdk 37.1, so `checkDebugAarMetadata` fails. #264's other bumps passed on their own.
+- **#270 (compileSdk 37.1 and the Compose BOM)** needs the Android 37.1 SDK platform. This Mac has only
+  `android-36` and `android-37.0`, and no `cmdline-tools`, so an agent cannot install it. In Android Studio:
+  Settings → Languages & Frameworks → Android SDK → SDK Platforms → "Show Package Details" → Android 37.1. Optionally,
+  SDK Tools → "Android SDK Command-line Tools (latest)", so agents can install SDK packages later. The team's
+  Android Studio must still open AGP 9.5 (#202).
+- Merging #267, #274 and #286.
+
+## Pending decisions
+
+- "Sin rol" cannot be seen in the demo: `user.openapi.yaml` has no `unassigned` example. Adding one is a Backend
+  (contract) change. Until then, unit tests cover it.
+- Horario's week rows still show the sede, not the building. #251 asks only for Inicio's card and the class sheet,
+  and a map query per row is many calls. Keep it, or open an issue.
+
 ## Next
 
-The Tercera entrega of Desarrollo de Aplicaciones Móviles shows this app working on the real backend: it is
-uploaded on Thursday 2026-11-19 and presented on Friday 2026-11-20. Parent issue #234, milestone "Tercera entrega ·
-20-11-2026". All of these are Santiago's, in this order:
-
-1. **#228:** finish #219 (select a space on the floor). #217 was squashed into `develop`, so rebase the branch and
-   keep only its own three commits.
-2. **#229:** a Spanish guide, posted on WhatsApp today, Tuesday 2026-11-17, so Iván and Alejandro run the debug build from
-   `develop` against the dev server on the emulator of their own computers (they have iPhones). Brian shares the
-   dev server's machine on Tailscale, limited to the API's port, and registers each tester's signature hash. No
-   shared APK: one is built only if the course asks for it (#232).
-3. **#230:** every screen against the dev server, as the test student and the test professor (the professor has
-   never been tried there), and fix what fails. Record the result in this file. **Checked 2026-11-17**: every
-   screen answers on the dev server for both, recorded in the table above. One fix, `bugfix/forget-tabs-on-sign-out`.
-4. **#231:** a room that is not on the map says so instead of "No pudimos buscar el salón en el mapa", and Inicio
-   shows the profile photo.
-5. **#232:** Iván and Alejandro report on WhatsApp until Thursday 10:00. Triage, fix, freeze at 14:00, and cut the
-   delivery build. **Fixes on `bugfix/delivery-fixes-232` (2026-11-19)**, each checked on the emulator unless noted:
-   - L-05: no network, no Microsoft page: the sign-in says "No pudimos conectar con el servidor" first.
-   - L-02: one Microsoft sign-in at a time, and MSAL's `user_cancelled` and `duplicate_command` read as a cancel.
-     Not reproduced before the fix; eight fast cancel-and-retry rounds after it showed no error.
-   - S-12: an elective slot with no plan shows this semester's bank, read-only.
-   - The semester card says "créditos" in each figure, on two lines when they do not fit.
-   - A plan offers a pending course only the current semester and later ones, and a failed course only the next
-     one (#250 adds the same rules to the API).
-   - The visitor code field shows `KL-V-` fixed and puts in the hyphen after the first four characters.
-   - The demo assets captured again for #221's EC P1.
-   - #249, client side: `ROLE_UNASSIGNED` gets Inicio, Mapa and Perfil, a card on Inicio saying to contact TI,
-     and "Sin rol" on Perfil. Unit tests only until the backend sends the role.
-   - #250, client side: a failed course reads "Debe repetirse". Not seen on the emulator: the test student has no
-     failed course.
-
-   **Brian's review of #254 (2026-11-19), on `bugfix/delivery-review-232`:**
-   - The visitor screen says "visitante": "Tengo un código de visitante", "Visitante", "Código de visitante".
-   - The semester card says "Créditos" once, over "103 aprobados · 8 en curso · 32 restantes".
-   - A redeemed pass opens the visitor's map (see Visitor above). Checked in the demo, including reopening the app
-     and "Salir".
-   - A failed course is drawn in the next period by itself, in the semáforo and every plan, and its sheet says so
-     instead of offering levels. Current and next follow #253 (`studentPeriod`). Checked in the demo: 17070 goes
-     from 7 to 9, level 8 being in progress. On the dev server 31506 should go to 6.
-   - Inicio offline shows the last data it saved (see Home above). Unit tests; the demo never goes offline.
-
-After the delivery:
-
-- **#132:** its open task, "a class opens its room on the map", is in the code (`ScheduleViewModel` asks
-  `GET /api/map/spaces/{room}?buildingCode=…`). Tick its boxes once #230 has checked it on the dev server.
-- **#196:** close it when #219 is merged.
-- **#226:** the Gradle 9.9.1 and AGP 9.5.1 bump waits until after the delivery, so nobody's Android Studio re-syncs
-  this week.
+1. Once Brian installs Android 37.1, #270 on a new branch from `develop`: compileSdk 37.1 (check AGP 9.5's syntax
+   for a minor API level against its docs first), then the Compose BOM from #279, and the rest of #279's group if it
+   passes. Run the CI set and the demo on the emulator; then close #279 and #264 in favour of it.
+2. **#132:** tick its boxes. "A class opens its room on the map" is in the code and was checked on the dev server.
+3. **#196:** close it, since #219 is merged.
 
 ---
 
