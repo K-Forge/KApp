@@ -42,18 +42,12 @@ fun KAppNavHost(container: AppContainer) {
 
     // Decided once: afterwards the session moves the screens, not the start destination. A visitor
     // has no Inicio: their pass opens on the map.
-    val start = remember {
-        when {
-            session == null -> LOGIN
-            session?.profileRole == ProfileRole.Guest -> KAppDestination.Map.route
-            else -> KAppDestination.Home.route
-        }
-    }
+    val start = remember { firstScreenFor(session)?.route ?: LOGIN }
     val scope = rememberCoroutineScope()
 
     // A visitor pass does not renew: when its token runs out the session ends, and the effect below
     // takes the visitor back to the login, whether or not the map was asking for anything (#232).
-    val visitorExpiresAt = session?.takeIf { it.refreshToken == null }?.accessExpiresAt
+    val visitorExpiresAt = session?.visitorPassEndsAt
     LaunchedEffect(visitorExpiresAt) {
         if (visitorExpiresAt == null) return@LaunchedEffect
         delay((visitorExpiresAt - System.currentTimeMillis()).coerceAtLeast(0))
