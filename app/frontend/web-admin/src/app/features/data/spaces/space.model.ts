@@ -1,3 +1,4 @@
+import mapStyle from '../../../core/design/generated/map-style.json';
 import type { Accessibility, Point } from '../buildings/building.model';
 
 /**
@@ -26,18 +27,14 @@ export const CATEGORY_LABELS: Record<SpaceCategory, string> = {
 };
 
 /**
- * The fill each category is drawn with in the floor editor. Pale on purpose - a plan should not
+ * The fill each category is drawn with in the floor editor and the campus map: the light fills of
+ * the shared map style, docs/design/map-style.json, which Android and iOS draw with too (#198).
+ * scripts/generate-map-style.mjs copies it in at build time. Pale on purpose - a plan should not
  * shout - and the same in both themes, so the label on top always uses a dark ink of its own.
  */
-export const CATEGORY_COLORS: Record<SpaceCategory, string> = {
-  TEACHING: '#cfe0ff',
-  PUBLIC_SERVICE: '#f6e2c8',
-  OFFICE: '#e6dcff',
-  SOCIAL: '#d6f0d8',
-  FACILITIES: '#dfe4ea',
-  CIRCULATION: '#fff3a8',
-  OTHER: '#ffd9d4',
-};
+export const CATEGORY_COLORS = Object.fromEntries(
+  SPACE_CATEGORIES.map((category) => [category, mapStyle.categories[category].light.toLowerCase()]),
+) as Record<SpaceCategory, string>;
 
 /** Mirrors SpaceType: an entry of the catalogue the Space types screen edits. */
 export interface SpaceType {
