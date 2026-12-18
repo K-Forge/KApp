@@ -26,7 +26,7 @@ It complements, and does not replace:
 | [`core.md`](core.md) | Core | The sessions and their roles, open pull requests, decisions waiting on Brian, housekeeping, and what exists only on Brian's Mac |
 | [`backend.md`](backend.md) | Backend | Services and contract versions, infrastructure, the backend phases, debt, next steps |
 | [`kotlin.md`](kotlin.md) | Kotlin | Screens and what each was tested against, build variants, debt, next steps |
-| [`swift.md`](swift.md) | Swift | The paused iOS client, its gap to the current contracts, and the plan to resume |
+| [`swift.md`](swift.md) | Swift | The iOS client being ported onto the current contracts, and its next steps |
 
 Each file starts with the date and the `develop` commit it was written against. Anything older than about a week
 should be checked against GitHub before acting on it.
@@ -35,19 +35,18 @@ should be checked against GitHub before acting on it.
 
 ## Sessions
 
-Since 2026-11-05 KApp is worked on from **local sessions on Brian's Mac only**. The cloud sessions were a trial
-(2026-11-04 to 11-05): almost every change needs the Android emulator, Tailscale to the dev server or Docker, which
-only the Mac has, and running both sets doubled the token cost. A cloud session is the exception, for a long task
-while the Mac is off.
+KApp is worked on from **local sessions on Brian's Mac**. A cloud session is the exception, for a long task while the
+Mac is off. Since 2026-12-18 every session runs on **Sonnet 5.5, medium effort, standard context** (not the 1M one),
+with Remote Control on, to spend fewer tokens. None of them changes model on its own (see "Needs Opus" below).
 
 | Session | Role | Works on |
 |---|---|---|
-| Core \| Local | **Coordinates.** Plans, keeps this folder current, reviews every agent pull request, tells Brian what to merge, writes issues, and rotates the worker sessions. The long-lived session. Does not write feature code | `docs/`, `.github/`, `README.md`, `AGENTS.md`, `scripts/` for the repository |
-| Backend \| Local | **Works** | `app/backend/`, `app/frontend/web-admin/`, `docs/api/`, `docs/map/`, `docs/pensums/` |
-| Kotlin \| Local | **Works.** The only one that runs the emulator on Brian's Mac, and turns it off when done | `app/frontend/mobile/kotlin/` |
-| Santiago's session | **Works**, on Santiago's own machine, since 2026-11-17: owns the Kotlin client for the Tercera entrega (#234). Reports in its pull requests | `app/frontend/mobile/kotlin/` |
-| Swift \| Local | **Works** (paused until Android is finished) | `app/frontend/mobile/swift/` |
-| Tercera Entrega D.A.M. | Writes the final course document (`.docx`) for the Tercera entrega; Brian exports the PDF. Talks only to Core. Never runs the app or edits code | Outside the repo |
+| Core | **Coordinates.** Plans, keeps this folder current, reviews every agent pull request, tells Brian what to merge, writes issues, and opens and archives the worker sessions. Does not write feature code | `docs/`, `.github/`, `README.md`, `AGENTS.md`, `scripts/` for the repository |
+| Backend | **Works**, one purpose at a time | `app/backend/`, `app/frontend/web-admin/`, `docs/api/`, `docs/map/`, `docs/pensums/` |
+| Kotlin | **Works**, one purpose at a time. The only one that runs the Android emulator on Brian's Mac, and turns it off when done | `app/frontend/mobile/kotlin/` |
+| Swift | **Works**, one purpose at a time. Runs the iOS simulator, and shuts it down when done | `app/frontend/mobile/swift/` |
+
+**At most two worker sessions work at the same time.** Core opens the next one when one finishes.
 
 The Mac-only files (survey sketches, renders, the thesis proposal draft, `.env` files) are listed in `core.md`.
 
@@ -57,37 +56,43 @@ The Mac-only files (survey sketches, renders, the thesis proposal draft, `.env` 
 
 Every message a session receives re-reads its whole history, so a long session spends more tokens on each turn than
 a fresh one with the same knowledge. The knowledge does not live in the history: it lives in this folder, in the
-issues and in the pull requests. So the **worker sessions** (Backend, Kotlin, Swift) are kept short, one purpose
-each, and **Core rotates them**. Core itself is the long-lived session: it is the one that holds the picture of all
-four, so it is not rotated after each purpose (see the end of this section).
+issues and in the pull requests.
 
-**When a worker session is rotated.** Any of these:
+**Workers (Backend, Kotlin, Swift) get one purpose each:** one issue or one pull request, never a queue. When it is
+done, the worker reports to Core (format below), updates its area's file in this folder, pushes everything, and is
+archived. Core opens a fresh session for the next purpose, with the same name and an opening message that names the
+purpose, passes on what the previous session handed over, and says "read `docs/state/README.md` and
+`docs/state/<area>.md` first".
 
-- the purpose it was opened for is done: its pull request is merged or ready, or its question is answered;
-- the next task is a different purpose, even in the same area (a new issue, a new pull request);
-- the conversation is long: it has been compacted, or it is past roughly 50 turns or a few hours of work.
+**Core rotates itself** with the same hand-over when its conversation passes roughly 200 thousand tokens or is
+compacted: it updates `core.md`, writes the opening message for the new Core, and tells Brian, who archives the old
+one.
 
-Core watches for this, and a worker that notices it first tells Core (`SendMessage` to "Core \| Local").
+**Before a session is archived** it has pushed everything (work that exists only in a session is lost when it ends)
+and its area's file says what is in flight, what waits on Brian, the pending decisions and the exact next step.
 
-**How the worker hands over.** Before it is rotated, the worker:
+### Needs Opus
 
-1. updates its area's file in this folder: what is done, what is in flight with branch and PR numbers, and the exact
-   next step;
-2. pushes everything: work that exists only in a session is lost when it ends;
-3. sends Core the **opening message for the new session**: its name, its one purpose (an issue or PR number), and
-   "read `docs/state/README.md` and `docs/state/<area>.md` first".
+A worker stops and reports to Core **"necesita Opus"**, with the reason, when:
 
-**Who rotates it.** Core asks Brian, in a question, whether to rotate the session. On his yes, Core starts the new
-session **with the same name** (Backend \| Local, Kotlin \| Local, Swift \| Local) and the opening message, in the
-same group where the app groups sessions and with Remote Control on, then archives the old one: archived, not left
-idle. When Core has no tool for this, Brian does it: in the Claude desktop app, Archive; from the command line,
-`/exit`. No session is archived without Brian's yes.
+- a task fails twice for the same cause; or
+- the task touches API contracts, security or architecture.
 
-**Core's own session.** Core does not ask to be rotated when a review, a question or a batch of merges is done: its
-value is the context it keeps across the four sessions. It recommends its own rotation only when the conversation is
-heavy (it has been compacted, or it is very long), and then hands over the same way, by updating `core.md` and
-writing its opening message for Brian. Even so, its coordination never depends on its history alone: a new Core reads
-this folder and the open pull requests first.
+Core asks Brian, and Brian decides. No session changes model on its own.
+
+### The report to Core
+
+When a worker finishes its purpose, or stops, it sends Core exactly this, with no other text:
+
+```
+PR: number and title, or "ninguno"
+Cambia: at most 25 words
+CI: verde, rojo or corriendo
+Me toca: what it needs from Brian, or "nada"
+Sigue: the next step, at most 15 words
+```
+
+Core passes that report to Brian as it is, without rewriting it.
 
 ---
 
@@ -95,8 +100,8 @@ this folder and the open pull requests first.
 
 | From | To | Channel |
 |---|---|---|
-| a local session | another local session, Core included | `ListAgents`, then `SendMessage` to the session's name |
-| a worker session | Core | `SendMessage` to "Core \| Local" when a task Core gave it is done: the result, links, what Brian must do |
+| a local session | another local session, Core included | `ListAgents`, then `SendMessage` to the session's name ("Core", "Backend", "Kotlin", "Swift") or its id |
+| a worker session | Core | `SendMessage` to "Core" with the report above |
 | any session | everyone, durably | A GitHub issue or pull request comment. A closed session receives nothing, so anything that must survive goes to GitHub |
 
 A session's usage limit can stop it mid-task. That is one more reason to push work and write state often.
@@ -129,9 +134,9 @@ These are the rules agents most often get wrong. `AGENTS.md` and `CONTRIBUTING.m
    merge.
 8. **Brian does not see the text written before a question**, only the question itself. Put everything he needs to
    decide inside the question.
-9. **Workers report to Core, not to Brian.** When a pull request is ready, the worker sends Core the link, what
-   changes, how it was tested and what is left. Core reviews it, posts "Revisión de Docs/Chore" and tells Brian what
-   to merge. A worker asks Brian directly only for something only he can do on the emulator or in the admin portal.
+9. **Workers report to Core, not to Brian,** in the report format above. Core reviews the pull request, posts
+   "Revisión de Docs/Chore" and tells Brian what to merge. A worker asks Brian directly only for something only he
+   can do on the emulator, the simulator or in the admin portal.
 10. **Development runs on Atlas, with Microsoft sign-in against the test tenant.** The `local-db` profile, the fake
     OIDC server and `scripts/run-locally.sh` are only for evaluators who have none of our accounts (ADR 0010). Never
     develop against them, and never point fake sign-in at Atlas.
