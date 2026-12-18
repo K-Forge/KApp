@@ -6,7 +6,8 @@ Android client is what it should do.
 
 ## State
 
-Built: the Xcode project, the design system, the API client, the sign-in, the tabs each profile
+Built: the Xcode project, the design system, the API client, the sign-in against the fake OIDC
+server with a renewing session, the tabs each profile
 role sees, Inicio's greeting and Perfil. Semáforo, Horario and Mapa are placeholders that name
 their contract. The screens arrive one contract at a time, in this order:
 
@@ -37,7 +38,9 @@ Permissions such as `ROLE_ADMIN` change nothing in the app.
 
 | Folder | Holds |
 |---|---|
-| `KApp/App/` | The app's state, the session, profile roles and the destinations behind the bar |
+| `KApp/App/` | The app's state, profile roles and the destinations behind the bar |
+| `KApp/Session/` | The session, its renewal and the Keychain that keeps it between launches |
+| `KApp/SignIn/` | The sign-in: the stand-in for the mocks and the fake OIDC server of the local stack |
 | `KApp/DesignSystem/` | `KColor`, `KType`, `KMetrics`, the band, buttons and cards. The same values as the Android `ui/theme/`, so the two can be read side by side |
 | `KApp/Networking/` | `APIClient`, `APIError` and `APIEnvironment` |
 | `KApp/Features/` | One folder per screen |
@@ -66,9 +69,22 @@ The app talks to the mocks on `http://localhost:4000` unless told otherwise. Lau
 |---|---|
 | `-KAppAPI local` | The gateway of the local stack, `http://localhost:8080` |
 | `-KAppBaseURL http://192.168.1.20:4000` | Another host for either one: a physical phone does not share the Mac's `localhost` |
+| `-KAppOIDCIssuer http://192.168.1.20:8090/kapp` | Another fake OIDC server for the sign-in |
+| `-KAppResetSession YES` | Forgets the saved session, so the app opens on the login |
 
-Against the mocks, "Ingresar con Microsoft" is a stand-in: the mocks take any ID token, and the
-real sign-in arrives with #135. "Perfil de prueba en los mocks" picks the example of
+Against the mocks, "Ingresar con Microsoft" is a stand-in: the mocks take any ID token. Against the
+local stack (`scripts/run-locally.sh`) it opens the fake OIDC server at `http://localhost:8090/kapp`
+in a private browser session (authorization code with PKCE, client `kapp-app-dev`, redirect
+`kapp-dev://oidc/callback`); the users are those of its README. Microsoft itself, through MSAL,
+replaces it once the iOS app is registered in the test tenant.
+
+The session is kept in the Keychain, readable after the first unlock and never in a backup. The
+access token is renewed two minutes before it expires, one renewal at a time because the refresh
+token rotates and reusing one revokes its family; a `401` is renewed once and retried. A refused
+refresh token returns to the login with "Tu sesión expiró. Vuelve a ingresar." A visitor's pass
+never renews. "Cerrar sesión" revokes the refresh token with `POST /auth/logout`.
+
+"Perfil de prueba en los mocks" picks the example of
 `GET /api/users/me` (`Prefer: example=student`, `professor` or `staffAdmin`), and with it the tabs.
 The mocks have no example for "Sin rol" or a visitor; the unit tests cover both.
 
