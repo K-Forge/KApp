@@ -2,9 +2,9 @@ import Foundation
 
 /// Sends requests to the services and turns the answers into models or `APIError`s.
 ///
-/// One client for the whole app. It carries the access token and attaches it to every call that is
-/// not the login, and it reports a `401` on a signed-in call through `onUnauthorized`, so an expired
-/// session sends the student back to the login from whichever screen noticed it.
+/// One client for the whole app. A signed-in call asks `tokens` for an access token that is still
+/// good. When the server refuses it with `401` anyway, the client asks for a renewed one and sends
+/// the request once more; if there is none, the session is over and the `401` goes through.
 @MainActor
 final class APIClient {
 
@@ -13,11 +13,8 @@ final class APIClient {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    /// The bearer token of the signed-in student, or nil.
-    var accessToken: String?
-
-    /// Called when a request that carried a token is answered with `401`.
-    var onUnauthorized: (() -> Void)?
+    /// Where the access tokens come from. Nil while nobody is signed in.
+    weak var tokens: AccessTokenProvider?
 
     init(environment: APIEnvironment, urlSession: URLSession = .shared) {
         self.environment = environment
@@ -80,9 +77,22 @@ final class APIClient {
             request.httpBody = try encoder.encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let sentToken = authenticated ? accessToken : nil
-        if let sentToken {
-            request.setValue("Bearer \(sentToken)", forHTTPHeaderField: "Authorization")
+        guard authenticated, let token = await tokens?.accessToken() else {
+            return try await exchange(request)
+        }
+        do {
+            return try await exchange(request, token: token)
+        } catch APIError.unauthorized {
+            // Refused although it looked good: renewed once, and the request sent once more.
+            guard let renewed = await tokens?.renewAfterRejection(token) else { throw APIError.unauthorized }
+            return try await exchange(request, token: renewed)
+        }
+    }
+
+    private func exchange(_ request: URLRequest, token: String? = nil) async throws -> Data {
+        var request = request
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
         let data: Data
@@ -97,12 +107,18 @@ final class APIClient {
             throw APIError.unreadableResponse
         }
         guard (200..<300).contains(status) else {
-            let error = APIError.from(status: status, body: data)
-            if error == .unauthorized, sentToken != nil {
-                onUnauthorized?()
-            }
-            throw error
+            throw APIError.from(status: status, body: data)
         }
         return data
     }
+}
+
+/// Hands out the access tokens signed-in calls carry. `SessionManager` is the one in the app.
+@MainActor
+protocol AccessTokenProvider: AnyObject {
+    /// A token that is still good, renewed first if it is about to expire. Nil with no session.
+    func accessToken() async -> String?
+
+    /// The server refused `rejected` with `401`: a token to retry with, or nil to give up.
+    func renewAfterRejection(_ rejected: String) async -> String?
 }

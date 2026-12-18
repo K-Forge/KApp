@@ -9,6 +9,10 @@ struct Services {
 protocol AuthService {
     /// `POST /auth/microsoft`.
     func signInWithMicrosoft(idToken: String) async throws -> TokenResponse
+    /// `POST /auth/refresh`: new access and refresh tokens; the one sent stops working.
+    func refresh(refreshToken: String) async throws -> TokenResponse
+    /// `POST /auth/logout`: revokes the refresh token and its family. Always `204`.
+    func logout(refreshToken: String) async throws
 }
 
 protocol ProfileService {
@@ -23,6 +27,22 @@ struct RemoteAuthService: AuthService {
         try await client.request(
             .post, "auth/microsoft",
             body: MicrosoftSignInRequest(idToken: idToken),
+            authenticated: false
+        )
+    }
+
+    func refresh(refreshToken: String) async throws -> TokenResponse {
+        try await client.request(
+            .post, "auth/refresh",
+            body: RefreshRequest(refreshToken: refreshToken),
+            authenticated: false
+        )
+    }
+
+    func logout(refreshToken: String) async throws {
+        try await client.requestWithoutContent(
+            .post, "auth/logout",
+            body: RefreshRequest(refreshToken: refreshToken),
             authenticated: false
         )
     }
