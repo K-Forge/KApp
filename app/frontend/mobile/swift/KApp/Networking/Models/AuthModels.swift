@@ -9,6 +9,11 @@ struct MicrosoftSignInRequest: Encodable, Equatable {
     var client = "APP"
 }
 
+/// `RefreshRequest`, for both a renewal and a sign-out.
+struct RefreshRequest: Encodable, Equatable {
+    let refreshToken: String
+}
+
 /// `TokenResponse`: what a sign-in, a renewal or a visitor pass answers.
 struct TokenResponse: Decodable, Equatable {
     let accessToken: String
