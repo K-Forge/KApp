@@ -212,6 +212,51 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a pass reopens the app on the map until its 24 hours are up`() = runBlocking {
+        manager().startVisitorSession(visitorPass)
+
+        now += 23 * 60 * 60_000L
+        assertEquals(ProfileRole.Guest, manager().session.value?.profileRole)
+
+        now += 60 * 60_000L
+        assertNull(manager().session.value)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `a visitor's token the server refuses ends the visit, with no renewal tried`() = runBlocking {
+        val manager = manager()
+        manager.startVisitorSession(visitorPass)
+
+        assertNull(manager.renewAfterRejection("visitor-access"))
+
+        assertNull(manager.session.value)
+        assertNull(store.saved)
+        assertEquals(emptyList<String>(), server.refreshes)
+    }
+
+    @Test
+    fun `a visitor leaving revokes nothing on the server, and forgets the pass`() = runBlocking {
+        val manager = manager()
+        manager.startVisitorSession(visitorPass)
+
+        manager.signOut()
+
+        assertNull(manager.session.value)
+        assertNull(store.saved)
+        assertEquals(emptyList<String>(), server.logouts)
+    }
+
+    @Test
+    fun `a member's session is no visitor pass, a redeemed one is`() = runBlocking {
+        val member = manager().signIn(ID_TOKEN)
+        assertNull(member.visitorPassEndsAt)
+
+        val visitor = manager().startVisitorSession(visitorPass)
+        assertEquals(now + 86_400_000, visitor.visitorPassEndsAt)
+    }
+
+    @Test
     fun `an expired check leaves a session that can still renew alone`() = runBlocking {
         val manager = manager()
         manager.signIn(ID_TOKEN)
