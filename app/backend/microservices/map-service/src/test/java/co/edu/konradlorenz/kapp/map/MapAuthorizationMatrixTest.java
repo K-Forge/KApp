@@ -212,6 +212,18 @@ class MapAuthorizationMatrixTest {
     }
 
     @Test
+    @DisplayName("GET /api/map/buildings/{code}/vertical-cores: guest, student, professor, staff, unassigned and admin succeed; anonymous is 401")
+    void getVerticalCores_authorizationMatrix() throws Exception {
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(guest())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(student())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(professor())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(staff())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(unassigned())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(admin())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/map/buildings/A/vertical-cores")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("GET /api/map/spaces/search: guest, student, professor, staff and admin succeed; anonymous is 401")
     void searchSpaces_authorizationMatrix() throws Exception {
         mockMvc.perform(get("/api/map/spaces/search").param("q", "aula").with(guest()))
