@@ -33,10 +33,13 @@ final class APIClient {
         _ method: Method,
         _ path: String,
         query: [URLQueryItem] = [],
+        headers: [String: String] = [:],
         body: (any Encodable)? = nil,
         authenticated: Bool = true
     ) async throws -> Response {
-        let data = try await send(method, path, query: query, body: body, authenticated: authenticated)
+        let data = try await send(
+            method, path, query: query, headers: headers, body: body, authenticated: authenticated
+        )
         do {
             return try decoder.decode(Response.self, from: data)
         } catch {
@@ -51,13 +54,14 @@ final class APIClient {
         body: (any Encodable)? = nil,
         authenticated: Bool = true
     ) async throws {
-        _ = try await send(method, path, query: [], body: body, authenticated: authenticated)
+        _ = try await send(method, path, query: [], headers: [:], body: body, authenticated: authenticated)
     }
 
     private func send(
         _ method: Method,
         _ path: String,
         query: [URLQueryItem],
+        headers: [String: String],
         body: (any Encodable)?,
         authenticated: Bool
     ) async throws -> Data {
@@ -71,6 +75,7 @@ final class APIClient {
         request.httpMethod = method.rawValue
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         if let body {
             request.httpBody = try encoder.encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
