@@ -21,12 +21,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +60,7 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
  * hand.
  *
  * [onExit] is a visitor's way out (#232): the map is all they have, so "Salir" sits on its band.
+ * It asks first, because a pass works once: whoever leaves needs a new code from reception.
  */
 @Composable
 fun MapScreen(
@@ -72,6 +78,7 @@ fun MapScreen(
         return
     }
     val list = rememberLazyListState()
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -119,11 +126,28 @@ fun MapScreen(
             scrolled = coverScrolled {
                 if (list.firstVisibleItemIndex > 0) Int.MAX_VALUE else list.firstVisibleItemScrollOffset
             },
-            trailing = onExit?.let { exit ->
+            trailing = onExit?.let {
                 {
-                    TextButton(onClick = exit) {
+                    TextButton(onClick = { confirmExit = true }) {
                         Text(stringResource(R.string.map_visitor_exit), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
+                }
+            },
+        )
+    }
+    if (confirmExit && onExit != null) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text(stringResource(R.string.map_visitor_exit_title)) },
+            text = { Text(stringResource(R.string.map_visitor_exit_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmExit = false; onExit() }) {
+                    Text(stringResource(R.string.map_visitor_exit))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExit = false }) {
+                    Text(stringResource(R.string.map_visitor_exit_cancel))
                 }
             },
         )

@@ -194,6 +194,9 @@
     <string name="map_retry">Reintentar</string>
     <!-- A visitor's way out of the map, the only screen a day pass opens (#232). -->
     <string name="map_visitor_exit">Salir</string>
+    <string name="map_visitor_exit_title">¿Salir del mapa?</string>
+    <string name="map_visitor_exit_body">Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de recepción.</string>
+    <string name="map_visitor_exit_cancel">Seguir en el mapa</string>
     <string name="map_back">Volver a los edificios</string>
     <string name="map_floor_failed">No pudimos cargar este piso.</string>
     <string name="map_floor_not_drawn">Este piso todavía no está dibujado.</string>
