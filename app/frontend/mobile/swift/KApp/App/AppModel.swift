@@ -20,7 +20,7 @@ final class AppModel {
     let environment: APIEnvironment
     let services: Services
     let microsoft: MicrosoftSignIn
-    private let client: APIClient?
+    let sessions: SessionManager
     private let defaults: UserDefaults
 
     private static let mockProfileKey = "KAppMockProfile"
@@ -29,18 +29,23 @@ final class AppModel {
         environment: APIEnvironment,
         services: Services,
         microsoft: MicrosoftSignIn,
-        client: APIClient?,
+        sessions: SessionManager,
         defaults: UserDefaults = .standard
     ) {
         self.environment = environment
         self.services = services
         self.microsoft = microsoft
-        self.client = client
+        self.sessions = sessions
         self.defaults = defaults
         mockProfile = defaults.string(forKey: Self.mockProfileKey).flatMap(MockProfile.init(rawValue:)) ?? .student
 
-        client?.onUnauthorized = { [weak self] in
-            self?.signOut(notice: APIError.unauthorized.userMessage)
+        sessions.onEnded = { [weak self] expired in
+            self?.close(notice: expired ? APIError.unauthorized.userMessage : nil)
+        }
+        // A session kept from an earlier launch opens straight into its tabs; the profile is read
+        // again behind them.
+        if let saved = sessions.session {
+            workspace = makeWorkspace(saved, profile: saved.isVisitor ? .none : .loading)
         }
     }
 
@@ -57,11 +62,18 @@ final class AppModel {
                 return model.mockProfile.rawValue
             })
         )
+        let store = KeychainSessionStore()
+        // `-KAppResetSession YES` in the scheme's arguments starts at the login.
+        if UserDefaults.standard.bool(forKey: "KAppResetSession") {
+            store.clear()
+        }
+        let sessions = SessionManager(auth: services.auth, store: store)
+        client.tokens = sessions
         let app = AppModel(
             environment: environment,
             services: services,
-            microsoft: MockMicrosoftSignIn(),
-            client: client
+            microsoft: MicrosoftSignInChoice.forLaunch(environment),
+            sessions: sessions
         )
         model = app
         return app
@@ -73,31 +85,42 @@ final class AppModel {
     /// token's roles stand in and Perfil offers to try again: refusing entry over the profile would
     /// be worse than showing the tabs the token says. A visitor has no profile to ask for.
     func start(_ token: TokenResponse) async {
-        var session = Session(token)
-        client?.accessToken = session.accessToken
+        let session = sessions.start(token)
         var profile = Workspace.ProfileState.none
         if !session.isVisitor {
             do {
                 let loaded = try await services.profile.myProfile()
-                session.profileRoles = loaded.roles
+                sessions.setProfileRoles(loaded.roles)
                 profile = .loaded(loaded)
             } catch {
                 profile = .failed(error as? APIError ?? .unreadableResponse)
             }
         }
+        guard let current = sessions.session else { return }
         signedOutNotice = nil
-        workspace = Workspace(session: session, profile: profile, services: services)
+        workspace = makeWorkspace(current, profile: profile)
     }
 
-    func signOut(notice: String? = nil) {
-        guard workspace != nil else { return }
-        client?.accessToken = nil
-        signedOutNotice = notice
-        workspace = nil
+    /// Revokes the session on the server and returns to the login.
+    func signOut() async {
+        await sessions.signOut()
+        close(notice: nil)
     }
 
     func clearSignedOutNotice() {
         signedOutNotice = nil
+    }
+
+    private func close(notice: String?) {
+        guard workspace != nil else { return }
+        signedOutNotice = notice
+        workspace = nil
+    }
+
+    private func makeWorkspace(_ session: Session, profile: Workspace.ProfileState) -> Workspace {
+        Workspace(session: session, profile: profile, services: services) { [weak self] roles in
+            self?.sessions.setProfileRoles(roles)
+        }
     }
 }
 
@@ -108,6 +131,8 @@ final class Workspace {
     enum ProfileState: Equatable {
         /// A visitor's pass, which has no profile behind it.
         case none
+        /// A session restored from the Keychain, before the profile answers again.
+        case loading
         case loaded(UserProfile)
         case failed(APIError)
     }
@@ -117,11 +142,18 @@ final class Workspace {
     var selectedTab: KAppDestination
 
     private let services: Services
+    private let onProfileRoles: ([String]) -> Void
 
-    init(session: Session, profile: ProfileState, services: Services) {
+    init(
+        session: Session,
+        profile: ProfileState,
+        services: Services,
+        onProfileRoles: @escaping ([String]) -> Void = { _ in }
+    ) {
         self.session = session
         self.services = services
         self.profile = profile
+        self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
 
@@ -141,6 +173,7 @@ final class Workspace {
             let loaded = try await services.profile.myProfile()
             profile = .loaded(loaded)
             session.profileRoles = loaded.roles
+            onProfileRoles(loaded.roles)
             if !destinations.contains(selectedTab) { selectedTab = destinations.first ?? .map }
         } catch {
             if case .loaded = profile { return }
