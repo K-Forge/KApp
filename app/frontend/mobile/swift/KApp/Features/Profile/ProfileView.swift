@@ -19,6 +19,11 @@ struct ProfileView: View {
                 FailureCard(error: error) {
                     Task { await workspace.reloadProfile() }
                 }
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+                    .task { await workspace.reloadProfile() }
             case .none:
                 EmptyView()
             }

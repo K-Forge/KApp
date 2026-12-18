@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// The sign-in: one button, because the address and the password are typed into Microsoft's page.
@@ -7,6 +8,7 @@ import SwiftUI
 struct LoginView: View {
     @Bindable var app: AppModel
     let model: LoginViewModel
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     var body: some View {
         GeometryReader { proxy in
@@ -84,7 +86,7 @@ struct LoginView: View {
                     isLoading: model.signingIn,
                     height: KMetrics.fieldHeight
                 ) {
-                    Task { await model.signIn() }
+                    Task { await model.signIn(authenticate: authenticate) }
                 }
                 .disabled(model.signingIn)
 
@@ -103,6 +105,19 @@ struct LoginView: View {
                 .padding(.bottom, 24)
         }
         .background(KColor.surface)
+    }
+
+    /// Microsoft's page in a private browser session, so no other account's cookies are offered.
+    private func authenticate(_ url: URL, _ callbackScheme: String) async throws -> URL {
+        do {
+            return try await webAuthenticationSession.authenticate(
+                using: url,
+                callbackURLScheme: callbackScheme,
+                preferredBrowserSession: .ephemeral
+            )
+        } catch ASWebAuthenticationSessionError.canceledLogin {
+            throw MicrosoftSignInError.cancelled
+        }
     }
 
     /// Which example the mocks answer `GET /api/users/me` with, and so which tabs open.

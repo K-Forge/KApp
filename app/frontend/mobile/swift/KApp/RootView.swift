@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if let workspace = app.workspace {
-                SignedInView(workspace: workspace, onSignOut: { app.signOut() })
+                SignedInView(workspace: workspace, onSignOut: { Task { await app.signOut() } })
             } else {
                 LoginView(app: app, model: login)
             }

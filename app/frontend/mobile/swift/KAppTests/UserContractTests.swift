@@ -46,7 +46,7 @@ final class UserContractTests: XCTestCase {
          "refreshExpiresIn":null,"userId":"visitor:7b1e","roles":["ROLE_GUEST"]}
         """)
         XCTAssertNil(token.refreshToken)
-        XCTAssertTrue(Session(token).isVisitor)
+        XCTAssertTrue(Session(token, issuedAt: Date()).isVisitor)
     }
 
     func testTheSignInSaysItIsTheApp() throws {
