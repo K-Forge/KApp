@@ -4,6 +4,8 @@ import Foundation
 struct Services {
     let auth: AuthService
     let profile: ProfileService
+    let schedule: ScheduleService
+    let map: MapService
 }
 
 protocol AuthService {
@@ -18,6 +20,19 @@ protocol AuthService {
 protocol ProfileService {
     /// `GET /api/users/me`.
     func myProfile() async throws -> UserProfile
+}
+
+protocol ScheduleService {
+    /// `GET /api/schedule/me`: the whole timetable of the current period. `404` when SINU has none.
+    func mySchedule() async throws -> Schedule
+    /// `GET /api/schedule/me/week`: the week `date` falls in, Monday to Sunday, resolved by the server.
+    func week(containing date: String) async throws -> WeekAgenda
+}
+
+protocol MapService {
+    /// `GET /api/map/spaces/{room}?buildingCode=`. Always with the building: room numbers repeat
+    /// across buildings, and without it the answer can be a `409`. `404` is a room not drawn yet.
+    func space(room: String, buildingCode: String) async throws -> SpaceDetail
 }
 
 struct RemoteAuthService: AuthService {
@@ -58,6 +73,32 @@ struct RemoteProfileService: ProfileService {
         return try await client.request(
             .get, "api/users/me",
             headers: example.map { ["Prefer": "example=\($0)"] } ?? [:]
+        )
+    }
+}
+
+struct RemoteScheduleService: ScheduleService {
+    let client: APIClient
+
+    func mySchedule() async throws -> Schedule {
+        try await client.request(.get, "api/schedule/me")
+    }
+
+    func week(containing date: String) async throws -> WeekAgenda {
+        try await client.request(.get, "api/schedule/me/week", query: [URLQueryItem(name: "date", value: date)])
+    }
+}
+
+struct RemoteMapService: MapService {
+    let client: APIClient
+
+    func space(room: String, buildingCode: String) async throws -> SpaceDetail {
+        // SINU's room codes are numbers. A "/" would start another path segment, so it is refused
+        // here; everything else is escaped by the client when it builds the URL.
+        guard !room.contains("/") else { throw APIError.badRequest(nil) }
+        return try await client.request(
+            .get, "api/map/spaces/\(room)",
+            query: [URLQueryItem(name: "buildingCode", value: buildingCode)]
         )
     }
 }
