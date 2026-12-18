@@ -39,9 +39,10 @@ final class SpaceRules {
      * What a check found.
      *
      * @param invalid  mistakes in what was sent: a missing type, a room off the floor
-     * @param overlaps two placed spaces covering the same area. Reported apart because on the
-     *                 single-space endpoints it is a conflict with what is already stored (409),
-     *                 while in a layout save it is a mistake in the drawing itself (400)
+     * @param overlaps two placed spaces covering the same area, or two on one floor claiming the same
+     *                 {@code verticalCode}. Reported apart because on the single-space endpoints it
+     *                 is a conflict with what is already stored (409), while in a layout save it is
+     *                 a mistake in the drawing itself (400)
      */
     record Findings(List<ApiError.FieldIssue> invalid, List<ApiError.FieldIssue> overlaps) {
 
@@ -84,7 +85,11 @@ final class SpaceRules {
         Map<String, Integer> codeCounts = new HashMap<>();
         Map<String, Integer> doorCounts = new HashMap<>();
         Map<String, LayoutSpaceDto> byCode = new HashMap<>();
+        Map<String, Integer> verticalCounts = new HashMap<>();
         for (LayoutSpaceDto space : spaces) {
+            if (space.verticalCodeOrNull() != null) {
+                verticalCounts.merge(space.verticalCodeOrNull().toUpperCase(java.util.Locale.ROOT), 1, Integer::sum);
+            }
             codeCounts.merge(space.code(), 1, Integer::sum);
             if (space.doorCodeOrNull() != null) {
                 doorCounts.merge(space.doorCodeOrNull(), 1, Integer::sum);
@@ -131,6 +136,14 @@ final class SpaceRules {
 
             checkPlacement(floor, space, at, sink);
             checkAccessVia(building, space, at, byCode, otherFloorsByCode, types, sink);
+            checkVerticalCode(space, at, types, sink);
+
+            String vertical = space.verticalCodeOrNull();
+            if (vertical != null && reportable.contains(i)
+                    && verticalCounts.get(vertical.toUpperCase(java.util.Locale.ROOT)) > 1) {
+                overlaps.add(issue(at, "verticalCode", "'%s' is already another space on this floor"
+                        .formatted(vertical)));
+            }
         }
 
         for (int i = 0; i < spaces.size(); i++) {
@@ -247,6 +260,23 @@ final class SpaceRules {
         }
     }
 
+    /**
+     * A {@code verticalCode} ties a stair, lift or ramp to the same one on the other floors (#213),
+     * so only a type of the {@code CIRCULATION} category may carry one. By category rather than by
+     * type, because types are data: a new kind of stair the portal adds can carry it too.
+     */
+    private static void checkVerticalCode(LayoutSpaceDto space, String at, Map<String, SpaceTypeDocument> types,
+                                          List<ApiError.FieldIssue> invalid) {
+        if (space.verticalCodeOrNull() == null) {
+            return;
+        }
+        SpaceTypeDocument type = types.get(space.typeCode());
+        if (type != null && type.category() != SpaceCategory.CIRCULATION) {
+            invalid.add(issue(at, "verticalCode", "only a stair, lift or ramp can carry one, and '%s' is a %s"
+                    .formatted(space.typeCode(), type.category())));
+        }
+    }
+
     private static boolean overlap(LayoutSpaceDto a, LayoutSpaceDto b) {
         return a.shape() != null && b.shape() != null
                 && Shape.overlap(MapMapper.toPoints(a.shape()), MapMapper.toPoints(b.shape()));
@@ -261,7 +291,7 @@ final class SpaceRules {
         return new LayoutSpaceDto(space.code(), space.doorCode(), space.wing(), space.name(),
                 space.typeCode(), space.aliases(), MapMapper.toPointDtos(space.shape()),
                 MapMapper.toDoorDtos(space.doors()), space.accessVia(),
-                space.accessibility(), space.note(), space.capacity());
+                space.accessibility(), space.note(), space.capacity(), space.verticalCode());
     }
 
     static boolean sameCode(LayoutSpaceDto a, SpaceDocument b) {

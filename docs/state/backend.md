@@ -86,7 +86,7 @@
 | #281 | #143 | The profile's program name is the catalog's (`ProgramNames`, kept an hour), with SINU's spelling as the fallback; user 1.2.1. The dev-server compose gives user-service `KAPP_SEMAPHORE_SERVICE_URL` |
 | #282 | #198 | The portal's `CATEGORY_COLORS` generated from `docs/design/map-style.json` |
 | #284 | #213 | Contract: `verticalCode` and `GET /api/map/buildings/{code}/vertical-cores`; map 3.9.0 |
-| branch `feature/vertical-code-service`, no PR | #213 | map-service: the field through every layer, `SpaceRules`, `FloorMerge`, the vertical-cores read, `export-map-snapshot.py`. Compiles; **no new tests yet** |
+| #289 | #213 | map-service: `verticalCode` through every layer, `SpaceRules`, `FloorMerge`, `GET /api/map/buildings/{code}/vertical-cores`, snapshot export, and `VerticalCoreTest`. Testcontainers tests run only in CI; waits on #284's contract |
 
 ## Pending decisions
 
@@ -138,15 +138,8 @@
 
 ## Next
 
-1. **#213, service (`feature/vertical-code-service`):** add tests in a new `VerticalCoreTest`, styled like
-   `MapBusinessRulesTest`:
-   - a STAIRS space with a code works, and an OFFICE space with one answers 400;
-   - the same code twice on one floor answers 409;
-   - a layout save with the same code twice answers 400;
-   - vertical-cores is grouped with the lowest floor first, empty when there are none, and 404 for an unknown building;
-   - `FloorMergeTest` keeps the code;
-   - the route is in `MapAuthorizationMatrixTest`.
-   Then open the PR (Refs #213).
+1. **#213, service (#289):** open and ready; wait for CI (the Testcontainers tests run only there) and for #284's
+   contract decision on the `verticalCode` pattern.
 2. **#213, data:** `verticalCode` on the ~90 stairs, lifts and ramps (EC 45, CPC1 16, JAAB 13, BI 12, MU 5), from each
    floor spec's `stack` in `scripts/plan-tracing`, in a migration plus the seeds through `export-map-snapshot.py`.
 3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
