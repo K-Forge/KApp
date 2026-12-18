@@ -71,7 +71,7 @@ jobs:
           out contracts 'docs/api/'
           out pensums   'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/'
           out android   'app/frontend/mobile/kotlin/'
-          out portal    'app/frontend/web-admin/|docs/api/|package\.json|pnpm-lock\.yaml'
+          out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
   backend:

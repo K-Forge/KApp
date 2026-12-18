@@ -32,6 +32,7 @@ yarn-error.log
 # Generated from docs/api/*.openapi.yaml by scripts/generate-openapi.mjs - regenerated on every
 # start/build/test, never hand-edited. See src/app/core/openapi/README for why this isn't checked in.
 /src/app/core/openapi/generated
+/src/app/core/design/generated
 
 # Miscellaneous
 /.angular/cache
