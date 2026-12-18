@@ -7,6 +7,16 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: user 1.2.1 (#143)
+
+- **`academic.programName` is the catalog's name.** SINU says which program a student is in; the
+  academic catalog says what it is called. The profile showed SINU's sentence case ("Ingeniería de
+  sistemas") while the semáforo showed the catalog's ("Ingeniería de Sistemas"). Both now show the
+  catalog's. SINU's spelling is the fallback when the catalog does not know the program or cannot
+  be reached. Prose only; no shape changes.
+
+**Migrating a client:** nothing to do. Inicio, Perfil and Semáforo now get the same text.
+
 ## November 2026: semaphore 2.0.2 (#250)
 
 - **Two rules on `PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}`**, for a plan

@@ -143,6 +143,8 @@ services:
       MONGODB_URI: ${MONGO_USER_URI:-}
       KAPP_JWKS_URI: http://127.0.0.1:8081/.well-known/jwks.json
       KAPP_AUTH_SERVICE_URL: http://127.0.0.1:8081
+      # The catalog, for a program's display name in a student's profile (#143).
+      KAPP_SEMAPHORE_SERVICE_URL: http://127.0.0.1:8083
       KAPP_LOG_LEVEL: INFO
       KAPP_INTERNAL_TOKEN: ${KAPP_INTERNAL_TOKEN:?set it in .env}
       JAVA_OPTS: "-Xmx96m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=48m -XX:MaxMetaspaceSize=160m -Xss512k"

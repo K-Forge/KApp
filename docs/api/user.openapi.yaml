@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp User API
-  version: 1.2.0
+  version: 1.2.1
   summary: Profile service for the KApp platform.
   description: |
     Profile service for KApp, the mobile application of Fundación Universitaria
@@ -602,6 +602,10 @@ components:
         programName:
           type: string
           maxLength: 100
+          description: |
+            The program's name as the academic catalog publishes it, the same the semáforo shows.
+            SINU's own spelling only when the catalog does not know the program or cannot be
+            reached.
           example: Ingeniería de Sistemas
         pensumCode:
           type: string

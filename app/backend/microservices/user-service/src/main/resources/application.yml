@@ -40,6 +40,9 @@ kapp:
     # service's name to its address, so no registry is needed. A host-networked server or a
     # local run sets the address itself.
     auth-service-url: ${KAPP_AUTH_SERVICE_URL:http://auth-service:8081}
+    # Where the academic catalog answers (semaphore-service): a program's display name for a
+    # student's profile (#143). Without it the profile shows SINU's own spelling.
+    semaphore-service-url: ${KAPP_SEMAPHORE_SERVICE_URL:http://semaphore-service:8083}
 
 mongock:
   migration-scan-package: co.edu.konradlorenz.kapp.user.migration

@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import co.edu.konradlorenz.kapp.user.client.CredentialStatusClient;
 import co.edu.konradlorenz.kapp.user.sinu.SinuStudentPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import co.edu.konradlorenz.kapp.user.catalog.ProgramNames;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -63,6 +64,10 @@ public abstract class AbstractUserServiceTest {
      */
     @MockitoBean
     protected CredentialStatusClient credentialStatus;
+
+    /** The catalog's program names: none unless a test says so, and the profile then keeps SINU's. */
+    @MockitoBean
+    protected ProgramNames programNames;
 
     /**
      * The test SINU, wrapped rather than replaced: it answers as the {@code fake} adapter does -
