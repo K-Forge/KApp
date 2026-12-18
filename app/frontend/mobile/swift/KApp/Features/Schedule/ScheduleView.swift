@@ -1,0 +1,412 @@
+import SwiftUI
+
+/// Horario (#133), from docs/api/schedule.openapi.yaml 2.0.2.
+///
+/// Inicio's band, card and class rows, as on Android. One week is read and drawn four ways: a day,
+/// two days side by side, the seven days one under the other, or the month with a dot under each
+/// day that has classes. A class with no room says so in its row instead of leaving the place
+/// blank. Tapping a class shows its room, from the map. Nothing here changes the timetable.
+struct ScheduleView: View {
+    let model: ScheduleModel
+
+    var body: some View {
+        BandScreen(title: "Horario", onRefresh: { await model.reload() }) {
+            switch model.week {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 168)
+                    .kCard(elevated: true)
+            case .none:
+                NoticeCard(
+                    systemImage: "calendar",
+                    title: "Todavía no tienes horario",
+                    message: "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo."
+                )
+            case .failed(let error):
+                FailureCard(error: error) { Task { await model.load() } }
+            case .loaded:
+                WeekCard(model: model)
+                if case .loaded(let whole) = model.schedule, whole.isTest {
+                    InlineMessage(kind: .info, text: "Horario de prueba: aún no está conectado a SINU.")
+                        .padding(.top, 12)
+                }
+                Views(model: model)
+            }
+        }
+        .task { await model.load() }
+        .sheet(item: Binding(get: { model.openClass }, set: { if $0 == nil { model.close() } })) { occurrence in
+            ClassSheet(model: model, occurrence: occurrence)
+                .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+extension ClassOccurrence: Identifiable {
+    var id: String { "\(sectionCode)-\(startTime)-\(room ?? "")" }
+}
+
+/// The range shown, the arrows to the last and the next, and the four views.
+private struct WeekCard: View {
+    let model: ScheduleModel
+
+    private var title: String {
+        if model.view == .month { return ScheduleText.monthTitle(model.month, model.calendar) }
+        let start = model.weekStart
+        let end = model.calendar.adding(days: 6, to: start)
+        return ScheduleText.range(start, end, model.calendar)
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                arrow("chevron.left", label: model.view == .month ? "Mes anterior" : "Semana anterior") {
+                    await model.previous()
+                }
+                Text(title)
+                    .font(KType.section)
+                    .foregroundStyle(KColor.text)
+                    .frame(maxWidth: .infinity)
+                arrow("chevron.right", label: model.view == .month ? "Mes siguiente" : "Semana siguiente") {
+                    await model.next()
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(ScheduleViewKind.allCases) { kind in
+                    let selected = kind == model.view
+                    Button(kind.title) { model.show(kind) }
+                        .font(KType.link)
+                        .foregroundStyle(selected ? KColor.onAction : KColor.text)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: KMetrics.buttonHeight - 8)
+                        .background(selected ? KColor.action : KColor.background)
+                        .clipShape(Capsule())
+                        .accessibilityAddTraits(selected ? [.isSelected] : [])
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .kCard(elevated: true)
+    }
+
+    private func arrow(_ symbol: String, label: String, action: @escaping () async -> Void) -> some View {
+        Button { Task { await action() } } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(KColor.action)
+                .frame(width: KMetrics.buttonHeight, height: KMetrics.buttonHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// What sits under the card: the view that was chosen.
+private struct Views: View {
+    let model: ScheduleModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch model.view {
+            case .day:
+                DayStrip(model: model)
+                DayColumn(classes: model.classes(onWeekday: model.selectedDay), compact: false, model: model)
+            case .twoDays:
+                DayStrip(model: model)
+                // The chosen day and the next; from Sunday, Saturday and Sunday, so it stays in the week.
+                let first = min(model.selectedDay, 5)
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach([first, first + 1], id: \.self) { day in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(heading(day))
+                                .font(KType.rowTitle)
+                                .foregroundStyle(KColor.text)
+                            DayColumn(classes: model.classes(onWeekday: day), compact: true, model: model)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                }
+                .padding(.top, 12)
+            case .week:
+                ForEach(0..<7, id: \.self) { day in
+                    Text(heading(day))
+                        .font(KType.section)
+                        .foregroundStyle(KColor.text)
+                        .padding(.top, 18)
+                    DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                }
+            case .month:
+                MonthCalendar(model: model)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func heading(_ day: Int) -> String {
+        let date = model.calendar.adding(days: day, to: model.weekStart)
+        return "\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))"
+    }
+}
+
+/// The seven days of the week on screen, to pick the one the day views start on.
+private struct DayStrip: View {
+    let model: ScheduleModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<7, id: \.self) { day in
+                let selected = day == model.selectedDay
+                let date = model.calendar.adding(days: day, to: model.weekStart)
+                Button { model.select(day: day) } label: {
+                    VStack(spacing: 2) {
+                        Text(ScheduleText.weekdayShort[day]).font(KType.label)
+                        Text("\(model.calendar.dayOfMonth(date))").font(KType.rowTitle)
+                    }
+                    .foregroundStyle(selected ? KColor.onAction : KColor.text)
+                    .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight + 4)
+                    .background(selected ? KColor.action : KColor.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))")
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+            }
+        }
+        .padding(.top, 12)
+    }
+}
+
+private struct DayColumn: View {
+    let classes: [ClassOccurrence]
+    let compact: Bool
+    let model: ScheduleModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if classes.isEmpty {
+                Text("Sin clases")
+                    .font(.system(size: 14))
+                    .foregroundStyle(KColor.textSoft)
+            }
+            ForEach(classes) { occurrence in
+                ClassRow(model: model, occurrence: occurrence, compact: compact)
+            }
+        }
+        .padding(.top, 10)
+    }
+}
+
+/// One class on its subject's colour rail, the colour the API assigns. The room line is always
+/// there: "Sin salón asignado" in italics when SINU has none for that stretch.
+private struct ClassRow: View {
+    let model: ScheduleModel
+    let occurrence: ClassOccurrence
+    let compact: Bool
+
+    var body: some View {
+        Button { model.open(occurrence) } label: {
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color(apiHex: occurrence.color))
+                    .frame(width: 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(occurrence.startTime) – \(occurrence.endTime)")
+                        .font(KType.label.weight(.semibold))
+                        .foregroundStyle(KColor.textSoft)
+                    Text(occurrence.courseName)
+                        .font(compact ? .system(size: 13, weight: .semibold) : KType.rowTitle)
+                        .foregroundStyle(KColor.text)
+                        .lineLimit(compact ? 3 : 2)
+                        .multilineTextAlignment(.leading)
+                    Text(roomLine)
+                        .font(KType.label)
+                        .italic(occurrence.room == nil)
+                        .foregroundStyle(KColor.textSoft)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 64)
+            .kCard(radius: KMetrics.rowRadius)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var roomLine: String {
+        guard let room = occurrence.room else { return "Sin salón asignado" }
+        return compact ? "Salón \(room)" : "Salón \(room) · \(model.place(of: occurrence))"
+    }
+}
+
+/// The Mes view: the month in rows of seven, a dot under each day with classes, one per class up
+/// to three, and today in the brand's colour. Tapping a day opens it in Día.
+private struct MonthCalendar: View {
+    let model: ScheduleModel
+
+    var body: some View {
+        let marks = model.monthMarks
+        VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { day in
+                    Text(ScheduleText.weekdayShort[day])
+                        .font(KType.label)
+                        .foregroundStyle(KColor.textSoft)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(Array(model.calendar.monthGrid(model.month).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { column in
+                        if let date = row[column] {
+                            cell(date, classes: marks[date] ?? 0)
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity, minHeight: 48)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    private func cell(_ date: Date, classes: Int) -> some View {
+        let isToday = model.calendar.isSameDay(date, model.today)
+        let day = model.calendar.dayOfMonth(date)
+        return Button { Task { await model.openDay(date) } } label: {
+            VStack(spacing: 3) {
+                Text("\(day)")
+                    .font(KType.body.weight(classes > 0 || isToday ? .semibold : .regular))
+                    .foregroundStyle(isToday ? Color.white : KColor.text)
+                HStack(spacing: 3) {
+                    ForEach(0..<min(classes, 3), id: \.self) { _ in
+                        Circle().fill(isToday ? Color.white : KColor.subject).frame(width: 5, height: 5)
+                    }
+                }
+                .frame(height: 8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(isToday ? KColor.brand : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(day), \(classes == 0 ? "sin clases" : classes == 1 ? "1 clase" : "\(classes) clases")")
+    }
+}
+
+/// A class in full, and where it is: the map's answer for its room, or why there is none.
+private struct ClassSheet: View {
+    let model: ScheduleModel
+    let occurrence: ClassOccurrence
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(occurrence.courseName)
+                    .font(KType.subject)
+                    .foregroundStyle(KColor.text)
+                Text("Código \(occurrence.sinuCode) · Grupo \(occurrence.group)")
+                    .font(KType.body)
+                    .foregroundStyle(KColor.textSoft)
+                    .padding(.bottom, 12)
+                detail("Horario", "\(occurrence.startTime) – \(occurrence.endTime)")
+                detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
+                detail("Profesor", occurrence.professor)
+                // The map's building name once it answers; the sede as SINU writes it until then.
+                detail("Sede", model.place(of: occurrence))
+
+                Text("Dónde queda")
+                    .font(KType.rowTitle)
+                    .foregroundStyle(KColor.text)
+                    .padding(.top, 16)
+                    .padding(.bottom, 4)
+                where_
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(KColor.background)
+    }
+
+    @ViewBuilder private var where_: some View {
+        switch model.room {
+        case .noRoom:
+            note("SINU todavía no le asignó un salón a esta clase en estas fechas.")
+        case .notMapped:
+            detail("Salón", occurrence.room ?? "")
+            note("Esta sede todavía no está en el mapa.")
+        case .loading:
+            ProgressView()
+        case .notOnMap:
+            detail("Salón", occurrence.room ?? "")
+            note("Este salón todavía no está en el mapa.")
+        case .failed:
+            detail("Salón", occurrence.room ?? "")
+            note("No pudimos consultar el mapa. Inténtalo otra vez más tarde.")
+        case .ready(let space):
+            detail("Salón", space.doorCode ?? space.code)
+            if let name = space.name { detail("Nombre", name) }
+            if let type = space.typeName { detail("Tipo", type) }
+            detail("Edificio", space.building.name)
+            detail("Piso", space.floor.name)
+            if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
+            // UNKNOWN must not be shown as either answer: most rooms are not checked yet.
+            switch space.effectiveAccessibility {
+            case "STEP_FREE": detail("Acceso", "Sin escalones")
+            case "STAIRS_ONLY": detail("Acceso", "Solo por escalera")
+            default: EmptyView()
+            }
+            if let text = space.note { note(text) }
+        }
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(KType.body).foregroundStyle(KColor.textSoft)
+            Spacer(minLength: 16)
+            Text(value)
+                .font(KType.body.weight(.medium))
+                .foregroundStyle(KColor.text)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(KType.body)
+            .italic()
+            .foregroundStyle(KColor.textSoft)
+            .padding(.top, 4)
+    }
+}
+
+/// The words of Horario that depend on the calendar, as Colombia writes them.
+enum ScheduleText {
+    static let weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    static let weekdayShort = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+    private static let months = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    ]
+
+    /// "Septiembre 2026".
+    static func monthTitle(_ month: Date, _ calendar: ScheduleCalendar) -> String {
+        let parts = calendar.calendar.dateComponents([.year, .month], from: month)
+        let name = months[(parts.month ?? 1) - 1]
+        return "\(name.prefix(1).uppercased())\(name.dropFirst()) \(parts.year ?? 0)"
+    }
+
+    /// "21 sep – 27 sep".
+    static func range(_ start: Date, _ end: Date, _ calendar: ScheduleCalendar) -> String {
+        func short(_ date: Date) -> String {
+            let month = calendar.calendar.component(.month, from: date)
+            return "\(calendar.dayOfMonth(date)) \(months[month - 1].prefix(3))"
+        }
+        return "\(short(start)) – \(short(end))"
+    }
+}

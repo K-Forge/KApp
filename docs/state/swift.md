@@ -1,11 +1,28 @@
 # Swift State
 
-> Owner: Swift. As of 2026-11-04. Built from Swift's report of 2026-10-29. Nothing has changed since: Swift is
-> paused.
+> Owner: Swift. As of 2026-12-18, written against `develop` at `03d02c7`. Swift resumed on 2026-12-18 and works
+> on a stack of pull requests on a clean branch; the older `feature/mobile-swift` notes below are history.
 
 ---
 
-## Status
+## The iOS stack (2026-12-18)
+
+None is merged. Each branch is cut from the previous one and each pull request is based on it, so they merge in
+this order:
+
+| Order | Pull request | Branch | Base |
+|---|---|---|---|
+| 1 | #269 foundation | `feature/ios-client-foundation` | `develop` |
+| 2 | #283 profile roles (#137) | `feature/ios-profile-roles` | `feature/ios-client-foundation` |
+| 3 | #287 sign-in against the fake OIDC (#135) | `feature/ios-microsoft-sign-in` | `feature/ios-profile-roles` |
+| 4 | read-only timetable (#133) | `feature/ios-timetable` | `feature/ios-microsoft-sign-in` |
+
+The end-to-end checks of #283 and #287 wait on Brian. The timetable was tested with unit tests and by decoding
+the Prism mocks of `schedule` and `map` (no Docker).
+
+---
+
+## Status (older)
 
 **Paused since 2026-10-13**, by the decision to finish Android first. Swift resumes when the Android app is done.
 
