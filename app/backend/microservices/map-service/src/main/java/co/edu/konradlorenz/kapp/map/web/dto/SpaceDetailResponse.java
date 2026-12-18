@@ -51,6 +51,7 @@ public record SpaceDetailResponse(
         Accessibility effectiveAccessibility,
         String note,
         Integer capacity,
+        String verticalCode,
         FloorDto floor,
         BuildingSummaryResponse building
 ) {

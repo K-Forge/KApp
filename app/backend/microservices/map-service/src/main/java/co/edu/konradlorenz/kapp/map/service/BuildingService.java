@@ -1,5 +1,9 @@
 package co.edu.konradlorenz.kapp.map.service;
 
+import co.edu.konradlorenz.kapp.map.domain.SpaceTypeDocument;
+
+import co.edu.konradlorenz.kapp.map.web.dto.VerticalCoreResponse;
+
 import co.edu.konradlorenz.kapp.common.error.ApiError;
 import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import co.edu.konradlorenz.kapp.common.error.DuplicateResourceException;
@@ -194,6 +198,33 @@ public class BuildingService {
     }
 
     /**
+     * The building's stairs, lifts and ramps, each with the floors it reaches, lowest first (#213).
+     * Grouped by {@code verticalCode}, compared ignoring case as the rules that keep it unique per
+     * floor do. A space with none is not here: it is not tied to the other floors yet.
+     */
+    public List<VerticalCoreResponse> verticalCores(String code) {
+        BuildingDocument building = require(code);
+        Map<String, SpaceTypeDocument> types = rendering.typesByCode();
+        Map<String, List<SpaceDocument>> byCore = spaces.findByBuildingId(building.id()).stream()
+                .filter(space -> space.verticalCode() != null && !space.verticalCode().isBlank())
+                .collect(Collectors.groupingBy(space -> space.verticalCode().toUpperCase(java.util.Locale.ROOT)));
+        return byCore.values().stream()
+                .map(stops -> stops.stream()
+                        .sorted(Comparator.comparingDouble(SpaceDocument::floorLevel).thenComparing(SpaceDocument::code))
+                        .toList())
+                .map(stops -> {
+                    SpaceDocument lowest = stops.getFirst();
+                    SpaceTypeDocument type = types.get(lowest.typeCode());
+                    return new VerticalCoreResponse(lowest.verticalCode(), lowest.typeCode(),
+                            type == null ? null : type.name(),
+                            stops.stream().map(space -> new VerticalCoreResponse.Stop(space.floorCode(),
+                                    space.floorLevel(), space.code(), space.name())).toList());
+                })
+                .sorted(Comparator.comparing(VerticalCoreResponse::verticalCode))
+                .toList();
+    }
+
+    /**
      * Every campus that has at least one building, with its building count.
      *
      * <p>Grouped in memory rather than with an aggregation on purpose: a university has a
@@ -326,7 +357,8 @@ public class BuildingService {
                         building.code(), building.campus(), space.floorCode(),
                         levels.getOrDefault(space.floorCode(), space.floorLevel()),
                         space.aliases(), space.shape(), space.doors(), space.accessVia(), space.accessibility(), space.note(),
-                        space.capacity(), space.placeholder(), space.createdAt(), Instant.now()))
+                        space.capacity(), space.placeholder(), space.createdAt(), Instant.now(),
+                        space.verticalCode()))
                 .toList();
 
         if (!affected.isEmpty()) {

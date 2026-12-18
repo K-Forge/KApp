@@ -32,7 +32,11 @@ public record LayoutSpaceDto(
         @Size(max = 20) String accessVia,
         Accessibility accessibility,
         @Size(max = 300) String note,
-        @Min(0) Integer capacity
+        @Min(0) Integer capacity,
+        @Schema(description = "The stair, lift or ramp this space is on every floor it reaches. Only on a "
+                + "type of the CIRCULATION category, and on at most one space per floor.")
+        @Size(max = 40) @Pattern(regexp = "^$|^[A-Za-z0-9][A-Za-z0-9-]*$", message = "letters, digits and dashes only")
+        String verticalCode
 ) {
 
     public List<DoorDto> doorsOrEmpty() {
@@ -49,6 +53,10 @@ public record LayoutSpaceDto(
 
     public String wingOrNull() {
         return wing == null || wing.isBlank() ? null : wing.trim();
+    }
+
+    public String verticalCodeOrNull() {
+        return verticalCode == null || verticalCode.isBlank() ? null : verticalCode.trim();
     }
 
     public String accessViaOrNull() {

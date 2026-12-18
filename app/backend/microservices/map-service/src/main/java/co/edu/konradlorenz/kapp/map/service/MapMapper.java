@@ -173,7 +173,8 @@ public final class MapMapper {
                 space.accessibility(),
                 effective(space, floor),
                 space.note(),
-                space.capacity());
+                space.capacity(),
+                space.verticalCode());
     }
 
     public static SpaceDetailResponse toSpaceDetail(SpaceDocument space, SpaceTypeDocument type,
@@ -203,6 +204,7 @@ public final class MapMapper {
                 effective(space, floor),
                 space.note(),
                 space.capacity(),
+                space.verticalCode(),
                 toFloorDto(floor),
                 toBuildingSummary(building));
     }

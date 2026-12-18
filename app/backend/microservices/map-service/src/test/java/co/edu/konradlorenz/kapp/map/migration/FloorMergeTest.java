@@ -102,7 +102,7 @@ class FloorMergeTest {
     }
 
     private static LayoutSpaceDto space(String code, String name, String type, List<PointDto> shape) {
-        return new LayoutSpaceDto(code, null, null, name, type, List.of(), shape, List.of(), null, null, null, null);
+        return new LayoutSpaceDto(code, null, null, name, type, List.of(), shape, List.of(), null, null, null, null, null);
     }
 
     private static SpaceDocument document(LayoutSpaceDto space) {
