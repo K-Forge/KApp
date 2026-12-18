@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Map API
-  version: 3.8.0
+  version: 3.9.0
   summary: Schematic campus map and space search for Fundacion Universitaria Konrad Lorenz.
   description: |
     Digital campus map for Fundacion Universitaria Konrad Lorenz (Bogota, Colombia).
@@ -119,6 +119,21 @@ info:
       offline package: the map is read online, and the `ETag` keeps it from being read twice.
     - **`ROLE_STAFF`** reads the map like every other member of the university.
     - **`ROLE_UNASSIGNED`**, a member the directory does not classify yet, reads the map too.
+
+    ## Version 3.9: one stair on every floor it reaches
+
+    Additive, like every 3.x:
+
+    - **`verticalCode`** on a space ties a stair, lift or ramp to the same one on the other floors:
+      the main stair is `P1-ESC-PRINCIPAL` on P1 and `P2-ESC-PRINCIPAL` on P2, and both carry
+      `verticalCode: EC-ESC-PRINCIPAL`. It is what a route between floors climbs.
+      - Only a space whose type is in the `CIRCULATION` category may carry one; any other is refused
+        with `400`.
+      - At most one space per floor carries a given `verticalCode`. A second one on the same floor
+        is refused with `409`, or with `400` inside one layout save.
+    - **`GET /api/map/buildings/{code}/vertical-cores`** lists a building's stairs, lifts and ramps,
+      each with the floors it reaches, lowest first. A stair that reaches only some floors lists
+      only those: the north stair up to the P6 terrace is one core that the others do not share.
 
     ## Coordinate model
 
@@ -403,6 +418,55 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/map/buildings/{code}/vertical-cores:
+
+    parameters:
+      - $ref: '#/components/parameters/BuildingCodePath'
+
+    get:
+      x-roles: [ROLE_GUEST, ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: listVerticalCores
+      summary: List a building's stairs, lifts and ramps, with the floors each reaches
+      description: |
+        Every `verticalCode` among the building's spaces, ordered by code. Each lists the space that
+        stands for it on every floor it reaches, from the lowest floor up. A space with no
+        `verticalCode` is not here: it has not been tied to the others yet.
+
+        Allowed roles: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_STAFF`, `ROLE_UNASSIGNED`, `ROLE_ADMIN`.
+      tags: [Buildings]
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: The building's vertical cores. Empty when none is tied yet.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VerticalCore' }
+              example:
+                - verticalCode: EC-ESC-NORTE
+                  typeCode: STAIRS
+                  typeName: Escalera
+                  floors:
+                    - { floorCode: P5, floorLevel: 5, spaceCode: P5-ESC-NORTE, name: Escalera norte }
+                    - { floorCode: P6, floorLevel: 6, spaceCode: P6-ESC-NORTE, name: Escalera a la terraza }
+                - verticalCode: EC-ESC-PRINCIPAL
+                  typeCode: STAIRS
+                  typeName: Escalera
+                  floors:
+                    - { floorCode: P1, floorLevel: 1, spaceCode: P1-ESC-PRINCIPAL, name: Escalera principal }
+                    - { floorCode: P2, floorLevel: 2, spaceCode: P2-ESC-PRINCIPAL, name: Escalera principal }
+                    - { floorCode: P3, floorLevel: 3, spaceCode: P3-ESC-PRINCIPAL, name: Escalera principal }
+                    - { floorCode: P4, floorLevel: 4, spaceCode: P4-ESC-PRINCIPAL, name: Escalera principal }
+                    - { floorCode: P5, floorLevel: 5, spaceCode: P5-ESC-PRINCIPAL, name: Escalera principal }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/map/buildings/{code}/floors/{floorCode}/layout:
 
     parameters:
@@ -424,6 +488,8 @@ paths:
         and reapply. A successful save returns the floor with its next version.
 
         Also `409`: removing a space that rooms on another floor name as their `accessVia`.
+        Two spaces of the save with the same `verticalCode`, or one on a type outside the
+        `CIRCULATION` category, are a `400`.
 
         Allowed roles: `ROLE_ADMIN` only.
       tags: [Buildings]
@@ -540,8 +606,10 @@ paths:
       summary: Create a space
       description: |
         Adds one space to a floor. Omit `shape` to inventory it without drawing it. A space whose
-        shape covers part of another space's is refused with `409`; every other mistake - a shape
-        off the floor, with no area or crossing itself, a door off its outline - is a `400`.
+        shape covers part of another space's is refused with `409`, and so is a `verticalCode`
+        another space of the floor already carries. Every other mistake - a shape off the floor,
+        with no area or crossing itself, a door off its outline, a `verticalCode` on a type outside
+        the `CIRCULATION` category - is a `400`.
 
         Allowed roles: `ROLE_ADMIN` only.
       tags: [Spaces]
@@ -1548,6 +1616,39 @@ components:
           description: How to get there when `accessVia` is not enough.
           example: Solo por la escalera norte, desde el P5.
         capacity: { type: integer, minimum: 0, example: 25 }
+        verticalCode:
+          type: string
+          description: |
+            The stair, lift or ramp this space is on every floor it reaches: the same value on each
+            of them, for example `EC-ESC-PRINCIPAL`. Only on a type of the `CIRCULATION` category,
+            and on at most one space per floor. Absent until it is tied to the others.
+          example: EC-ESC-PRINCIPAL
+
+    VerticalCore:
+      type: object
+      description: One stair, lift or ramp of a building, and the space that stands for it on each floor it reaches.
+      required: [verticalCode, typeCode, floors]
+      properties:
+        verticalCode: { type: string, example: EC-ESC-PRINCIPAL }
+        typeCode:
+          type: string
+          description: The type of its lowest floor's space. The others normally share it.
+          example: STAIRS
+        typeName: { type: string, example: Escalera }
+        floors:
+          type: array
+          description: Every floor it reaches, the lowest first.
+          items:
+            type: object
+            required: [floorCode, floorLevel, spaceCode, name]
+            properties:
+              floorCode: { type: string, example: P2 }
+              floorLevel: { type: number, example: 2 }
+              spaceCode:
+                type: string
+                description: The `code` of the space on that floor, for `GET /api/map/spaces/{code}`.
+                example: P2-ESC-PRINCIPAL
+              name: { type: string, example: Escalera principal }
 
     SpaceDetail:
       description: A space, its floor and a summary of its building, in one round trip.
@@ -1628,6 +1729,11 @@ components:
           description: Omit to take the floor's value.
         note: { type: string, maxLength: 300 }
         capacity: { type: integer, minimum: 0 }
+        verticalCode:
+          type: string
+          maxLength: 40
+          pattern: '^[A-Za-z0-9][A-Za-z0-9-]*$'
+          description: Only on a type of the `CIRCULATION` category. Omit, or send empty, to untie it.
 
     LayoutSpace:
       description: A space inside a layout save. The building and the floor come from the path.
@@ -1655,6 +1761,11 @@ components:
         accessibility: { $ref: '#/components/schemas/Accessibility' }
         note: { type: string, maxLength: 300 }
         capacity: { type: integer, minimum: 0 }
+        verticalCode:
+          type: string
+          maxLength: 40
+          pattern: '^[A-Za-z0-9][A-Za-z0-9-]*$'
+          description: Only on a type of the `CIRCULATION` category. Omit, or send empty, to untie it.
 
     FloorLayoutRequest:
       type: object
