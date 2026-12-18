@@ -50,7 +50,7 @@ merge.
 11. **#269**, then **#283**, then **#287**: a stack. After each squash, `restack.yml` rebases and retargets the
     next one onto `develop`. If it does not, a worker does it, only with Brian's OK to force-push that PR's branch.
 12. **#273:** close it, do not merge. This folder supersedes it.
-13. The state pull request of 2026-12-18.
+13. **#288**, this folder's refresh: it touches only `docs/state/`, so it can go first, before the new sessions open.
 
 Every `docs/api/CHANGELOG.md` conflict is the same kind: two entries added at the top. Keep both, newest first.
 
