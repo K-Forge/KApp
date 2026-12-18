@@ -116,6 +116,7 @@ fun KAppNavHost(container: AppContainer) {
                             } else {
                                 null
                             },
+                            visitorPassEndsAt = session?.takeIf { it.profileRole == ProfileRole.Guest }?.visitorPassEndsAt,
                         )
                     }
                 }

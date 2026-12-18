@@ -61,10 +61,13 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
  *
  * [onExit] is a visitor's way out (#232): the map is all they have, so "Salir" sits on its band.
  * It asks first, because a pass works once: whoever leaves needs a new code from reception.
+ * [visitorPassEndsAt] is when the visitor's pass ends, said at the top in place of Horario, which a
+ * visitor does not have.
  */
 @Composable
 fun MapScreen(
     onExit: (() -> Unit)? = null,
+    visitorPassEndsAt: Long? = null,
     viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
 ) {
     val opened = viewModel.opened
@@ -100,7 +103,7 @@ fun MapScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { ComingNext() }
+            item { ComingNext(visitorPassEndsAt) }
             when (val state = viewModel.state) {
                 BuildingsState.Loading -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -154,9 +157,9 @@ fun MapScreen(
     }
 }
 
-/** What Mapa does, said plainly, at the top. */
+/** What Mapa does, said plainly, at the top; for a visitor, with when their pass ends. */
 @Composable
-private fun ComingNext() {
+private fun ComingNext(visitorPassEndsAt: Long?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -182,8 +185,13 @@ private fun ComingNext() {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(6.dp))
+        val end = visitorPassEndsAt?.let { visitorPassEnd(it, System.currentTimeMillis()) }
         Text(
-            stringResource(R.string.map_next_body),
+            when {
+                end == null -> stringResource(R.string.map_next_body)
+                end.tomorrow -> stringResource(R.string.map_visitor_body_tomorrow, end.time)
+                else -> stringResource(R.string.map_visitor_body_today, end.time)
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

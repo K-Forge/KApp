@@ -197,6 +197,8 @@
     <string name="map_visitor_exit_title">¿Salir del mapa?</string>
     <string name="map_visitor_exit_body">Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de recepción.</string>
     <string name="map_visitor_exit_cancel">Seguir en el mapa</string>
+    <string name="map_visitor_body_today">Toca un edificio para ver sus pisos. Tu código de visitante abre el mapa hasta hoy a las %1$s.</string>
+    <string name="map_visitor_body_tomorrow">Toca un edificio para ver sus pisos. Tu código de visitante abre el mapa hasta mañana a las %1$s.</string>
     <string name="map_back">Volver a los edificios</string>
     <string name="map_floor_failed">No pudimos cargar este piso.</string>
     <string name="map_floor_not_drawn">Este piso todavía no está dibujado.</string>
