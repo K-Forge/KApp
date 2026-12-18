@@ -80,11 +80,18 @@ public record SpaceRequest(
 
         @Schema(description = "Seating capacity, where it is known.", example = "40")
         @Min(0)
-        Integer capacity
+        Integer capacity,
+
+        @Schema(description = "The stair, lift or ramp this space is on every floor it reaches, the "
+                + "same value on each: EC-ESC-PRINCIPAL. Only on a type of the CIRCULATION category. "
+                + "Omit, or send empty, to untie it.", example = "EC-ESC-PRINCIPAL")
+        @Size(max = 40)
+        @Pattern(regexp = "^$|^[A-Za-z0-9][A-Za-z0-9-]*$", message = "letters, digits and dashes only")
+        String verticalCode
 ) {
 
     public LayoutSpaceDto toLayoutSpace() {
         return new LayoutSpaceDto(code, doorCode, wing, name, typeCode, aliases, shape, doors, accessVia,
-                accessibility, note, capacity);
+                accessibility, note, capacity, verticalCode);
     }
 }

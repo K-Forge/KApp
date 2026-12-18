@@ -256,6 +256,7 @@ public class SpaceService {
                 space.capacity(),
                 placeholder,
                 createdAt,
-                updatedAt);
+                updatedAt,
+                space.verticalCodeOrNull());
     }
 }

@@ -419,7 +419,7 @@ class TracedCampusTest {
                 p1.status(), p1.accessibility(), p1.note(), p1.width(), p1.height(), p1.top(), p1.outline(),
                 p1.corridors(), p1.spaces().stream().map(sp -> sp.code().equals(box.code()) ? new LayoutSpaceDto(
                         sp.code(), sp.doorCode(), sp.wing(), sp.name(), sp.typeCode(), sp.aliases(), shrunk, List.of(),
-                        sp.accessVia(), sp.accessibility(), sp.note(), sp.capacity()) : sp).toList()));
+                        sp.accessVia(), sp.accessibility(), sp.note(), sp.capacity(), sp.verticalCode()) : sp).toList()));
 
         V007_TracedCampus.Result result = V007_TracedCampus.apply(fresh, List.of(redrawn), Instant.now());
 
