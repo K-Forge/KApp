@@ -87,6 +87,31 @@ class FloorMergeTest {
         assertThat(merged.carried()).isEmpty();
     }
 
+    @Test
+    @DisplayName("a verticalCode typed into a stair stays on its new outline, and one nobody typed takes the new drawing's")
+    void aVerticalCodeStays() {
+        SurveySnapshot.SnapshotFloor stairBase = floor(stair("P1-ESC", null, rect(0, 0, 100, 100)),
+                stair("P1-ESC2", null, rect(100, 0, 200, 100)));
+        SurveySnapshot.SnapshotFloor stairRedrawn = floor(stair("P1-ESC", null, rect(10, 0, 110, 100)),
+                stair("P1-ESC2", "ESC-SUR", rect(110, 0, 210, 100)));
+        List<SpaceDocument> stored = List.of(
+                document(stair("P1-ESC", "ESC-NORTE", rect(0, 0, 100, 100))),
+                document(stair("P1-ESC2", null, rect(100, 0, 200, 100))));
+
+        FloorMerge.Result merged = FloorMerge.merge(stairBase, savedFloor(2), stored, stairRedrawn);
+
+        Map<String, LayoutSpaceDto> byCode = merged.spaces().stream()
+                .collect(Collectors.toMap(LayoutSpaceDto::code, Function.identity()));
+        assertThat(byCode.get("P1-ESC").verticalCode()).as("typed in the portal").isEqualTo("ESC-NORTE");
+        assertThat(byCode.get("P1-ESC").shape()).isEqualTo(rect(10, 0, 110, 100));
+        assertThat(byCode.get("P1-ESC2").verticalCode()).as("the snapshot's own").isEqualTo("ESC-SUR");
+    }
+
+    private static LayoutSpaceDto stair(String code, String verticalCode, List<PointDto> shape) {
+        return new LayoutSpaceDto(code, null, null, "Escalera", "STAIRS", List.of(), shape, List.of(), null, null,
+                null, null, verticalCode);
+    }
+
     private static Floor savedFloor(long version) {
         return new Floor("P1", 1, "Piso 1", FloorStatus.DRAFT, Accessibility.UNKNOWN, null, 400, 300,
                 List.of(), List.of(), version);
@@ -109,7 +134,7 @@ class FloorMergeTest {
         return new SpaceDocument(space.code(), space.code(), space.doorCode(), null, space.wing(), space.name(),
                 space.typeCode(), "b", "EC", "Sede Principal", "P1", 1, space.aliasesOrEmpty(),
                 MapMapper.toPoints(space.shape()), MapMapper.toDoors(space.doorsOrEmpty()), null, null, null, null,
-                false, THEN, THEN);
+                false, THEN, THEN, space.verticalCode());
     }
 
     private static List<PointDto> rect(int x0, int y0, int x1, int y1) {
