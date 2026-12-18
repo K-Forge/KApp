@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// Perfil: who is signed in, with which profile role, and the way out.
+///
+/// From `GET /api/users/me`, user 1.2.0: no identity document, phone or student code. A student
+/// also sees the programme, pensum and level SINU has for them.
+struct ProfileView: View {
+    let workspace: Workspace
+    let onSignOut: () -> Void
+
+    @State private var confirmingSignOut = false
+
+    var body: some View {
+        BandScreen(title: "Perfil", onRefresh: workspace.reloadProfile) {
+            switch workspace.profile {
+            case .loaded(let profile):
+                ProfileCard(profile: profile, role: workspace.session.profileRole)
+            case .failed(let error):
+                FailureCard(error: error) {
+                    Task { await workspace.reloadProfile() }
+                }
+            case .none:
+                EmptyView()
+            }
+
+            SecondaryButton(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right") {
+                confirmingSignOut = true
+            }
+            .padding(.top, 16)
+        }
+        .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+            Button("Cerrar sesión", role: .destructive, action: onSignOut)
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Tendrás que volver a ingresar con tu cuenta de Microsoft.")
+        }
+    }
+}
+
+private struct ProfileCard: View {
+    let profile: UserProfile
+    let role: ProfileRole?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(profile.fullName)
+                .font(KType.subject)
+                .foregroundStyle(KColor.text)
+            Text(profile.email)
+                .font(KType.meta)
+                .foregroundStyle(KColor.textSoft)
+            if let role {
+                Text(role.label)
+                    .font(KType.fieldLabel)
+                    .foregroundStyle(role == .unassigned ? KColor.error : KColor.brand)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background((role == .unassigned ? KColor.error : KColor.brand).opacity(0.10))
+                    .clipShape(Capsule())
+                    .padding(.top, 6)
+            }
+            if let academic = profile.academic {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(academic.programName)
+                        .font(KType.rowTitle)
+                        .foregroundStyle(KColor.text)
+                    Text("Pensum \(academic.pensumCode) · Semestre \(academic.currentLevel)")
+                        .font(KType.meta)
+                        .foregroundStyle(KColor.textSoft)
+                }
+                .padding(.top, 10)
+            }
+            if role == .unassigned {
+                Text(NoRoleCard.message)
+                    .font(KType.meta)
+                    .foregroundStyle(KColor.textSoft)
+                    .padding(.top, 10)
+            }
+        }
+        .padding(KMetrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kCard(elevated: true)
+    }
+}
