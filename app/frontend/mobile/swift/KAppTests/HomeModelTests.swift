@@ -130,7 +130,6 @@ final class HomeModelTests: XCTestCase {
         XCTAssertFalse(model.isStale)
         guard case .loaded = model.weeks else { return XCTFail("the reading must stay") }
     }
-}
 
     /// Monday has a class on Friday, so the next week is never read; on Friday, offline, the card cannot claim it is empty.
     func testNothingIsClaimedAboutNextWeekWhenItWasNeverRead() async {
