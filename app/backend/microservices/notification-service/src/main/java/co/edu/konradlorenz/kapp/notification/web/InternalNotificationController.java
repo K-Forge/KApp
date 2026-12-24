@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.notification.web;
 
+import co.edu.konradlorenz.kapp.notification.push.PushDelivery;
 import co.edu.konradlorenz.kapp.notification.service.NotificationIntake;
 import co.edu.konradlorenz.kapp.notification.web.dto.InternalNotificationRequest;
 import co.edu.konradlorenz.kapp.notification.web.dto.NotificationDto;
@@ -24,13 +25,19 @@ public class InternalNotificationController {
 
     private final NotificationIntake intake;
 
-    public InternalNotificationController(NotificationIntake intake) {
+    private final PushDelivery push;
+
+    public InternalNotificationController(NotificationIntake intake, PushDelivery push) {
         this.intake = intake;
+        this.push = push;
     }
 
     @PostMapping
     public ResponseEntity<NotificationDto> create(@Valid @RequestBody InternalNotificationRequest request) {
         NotificationIntake.Result result = intake.leave(request);
+        if (result.created()) {
+            push.deliver(result.notification()); // a retry that finds the notice does not push again
+        }
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(NotificationDto.of(result.notification()));
     }
