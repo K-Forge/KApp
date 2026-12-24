@@ -17,7 +17,7 @@ The last features merged were #267, #274 and #286.
 | Visitor | Redeems a visitor pass with a 4-field visual check (#173). The pass's map-only token is a visitor session (`ROLE_GUEST`): Mapa alone, no bar, "Salir" on the band, and back to the login when it expires 24 hours later (#232). The map says until when the pass is good, "Salir" asks first because the code works once, and "Done" on the keyboard sends the form (#286) | Demo build |
 | Home | Greeting with the photo picked in Perfil, or the initials without one (#231). **Since #312 it shows the whole day** (`DayPlan`, `data/schedule/DayPlan.kt`): the card says "En 40 minutos" or "Ahora, hasta las 20:30" with a full-width "Cómo llegar"; "Tu día" lists today's classes with the finished ones muted and "Hueco de 2 horas" between them (overlapping classes leave no gap); "Mañana", or the next day with classes, says when the first starts and how many there are, read from this week and next week only when this one has no later day. The four shortcuts are gone (the tab bar has them). It never says "Hoy no tienes clases" for a timetable that was not read: Loading is a skeleton, a failed read is "Unavailable", only a successful empty read says no classes; if the next week cannot be read, no "Mañana" card at all. Course names are the pensum's when the SINU code matches, else exactly what SINU sent; the client never re-cases text. The time on screen updates every minute and on resume; when the date changes under a running app the day is read again (`HomeDay`, tested with the clock injected). The building is asked of the map each time the card moves to another class. Staff see "Tu cuenta no tiene horario de clases". Semester progress as before. With no network it shows the last profile, semáforo and day it saved (`OfflineCache`, `filesDir/offline/`), with "Sin conexión · datos de las HH:MM", sealed with a Keystore key (#232, #267). The card names the room's building once the map resolves it (#274). Wording and rules match iOS #328 | Demo build on the emulator (light, dark, 1.3x text); not yet on the dev server |
 | Semáforo | The pensum with each course's status. Plans: create, switch, and move courses, even past the last semester (#186). The demo has the real 1015 pensum (#187) Since #311 it opens on a canvas (below), and this list is the **Lista** view, which opens by itself with a screen reader or text at 1.3x or more. | Dev server, including creating a plan and moving a course in it (#230) |
-| Timetable | Day, two days, week and month views (#184). Tapping a class opens its room from `GET /api/map/spaces/{room}`; a `404` says the room is not on the map yet, and only a network or server failure says the search failed (#231). The class sheet shows the building in place of the sede when the room resolves (#274); the week rows still show the sede (#293) | Dev server, student and professor (#230). Switching between them on one phone showed the previous person's week until `bugfix/forget-tabs-on-sign-out` |
+| Timetable | Day, two days, week and month views (#184). Tapping a class opens its room from `GET /api/map/spaces/{room}`; a `404` says the room is not on the map yet, and only a network or server failure says the search failed (#231). The class sheet shows the building in place of the sede when the room resolves (#274). **Día and 2 días are on a time axis** (#313, first part, see "In flight"); Semana and Mes are still lists and a grid, and Semana's rows show the building too (#293) | Dev server, student and professor (#230). Switching between them on one phone showed the previous person's week until `bugfix/forget-tabs-on-sign-out` |
 | Profile | Microsoft and SINU data, a profile photo (add, crop, remove; #185), and sign-out | Dev server. The photo stays on the phone, because user 1.x has no upload endpoint |
 | Map | A list of the buildings with code, address and levels (#174). Tapping one opens its floors, one chip per level, drawn by the generic floor renderer with the shared style (#196, first part, #200): spaces by category, corridors, doors, labels, pinch, double-tap and +/- zoom, and the system theme on that screen. Floors read again by their `ETag`, the spaces not drawn yet listed under the levels, no label on unidentified spaces or at the screen edge (#206). An icon per `typeCode` at `labelPoint` with the label below, and demo floors with `labelPoint` (#217, merged 2026-11-17). Tapping a space selects it: outlined in the selection colour, with a card for its name, type and door code; Back or a tap on nothing clears it (#219, rebased for #228). **Search (#302, merged as #308):** a field and shortcuts by space type under the band, over `GET /api/map/spaces/search` (2 or more characters, a 350 ms pause, the older request cancelled; `CampusSearch`, `CampusSearchController`). A result opens "Cómo llegar" by `SpaceRef` (building and code) and names the door code or name, building and floor, never the internal code. The shortcuts come from `GET /api/map/space-types`. It works for a visitor and in the demo (`DemoSpaces`) | Dev server: the buildings and the floors of BI, CPC1, EA and EC (#230). The search only in the demo and in unit tests |
 
@@ -51,6 +51,8 @@ The last features merged were #267, #274 and #286.
 | #274 | `feature/class-room-building` | #251 on the client: Inicio's next-class card and Horario's class sheet show the room's building ("Edificio Central") in place of "Sede Principal" when the map resolves the room. One map query per building and room, kept until sign-out | Approved, green, checked on the emulator 2026-12-18 |
 | #286 | `feature/visitor-and-no-role-polish` | Visitor (`ProfileRole.Guest`) and "Sin rol" polish: "Salir" asks first, since a pass works once; the map's intro tells a visitor until when the pass works; Done on the keyboard sends the visitor form; the first screen, Inicio's headline and the role label are pulled out and tested; the visitor session and every redemption failure are tested. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/visitor-pass/` | Opened ready 2026-12-18, each commit builds, 205 tests, checked on the emulator |
 
+| #313 PR 1 | `feature/kotlin-timetable-time-axis` | Horario's **Día and 2 días on a time axis** (part of #310). `TimeAxis.kt` (pure: the axis, placements, overlaps, the hour a day opens at) and `ScheduleDays.kt` (today after the clock moves, Hoy) are tested; `DayAxis.kt` draws it. See the decisions below. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/horario/` | Opened ready, 391 tests, checked on the emulator in light, dark and 1.3x text |
+
 Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4`, 312 at `f660059`; before #308 it was 186; 200 with #267, 193 with #274, 205 with #286, each counted on its own branch.
 
 ## Waiting on Brian
@@ -64,12 +66,27 @@ Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4
   Android Studio must still open AGP 9.5 (#202).
 - Merging #267, #274 and #286.
 
+**Decisions in #313's first part** (iOS #334 follows the same rules and words):
+
+- The axis runs from the first to the last class of the **week**, in whole hours, so swiping between days will not
+  move the hours. 72 dp an hour: SINU's 45-minute block is 54 dp and still holds a name and a room.
+- Overlapping classes share a row. In 2 días they are narrow, so they show the room number and no building.
+- **#293, the sede in the rows:** rows no longer show the sede at all, because it was the same on every row and does
+  not say where to walk. The building from the map shows next to the room once the room resolves ("Salón 405 ·
+  Edificio Central"); until then, and when the map cannot place the room, the row says only the room. The class
+  sheet keeps the sede as its fallback. One map query per building and room, as for the card (#274).
+- The line of "ahora" and today are read again every minute while the screen is in front and when the app comes
+  back; a person who was on today when midnight passes moves to the new today (`ScheduleViewModel.refresh`).
+- Text at 1.3x or more takes the list in place of the axis; the list shows the building too.
+- The strip of days takes the screen's width, not its margins, so seven 48 dp targets fit; today is a dot, not a colour.
+- Known limit: opening a day scrolls the page to its hour, so the strip and the controls are one scroll up.
+- **Second part, not started:** Semana skips the days with no classes and says so in one line, a horizontal swipe
+  moves a day (across the week's edge), and the chosen view is kept.
+
 ## Pending decisions
 
 - "Sin rol" cannot be seen in the demo: `user.openapi.yaml` has no `unassigned` example. Adding one is a Backend
   (contract) change. Until then, unit tests cover it.
-- Horario's week rows still show the sede, not the building. #251 asks only for Inicio's card and the class sheet,
-  and a map query per row is many calls. Keep it, or open an issue.
 
 ## Next
 
@@ -77,19 +94,22 @@ Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4
   merged; what is left is checking pinch, smoothness and TalkBack on a real phone (#314 also holds the large-text
   bottom bar, which clips). The prototype is `docs/design/mobile/Semaforo-lienzo.html`.
 - **#312, Inicio shows the whole day:** in flight on `feature/home-full-day`. After it: #313 to #315 of #310.
+- **#313, Horario on a time axis:** the first part (Día and 2 días) is in flight on
+  `feature/kotlin-timetable-time-axis`; the second (Semana, swipe, the remembered view) follows it.
 
 The Tercera entrega (#234) was on 2026-11-20. Open issues for this area:
 
 - **#270:** compileSdk 37.1 and the Compose BOM. Done on `chore/compile-sdk-37-1`; replaces Dependabot's #291.
   Everyone who builds the app needs the Android 37.1 platform.
-- **#251 and #293:** the building of a class's room. Inicio and the class sheet have it (#274); the week rows do not.
+- **#251 and #293:** the building of a class's room. Inicio and the class sheet have it (#274), and the rows of Día
+  and 2 días since #313's first part; Semana's rows follow in its second.
 
 ---
 
 ## Small debt, no issue yet
 
-- The demo timetable has a single sample week, and it has no rooms (`week.json`): Horario reads "Sin salón
-  asignado" for the class Inicio shows in Salón 405 (`day.json`).
+- The demo timetable has a single sample week with three classes, so the axis shows no overlap and no 45-minute
+  class there; the screenshots of #313 added temporary classes to `week.json`, which are not committed.
 - Changing the profile photo fails with "No pudimos cambiar la foto" on the `Pixel_6` emulator run without a window,
   with and without #270's dependencies (2026-12-23). Not tried with a window or on a phone.
 - Compose BOM 2026.12.00 deprecates `VisualTransformation` (the visitor code field) and the `Slider` overload used
