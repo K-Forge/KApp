@@ -3,12 +3,13 @@ import userSpec from './generated/user.json';
 import semaphoreSpec from './generated/semaphore.json';
 import scheduleSpec from './generated/schedule.json';
 import mapSpec from './generated/map.json';
+import notificationSpec from './generated/notification.json';
 import type { OpenApiDocument } from './openapi.types';
 
 export interface ServiceDescriptor {
   id: string;
   label: string;
-  /** Prism mock port from docker-compose.yml's `mock` profile (auth 4010 .. map 4014). */
+  /** Prism mock port from docker-compose.yml's `mock` profile (auth 4010 .. notification 4015). */
   mockPort: number;
   doc: OpenApiDocument;
 }
@@ -22,4 +23,5 @@ export const SERVICES: ServiceDescriptor[] = [
   { id: 'semaphore', label: /* i18n */ 'Semaphore', mockPort: 4012, doc: semaphoreSpec as unknown as OpenApiDocument },
   { id: 'schedule', label: /* i18n */ 'Schedule', mockPort: 4013, doc: scheduleSpec as unknown as OpenApiDocument },
   { id: 'map', label: /* i18n */ 'Map', mockPort: 4014, doc: mapSpec as unknown as OpenApiDocument },
+  { id: 'notification', label: /* i18n */ 'Notification', mockPort: 4015, doc: notificationSpec as unknown as OpenApiDocument },
 ];

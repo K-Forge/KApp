@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 
 // The same contracts, in the same place, that generate-openapi.mjs bundles into the portal.
 const SPECS_DIR = new URL('../../../../docs/api/', import.meta.url).pathname;
-const SPECS = ['auth', 'user', 'semaphore', 'schedule', 'map'];
+const SPECS = ['auth', 'user', 'semaphore', 'schedule', 'map', 'notification'];
 
 /** Every contract text the console can show, once, with the contract it comes from. */
 export function contractTexts() {
