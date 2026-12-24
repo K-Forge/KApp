@@ -11,6 +11,9 @@ import co.edu.konradlorenz.kapp.user.domain.UserProfile;
 import co.edu.konradlorenz.kapp.user.domain.UserRole;
 import co.edu.konradlorenz.kapp.user.repository.UserDirectoryRepository;
 import co.edu.konradlorenz.kapp.user.repository.UserProfileRepository;
+import co.edu.konradlorenz.kapp.user.notice.NotificationOutbox;
+import co.edu.konradlorenz.kapp.user.notice.Notice;
+import co.edu.konradlorenz.kapp.user.notice.ProfileChangeNotices;
 import co.edu.konradlorenz.kapp.user.sinu.SinuStudentPort;
 import co.edu.konradlorenz.kapp.user.catalog.ProgramNames;
 import co.edu.konradlorenz.kapp.user.web.dto.AcademicInfoResponse;
@@ -23,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -48,17 +52,23 @@ public class UserProfileService {
     private final CredentialStatusClient credentials;
     private final SinuStudentPort sinu;
     private final ProgramNames programNames;
+    private final NotificationOutbox outbox;
+    private final TransactionTemplate transaction;
 
     public UserProfileService(UserProfileRepository repository,
                               UserDirectoryRepository directory,
                               CredentialStatusClient credentials,
                               SinuStudentPort sinu,
-                              ProgramNames programNames) {
+                              ProgramNames programNames,
+                              NotificationOutbox outbox,
+                              TransactionTemplate transaction) {
         this.repository = repository;
         this.directory = directory;
         this.credentials = credentials;
         this.sinu = sinu;
         this.programNames = programNames;
+        this.outbox = outbox;
+        this.transaction = transaction;
     }
 
     /** The caller's own profile, with their program, pensum and level when they are a student. */
@@ -173,7 +183,8 @@ public class UserProfileService {
         if (current.roles().equals(roles)) {
             return DirectoryEntry.from(current);
         }
-        return DirectoryEntry.from(repository.save(current.withRoles(roles, StoredInstant.now())));
+        return DirectoryEntry.from(
+                saveTellingThePerson(current, current.withRoles(roles, StoredInstant.now())));
     }
 
     private UserProfile upsertOnce(String email, InternalUserUpsertRequest request, List<UserRole> roles) {
@@ -205,7 +216,27 @@ public class UserProfileService {
                         now,
                         now));
 
-        return repository.save(profile);
+        return saveTellingThePerson(existing.orElse(null), profile);
+    }
+
+    /**
+     * Saves the profile and, when its roles changed and the outbox is on, the notice for the person in
+     * the same transaction: the change and its message commit together or not at all. With the outbox
+     * off this is the plain save it always was, with no transaction. A profile just created owes
+     * nobody a notice.
+     */
+    private UserProfile saveTellingThePerson(UserProfile before, UserProfile after) {
+        List<Notice> notices = before == null || !outbox.enabled()
+                ? List.of()
+                : ProfileChangeNotices.between(before.roles(), after.roles());
+        if (notices.isEmpty()) {
+            return repository.save(after);
+        }
+        return transaction.execute(status -> {
+            UserProfile saved = repository.save(after);
+            outbox.add(saved.id(), notices);
+            return saved;
+        });
     }
 
     private static List<UserRole> checkRoles(List<UserRole> requested) {
