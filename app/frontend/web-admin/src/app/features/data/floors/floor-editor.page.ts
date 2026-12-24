@@ -360,9 +360,11 @@ const MAX_ZOOM = 8;
                 (vertexRemoved)="onVertexRemoved($event.key, $event.index)"
               />
             </div>
-            <app-floor-legend [spaces]="d.spaces" [categories]="categories()" [groundSource]="around() ? groundData()?.source ?? null : null"
+            @if (!matching()) {
+              <app-floor-legend [spaces]="d.spaces" [categories]="categories()" [groundSource]="around() ? groundData()?.source ?? null : null"
                               [cadastre]="!!around()?.footprint?.length" [marginWings]="marginWings()"
                               [neighbours]="neighbours().length > 0" />
+            }
           </section>
 
           <aside class="card side" [class.locked]="!!pendingDraft()">
@@ -1372,7 +1374,7 @@ export class FloorEditorPage {
     this.placingRoom.set(same ? null : key);
     this.notice.set('');
     // On a phone the plan is above the list: bring it into view for the second tap.
-    if (!same) this.scroller()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    if (!same) this.scroller()?.nativeElement.scrollIntoView?.({ block: 'center' });
   }
 
   /** A tap on the plan while a room is picked: that unidentified space becomes the room's place. */
