@@ -1732,7 +1732,7 @@ components:
         verticalCode:
           type: string
           maxLength: 40
-          pattern: '^[A-Za-z0-9][A-Za-z0-9-]*$'
+          pattern: '^$|^[A-Za-z0-9][A-Za-z0-9-]*$'
           description: Only on a type of the `CIRCULATION` category. Omit, or send empty, to untie it.
 
     LayoutSpace:
@@ -1764,7 +1764,7 @@ components:
         verticalCode:
           type: string
           maxLength: 40
-          pattern: '^[A-Za-z0-9][A-Za-z0-9-]*$'
+          pattern: '^$|^[A-Za-z0-9][A-Za-z0-9-]*$'
           description: Only on a type of the `CIRCULATION` category. Omit, or send empty, to untie it.
 
     FloorLayoutRequest:
