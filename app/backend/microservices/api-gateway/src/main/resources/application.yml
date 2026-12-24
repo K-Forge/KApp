@@ -27,6 +27,7 @@ kapp:
     semaphore: ${KAPP_SEMAPHORE_SERVICE_URL:http://semaphore-service:8083}
     schedule: ${KAPP_SCHEDULE_SERVICE_URL:http://schedule-service:8084}
     map: ${KAPP_MAP_SERVICE_URL:http://map-service:8085}
+    notification: ${KAPP_NOTIFICATION_SERVICE_URL:http://notification-service:8086}
   cors:
     # Explicit allow-list, replacing the previous wildcard (finding S3).
     # 4300 is the admin portal's container (compose `dev` profile), 4200 is that same
