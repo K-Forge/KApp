@@ -20,7 +20,7 @@ dentro de la app.
   descarga solo.
 - **Emulador recomendado:** Pixel 6 con **API 37 (Android 17)**. Créalo en *Device Manager > Create
   Virtual Device > Pixel 6*, con la imagen de sistema de API 37. Si Android Studio ofrece instalar la
-  plataforma 37 del SDK, acéptalo.
+  plataforma 37.1 del SDK, acéptalo.
 
 ### Correrla desde el ZIP
 
@@ -76,7 +76,7 @@ próxima clase y Horario abre en un día con clases.
 
 - **La sincronización falla o pide otra versión del plugin de Android.** Android Studio es más viejo
   que 2026.2.2 (Rabbit 2): actualízalo.
-- **Falta la plataforma 37 o la imagen del emulador.** Instálalas desde *Settings > Languages &
+- **Falta la plataforma 37.1 o la imagen del emulador.** Instálalas desde *Settings > Languages &
   Frameworks > Android SDK*.
 - **No aparece el botón Run o no hay módulo `app`.** Abriste otra carpeta: la de afuera que contiene
   a `Frontend_KApp`, o `Frontend_KApp/app`. Cierra el proyecto y abre `Frontend_KApp`.
@@ -181,8 +181,8 @@ Requires:
   Android Studio each AGP release works with.
 - **AGP follows the Android Studio the team uses.** It moves by hand once that Android Studio
   supports the new version; Dependabot only proposes AGP patches (`.github/dependabot.yml`).
-- The Android SDK with **platform 37**, which is `compileSdk`. Android Studio offers to install it
-  on the first sync.
+- The Android SDK with **platform 37.1**, which is `compileSdk`. Android Studio offers to install it
+  on the first sync, or install it from *Settings > Languages & Frameworks > Android SDK*.
 - A JDK 25: `gradle/gradle-daemon-jvm.properties` asks for one and Gradle downloads it when the
   machine has none. Android Studio's bundled JBR already is one.
 
