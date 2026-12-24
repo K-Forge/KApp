@@ -62,6 +62,7 @@ import co.edu.konradlorenz.kapp.ui.common.hexColor
  * style's order and any it does not know are skipped, so a later one, such as a route, only needs
  * its name in the style and its case here. A tap on a space hands it to [onSelect], a tap on
  * nothing hands null, and the space whose code is [selected] is outlined on top of everything.
+ * With a [focus] the view opens centred on that space instead of on the whole floor.
  */
 @Composable
 fun FloorCanvas(
@@ -70,6 +71,8 @@ fun FloorCanvas(
     dark: Boolean,
     modifier: Modifier = Modifier,
     selected: String? = null,
+    /** The space the view opens centred on, when it is drawn. The view still fits the floor when it is not. */
+    focus: String? = null,
     onSelect: (FloorSpace?) -> Unit = {},
 ) {
     // The tap handler outlives a recomposition when the fit stays the same, as it does between
@@ -83,8 +86,11 @@ fun FloorCanvas(
         if (size == IntSize.Zero) null
         else FloorViewport.fit(plan.drawnBounds, size.width.toFloat(), size.height.toFloat(), padding)
     }
-    // Back to the fit whenever the floor or the view changes.
-    var viewport by remember(fit) { mutableStateOf(fit) }
+    // Back to the start whenever the floor or the view changes: the fit, or the space asked for.
+    var viewport by remember(fit, focus) {
+        val box = focus?.let { code -> plan.placed.firstOrNull { it.code == code }?.box }
+        mutableStateOf(if (fit != null && box != null) fit.focused(box, size.width.toFloat(), size.height.toFloat()) else fit)
+    }
     val palette = remember(style, dark) { FloorPalette(style, dark) }
     val icons = FloorIcons.forTypes(style).mapValues { (_, drawable) ->
         rememberVectorPainter(ImageVector.vectorResource(drawable))

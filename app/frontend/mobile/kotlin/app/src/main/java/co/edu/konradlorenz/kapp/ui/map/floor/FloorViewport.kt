@@ -42,6 +42,25 @@ data class FloorViewport(
     }
 
     /**
+     * This viewport's fit, brought in on [box] and centred on it, in a [viewWidth] x [viewHeight]
+     * view: close enough that a room is easy to see, never so close that the rooms around it,
+     * which say where it is, are out of sight. Never further out than the fit, nor further in than
+     * [MAX_ZOOM].
+     */
+    fun focused(box: MapBounds, viewWidth: Float, viewHeight: Float): FloorViewport {
+        val wanted = min(
+            viewWidth * FOCUS_SHARE / box.width.coerceAtLeast(1),
+            viewHeight * FOCUS_SHARE / box.height.coerceAtLeast(1),
+        )
+        val next = wanted.coerceIn(fitScale, fitScale * MAX_ZOOM)
+        return copy(
+            scale = next,
+            offsetX = viewWidth / 2 - box.centreX * next,
+            offsetY = viewHeight / 2 - box.centreY * next,
+        )
+    }
+
+    /**
      * A double tap at ([x], [y]): twice as close around that point, or back to [fit] once it is as
      * close as it goes, so double taps alone can always get back out.
      */
@@ -58,6 +77,9 @@ data class FloorViewport(
         const val BUTTON_ZOOM = 1.5f
 
         private const val ZOOM_EPSILON = 0.01f
+
+        /** How much of the view a focused space takes up, across its larger side. */
+        private const val FOCUS_SHARE = 0.35f
 
         /**
          * [bounds] of a drawing in a [viewWidth] x [viewHeight] view, [padding] pixels in from

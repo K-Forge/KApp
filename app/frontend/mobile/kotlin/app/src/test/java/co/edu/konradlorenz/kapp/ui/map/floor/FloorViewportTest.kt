@@ -85,4 +85,33 @@ class FloorViewportTest {
         assertEquals(300f, view.drawingX(view.screenX(300f)), 0.001f)
         assertEquals(700f, view.drawingY(view.screenY(700f)), 0.001f)
     }
+
+    @Test
+    fun `a focused space sits in the middle of the view`() {
+        val room = MapBounds(300, 100, 40, 20)
+        val focused = fit.focused(room, 1080f, 1920f)
+        assertEquals(540f, focused.screenX(room.centreX), DELTA)
+        assertEquals(960f, focused.screenY(room.centreY), DELTA)
+        assertEquals(true, focused.zoom > 1f)
+    }
+
+    @Test
+    fun `a focused space never fills the view, so its neighbours stay in sight`() {
+        val room = MapBounds(300, 100, 40, 20)
+        val focused = fit.focused(room, 1080f, 1920f)
+        assertEquals(true, room.width * focused.scale <= 1080f * 0.35f + DELTA)
+    }
+
+    @Test
+    fun `a space as large as the floor leaves the fit as it was`() {
+        val whole = MapBounds(0, 0, 400, 240)
+        val focused = fit.focused(whole, 1080f, 1920f)
+        assertEquals(fit.scale, focused.scale, DELTA)
+    }
+
+    @Test
+    fun `a tiny space is not zoomed past the limit`() {
+        val focused = fit.focused(MapBounds(10, 10, 1, 1), 1080f, 1920f)
+        assertEquals(FloorViewport.MAX_ZOOM, focused.zoom, DELTA)
+    }
 }
