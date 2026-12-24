@@ -81,27 +81,33 @@ describe('UsersPage', () => {
   });
 
   it('gives somebody else a new temporary password once it is confirmed', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    page.newTemporaryPassword(profile('someone-else'));
+    issueTemporaryPassword.mockClear();
+    page.askTemporaryPassword(profile('someone-else'));
+    expect(issueTemporaryPassword).not.toHaveBeenCalled();
+    page.confirmYes();
     expect(issueTemporaryPassword).toHaveBeenCalledWith('someone-else');
     expect(page.issued()).toMatchObject({ created: false });
   });
 
-  it('deletes the account of somebody else once it is confirmed, and asks before it', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    page.deleteAccount(profile('someone-else'));
+  // #245: a dialog that names the account, instead of the browser's confirm.
+  it('deletes the account of somebody else once a dialog naming it is confirmed', () => {
+    deleteAccount.mockClear();
+    page.askDelete({ ...profile('someone-else'), firstName: 'Pepito', lastName: 'Perez' });
+    expect(page.confirming()?.title).toContain('Pepito Perez');
+    expect(page.confirming()?.body).toContain('someone-else@kforge.dev');
     expect(deleteAccount).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
-    page.deleteAccount(profile('someone-else'));
+    page.confirmYes();
     expect(deleteAccount).toHaveBeenCalledWith('someone-else');
+    expect(page.confirming()).toBeNull();
   });
 
   it('opens the permissions of an account as it holds them, and sends exactly what is chosen', () => {
     const someone = { ...profile('someone-else'), roles: ['ROLE_PROFESSOR', 'ROLE_RECEPTION'] } as DirectoryEntry;
     page.result.set({ content: [someone], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true });
 
-    page.editRoles(someone);
+    page.openPanel(someone);
+    expect(page.open()).toBe(someone);
     expect(page.profileRole()).toBe('ROLE_PROFESSOR');
     expect(page.chosen()).toEqual(['ROLE_RECEPTION']);
 
@@ -122,7 +128,7 @@ describe('UsersPage', () => {
     page.result.set({ content: [nobody], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true });
     setRoles.mockClear();
 
-    page.editRoles(nobody);
+    page.openPanel(nobody);
     expect(page.profileRole()).toBeNull();
     page.saveRoles();
     expect(setRoles).not.toHaveBeenCalled();
@@ -149,7 +155,8 @@ describe('UsersPage', () => {
     proto.close ??= () => undefined;
     const fixture = TestBed.createComponent(UsersPage);
     const users = fixture.componentInstance;
-    users.editing.set(profile('someone-else'));
+    users.open.set(profile('someone-else'));
+    users.profileRole.set('ROLE_STAFF');
     users.chosen.set(['ROLE_RECEPTION']);
     fixture.detectChanges();
     setRoles.mockClear();
@@ -160,5 +167,88 @@ describe('UsersPage', () => {
     expect(submit.defaultPrevented).toBe(true);
     expect(setRoles).toHaveBeenCalledWith('someone-else', { profileRole: 'ROLE_STAFF', permissions: ['ROLE_RECEPTION'] });
     proto.close = had;
+  });
+
+  // #245: two columns, never one mixed "Roles".
+  it('tells the profile role apart from the permissions, and an account with none of either', () => {
+    expect(page.profileOf(profile('a')).role).toBe('ROLE_STAFF');
+    expect(page.permissionsOf(profile('a')).map((m) => m.role)).toEqual(['ROLE_ADMIN']);
+    const nobody = { ...profile('b'), roles: ['ROLE_UNASSIGNED'] } as DirectoryEntry;
+    expect(page.profileOf(nobody).role).toBe('ROLE_UNASSIGNED');
+    expect(page.permissionsOf(nobody)).toEqual([]);
+  });
+
+  it('shortens an address to its local part, and shows it whole when asked', () => {
+    const user = profile('ana.ruiz');
+    expect(page.short('ana.ruiz@konradlorenz.edu.co')).toBe('ana.ruiz@…');
+    page.toggleEmail(user);
+    expect(page.expanded()).toEqual(['ana.ruiz']);
+    page.toggleEmail(user);
+    expect(page.expanded()).toEqual([]);
+  });
+
+  describe('bulk', () => {
+    const student = { ...profile('s'), roles: ['ROLE_STUDENT'] } as DirectoryEntry;
+    const receptionist = { ...profile('r'), roles: ['ROLE_STAFF', 'ROLE_RECEPTION'] } as DirectoryEntry;
+    const admin = { ...profile('a'), roles: ['ROLE_STAFF', 'ROLE_ADMIN'] } as DirectoryEntry;
+    const nobody = { ...profile('n'), roles: ['ROLE_UNASSIGNED'] } as DirectoryEntry;
+    const me = profile('me');
+
+    beforeEach(() => {
+      page.result.set({ content: [student, receptionist, admin, nobody, me], page: 0, size: 20, totalElements: 5, totalPages: 1, first: true, last: true });
+      setRoles.mockClear();
+      deleteAccount.mockClear();
+    });
+
+    it('never selects your own account, not even with select-all', () => {
+      page.toggleSelect(me);
+      expect(page.selected()).toEqual([]);
+      page.toggleAll();
+      expect(page.selected()).toEqual(['s', 'r', 'a', 'n']);
+      expect(page.allSelected()).toBe(true);
+      page.toggleAll();
+      expect(page.selected()).toEqual([]);
+    });
+
+    it('grants a permission to those without it, and leaves alone those with it or with no profile', () => {
+      page.toggleAll();
+      page.bulkKind.set('grant');
+      page.bulkPermission.set('ROLE_RECEPTION');
+      page.runBulk('grant');
+
+      expect(setRoles).toHaveBeenCalledWith('s', { profileRole: 'ROLE_STUDENT', permissions: ['ROLE_RECEPTION'] });
+      expect(setRoles).toHaveBeenCalledWith('a', { profileRole: 'ROLE_STAFF', permissions: ['ROLE_ADMIN', 'ROLE_RECEPTION'] });
+      expect(setRoles).toHaveBeenCalledTimes(2);
+      expect(page.bulkOutcome()).toEqual({ done: 2, skipped: 2, failed: 0 });
+      expect(page.selected()).toEqual([]);
+    });
+
+    it('takes a permission away only from those holding it', () => {
+      page.toggleAll();
+      page.runBulk('revoke');
+      expect(setRoles).toHaveBeenCalledWith('r', { profileRole: 'ROLE_STAFF', permissions: [] });
+      expect(setRoles).toHaveBeenCalledTimes(1);
+    });
+
+    it('sets the profile, keeping each account its permissions', () => {
+      page.toggleAll();
+      page.bulkProfile.set('ROLE_PROFESSOR');
+      page.runBulk('profile');
+      expect(setRoles).toHaveBeenCalledWith('r', { profileRole: 'ROLE_PROFESSOR', permissions: ['ROLE_RECEPTION'] });
+      expect(setRoles).toHaveBeenCalledWith('n', { profileRole: 'ROLE_PROFESSOR', permissions: [] });
+      expect(setRoles).toHaveBeenCalledTimes(4);
+    });
+
+    it('deletes everybody selected but an administrator, after a dialog with the count', () => {
+      page.toggleAll();
+      page.bulkKind.set('delete');
+      page.askBulk();
+      expect(page.confirming()?.action).toContain('4');
+      expect(deleteAccount).not.toHaveBeenCalled();
+
+      page.confirmYes();
+      expect(deleteAccount.mock.calls.map((call) => (call as unknown[])[0])).toEqual(['s', 'r', 'n']);
+      expect(page.bulkOutcome()).toEqual({ done: 3, skipped: 1, failed: 0 });
+    });
   });
 });

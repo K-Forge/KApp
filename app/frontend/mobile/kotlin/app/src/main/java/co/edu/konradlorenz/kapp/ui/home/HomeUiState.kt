@@ -3,6 +3,8 @@ package co.edu.konradlorenz.kapp.ui.home
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.konradlorenz.kapp.data.network.UserProfile
+import co.edu.konradlorenz.kapp.data.session.ProfileRole
+import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
 
 /**
  * What Inicio has on it.
@@ -110,7 +112,10 @@ data class NextClass(
     val endTime: String,
     /** The room number, or `null`: no classroom assigned for this stretch. Drawn, never hidden. */
     val room: String?,
-    /** The sede, as SINU writes it. */
+    /**
+     * The building's name once the map resolves the room ("Edificio Central", #251); until then,
+     * or when it does not, the sede as SINU writes it.
+     */
     val building: String,
     val color: Color,
     val startsInMinutes: Int?,
@@ -169,3 +174,34 @@ sealed interface SemesterState {
             get() = if (totalCredits == 0) 0f else creditsInProgress.toFloat() / totalCredits
     }
 }
+
+/** What heads Inicio, under the greeting. */
+enum class Headline {
+    /** The day's classes: a student's or a professor's, who have Horario. */
+    Day,
+
+    /** An account the directory has not classified (#249): a card saying to contact TI. */
+    NoRole,
+
+    /** Staff, or a role this build does not know: no card, the shortcuts go first. */
+    None,
+}
+
+/** Inicio's headline for the tabs [destinations] a role has, and whether it is an account with no role. */
+fun headlineFor(destinations: List<KAppDestination>, noRole: Boolean): Headline = when {
+    KAppDestination.Schedule in destinations -> Headline.Day
+    noRole -> Headline.NoRole
+    else -> Headline.None
+}
+
+/**
+ * Which of Inicio's cards are read for [role]. The others answer `403`, and Inicio does not draw
+ * them: a student has the day and the semester, a professor the day, and everybody else - staff,
+ * an account with no role, a visitor - neither.
+ */
+data class HomeReads(val day: Boolean, val semester: Boolean)
+
+fun homeReadsFor(role: ProfileRole?): HomeReads = HomeReads(
+    day = role == ProfileRole.Student || role == ProfileRole.Professor,
+    semester = role == ProfileRole.Student,
+)

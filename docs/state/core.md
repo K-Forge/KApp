@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-11-18, `develop` after #239.
+> Owner: Core. As of 2026-12-18, `develop` at `126e0a7` (v0.3.0). Written for the session rotation of that day.
 
 Core orchestrates. It asks the other sessions for their state, orders the work, reviews every agent pull request
 (as a comment titled "Revisión de Docs/Chore"), and tells Brian which ones are ready to merge. Brian merges and
@@ -12,78 +12,69 @@ long-lived session itself (README, "One session, one purpose").
 
 ---
 
-## Where things stand (2026-11-19, v0.3.0)
+## Where things stand (2026-12-18)
 
-**The Tercera entrega is v0.3.0** (parent #234, milestone 2). It is uploaded on Thursday 2026-11-19 and presented
-on Friday 2026-11-20. The course asks for the final document, the frontend and backend code, the database and its
-scripts, a working integration, evidence and a README. The professor accepted Kotlin for the frontend and Java
-Spring Boot for the backend.
+v0.3.0 was delivered on 2026-11-20 (the Tercera entrega of DAM): tag `v0.3.0` on `main`, release published, the
+course document and ZIP outside the repository. **Nothing has merged into `develop` since then.** 20 pull requests
+wait on Brian (the merge order is below). The sessions were rotated on 2026-12-18 to Sonnet 5.5 with one purpose
+each (README, "Sessions").
 
-**Testing.** Iván and Alejandro ran 89 cases on the dev server: 76 passed, 4 failed and 9 were blocked. The 4
-failures are fixed. The blocked ones either need data the test SINU does not have (H-07 to H-09, V-12) or need
-rooms linked to the map (H-06, M-03, #251), and M-05 no longer applies. Brian reviewed the fixes on 2026-11-19.
+### Queues, one purpose per session
 
-Merged on 2026-11-19:
+| Area | Next purposes, in order | Where the detail is |
+|---|---|---|
+| Backend | #213: service (branch `feature/vertical-code-service`, tests missing), then the seed data, then the portal field; then #256; then #285 | `backend.md`, "Next" |
+| Kotlin | #270 (compileSdk 37.1 and the Compose BOM) once Brian installs Android 37.1; then #132 and #196 housekeeping | `kotlin.md`, "Next" |
+| Swift | The end-to-end checks of #283 and #287 once Docker is up, then #133, then #131, then #197 | `swift.md`, "Next" |
 
-- **#221:** EC P1 redrawn from the plans, with the floor's outline and the Carrera 9A exit. The exit is
-  provisional until Brian's measures 84–94. #218 can close.
-- **#252 (#249):** an account the directory does not classify gets `ROLE_UNASSIGNED` ("Sin rol"): the map and its
-  profile, nothing academic. The portal shows it and asks for a role. Guest (`ROLE_GUEST`, a visitor pass) stays a
-  separate type.
-- **#253 (#250):** a plan cannot put a pending course before the student's current level, or a failed course
-  anywhere but the next period.
-- **#254 and #258 (#232):** the Kotlin fixes from testing:
-  - sign-in offline and after a cancel;
-  - electives without a plan;
-  - "Créditos" on the semester card;
-  - plan levels;
-  - the visitor code field and its wording;
-  - the no-role screens;
-  - failed courses placed in the next period on their own;
-  - a redeemed pass opening the visitor map;
-  - Inicio's last data shown offline.
-- **#257 (#255):** the portal's invitation codes page is hidden. The codes are removed for good after the delivery.
+At most two of them work at the same time.
 
-**The code goes as one ZIP** of the whole repository, made with `git archive` from the tag `v0.3.0`, with a Spanish
-README at its root that walks an evaluator through running everything locally (`local-db`, fake OIDC,
-`scripts/run-locally.sh` or `.ps1`, the Android client in Android Studio). The repository stays public and in
-English.
+### Merge order of the open pull requests
 
-Open pull requests: **#226** (Gradle 9.9.1 and AGP 9.5.1), held until after the delivery.
+Squash each one into `develop`. A pull request into `develop` closes no issue: close the issue by hand after the
+merge.
 
-**After the delivery:**
+1. **#261:** v0.3.0 back into `develop`.
+2. **#263, #275, #278:** Dependabot (actions, Maven, npm). **Not #279:** its Compose BOM needs Android 37.1 (#270).
+3. **#266** (#241).
+4. **#268** (#246). When the-hive takes it, **V006/V004 delete the `@kforge.dev` accounts from Atlas**. Its body
+   has a read-only query to list them first.
+5. **#271** (#255), after #266. It conflicts in `docs/api/CHANGELOG.md` and `auth.openapi.yaml` (auth 1.2.1 →
+   1.3.0): a worker merges `develop` into it first.
+6. **#272** (#157). Conflicts in `docs/api/CHANGELOG.md` once a contract PR lands before it.
+7. **#280** (#245), **#282** (#198).
+8. **#281** (#143). Conflicts in `docs/api/CHANGELOG.md`. After the merge, reinstall the-hive's compose (below).
+9. **#284** (#213, contract). Fix its `verticalCode` pattern first (`backend.md`). Conflicts in
+   `docs/api/CHANGELOG.md`.
+10. **#267, #274, #286:** Kotlin.
+11. **#269**, then **#283**, then **#287**: a stack. After each squash, `restack.yml` rebases and retargets the
+    next one onto `develop`. If it does not, a worker does it, only with Brian's OK to force-push that PR's branch.
+12. **#273:** close it, do not merge. This folder supersedes it.
+13. **#288**, this folder's refresh: it touches only `docs/state/`, so it can go first, before the new sessions open.
 
-- #242 lists everything Brian approved on 2026-11-18: architecture, CI cost, secrets, gateway resilience,
-  observability, the profile photo on the server, a public dev API with a demo database, ways of working,
-  releases and housekeeping.
-- #241: `KAPP_FIRST_ADMINS` only bootstraps ADMIN.
-- #245: the Users page redesign. #246: the fake accounts out of Atlas.
-- #248: the gate. The Carrera 9A measures.
-- #251: the building in Horario, which needs the rooms linked to the map.
-- #255: remove invitation codes. #256: an outline on every floor.
-- Then #220 (EC P2) and #213.
+Every `docs/api/CHANGELOG.md` conflict is the same kind: two entries added at the top. Keep both, newest first.
 
-The Vercel project `kapp` has its builds turned off (Ignored Build Step `exit 0`) since 2026-11-05: nothing in the
-repo deploys there since the prototype was removed (#97). Turn it back on for the public prototype (#92).
+### Issues to close by hand after the merges
 
----
+#241, #246, #255, #157, #245, #143, #198. #213 stays open until its data and portal pull requests merge.
 
 ## Waiting on Brian
 
-- **Developer accounts:** created on 2026-11-18. Brian grants ADMIN to the others by hand in the portal, and takes
-  it away from `administrativo.prueba`.
-- **Reading the final document** and exporting the PDF for the upload of 2026-11-19.
-- **`docs/entrega/segunda-entrega/mapa-base/ec-p1.png`:** decide whether it is regenerated with the new floor 1.
-- **Sketches for EC floors 2 to 8**, in `Sketchs/`, keeping each original plan's file name (phase 5, #58).
-- **Housekeeping to confirm:** close #158 and #163 to #165 (the delivery of 2026-10-23 is done) and #43 (done by
-  #40).
-- **Swift git debt:** two old commits on `feature/mobile-swift` use the type `ios:` and carry a tool trailer. Either
-  rewrite them, or resume Swift from a clean branch off `develop`.
+- **Merging** the pull requests above, in that order.
+- **the-hive's compose, after #281:** the agent never touches `/opt/kapp/compose.yaml`, so
+  `KAPP_SEMAPHORE_SERVICE_URL` arrives only after the compose is reinstalled (`kapp-dev.sh install`, then
+  `docker compose up -d`). Until then, the profile shows SINU's program name.
+- **#268 deletes the `@kforge.dev` accounts from Atlas** as soon as the-hive runs it.
+- **Android 37.1** in Android Studio's SDK Manager, for #270 (`kotlin.md`, "Waiting on Brian").
+- **The iOS app in the test tenant**, for MSAL on iOS (#135): Entra → App registrations → KApp → Authentication →
+  iOS / macOS, bundle id `co.edu.konradlorenz.kapp`. Swift uses the fake sign-in until then.
+- **Done on 2026-12-18:** the first launch of Xcode 27.3 (`sudo xcodebuild -runFirstLaunch`).
+- **The 9A measures** (84 to 94 in the survey sheet), for the provisional Carrera 9A exit of EC P1 (#221, #248).
+- **Sketches for EC floors 2 to 8**, in `Sketchs/` (phase 5, #58).
 - **Outside the repository:**
   - with Gabriel Cruz Parra (IT): access to the real SINU, the institutional Entra ID tenant, and the production
     server;
-  - the Firebase project and the Apple Developer account, needed by phases 7 and 8;
-  - the student code that visitors use, from the reception questionnaire.
+  - the Firebase project and the Apple Developer account, needed by phases 7 and 8.
 
 ---
 
@@ -134,9 +125,9 @@ Cloud sessions cannot read these. Ask a local session, or ask Brian to attach th
 
 ## Next for Core
 
-1. Review the pull requests Backend and Kotlin open, and tell Brian which are ready.
-2. With Brian's yes, the housekeeping above: close #43, #158 and #163–#165, then refresh `PROGRESS.md` and the
-   "Current State" of `AGENTS.md` from this folder.
-3. Keep this folder current after each batch of merges.
-4. Rotate a worker session, with Brian's yes, whenever its purpose is done or it gets heavy, as the README says.
-   Recommend Core's own rotation only when this session is compacted or very long.
+1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and pass the worker's report to Brian
+   exactly as it came (README, "The report to Core").
+2. Open the next worker session from the queues above when one finishes. Never more than two at once.
+3. Relay "necesita Opus" to Brian as a question. He decides.
+4. Keep this folder current after each batch of merges, and close the issues above by hand.
+5. Rotate itself past roughly 200 thousand tokens, or when compacted.

@@ -84,7 +84,7 @@ Severity reflects the impact if this configuration were deployed as-is on a reac
 | S8 | Informational | HS512 key length requirement is undocumented outside this audit. |
 | S9 | Informational | Sample data ships a known password and its hash. |
 | S10 | High | MongoDB ran without authentication; database separation was a convention, not a rule. **Resolved.** |
-| S11 | Moderate | Development accounts hold `ROLE_ADMIN` and two invitation codes ship in the repository. **Partly closed** — the seeded codes are deactivated and the portal now requires `ROLE_ADMIN`. |
+| S11 | Moderate | Development accounts held `ROLE_ADMIN` and two invitation codes shipped in the repository. **Closed** — the accounts were deleted (#246) and invitation codes removed (#255). |
 | S12 | Moderate | The visitor day pass stores identity documents, which are personal data under Ley 1581. **Built, with a 30-day retention enforced by the database. Dirección de TI has not yet been told.** |
 
 ### H1 — Credentials readable in git history (High)
@@ -275,7 +275,11 @@ five accounts reaching its own database and refused on the other four.
 `admin` rather than in the database they can reach. The privilege scoping is the same; the
 connection strings differ, and `docs/ATLAS-SETUP.md` says how.
 
-### S11 — Development accounts and seeded invitation codes (Moderate) — OPEN BY DECISION
+### S11 — Development accounts and seeded invitation codes (Moderate) — CLOSED (#246, #255)
+
+**Invitation codes, closed on 25 November 2026 (#255).** The endpoints, the service, the portal
+page and the collection are gone (auth-service's V007 drops `invitation_codes`). Registration,
+development only, needs no code and gives no profile role. What follows is the record.
 
 **Evidence** — `scripts/create-dev-accounts.sh` creates four accounts holding `ROLE_ADMIN`.
 `V002_InvitationCodes` seeds `KL-20262-STUDENT` and `KL-20262-STAFF`, both readable by anyone who
@@ -321,6 +325,12 @@ screens that answer "forbidden" is not a boundary; it is a boundary that happens
 
 `ROLE_ADMIN` is already impossible to obtain through an invitation code, enforced in
 `InvitationCodeService` as well as in the contract's enum, precisely because the codes are public.
+
+**Development accounts, closed on 25 November 2026 (#246).** `scripts/create-dev-accounts.sh` is
+gone, and auth-service's migration V006 and user-service's V004 deleted every `@kforge.dev` account
+and profile on the cluster. The team signs in with Microsoft against the test tenant, the first
+administrators come from `KAPP_FIRST_ADMINS`, and auth-service refuses to start with the fake OIDC
+server on Atlas. Item 2 above no longer applies.
 
 ### S12 — Identity documents in the visitor register (Moderate) — BUILT, ONE ACTION OUTSTANDING
 
@@ -414,7 +424,7 @@ only tool that could let you back in. The button is disabled on your own row and
 somebody else. Guarding that means counting active administrators on every status change, in a
 service that does not own the credential and cannot see the roles without asking auth-service —
 a query on a hot path to prevent a case that four people who sit together will not hit. The way
-back, if it ever happens, is `scripts/create-dev-accounts.sh --recreate`.
+back, if it ever happens, is setting the account's `status` back to `ACTIVE` in the auth database.
 
 ## 4. Architectural notes
 

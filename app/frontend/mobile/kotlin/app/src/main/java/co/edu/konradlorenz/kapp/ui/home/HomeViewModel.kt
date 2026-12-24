@@ -20,7 +20,6 @@ import co.edu.konradlorenz.kapp.data.schedule.minutesUntil
 import co.edu.konradlorenz.kapp.data.schedule.nextClass
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreRepository
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreState
-import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.data.session.SessionManager
 import co.edu.konradlorenz.kapp.ui.common.hexColor
 import co.edu.konradlorenz.kapp.ui.theme.Subject
@@ -76,8 +75,9 @@ class HomeViewModel(
             // Each card is read only for a role that has it: the others answer 403, and Inicio
             // does not draw the card for them. The role can arrive after this screen does.
             session.session.map { it?.profileRole }.distinctUntilChanged().collect { role ->
-                if (role == ProfileRole.Student) launch { semaphore.load() }
-                if (role == ProfileRole.Student || role == ProfileRole.Professor) launch { loadDay() }
+                val reads = homeReadsFor(role)
+                if (reads.semester) launch { semaphore.load() }
+                if (reads.day) launch { loadDay() }
             }
         }
         viewModelScope.launch {
@@ -110,6 +110,12 @@ class HomeViewModel(
         val result = schedule.day(today())
         uiState = uiState.copy(day = dayOf(result, now()))
         offline("day", (result as? ScheduleResult.Ready)?.offlineSince)
+
+        // Then the building, from the map (#251): the card shows the sede until, and unless, the
+        // room resolves. The map's answer is kept per room, so this asks once a session.
+        val next = (result as? ScheduleResult.Ready)?.let { nextClass(it.value, now()) }?.first ?: return
+        val building = schedule.buildingOf(next) ?: return
+        uiState = uiState.copy(day = uiState.day.withBuilding(next, building))
     }
 
     companion object {
@@ -166,6 +172,16 @@ internal fun dayOf(result: ScheduleResult<List<ClassOccurrence>>, now: LocalTime
             )
         } ?: DayState.DoneForToday
     }
+}
+
+/**
+ * [day] with [building] in place of the sede on the next class's card, if that card is still
+ * [occurrence]'s. The day may have been read again while the map was being asked.
+ */
+internal fun DayState.withBuilding(occurrence: ClassOccurrence, building: String): DayState = when {
+    this !is DayState.Classes -> this
+    next.courseName != occurrence.courseName || next.startTime != occurrence.startTime -> this
+    else -> copy(next = next.copy(building = building))
 }
 
 /** The semester card out of the semáforo: the summary's credits, and the courses being taken. */

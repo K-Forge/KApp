@@ -26,6 +26,7 @@ COPY app/frontend/web-admin/public ./public
 COPY app/frontend/web-admin/src ./src
 COPY app/frontend/web-admin/scripts ./scripts
 COPY docs/api /repo/docs/api
+COPY docs/design/map-style.json /repo/docs/design/map-style.json
 
 RUN pnpm run build
 
