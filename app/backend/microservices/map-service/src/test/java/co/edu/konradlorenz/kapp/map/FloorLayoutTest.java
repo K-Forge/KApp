@@ -282,4 +282,55 @@ class FloorLayoutTest {
                 {"version": 1, "width": 400, "height": 400, "spaces": []}
                 """, status().isConflict());
     }
+
+    private static final String UNPLACED_ROOM_AND_UNIDENTIFIED_SPACE = """
+            {
+              "version": %d, "width": 400, "height": 400,
+              "spaces": [
+                {"code": "405", "doorCode": "405", "wing": null, "name": "Aula 405", "typeCode": "CLASSROOM",
+                 "aliases": ["Cuatrocientos cinco"]},
+                {"code": "P1-01", "name": "Sin identificar", "typeCode": "OTHER",
+                 "shape": [{"x": 200, "y": 40}, {"x": 280, "y": 40}, {"x": 280, "y": 100}, {"x": 200, "y": 100}],
+                 "doors": [{"from": {"x": 220, "y": 100}, "to": {"x": 260, "y": 100}}]}
+              ]
+            }
+            """;
+
+    private static final String ROOM_TAKES_THE_SPACE = """
+            {
+              "version": %d, "width": 400, "height": 400,
+              "spaces": [
+                {"code": "405", "doorCode": "405", "name": "Aula 405", "typeCode": "CLASSROOM",
+                 "aliases": ["Cuatrocientos cinco"],
+                 "shape": [{"x": 200, "y": 40}, {"x": 280, "y": 40}, {"x": 280, "y": 100}, {"x": 200, "y": 100}],
+                 "doors": [{"from": {"x": 220, "y": 100}, "to": {"x": 260, "y": 100}}]}
+              ]
+            }
+            """;
+
+    @Test
+    @DisplayName("a room with no place takes an unidentified space's outline and doors, and the space goes, in one save")
+    void aRoomTakesTheOutlineOfAnUnidentifiedSpaceInOneSave() throws Exception {
+        buildings.save(MapFixtures.building("LAY7"));
+        save("LAY7", UNPLACED_ROOM_AND_UNIDENTIFIED_SPACE.formatted(0), status().isOk());
+        String buildingId = buildings.findByCode("LAY7").orElseThrow().id();
+        String roomId = spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1").stream()
+                .filter(s -> s.code().equals("405")).findFirst().orElseThrow().id();
+
+        // An editor that opened the floor before the last save is refused, and neither space moves.
+        save("LAY7", ROOM_TAKES_THE_SPACE.formatted(0), status().isConflict());
+        assertThat(spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1"))
+                .extracting(s -> s.code()).containsExactly("405", "P1-01");
+
+        save("LAY7", ROOM_TAKES_THE_SPACE.formatted(1), status().isOk());
+
+        var floor = spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1");
+        assertThat(floor).extracting(s -> s.code()).as("the unidentified space is gone").containsExactly("405");
+        var room = floor.get(0);
+        assertThat(room.id()).as("it is the same room, not a new one").isEqualTo(roomId);
+        assertThat(room.name()).isEqualTo("Aula 405");
+        assertThat(room.aliases()).containsExactly("Cuatrocientos cinco");
+        assertThat(room.shape()).hasSize(4);
+        assertThat(room.doors()).hasSize(1);
+    }
 }
