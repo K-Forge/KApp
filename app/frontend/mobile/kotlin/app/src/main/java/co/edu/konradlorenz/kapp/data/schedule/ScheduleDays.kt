@@ -22,3 +22,23 @@ fun dayAfterClock(open: LocalDate, wasToday: LocalDate, isToday: LocalDate): Loc
  */
 fun isOnToday(inMonth: Boolean, open: LocalDate, month: YearMonth, today: LocalDate): Boolean =
     if (inMonth) month == YearMonth.from(today) else open == today
+
+/**
+ * The day a horizontal swipe opens, as in iOS: one day to either side, across the week's edge, so
+ * Sunday swiped forward is the next Monday. In 2 días the pair is Saturday and Sunday from either of
+ * them, so one day more would show the same pair: forward goes straight to Monday and back to Friday.
+ * [step] is 1 for the next day and -1 for the one before.
+ */
+fun swipeTarget(twoDays: Boolean, open: LocalDate, step: Int): LocalDate {
+    if (!twoDays || open.dayOfWeek.value < 6) return open.plusDays(step.toLong())
+    val monday = weekStartOf(open)
+    return if (step > 0) monday.plusDays(7) else monday.plusDays(4)
+}
+
+/**
+ * Which of the week's days (0 is Monday) have no class, for the one line Semana writes instead of
+ * seven headings that say nothing. Empty until the week is read: a week not read has no day that is
+ * known to be empty.
+ */
+fun emptyWeekdays(read: Boolean, classesOf: (Int) -> Int): List<Int> =
+    if (!read) emptyList() else (0..6).filter { classesOf(it) == 0 }

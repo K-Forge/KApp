@@ -12,6 +12,9 @@ import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.RoomLookup
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
+import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewKey
+import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewStore
+import co.edu.konradlorenz.kapp.data.schedule.swipeTarget
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
@@ -56,6 +59,7 @@ class ScheduleViewModel(
     private val repository: ScheduleRepository,
     private val todayOf: () -> LocalDate = LocalDate::now,
     private val nowOf: () -> LocalTime = LocalTime::now,
+    private val viewStore: ScheduleViewStore? = null,
 ) : ViewModel() {
 
     /** The whole schedule: what says whether the data is `TEST`. */
@@ -68,7 +72,7 @@ class ScheduleViewModel(
     var week by mutableStateOf<ScheduleResult<WeekAgenda>?>(null)
         private set
 
-    var view by mutableStateOf(ScheduleView.Day)
+    var view by mutableStateOf(viewStore?.view?.let { ScheduleView.valueOf(it.name) } ?: ScheduleView.Day)
         private set
 
     /** The day Horario marks as today, read again by [refresh]: the process may outlive the day. */
@@ -179,6 +183,13 @@ class ScheduleViewModel(
 
     fun show(view: ScheduleView) {
         this.view = view
+        viewStore?.view = ScheduleViewKey.valueOf(view.name)
+    }
+
+    /** A swipe in Día or 2 días, or its action for TalkBack: [step] days, across the week's edge. */
+    fun swipe(step: Int) {
+        if (view != ScheduleView.Day && view != ScheduleView.TwoDays) return
+        goTo(swipeTarget(view == ScheduleView.TwoDays, selectedDate, step))
     }
 
     fun select(day: Int) {
@@ -252,7 +263,7 @@ class ScheduleViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as KAppApplication).container
-                ScheduleViewModel(container.schedule, container.today, container.now)
+                ScheduleViewModel(container.schedule, container.today, container.now, container.scheduleView)
             }
         }
     }
