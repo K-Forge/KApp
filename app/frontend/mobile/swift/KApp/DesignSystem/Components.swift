@@ -123,7 +123,7 @@ struct NoticeCard: View {
                 .multilineTextAlignment(.center)
             if let message {
                 Text(message)
-                    .font(.system(size: 14))
+                    .font(KType.body)
                     .foregroundStyle(KColor.textSoft)
                     .multilineTextAlignment(.center)
             }
@@ -173,7 +173,7 @@ struct InlineMessage: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol).foregroundStyle(tint)
             Text(text)
-                .font(.system(size: 14))
+                .font(KType.body)
                 .foregroundStyle(KColor.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let onDismiss {
