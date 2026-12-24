@@ -15,7 +15,7 @@
                 "blocks": 3,
                 "sede": "Sede Principal",
                 "buildingCode": "EC",
-                "room": null,
+                "room": "405",
                 "color": "#539392"
             }
         ],
