@@ -9,6 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import co.edu.konradlorenz.kapp.notification.domain.StoredPreference;
+import co.edu.konradlorenz.kapp.notification.domain.TopicCatalog;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
@@ -24,7 +27,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** What the push does when a service leaves a notification, with a recording sender in the port. */
+/**
+ * What the push does when a service leaves a notification, with a recording sender in the port and
+ * a synchronous executor, so no test here depends on time. Timing has its own suite.
+ */
 @Import(PushDeliveryTest.Recording.class)
 class PushDeliveryTest extends AbstractNotificationTest {
 
@@ -53,6 +59,20 @@ class PushDeliveryTest extends AbstractNotificationTest {
         RecordingSender recordingSender() {
             return new RecordingSender();
         }
+
+        @Bean
+        PushExecutor pushExecutor() {
+            return PushExecutor.synchronous();
+        }
+
+        /** ACCOUNT is locked; TESTING can be silenced. */
+        @Bean
+        @Primary
+        TopicCatalog topicsWithOneToSilence() {
+            return new TopicCatalog(List.of(
+                    new TopicCatalog.Topic("ACCOUNT", true, List.of("ROLE_CHANGED", "PERMISSIONS_CHANGED")),
+                    new TopicCatalog.Topic("TESTING", false, List.of("TEST_THING"))));
+        }
     }
 
     @Autowired
@@ -64,6 +84,7 @@ class PushDeliveryTest extends AbstractNotificationTest {
         sender.invalidToken = null;
         sender.throwingToken = null;
         mongoTemplate.remove(new Query(), StoredDevice.class);
+        mongoTemplate.remove(new Query(), StoredPreference.class);
     }
 
     private void device(String id, String userId, String token) {
@@ -72,12 +93,16 @@ class PushDeliveryTest extends AbstractNotificationTest {
     }
 
     private MockHttpServletRequestBuilder leave(String userId, String key) {
+        return leave(userId, key, "ROLE_CHANGED");
+    }
+
+    private MockHttpServletRequestBuilder leave(String userId, String key, String type) {
         return post("/internal/notifications").header("X-Internal-Token", INTERNAL_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"userId": "%s", "idempotencyKey": "%s", "type": "ROLE_CHANGED",
+                        {"userId": "%s", "idempotencyKey": "%s", "type": "%s",
                          "title": "Tu rol cambió", "body": "Ahora eres Profesor.",
-                         "target": {"kind": "PROFILE"}}""".formatted(userId, key));
+                         "target": {"kind": "PROFILE"}}""".formatted(userId, key, type));
     }
 
     private long devicesOf(String userId) {
@@ -128,6 +153,29 @@ class PushDeliveryTest extends AbstractNotificationTest {
 
         mockMvc.perform(leave(ANA, "push-4")).andExpect(status().isCreated());
 
+        assertThat(sender.sent).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a topic the person silenced is not pushed, and the notification is still in the inbox")
+    void aSilencedTopicIsNotPushedButIsStored() throws Exception {
+        device("d1", ANA, "token-ana-1");
+        mockMvc.perform(put("/api/notifications/me/preferences/TESTING").with(student(ANA))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"push\": false}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(leave(ANA, "push-silenced", "TEST_THING")).andExpect(status().isCreated());
+
+        assertThat(sender.sent).isEmpty();
+        assertThat(mongoTemplate.count(new Query(Criteria.where("userId").is(ANA)
+                .and("type").is("TEST_THING")),
+                co.edu.konradlorenz.kapp.notification.domain.StoredNotification.class)).isEqualTo(1);
+
+        // Turned back on, the next one is pushed.
+        mockMvc.perform(put("/api/notifications/me/preferences/TESTING").with(student(ANA))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"push\": true}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(leave(ANA, "push-back-on", "TEST_THING")).andExpect(status().isCreated());
         assertThat(sender.sent).hasSize(1);
     }
 
