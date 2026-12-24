@@ -5,6 +5,26 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import co.edu.konradlorenz.kapp.data.semaphore.OrderNotice
+import co.edu.konradlorenz.kapp.data.semaphore.WriteResult
+import co.edu.konradlorenz.kapp.data.semaphore.canvasLinks
+import co.edu.konradlorenz.kapp.data.semaphore.orderWarnings
+import co.edu.konradlorenz.kapp.data.semaphore.semesterOfLevel
+import co.edu.konradlorenz.kapp.ui.common.CompactBandHeight
+import co.edu.konradlorenz.kapp.ui.theme.SemesterColors
+import co.edu.konradlorenz.kapp.ui.theme.romanSemester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,9 +149,10 @@ fun SemaphoreScreen(viewModel: SemaphoreViewModel = viewModel(factory = Semaphor
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        BrandBand(title = stringResource(R.string.home_shortcut_semaphore))
+        val onCanvas = ready != null && view == SemaphoreView.Canvas
+        BrandBand(title = stringResource(R.string.home_shortcut_semaphore), compact = onCanvas)
 
-        if (ready != null && view == SemaphoreView.Canvas) {
+        if (ready != null && onCanvas) {
             CanvasMode(ready.data, viewModel)
             return@Box
         }
@@ -183,7 +204,7 @@ private fun Ready(data: SemaphoreData, viewModel: SemaphoreViewModel) {
 
     Summary(data)
     if (data.semaphore.source == "TEST") TestNotice()
-    Box(Modifier.padding(top = 12.dp)) { ViewSwitch(view = SemaphoreView.List, viewModel = viewModel, colouring = false) }
+    ViewSwitch(view = SemaphoreView.List, viewModel = viewModel, modifier = Modifier.padding(top = 12.dp))
     PlanBar(data, plan, viewModel)
     if (viewModel.saveFailed && viewModel.openItem == null) SaveFailed()
     Legend()
@@ -213,33 +234,111 @@ private fun Ready(data: SemaphoreData, viewModel: SemaphoreViewModel) {
 private const val LargeTextScale = 1.3f
 
 /** The canvas: it does not scroll, since moving over it is what the finger does. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
     val plan = viewModel.planOf(data)
     val levels = remember(data, plan) { buildSemaphore(data.pensum, data.semaphore, data.eligible, plan) }
     val items = remember(levels) { levels.flatMap { it.items } }
+    val period = remember(data) { studentPeriod(data.pensum, data.semaphore) }
+    val links = remember(data) { canvasLinks(data.pensum) }
+    val warnings = remember(items, links, period) { orderWarnings(items, links, period) }
+    val dark = tones.dark
+    val palette = remember(items, period, plan, data) {
+        val range = plannableLevels(data.pensum.levels, plan)
+        (maxOf(period.next, range.first)..range.last).map { level ->
+            PaletteEntry(
+                level = level,
+                semester = semesterOfLevel(items, period, level),
+                credits = items.filter { it.level == level }.sumOf { it.course.credits },
+            )
+        }
+    }
+    val pen = palette.firstOrNull { it.level == viewModel.pen }?.level ?: palette.firstOrNull()?.level
+    val planning = viewModel.planning && plan != null
+    val defaultName = stringResource(R.string.semaphore_plan_default_name)
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(top = BandContentHeight + 4.dp),
+            .padding(top = CompactBandHeight + 4.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ScreenPadding),
+        // One flow: at large text what no longer fits goes to the next line instead of being cut.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            ViewChips(view = SemaphoreView.Canvas, viewModel = viewModel, colouring = true)
-            PlanChips(data, plan, viewModel)
+            ViewSwitch(SemaphoreView.Canvas, viewModel)
+            val bySemester = viewModel.colouring == CanvasColouring.Semester
+            AssistChip(
+                onClick = viewModel::toggleColouring,
+                label = {
+                    Text(
+                        stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status),
+                        maxLines = 1,
+                    )
+                },
+            )
+            PlanMenu(data, plan, viewModel)
+            if (planning) {
+                TextButton(onClick = { plan?.let(viewModel::undoLast) }, enabled = viewModel.undo.isNotEmpty()) {
+                    Text(stringResource(R.string.semaphore_undo), fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
         SemaphoreCanvas(
             data = data,
             items = items,
             selected = viewModel.selected,
             colouring = viewModel.colouring,
-            onSelect = viewModel::select,
+            onSelect = { code ->
+                if (!planning) {
+                    viewModel.select(code)
+                } else if (code != null && pen != null && plan != null) {
+                    items.firstOrNull { it.course.pensumItemCode == code }?.let { viewModel.paint(plan, it, pen) }
+                }
+            },
             onOpen = viewModel::open,
-            modifier = Modifier.weight(1f).padding(top = 4.dp),
+            modifier = Modifier.weight(1f),
             bottomInset = BarContentPadding,
+            warnings = warnings,
+            memory = viewModel.canvasMemory,
+            onMemory = { viewModel.canvasMemory = it },
+            showCard = !planning,
+            barLeading = {
+                if (planning) {
+                    Button(onClick = viewModel::stopPlanning, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.semaphore_plan_done))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { viewModel.startPlanning(data, defaultName) },
+                        enabled = !viewModel.saving,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) { Text(stringResource(R.string.semaphore_plan_mode), fontWeight = FontWeight.SemiBold) }
+                }
+            },
+            bottomContent = {
+                if (planning && pen != null) {
+                    val note = viewModel.notice
+                    if (note != null) {
+                        NoticeCard(noticeText(note), onClose = viewModel::dismissNotice)
+                    } else {
+                        Text(
+                            stringResource(R.string.semaphore_plan_hint_paint),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                    Palette(palette, pen, dark, onPick = viewModel::choosePen)
+                }
+            },
         )
     }
     items.firstOrNull { it.course.pensumItemCode == viewModel.openItem }?.let {
@@ -248,36 +347,142 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
     if (viewModel.naming) NamePlanDialog(onCreate = viewModel::createPlan, onDismiss = viewModel::stopNaming)
 }
 
-/** Canvas or list, and on the canvas, what colours the boxes. */
+/** A semester the palette offers: its pensum level, the number it is for the student, its credits. */
+private data class PaletteEntry(val level: Int, val semester: Int?, val credits: Int)
+
+/** The semesters to paint with, within thumb reach: each with the credits it holds right now. */
 @Composable
-private fun ViewSwitch(view: SemaphoreView, viewModel: SemaphoreViewModel, colouring: Boolean) {
+private fun Palette(entries: List<PaletteEntry>, pen: Int, dark: Boolean, onPick: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) { ViewChips(view, viewModel, colouring) }
+    ) {
+        entries.forEach { entry ->
+            val colour = SemesterColors.of(entry.semester, dark)
+            val chosen = entry.level == pen
+            val name = entry.semester?.let(::romanSemester) ?: "–"
+            val description = stringResource(R.string.semaphore_palette_item, name, entry.credits)
+            Column(
+                Modifier
+                    .widthIn(min = 64.dp)
+                    .heightIn(min = 56.dp)
+                    .background(colour.fill, RoundedCornerShape(14.dp))
+                    .border(if (chosen) 4.dp else 1.dp, if (chosen) scheme.primary else scheme.outlineVariant, RoundedCornerShape(14.dp))
+                    .clickable(onClickLabel = description) { onPick(entry.level) }
+                    .semantics { contentDescription = description; selected = chosen }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(name, color = colour.onFill, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.semaphore_palette_credits, entry.credits), color = colour.onFill, fontSize = 12.sp)
+            }
+        }
+    }
 }
 
 @Composable
-private fun ViewChips(view: SemaphoreView, viewModel: SemaphoreViewModel, colouring: Boolean) {
-    run {
-        FilterChip(
-            selected = view == SemaphoreView.Canvas,
-            onClick = { viewModel.show(SemaphoreView.Canvas) },
-            label = { Text(stringResource(R.string.semaphore_view_canvas)) },
+private fun NoticeCard(text: String, onClose: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(scheme.surface, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, fontSize = 14.sp, lineHeight = 19.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
+        val close = stringResource(R.string.semaphore_cancel)
+        TextButton(
+            onClick = onClose,
+            modifier = Modifier.size(48.dp).semantics { contentDescription = close },
+            contentPadding = PaddingValues(0.dp),
+        ) { Text("×", fontSize = 22.sp) }
+    }
+}
+
+/** What Planear says after a tap, in plain words. */
+@Composable
+private fun noticeText(notice: PlanNotice): String = when (notice) {
+    is PlanNotice.Refused -> stringResource(
+        if (notice.status == CourseStatus.Failed) R.string.semaphore_notice_failed else R.string.semaphore_notice_taken,
+    )
+    is PlanNotice.Order -> when (val n = notice.notice) {
+        is OrderNotice.GoesFirst -> stringResource(R.string.semaphore_notice_goes_first, n.first.displayName)
+        is OrderNotice.TooEarly -> stringResource(R.string.semaphore_notice_too_early, n.dependent.displayName)
+    }
+    is PlanNotice.PlanCreated -> stringResource(R.string.semaphore_notice_plan_created, notice.name)
+    is PlanNotice.NotSaved -> when (val r = notice.result) {
+        is WriteResult.Refused -> r.message?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.semaphore_notice_refused)
+        WriteResult.Offline -> stringResource(R.string.semaphore_notice_offline)
+        else -> stringResource(R.string.semaphore_save_failed)
+    }
+}
+
+/** Canvas or list: one control with two positions. */
+@Composable
+private fun ViewSwitch(view: SemaphoreView, viewModel: SemaphoreViewModel, modifier: Modifier = Modifier) {
+    val options = listOf(SemaphoreView.Canvas to R.string.semaphore_view_canvas, SemaphoreView.List to R.string.semaphore_view_list)
+    SingleChoiceSegmentedButtonRow(modifier) {
+        options.forEachIndexed { index, (each, label) ->
+            SegmentedButton(
+                selected = view == each,
+                onClick = { viewModel.show(each) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+/** The plan being looked at, and the menu to change it, make another or delete it. */
+@Composable
+private fun PlanMenu(data: SemaphoreData, plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(
+            onClick = { open = true },
+            label = {
+                Text(
+                    (if (plan == null) stringResource(R.string.semaphore_original) else stringResource(R.string.semaphore_plan_picker, plan.name)) + " ▾",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp),
+                )
+            },
         )
-        FilterChip(
-            selected = view == SemaphoreView.List,
-            onClick = { viewModel.show(SemaphoreView.List) },
-            label = { Text(stringResource(R.string.semaphore_view_list)) },
-        )
-        if (colouring) {
-            val bySemester = viewModel.colouring == CanvasColouring.Semester
-            AssistChip(
-                onClick = viewModel::toggleColouring,
-                label = {
-                    Text(stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status))
-                },
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text((if (plan == null) "✓ " else "") + stringResource(R.string.semaphore_original)) },
+                onClick = { open = false; viewModel.showOriginal() },
             )
+            data.plans.forEach { each ->
+                val current = each.id == plan?.id
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            (if (current) "✓ " else "") + each.name,
+                            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    onClick = { open = false; viewModel.showPlan(each.id) },
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("+ " + stringResource(R.string.semaphore_new_plan), color = MaterialTheme.colorScheme.primary) },
+                onClick = { open = false; viewModel.startNaming() },
+            )
+            if (plan != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.semaphore_delete_plan)) },
+                    enabled = !viewModel.saving,
+                    onClick = { open = false; viewModel.deletePlan(plan) },
+                )
+            }
         }
     }
 }
