@@ -57,10 +57,10 @@ private struct ProfileCard: View {
             if let role {
                 Text(role.label)
                     .font(KType.fieldLabel)
-                    .foregroundStyle(role == .unassigned ? KColor.error : KColor.brand)
+                    .foregroundStyle(role == .unassigned ? KColor.error : KColor.brandText)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background((role == .unassigned ? KColor.error : KColor.brand).opacity(0.10))
+                    .background((role == .unassigned ? KColor.error : KColor.brandText).opacity(0.10))
                     .clipShape(Capsule())
                     .padding(.top, 6)
             }

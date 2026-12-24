@@ -64,14 +64,7 @@ enum KMetrics {
 extension View {
     /// The white card of the mockups: fill, radius and the faint purple shadow.
     func kCard(radius: CGFloat = KMetrics.cardRadius, elevated: Bool = false) -> some View {
-        background(KColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(
-                color: KColor.brand.opacity(elevated ? 0.16 : 0.07),
-                radius: elevated ? 14 : 5,
-                x: 0,
-                y: elevated ? 10 : 2
-            )
+        modifier(KCardStyle(radius: radius, elevated: elevated))
     }
 }
 
@@ -89,5 +82,27 @@ struct KTricolorEdge: View {
             KColor.subject
         }
         .frame(height: height)
+    }
+}
+
+/// The card: fill, radius and, in light, the faint purple shadow. A shadow does not show on a dark
+/// background, so in dark the card gets a hairline border instead.
+private struct KCardStyle: ViewModifier {
+    let radius: CGFloat
+    let elevated: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(KColor.surface)
+            .clipShape(shape)
+            .overlay(shape.stroke(KColor.border, lineWidth: scheme == .dark ? 1 : 0))
+            .shadow(
+                color: scheme == .dark ? .clear : KColor.brand.opacity(elevated ? 0.16 : 0.07),
+                radius: elevated ? 14 : 5,
+                x: 0,
+                y: elevated ? 10 : 2
+            )
     }
 }

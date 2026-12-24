@@ -80,7 +80,7 @@ private struct WeekCard: View {
                         // The selected view is not an action, so it is not pink: the brand purple, filled.
                         .foregroundStyle(selected ? Color.white : KColor.text)
                         .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
-                        .background(selected ? KColor.brand : KColor.background)
+                        .background(selected ? KColor.selectedFill : KColor.background)
                         .clipShape(Capsule())
                         .accessibilityAddTraits(selected ? [.isSelected] : [])
                 }
@@ -189,11 +189,11 @@ private struct DayStrip: View {
                         Text(ScheduleText.weekdayShort[day]).font(KType.label).lineLimit(1).minimumScaleFactor(0.8)
                         Text("\(model.calendar.dayOfMonth(date))").font(KType.rowTitle)
                         // Today is marked with a dot, not a colour: it has to read without colour.
-                        Circle().fill(isToday ? (selected ? Color.white : KColor.brand) : Color.clear).frame(width: 5, height: 5).padding(.bottom, 4)
+                        Circle().fill(isToday ? (selected ? Color.white : KColor.brandText) : Color.clear).frame(width: 5, height: 5).padding(.bottom, 4)
                     }
                     .foregroundStyle(selected ? Color.white : KColor.text)
                     .frame(minWidth: typeSize.isAccessibilitySize ? 76 : 44, maxWidth: .infinity, minHeight: KMetrics.buttonHeight + 10)
-                    .background(selected ? KColor.brand : KColor.surface)
+                    .background(selected ? KColor.selectedFill : KColor.surface)
                     .clipShape(RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -316,7 +316,7 @@ private struct MonthCalendar: View {
                 .frame(height: 8)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(isToday ? KColor.brand : Color.clear)
+            .background(isToday ? KColor.selectedFill : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }

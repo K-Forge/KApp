@@ -84,9 +84,9 @@ struct NoRoleCard: View {
         VStack(spacing: 10) {
             Image(systemName: "person")
                 .font(.system(size: 22))
-                .foregroundStyle(KColor.brand)
+                .foregroundStyle(KColor.brandText)
                 .frame(width: 48, height: 48)
-                .background(KColor.brand.opacity(0.16))
+                .background(KColor.brandText.opacity(0.16))
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             Text(Self.message)

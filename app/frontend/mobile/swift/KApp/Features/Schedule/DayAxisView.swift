@@ -177,8 +177,8 @@ private struct AxisDays: View {
                 ForEach(Array(days.enumerated()), id: \.element) { index, day in
                     if isToday(day) {
                         HStack(spacing: 0) {
-                            Circle().fill(KColor.brand).frame(width: 8, height: 8)
-                            Rectangle().fill(KColor.brand).frame(height: 2)
+                            Circle().fill(KColor.brandText).frame(width: 8, height: 8)
+                            Rectangle().fill(KColor.brandText).frame(height: 2)
                         }
                         .frame(width: width)
                         .offset(x: gutter + CGFloat(index) * width - 4, y: CGFloat(offset) * scale - 4)

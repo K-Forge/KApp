@@ -39,7 +39,9 @@ struct DayPlan: Equatable {
         var current: ClassOccurrence?
         var next: (ClassOccurrence, Int)?
         for entry in ordered {
-            // Overlapping classes leave no gap: free time starts after the latest end so far.
+            // Two classes never overlap (SINU does not enrol a student in clashing ones), but whatever
+            // comes to share the timetable later, an event or a club meeting, must not invent free time:
+            // free time starts after the latest end so far.
             if let covered = coveredUntil, entry.start > covered {
                 items.append(.gap(minutes: entry.start - covered))
             }

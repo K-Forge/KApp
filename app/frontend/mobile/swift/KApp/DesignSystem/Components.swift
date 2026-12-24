@@ -48,7 +48,7 @@ struct PrimaryButton: View {
             .padding(.horizontal, 18)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(height: height)
-            .background(KColor.action.opacity(isEnabled ? 1 : 0.55))
+            .background(KColor.actionFill.opacity(isEnabled ? 1 : 0.55))
             .clipShape(RoundedRectangle(cornerRadius: KMetrics.buttonRadius, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -157,7 +157,7 @@ struct InlineMessage: View {
         switch kind {
         case .success: KColor.passed
         case .error: KColor.error
-        case .info: KColor.brand
+        case .info: KColor.brandText
         }
     }
 
