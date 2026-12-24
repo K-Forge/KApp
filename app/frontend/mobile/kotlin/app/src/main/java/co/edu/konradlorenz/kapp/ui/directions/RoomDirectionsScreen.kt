@@ -38,6 +38,7 @@ import co.edu.konradlorenz.kapp.data.map.FloorPlan
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.schedule.RoomDirections
 import co.edu.konradlorenz.kapp.data.schedule.RoomPlace
+import co.edu.konradlorenz.kapp.data.schedule.SpaceRef
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
 import co.edu.konradlorenz.kapp.ui.common.ScreenPadding
 import co.edu.konradlorenz.kapp.ui.map.floor.FloorCanvas
@@ -56,7 +57,22 @@ fun RoomDirectionsScreen(
     ref: ClassRef,
     onBack: () -> Unit,
     viewModel: RoomDirectionsViewModel = viewModel(key = ref.toString(), factory = RoomDirectionsViewModel.factory(ref)),
-) {
+) = Directions(ref, onBack, viewModel)
+
+/**
+ * The same screen for a room a search found (#302): there is no class behind it, so the cases that
+ * fall back on the timetable say only what the map could not.
+ */
+@Composable
+fun SpaceDirectionsScreen(
+    space: SpaceRef,
+    onBack: () -> Unit,
+    viewModel: RoomDirectionsViewModel = viewModel(key = space.toString(), factory = RoomDirectionsViewModel.factory(space)),
+) = Directions(null, onBack, viewModel)
+
+/** [ref] is the class this is for, when there is one: what the cases with no room to point at show. */
+@Composable
+private fun Directions(ref: ClassRef?, onBack: () -> Unit, viewModel: RoomDirectionsViewModel) {
     BackHandler(onBack = onBack)
     val back = stringResource(R.string.directions_back)
     Column(
@@ -76,20 +92,17 @@ fun RoomDirectionsScreen(
             RoomDirections.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is RoomDirections.Placed -> OnFloor(state.place, state.plan, viewModel.style, placed = true, onRetry = viewModel::retry)
             is RoomDirections.Unplaced -> OnFloor(state.place, state.plan, viewModel.style, placed = false, onRetry = viewModel::retry)
-            is RoomDirections.NotOnMap -> TimetableOnly(
-                state.ref, R.string.directions_not_on_map_title, R.string.directions_not_on_map_body,
+            RoomDirections.NotOnMap -> Notice(
+                ref, R.string.directions_not_on_map_title,
+                if (ref != null) R.string.directions_not_on_map_body else R.string.directions_space_not_on_map_body,
             )
-            is RoomDirections.NoRoom -> TimetableOnly(
-                state.ref, R.string.directions_no_room_title, R.string.directions_no_room_body,
+            RoomDirections.NoRoom -> Notice(ref, R.string.directions_no_room_title, R.string.directions_no_room_body)
+            RoomDirections.NoBuilding -> Notice(ref, R.string.directions_no_building_title, R.string.directions_no_building_body)
+            RoomDirections.Offline -> Notice(
+                ref, R.string.directions_offline_title, R.string.directions_offline_body, onRetry = viewModel::retry,
             )
-            is RoomDirections.NoBuilding -> TimetableOnly(
-                state.ref, R.string.directions_no_building_title, R.string.directions_no_building_body,
-            )
-            is RoomDirections.Offline -> TimetableOnly(
-                state.ref, R.string.directions_offline_title, R.string.directions_offline_body, onRetry = viewModel::retry,
-            )
-            is RoomDirections.Failed -> TimetableOnly(
-                state.ref, R.string.directions_failed_title, R.string.directions_failed_body, onRetry = viewModel::retry,
+            RoomDirections.Failed -> Notice(
+                ref, R.string.directions_failed_title, R.string.directions_failed_body, onRetry = viewModel::retry,
             )
         }
     }
@@ -162,8 +175,8 @@ private fun PlaceCard(place: RoomPlace, unplaced: Boolean, modifier: Modifier = 
 
 /** A case with no room to point at: what it is, a retry when asking again may help, and the timetable's own words. */
 @Composable
-private fun TimetableOnly(
-    ref: ClassRef,
+private fun Notice(
+    ref: ClassRef?,
     title: Int,
     body: Int,
     onRetry: (() -> Unit)? = null,
@@ -194,7 +207,7 @@ private fun TimetableOnly(
                 }
             }
         }
-        Card(
+        if (ref != null) Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {

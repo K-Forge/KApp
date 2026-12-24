@@ -13,8 +13,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import co.edu.konradlorenz.kapp.AppContainer
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
+import co.edu.konradlorenz.kapp.data.schedule.SpaceRef
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.directions.RoomDirectionsScreen
+import co.edu.konradlorenz.kapp.ui.directions.SpaceDirectionsScreen
 import co.edu.konradlorenz.kapp.ui.home.HomeScreen
 import co.edu.konradlorenz.kapp.ui.invitation.InvitationScreen
 import co.edu.konradlorenz.kapp.ui.login.LoginScreen
@@ -100,6 +102,11 @@ fun KAppNavHost(container: AppContainer) {
         // pushed onto the tab it was opened from, so Back returns to that tab as it was left.
         composable<ClassRef> { entry ->
             RoomDirectionsScreen(ref = entry.toRoute<ClassRef>(), onBack = { navController.popBackStack() })
+        }
+
+        // The same screen for a room Mapa's search found (#302): no class behind it.
+        composable<SpaceRef> { entry ->
+            SpaceDirectionsScreen(space = entry.toRoute<SpaceRef>(), onBack = { navController.popBackStack() })
         }
 
         // The tabs, each inside the shell that draws the bar over it.

@@ -193,6 +193,7 @@
     <string name="directions_address">Dirección</string>
     <string name="directions_not_on_map_title">Este salón todavía no está en el mapa</string>
     <string name="directions_not_on_map_body">Esto es lo que tiene su horario.</string>
+    <string name="directions_space_not_on_map_body">Puede que lo hayan quitado del mapa. Intenta buscarlo de nuevo.</string>
     <string name="directions_no_room_title">Esta clase no tiene salón asignado</string>
     <string name="directions_no_room_body">SINU todavía no tiene un salón para esta clase en estas fechas. Esto es lo que tiene su horario.</string>
     <string name="directions_no_building_title">No sabemos en qué edificio queda el salón</string>
