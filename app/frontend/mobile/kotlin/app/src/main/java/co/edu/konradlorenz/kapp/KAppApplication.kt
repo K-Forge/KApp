@@ -18,7 +18,9 @@ import co.edu.konradlorenz.kapp.data.profile.MockProfilePreference
 import co.edu.konradlorenz.kapp.data.profile.ProfileRepository
 import co.edu.konradlorenz.kapp.data.profile.decodePicture
 import co.edu.konradlorenz.kapp.data.schedule.RoomDirectionsLoader
+import co.edu.konradlorenz.kapp.data.schedule.PreferencesScheduleViewStore
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
+import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewStore
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreRepository
 import co.edu.konradlorenz.kapp.data.session.KeystoreSessionStore
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
@@ -86,6 +88,9 @@ class AppContainer(context: Context) {
 
     /** The profile photo picked on this phone, which the API has nowhere to upload yet. */
     val localAvatar = LocalAvatar(context)
+
+    /** The view Horario was left on. */
+    val scheduleView: ScheduleViewStore = PreferencesScheduleViewStore(context)
 
     /** Reads a picture the photo picker returned. */
     val decodePicture: (Uri) -> Bitmap? = { decodePicture(context, it) }
