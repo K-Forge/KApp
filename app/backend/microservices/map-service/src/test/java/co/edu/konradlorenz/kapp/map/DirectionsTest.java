@@ -72,8 +72,9 @@ class DirectionsTest {
                 .andExpect(jsonPath("$.steps", hasSize(3)))
                 .andExpect(jsonPath("$.steps[0].kind").value("ENTER"))
                 .andExpect(jsonPath("$.steps[0].floorCode").value("P1"))
-                .andExpect(jsonPath("$.steps[0].entranceSpaceCodes[0]").value("P1-ENTRADA-NORTE"))
-                .andExpect(jsonPath("$.steps[0].entranceSpaceCodes[1]").value("P1-ENTRADA-SUR"))
+                .andExpect(jsonPath("$.steps[0].entrances[0].spaceCode").value("P1-ENTRADA-NORTE"))
+                .andExpect(jsonPath("$.steps[0].entrances[1].spaceCode").value("P1-ENTRADA-SUR"))
+                .andExpect(jsonPath("$.steps[0].entrances[1].name").value("Entrada sur"))
                 .andExpect(jsonPath("$.steps[1].kind").value("TAKE_VERTICAL"))
                 .andExpect(jsonPath("$.steps[1].fromFloorCode").value("P1"))
                 .andExpect(jsonPath("$.steps[1].toFloorCode").value("P4"))
@@ -121,7 +122,7 @@ class DirectionsTest {
                 .andExpect(jsonPath("$.steps[0].buildingCode").value("MU"))
                 .andExpect(jsonPath("$.steps[1].kind").value("ENTER"))
                 .andExpect(jsonPath("$.steps[1].floorCode").value("P0"))
-                .andExpect(jsonPath("$.steps[1].entranceSpaceCodes[0]").value("P0-ENTRADA"))
+                .andExpect(jsonPath("$.steps[1].entrances[0].spaceCode").value("P0-ENTRADA"))
                 .andExpect(jsonPath("$.steps[2].kind").value("TAKE_VERTICAL"))
                 .andExpect(jsonPath("$.steps[2].options", hasSize(1)))
                 .andExpect(jsonPath("$.steps[2].options[0].verticalCode").value("MU-ESC"))
@@ -165,15 +166,52 @@ class DirectionsTest {
     }
 
     @Test
-    @DisplayName("from the building itself: no walk and no ENTER, starting on the entrance floor")
-    void fromTheSameBuilding() throws Exception {
-        directions("405", "EC", "fromBuilding", "EC")
+    @DisplayName("from a room of the same building: no walk and no ENTER, the trip starts on that room's floor, with names")
+    void fromARoomOfTheSameBuilding() throws Exception {
+        directions("201", "EC", "fromBuilding", "EC", "from", "501")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.walk").doesNotExist())
+                .andExpect(jsonPath("$.destination.floorName").value("Piso 2"))
+                .andExpect(jsonPath("$.destination.buildingAddress").value("Cra. 9 Bis # 62-43"))
                 .andExpect(jsonPath("$.steps", hasSize(2)))
                 .andExpect(jsonPath("$.steps[0].kind").value("TAKE_VERTICAL"))
-                .andExpect(jsonPath("$.steps[0].fromFloorCode").value("P1"))
+                .andExpect(jsonPath("$.steps[0].fromFloorCode").value("P5"))
+                .andExpect(jsonPath("$.steps[0].fromFloorName").value("Piso 5"))
+                .andExpect(jsonPath("$.steps[0].toFloorCode").value("P2"))
+                // EC-ESC-B and C reach P3 to P5 only: P2 is not theirs, so they are not named.
+                .andExpect(jsonPath("$.steps[0].options", hasSize(4)))
+                .andExpect(jsonPath("$.steps[0].options[0].name").value("Ascensor de los baños"))
+                .andExpect(jsonPath("$.steps[0].options[3].verticalCode").value("EC-ESC-PRINCIPAL"))
                 .andExpect(jsonPath("$.steps[1].kind").value("FIND_SPACE"));
+    }
+
+    @Test
+    @DisplayName("from a room on the same floor: only FIND_SPACE")
+    void fromARoomOnTheSameFloor() throws Exception {
+        directions("502", "EC", "fromBuilding", "EC", "from", "501")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps", hasSize(1)))
+                .andExpect(jsonPath("$.steps[0].kind").value("FIND_SPACE"));
+    }
+
+    @Test
+    @DisplayName("inside the building with no from: only FIND_SPACE, and nothing about where the person is is guessed")
+    void insideWithoutFrom() throws Exception {
+        directions("405", "EC", "fromBuilding", "EC")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps", hasSize(1)))
+                .andExpect(jsonPath("$.steps[0].kind").value("FIND_SPACE"))
+                .andExpect(jsonPath("$.stepFree").value("UNKNOWN"));
+    }
+
+    @Test
+    @DisplayName("from is ignored when the person starts in another building, and unknown when it is not there")
+    void fromCountsOnlyInTheSameBuilding() throws Exception {
+        String withFrom = directions("405", "EC", "fromBuilding", "BI", "from", "no-existe")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String without = directions("405", "EC", "fromBuilding", "BI").andReturn().getResponse().getContentAsString();
+        assertThat(withFrom).isEqualTo(without);
+        directions("405", "EC", "fromBuilding", "EC", "from", "no-existe").andExpect(status().isNotFound());
     }
 
     @Test
