@@ -957,6 +957,7 @@ export const ES: Record<string, string> = {
   'All roles': 'Todos los roles',
   'Active': 'Activos',
   'Deactivated': 'Desactivados',
+  'Deactivating takes access away, and can be undone.': 'Desactivar quita el acceso y se puede deshacer.',
   'Create an account': 'Crear cuenta',
   'No users match these filters.': 'Ningún usuario coincide con estos filtros.',
   'E-mail': 'Correo electrónico',
