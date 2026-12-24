@@ -24,12 +24,41 @@ import okio.Buffer
  */
 class DemoBackend(private val assets: AssetManager) : Interceptor {
 
+    /** The search, the catalogue of types and any room's detail, out of the same floors the demo draws (#302). */
+    private val spaces = DemoSpaces(
+        object : DemoFiles {
+            override fun read(path: String) = try {
+                assets.open("demo/$path").use { it.readBytes().decodeToString() }
+            } catch (_: IOException) {
+                null
+            }
+
+            override fun list(path: String) = assets.list("demo/$path")?.toList().orEmpty()
+        },
+    )
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         // A new plan gets an id of its own and the name it was asked for, so the demo can hold
         // more than one plan and switch between them (issue #176). Everything else is a file.
         if (request.method == "POST" && request.url.encodedPath.trim('/') == "api/semaphore/me/plans") {
             return request.respond(201, newPlan(Buffer().also { request.body?.writeTo(it) }.readUtf8()))
+        }
+        if (request.method == "GET") {
+            val route = request.url.encodedPath.trim('/')
+            if (route == "api/map/spaces/search") {
+                val url = request.url
+                return request.respond(
+                    200,
+                    spaces.search(
+                        url.queryParameter("q"),
+                        url.queryParameter("type"),
+                        url.queryParameter("page")?.toIntOrNull() ?: 0,
+                        url.queryParameter("size")?.toIntOrNull() ?: 20,
+                    ),
+                )
+            }
+            if (route == "api/map/space-types") return request.respond(200, spaces.types())
         }
         val answer = answerFor(
             method = request.method,
@@ -42,6 +71,13 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
             is DemoAnswer.Asset -> try {
                 request.respond(200, assets.open("demo/${answer.path}").use { it.readBytes().decodeToString() })
             } catch (_: IOException) {
+                // A room the demo has no file for is still on a floor the demo draws (#302).
+                val room = if (request.url.encodedPath.trim('/').startsWith("api/map/spaces/")) {
+                    spaces.detail(request.url.queryParameter("buildingCode"), request.url.encodedPath.trim('/').substringAfterLast('/'))
+                } else {
+                    null
+                }
+                if (room != null) return request.respond(200, room)
                 // The same body the services answer with, so a screen shows its "not found" state.
                 request.respond(404, """{"status":404,"error":"Not Found","path":"${request.url.encodedPath}"}""")
             }

@@ -193,6 +193,7 @@
     <string name="directions_address">Dirección</string>
     <string name="directions_not_on_map_title">Este salón todavía no está en el mapa</string>
     <string name="directions_not_on_map_body">Esto es lo que tiene su horario.</string>
+    <string name="directions_space_not_on_map_body">Puede que lo hayan quitado del mapa. Intenta buscarlo de nuevo.</string>
     <string name="directions_no_room_title">Esta clase no tiene salón asignado</string>
     <string name="directions_no_room_body">SINU todavía no tiene un salón para esta clase en estas fechas. Esto es lo que tiene su horario.</string>
     <string name="directions_no_building_title">No sabemos en qué edificio queda el salón</string>
@@ -230,6 +231,27 @@
     <string name="map_unplaced_title">Todavía sin dibujar</string>
     <string name="map_unplaced_close">Cerrar</string>
     <string name="map_space_door">Puerta %1$s</string>
+    <!-- Search over the whole campus (#302). The search matches whole words, which the empty answer says. -->
+    <string name="map_search_hint">Buscar un salón o un lugar</string>
+    <string name="map_search_field">Buscar en el campus</string>
+    <string name="map_search_clear">Borrar la búsqueda</string>
+    <string name="map_search_shortcuts">Atajos de búsqueda</string>
+    <string name="map_search_too_short">Escribe al menos 2 letras o números para buscar.</string>
+    <string name="map_search_loading">Buscando…</string>
+    <string name="map_search_empty_title">No encontramos «%1$s»</string>
+    <string name="map_search_empty_body">La búsqueda reconoce palabras completas: escribe la palabra o el número completo, por ejemplo «cafetería» y no «cafet».</string>
+    <string name="map_search_empty_type_title">Todavía no hay nada de esto en el mapa</string>
+    <string name="map_search_empty_type_body">Cuando se agreguen espacios de este tipo, aparecerán aquí.</string>
+    <string name="map_search_offline_title">Se necesita conexión</string>
+    <string name="map_search_offline_body">Conéctate a internet para buscar en el campus.</string>
+    <string name="map_search_failed_title">No pudimos buscar</string>
+    <string name="map_search_failed_body">Intenta de nuevo en un momento.</string>
+    <string name="map_search_count">Mostrando %1$d de %2$d</string>
+    <string name="map_search_more">Mostrar más resultados</string>
+    <string name="map_search_more_failed">No pudimos cargar más resultados.</string>
+    <string name="map_search_result_room">Salón %1$s</string>
+    <string name="map_search_unplaced">Aún sin ubicar en el plano</string>
+    <string name="map_search_open">Ver cómo llegar</string>
     <string name="map_space_close">Cerrar la información del espacio</string>
 
     <string name="band_go_home">Ir a Inicio</string>

@@ -27,6 +27,14 @@ data class ClassRef(
 fun ClassOccurrence.ref() = ClassRef(courseName, startTime, endTime, sede, buildingCode, room, professor, group)
 
 /**
+ * A room a search found, as the navigation carries it: where to ask the map for it. Plain text,
+ * like [ClassRef], because it is also the route. The internal [code] is only what the map is asked
+ * with.
+ */
+@Serializable
+data class SpaceRef(val buildingCode: String, val code: String)
+
+/**
  * Everything the map knows about a room, written for a person: the building by name, never its
  * code, and the floor and wing as the building calls them.
  */
@@ -47,7 +55,11 @@ data class RoomPlace(
     val buildingCode: String,
 )
 
-/** What "Cómo llegar" has to say about a class's room. */
+/**
+ * What "Cómo llegar" has to say about a room. The answers are about the room alone, so a search
+ * result and a class open the same screen; only [NoRoom] and [NoBuilding] are a class's, because
+ * only a class can lack a room or a building.
+ */
 sealed interface RoomDirections {
 
     data object Loading : RoomDirections
@@ -65,20 +77,20 @@ sealed interface RoomDirections {
      */
     data class Unplaced(val place: RoomPlace, val plan: FloorPlan?) : RoomDirections
 
-    /** `404`: the map has no such room. The timetable is all there is. */
-    data class NotOnMap(val ref: ClassRef) : RoomDirections
+    /** `404`: the map has no such room. For a class, the timetable is all there is. */
+    data object NotOnMap : RoomDirections
 
     /** The timetable assigns no room to this class. */
-    data class NoRoom(val ref: ClassRef) : RoomDirections
+    data object NoRoom : RoomDirections
 
     /** A room with no building: the map cannot be asked, because room numbers repeat across buildings. */
-    data class NoBuilding(val ref: ClassRef) : RoomDirections
+    data object NoBuilding : RoomDirections
 
-    /** No network. [ref] is what the timetable has meanwhile. */
-    data class Offline(val ref: ClassRef) : RoomDirections
+    /** No network. */
+    data object Offline : RoomDirections
 
     /** The map answered with an error. */
-    data class Failed(val ref: ClassRef) : RoomDirections
+    data object Failed : RoomDirections
 }
 
 /**
@@ -95,13 +107,22 @@ class RoomDirectionsLoader(
     private val lock = Mutex()
     private var addresses: Map<String, String?>? = null
 
+    /** A class's room: only what the timetable names, so it may have no room or no building. */
     suspend fun load(ref: ClassRef): RoomDirections {
-        val room = ref.room ?: return RoomDirections.NoRoom(ref)
-        val building = ref.buildingCode ?: return RoomDirections.NoBuilding(ref)
+        val room = ref.room ?: return RoomDirections.NoRoom
+        val building = ref.buildingCode ?: return RoomDirections.NoBuilding
+        return load(room, building)
+    }
+
+    /**
+     * The room [room] of [building]: what a class and a search result both open. [room] is the
+     * space's `code` for the map, and also what a card with no door number or name is headed with.
+     */
+    suspend fun load(room: String, building: String): RoomDirections {
         return when (val lookup = schedule.space(room, building)) {
-            RoomLookup.NotOnMap -> RoomDirections.NotOnMap(ref)
-            RoomLookup.Offline -> RoomDirections.Offline(ref)
-            RoomLookup.Failed -> RoomDirections.Failed(ref)
+            RoomLookup.NotOnMap -> RoomDirections.NotOnMap
+            RoomLookup.Offline -> RoomDirections.Offline
+            RoomLookup.Failed -> RoomDirections.Failed
             is RoomLookup.Found -> {
                 val space = lookup.space
                 val place = RoomPlace(

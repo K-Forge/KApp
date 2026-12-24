@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.data.network
 
 import android.util.Log
 import co.edu.konradlorenz.kapp.BuildConfig
+import co.edu.konradlorenz.kapp.data.map.SearchApi
 import co.edu.konradlorenz.kapp.data.schedule.MapApi
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleApi
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreApi
@@ -59,6 +60,7 @@ class KAppApi(
     val semaphore: SemaphoreApi = retrofit.create(SemaphoreApi::class.java)
     val schedule: ScheduleApi = retrofit.create(ScheduleApi::class.java)
     val map: MapApi = retrofit.create(MapApi::class.java)
+    val search: SearchApi = retrofit.create(SearchApi::class.java)
 
     companion object {
         /**

@@ -115,21 +115,21 @@ class RoomDirectionsTest {
     @Test
     fun `a room the map answers 404 for is not on the map`() = runBlocking {
         val api = FakeMap().apply { spaceError = HttpException(Response.error<Any>(404, "".toResponseBody())) }
-        assertEquals(RoomDirections.NotOnMap(ref()), loader(api).load(ref()))
+        assertEquals(RoomDirections.NotOnMap, loader(api).load(ref()))
         assertTrue(api.floorsAsked.isEmpty())
     }
 
     @Test
     fun `a class with no room says so without asking the map`() = runBlocking {
         val api = FakeMap()
-        assertEquals(RoomDirections.NoRoom(ref(room = null)), loader(api).load(ref(room = null)))
+        assertEquals(RoomDirections.NoRoom, loader(api).load(ref(room = null)))
         assertTrue(api.spacesAsked.isEmpty())
     }
 
     @Test
     fun `a room with no building is not asked for either, since room numbers repeat`() = runBlocking {
         val api = FakeMap()
-        assertEquals(RoomDirections.NoBuilding(ref(building = null)), loader(api).load(ref(building = null)))
+        assertEquals(RoomDirections.NoBuilding, loader(api).load(ref(building = null)))
         assertTrue(api.spacesAsked.isEmpty())
     }
 
@@ -137,7 +137,7 @@ class RoomDirectionsTest {
     fun `no network is its own answer, and asking again once there is one works`() = runBlocking {
         val api = FakeMap().apply { spaceError = IOException("offline") }
         val loader = loader(api)
-        assertEquals(RoomDirections.Offline(ref()), loader.load(ref()))
+        assertEquals(RoomDirections.Offline, loader.load(ref()))
 
         api.spaceError = null
         assertTrue(loader.load(ref()) is RoomDirections.Unplaced)
@@ -146,7 +146,17 @@ class RoomDirectionsTest {
     @Test
     fun `a map that answers with an error is a failure, not no network`() = runBlocking {
         val api = FakeMap().apply { spaceError = HttpException(Response.error<Any>(503, "".toResponseBody())) }
-        assertEquals(RoomDirections.Failed(ref()), loader(api).load(ref()))
+        assertEquals(RoomDirections.Failed, loader(api).load(ref()))
+    }
+
+    @Test
+    fun `a search result opens the same answer as the class whose room it is`() = runBlocking {
+        val api = FakeMap(shape = square)
+        val loader = loader(api)
+        assertEquals(loader.load(ref()), loader.load("405", "EC"))
+        assertEquals(RoomDirections.NotOnMap, loader(FakeMap().apply {
+            spaceError = HttpException(Response.error<Any>(404, "".toResponseBody()))
+        }).load("999", "EC"))
     }
 
     @Test
