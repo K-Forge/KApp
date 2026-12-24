@@ -567,6 +567,35 @@ export function assignBox(draft: FloorDraft, boxKey: string, spaceKey: string): 
   return updateSpace(cleared, spaceKey, { shape, doors });
 }
 
+/** The drawn spaces nobody has identified yet: what a room can still be matched to. */
+export function unidentifiedSpaces(draft: FloorDraft): DraftSpace[] {
+  return draft.spaces.filter((s) => isPlaced(s) && isUnidentified(s));
+}
+
+/**
+ * Why a room cannot take a drawn space, or null when it can. A room that already has a place keeps
+ * it, and only a space nobody identified is taken - never one somebody named, whatever its type.
+ */
+export function refuseMatch(draft: FloorDraft, roomKey: string, boxKey: string): 'room' | 'placed' | 'box' | null {
+  const room = draft.spaces.find((s) => s.key === roomKey);
+  if (!room || roomKey === boxKey) return 'room';
+  if (isPlaced(room)) return 'placed';
+  const box = draft.spaces.find((s) => s.key === boxKey);
+  return box && isPlaced(box) && isUnidentified(box) ? null : 'box';
+}
+
+/**
+ * Matches an inventoried room to an unidentified space on the plan: the room takes the space's
+ * outline and doors, keeps its own code, name, type, wing and aliases, and the space goes away. The
+ * saved floor then lacks that space, which is how a layout save deletes it - one request, one version.
+ * Returns the draft unchanged when the match is refused.
+ */
+export function matchRoom(draft: FloorDraft, roomKey: string, boxKey: string): FloorDraft {
+  if (refuseMatch(draft, roomKey, boxKey)) return draft;
+  const box = draft.spaces.find((s) => s.key === boxKey)!;
+  return removeSpace(updateSpace(draft, roomKey, { shape: copy(box.shape!), doors: copyDoors(box.doors) }), boxKey);
+}
+
 /** The first `<floor>-NN` code no space on this floor uses and `taken` does not list. */
 export function nextCode(draft: FloorDraft, floorCode: string, taken: ReadonlySet<string> = new Set()): string {
   const used = new Set([...draft.spaces.map((s) => s.code.toUpperCase()), ...[...taken].map((t) => t.toUpperCase())]);
