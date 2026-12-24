@@ -631,7 +631,8 @@
               "x": 610,
               "y": 375
             }
-          ]
+          ],
+          "verticalCode": "MU-ESC"
         },
         {
           "code": "P0-RECEPCION",
@@ -1006,7 +1007,8 @@
               "x": 760,
               "y": 478
             }
-          ]
+          ],
+          "verticalCode": "MU-ESC"
         },
         {
           "code": "P1-ESC-EXTERIOR",
@@ -1414,7 +1416,8 @@
               "x": 795,
               "y": 495
             }
-          ]
+          ],
+          "verticalCode": "MU-ESC"
         },
         {
           "code": "P2-SALA-COMPUTO-1",
