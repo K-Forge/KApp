@@ -61,4 +61,30 @@ final class ColourContrastTests: XCTestCase {
         XCTAssertNotEqual(resolve(KColor.background, .light), resolve(KColor.background, .dark))
         XCTAssertNotEqual(resolve(KColor.text, .light), resolve(KColor.text, .dark))
     }
+
+    /// `colour` at `opacity` over `surface`, as a message or a label draws its tint.
+    private func tinted(_ colour: Color, _ opacity: Double, over surface: Color, _ style: UIUserInterfaceStyle) -> Color {
+        func parts(_ c: Color) -> (CGFloat, CGFloat, CGFloat) {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            resolve(c, style).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return (r, g, b)
+        }
+        let (cr, cg, cb) = parts(colour), (sr, sg, sb) = parts(surface), o = CGFloat(opacity)
+        return Color(.sRGB, red: Double(cr * o + sr * (1 - o)), green: Double(cg * o + sg * (1 - o)), blue: Double(cb * o + sb * (1 - o)))
+    }
+
+    /// Where the tints really are drawn: the icon of a message on its own 8% tint, and the role label of Perfil as text on its 10% tint.
+    func testMessagesAndLabelsReadOnTheirOwnTint() {
+        for (appearance, style) in appearances {
+            for (name, icon) in [("success", KColor.passed), ("error", KColor.error), ("info", KColor.brandText)] {
+                let tint = tinted(icon, 0.08, over: KColor.surface, style)
+                XCTAssertGreaterThanOrEqual(ratio(icon, tint, style), 3, "\(name) icon on its tint, \(appearance)")
+                XCTAssertGreaterThanOrEqual(ratio(KColor.text, tint, style), 4.5, "message text on \(name) tint, \(appearance)")
+            }
+            for (name, label) in [("brandText", KColor.brandText), ("error", KColor.error)] {
+                let tint = tinted(label, 0.10, over: KColor.surface, style)
+                XCTAssertGreaterThanOrEqual(ratio(label, tint, style), 4.5, "role label \(name) on its tint, \(appearance)")
+            }
+        }
+    }
 }
