@@ -1,0 +1,216 @@
+import SwiftUI
+
+extension ScheduleModel {
+    /// The axis of the week on screen: from its first class to its last, the same for every day, so
+    /// that swiping from one day to the next does not move the hours.
+    var axis: TimeAxis? { TimeAxis(classes: (0..<7).flatMap { classes(onWeekday: $0) }) }
+}
+
+/// The days the Día and 2 días views show, on a time axis, swipeable to the day before and after.
+///
+/// With large text the axis gives way to the list of classes: a row has to grow with its text, and a
+/// row that is as tall as its class cannot.
+struct DayArea: View {
+    let model: ScheduleModel
+    /// Weekday indices, 0 being Monday: one for Día, two for 2 días.
+    let days: [Int]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(days, id: \.self) { day in
+                        if days.count > 1 {
+                            Text("\(ScheduleText.weekdays[day]) \(dayNumber(day))")
+                                .font(KType.rowTitle)
+                                .foregroundStyle(KColor.text)
+                                .padding(.top, 12)
+                        }
+                        DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                    }
+                }
+            } else if let axis = model.axis {
+                TimelineView(.everyMinute) { context in
+                    AxisDays(model: model, axis: axis, days: days, now: context.date)
+                }
+            } else {
+                Text("Sin clases esta semana.")
+                    .font(KType.body)
+                    .foregroundStyle(KColor.textSoft)
+                    .padding(.top, 18)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        // A swipe to either side moves a day. It only counts when it is mostly sideways, so scrolling is left alone.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onEnded { drag in
+                guard abs(drag.translation.width) > 70, abs(drag.translation.width) > abs(drag.translation.height) * 1.5
+                else { return }
+                Task { await model.shiftDay(by: drag.translation.width < 0 ? 1 : -1) }
+            }
+        )
+        .accessibilityAction(named: "Día siguiente") { Task { await model.shiftDay(by: 1) } }
+        .accessibilityAction(named: "Día anterior") { Task { await model.shiftDay(by: -1) } }
+    }
+
+    private func dayNumber(_ day: Int) -> Int {
+        model.calendar.dayOfMonth(model.calendar.adding(days: day, to: model.weekStart))
+    }
+}
+
+/// The axis itself: hours down the left, one column per day, a line at the time now.
+private struct AxisDays: View {
+    let model: ScheduleModel
+    let axis: TimeAxis
+    let days: [Int]
+    let now: Date
+
+    /// Points per minute: an hour is 64 pt, so a 45-minute class still holds a name and a room.
+    private let scale: CGFloat = 64.0 / 60.0
+    private let gutter: CGFloat = 44
+
+    private var nowMinute: Int {
+        let parts = model.calendar.calendar.dateComponents([.hour, .minute], from: now)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
+    private func isToday(_ day: Int) -> Bool {
+        model.calendar.isSameDay(model.calendar.adding(days: day, to: model.weekStart), model.today)
+    }
+
+    /// Where the day opens: a little above the time now when today is open and inside the axis, else
+    /// above the first class of the day.
+    private var focusMinute: Int {
+        if days.contains(where: isToday), let offset = axis.offset(ofMinute: nowMinute) { return offset }
+        let first = days.flatMap { model.classes(onWeekday: $0) }.compactMap { Clock.minutes($0.startTime) }.min()
+        return (first ?? axis.startMinute) - axis.startMinute
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 6) {
+                if days.count > 1 {
+                    HStack(spacing: 0) {
+                        Color.clear.frame(width: gutter)
+                        ForEach(days, id: \.self) { day in
+                            Text("\(ScheduleText.weekdayShort[day]) \(model.calendar.dayOfMonth(model.calendar.adding(days: day, to: model.weekStart)))")
+                                .font(KType.rowTitle)
+                                .foregroundStyle(KColor.text)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                ZStack(alignment: .topLeading) {
+                    grid
+                    columns
+                    nowLine
+                    // An invisible mark the view scrolls to.
+                    Color.clear.frame(width: 1, height: 1)
+                        .offset(y: max(CGFloat(focusMinute) * scale - 48, 0))
+                        .id("focus")
+                }
+                .frame(height: CGFloat(axis.length) * scale)
+                .padding(.top, 8)
+            }
+            .padding(.top, 12)
+            .onAppear { proxy.scrollTo("focus", anchor: .top) }
+            .onChange(of: model.selectedDay) { _, _ in proxy.scrollTo("focus", anchor: .top) }
+        }
+    }
+
+    private var grid: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(axis.hours, id: \.self) { hour in
+                let y = CGFloat(hour * 60 - axis.startMinute) * scale
+                Text(String(format: "%02d:00", hour))
+                    .font(KType.label)
+                    .foregroundStyle(KColor.textSoft)
+                    .frame(width: gutter - 6, alignment: .trailing)
+                    .offset(y: y - 7)
+                Rectangle()
+                    .fill(KColor.borderSoft)
+                    .frame(height: 1)
+                    .padding(.leading, gutter)
+                    .offset(y: y)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var columns: some View {
+        GeometryReader { proxy in
+            let width = (proxy.size.width - gutter) / CGFloat(days.count)
+            ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                ForEach(axis.placements(of: model.classes(onWeekday: day)), id: \.occurrence.id) { placement in
+                    let slot = (width - 4) / CGFloat(placement.columns)
+                    LessonBlock(model: model, occurrence: placement.occurrence, narrow: placement.columns > 1)
+                        .frame(width: slot - 2, height: max(CGFloat(placement.height) * scale - 2, 44), alignment: .topLeading)
+                        .offset(
+                            x: gutter + CGFloat(index) * width + 2 + CGFloat(placement.column) * slot,
+                            y: CGFloat(placement.top) * scale + 1
+                        )
+                }
+            }
+        }
+    }
+
+    /// The time now, on today's column or columns.
+    @ViewBuilder private var nowLine: some View {
+        if let offset = axis.offset(ofMinute: nowMinute) {
+            GeometryReader { proxy in
+                let width = (proxy.size.width - gutter) / CGFloat(days.count)
+                ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                    if isToday(day) {
+                        HStack(spacing: 0) {
+                            Circle().fill(KColor.brand).frame(width: 8, height: 8)
+                            Rectangle().fill(KColor.brand).frame(height: 2)
+                        }
+                        .frame(width: width)
+                        .offset(x: gutter + CGFloat(index) * width - 4, y: CGFloat(offset) * scale - 4)
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// One class on the axis: its colour on a rail, its name and its room.
+private struct LessonBlock: View {
+    let model: ScheduleModel
+    let occurrence: ClassOccurrence
+    let narrow: Bool
+
+    var body: some View {
+        Button { model.open(occurrence) } label: {
+            HStack(spacing: 0) {
+                Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 4)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(occurrence.courseName)
+                        .font(narrow ? KType.label.weight(.semibold) : KType.rowTitle)
+                        .foregroundStyle(KColor.text)
+                        .lineLimit(narrow ? 3 : 2)
+                        .multilineTextAlignment(.leading)
+                    Text(occurrence.room.map { "Salón \($0)" } ?? "Sin salón asignado")
+                        .font(KType.label)
+                        .italic(occurrence.room == nil)
+                        .foregroundStyle(KColor.textSoft)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .background(KColor.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(KColor.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(occurrence.room.map { "salón \($0)" } ?? "sin salón asignado")")
+        .accessibilityAddTraits(.isButton)
+    }
+}
