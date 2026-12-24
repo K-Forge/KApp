@@ -347,6 +347,42 @@ services:
         required: false
     networks: [kapp]
 
+  # ---------------------------------------------------------------------------------
+  # notification-service - the inbox, push preferences and devices (#60). Its own profile, outside
+  # every other one: `core`, `academic`, `map` and `full` do not start it, and nothing else needs
+  # it running. It reaches its own database through MONGO_NOTIFICATION_URI in .env; the dev server
+  # and the evaluators' `local-db` have none yet, so the profile is for whoever works on it:
+  #
+  #   docker compose --profile core --profile notification up -d
+  #
+  # KAPP_INTERNAL_TOKEN must match the one in the services that leave notifications here. Left
+  # empty, /internal/notifications answers 401 to everyone.
+  # ---------------------------------------------------------------------------------
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    image: kapp/notification-service:${KAPP_STACK:-back}
+    container_name: ${KAPP_STACK:-back}-notification-service
+    profiles: ["notification"]
+    environment:
+      SERVER_PORT: 8086
+      # Not `:?`, unlike the others: Compose interpolates the whole file before it filters by
+      # profile, so a required variable would stop every profile of every other service. The
+      # default is an address that cannot resolve, so a service started without it fails loudly.
+      MONGODB_URI: ${MONGO_NOTIFICATION_URI:-mongodb://set-MONGO_NOTIFICATION_URI-in-dot-env.invalid/kapp_notification}
+      KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      KAPP_INTERNAL_TOKEN: ${KAPP_INTERNAL_TOKEN:-}
+      KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8086/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [kapp]
+
   schedule-service:
     build:
       context: .
