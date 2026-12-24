@@ -311,18 +311,18 @@ class FloorLayoutTest {
     @Test
     @DisplayName("a room with no place takes an unidentified space's outline and doors, and the space goes, in one save")
     void aRoomTakesTheOutlineOfAnUnidentifiedSpaceInOneSave() throws Exception {
-        buildings.save(MapFixtures.building("LAY7"));
-        save("LAY7", UNPLACED_ROOM_AND_UNIDENTIFIED_SPACE.formatted(0), status().isOk());
-        String buildingId = buildings.findByCode("LAY7").orElseThrow().id();
+        buildings.save(MapFixtures.building("LAY10"));
+        save("LAY10", UNPLACED_ROOM_AND_UNIDENTIFIED_SPACE.formatted(0), status().isOk());
+        String buildingId = buildings.findByCode("LAY10").orElseThrow().id();
         String roomId = spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1").stream()
                 .filter(s -> s.code().equals("405")).findFirst().orElseThrow().id();
 
         // An editor that opened the floor before the last save is refused, and neither space moves.
-        save("LAY7", ROOM_TAKES_THE_SPACE.formatted(0), status().isConflict());
+        save("LAY10", ROOM_TAKES_THE_SPACE.formatted(0), status().isConflict());
         assertThat(spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1"))
                 .extracting(s -> s.code()).containsExactly("405", "P1-01");
 
-        save("LAY7", ROOM_TAKES_THE_SPACE.formatted(1), status().isOk());
+        save("LAY10", ROOM_TAKES_THE_SPACE.formatted(1), status().isOk());
 
         var floor = spaces.findByBuildingIdAndFloorCodeOrderByCodeAsc(buildingId, "P1");
         assertThat(floor).extracting(s -> s.code()).as("the unidentified space is gone").containsExactly("405");
