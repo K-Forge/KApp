@@ -43,6 +43,13 @@ kapp:
     # Where the academic catalog answers (semaphore-service): a program's display name for a
     # student's profile (#143). Without it the profile shows SINU's own spelling.
     semaphore-service-url: ${KAPP_SEMAPHORE_SERVICE_URL:http://semaphore-service:8083}
+    # Where notification-service answers (#60). EMPTY by default, and then nothing is written to the
+    # outbox and nothing is sent: a server that has not been given an address behaves as before.
+    # Set it (and the same KAPP_INTERNAL_TOKEN) to tell a person when their role or permissions change.
+    notification-service-url: ${KAPP_NOTIFICATION_SERVICE_URL:}
+    outbox:
+      # How often the outbox is read for messages that are due.
+      poll: ${KAPP_OUTBOX_POLL:5s}
 
 mongock:
   migration-scan-package: co.edu.konradlorenz.kapp.user.migration
