@@ -7,7 +7,7 @@ import type { SpaceType } from '../spaces/space.model';
 import { fingerprint, fromDetail, updateSpace } from './floor-draft';
 import { loadDraft, storeDraft } from './floor-draft.store';
 import { FloorEditorPage } from './floor-editor.page';
-import type { FloorDetail, FloorLayoutRequest } from './floor.model';
+import type { FloorDetail, FloorLayoutRequest, VerticalCore } from './floor.model';
 
 const BUILDING: Building = {
   id: 'b-b',
@@ -21,6 +21,7 @@ const BUILDING: Building = {
 
 const TYPES: SpaceType[] = [
   { code: 'CLASSROOM', name: 'Aula', category: 'TEACHING' },
+  { code: 'STAIRS', name: 'Escalera', category: 'CIRCULATION' },
   { code: 'OTHER', name: 'Sin identificar', category: 'OTHER' },
 ];
 
@@ -98,12 +99,13 @@ describe('FloorEditorPage', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  function open(floor: FloorDetail): void {
+  function open(floor: FloorDetail, cores: VerticalCore[] = []): void {
     fixture.detectChanges();
     http.expectOne((r) => r.url.endsWith('/api/map/buildings/B')).flush({ ...BUILDING, wings: [{ code: 'N', name: 'Norte' }] });
     http.expectOne((r) => r.url.endsWith('/api/map/buildings/B/floors/P1')).flush(floor);
     http.expectOne((r) => r.url.endsWith('/api/map/space-types')).flush(TYPES);
     http.expectOne((r) => r.url.endsWith('/api/map/spaces/search')).flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+    http.expectOne((r) => r.url.endsWith('/api/map/buildings/B/vertical-cores')).flush(cores);
     fixture.detectChanges();
   }
 
@@ -172,6 +174,127 @@ describe('FloorEditorPage', () => {
     expect(page.saveError()).toBeNull();
     expect(page.dirty()).toBe(true);
     expect(loadDraft('B', 'P1')).not.toBeNull();
+  });
+
+  describe('a stair tied to the others', () => {
+    function withStair(version: number): FloorDetail {
+      const base = detail(version);
+      return {
+        ...base,
+        spaces: [
+          ...base.spaces,
+          {
+            ...base.spaces[0], id: 's-esc', code: 'P1-ESC', doorCode: null, name: 'Escalera principal', typeCode: 'STAIRS',
+            shape: undefined, doors: [], verticalCode: 'B-ESC-PRINCIPAL',
+          },
+        ],
+      };
+    }
+
+    it('keeps its code through a save that only touched another room', () => {
+      open(withStair(2));
+      page.addOne({ doorCode: '102', name: 'Aula 102', typeCode: 'CLASSROOM', wing: null });
+      fixture.detectChanges();
+
+      page.save();
+      const request = expectSave();
+      const sent = (request.request.body as FloorLayoutRequest).spaces;
+      request.flush(withStair(3));
+
+      expect(sent.find((s) => s.code === 'P1-ESC')?.verticalCode).toBe('B-ESC-PRINCIPAL');
+      expect(sent.find((s) => s.code === '102')?.verticalCode ?? null).toBeNull();
+    });
+
+    it('is joined from the inspector, with the codes the building already has offered, and untied by emptying it', () => {
+      open(withStair(2), [
+        { verticalCode: 'B-ESC-NORTE', typeCode: 'STAIRS', floors: [{ floorCode: 'P2', floorLevel: 2, spaceCode: 'P2-ESC', name: 'Norte' }] },
+        { verticalCode: 'B-ESC-PRINCIPAL', typeCode: 'STAIRS', floors: [
+          { floorCode: 'P1', floorLevel: 1, spaceCode: 'P1-ESC', name: 'Principal' },
+          { floorCode: 'P2', floorLevel: 2, spaceCode: 'P2-ESC', name: 'Principal' },
+        ] },
+      ]);
+      expect(page.verticalOptions()).toEqual([
+        { code: 'B-ESC-NORTE', floors: ['P2'] },
+        { code: 'B-ESC-PRINCIPAL', floors: ['P2'] },
+      ]);
+
+      page.tab.set('space');
+      page.selectedKey.set('c:P1-ESC');
+      fixture.detectChanges();
+      const input = fixture.nativeElement.querySelector('#i-vertical') as HTMLInputElement;
+      expect(input.value).toBe('B-ESC-PRINCIPAL');
+      expect([...fixture.nativeElement.querySelectorAll('#i-vertical-codes option')].map((o: HTMLOptionElement) => o.value))
+        .toEqual(['B-ESC-NORTE', 'B-ESC-PRINCIPAL']);
+
+      input.value = '';
+      input.dispatchEvent(new Event('change'));
+      expect(page.draft()?.spaces.find((s) => s.code === 'P1-ESC')?.verticalCode).toBeNull();
+
+      input.value = ' B-ESC-NORTE ';
+      input.dispatchEvent(new Event('change'));
+      expect(page.draft()?.spaces.find((s) => s.code === 'P1-ESC')?.verticalCode).toBe('B-ESC-NORTE');
+    });
+
+    it('has no such field on a room, and loses the code with the type', () => {
+      open(withStair(2));
+      page.tab.set('space');
+      page.selectedKey.set('c:101');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#i-vertical')).toBeNull();
+
+      page.selectedKey.set('c:P1-ESC');
+      fixture.detectChanges();
+      const type = fixture.nativeElement.querySelector('#i-type') as HTMLSelectElement;
+      type.value = 'CLASSROOM';
+      type.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(page.draft()?.spaces.find((s) => s.code === 'P1-ESC')?.verticalCode).toBeNull();
+      expect(fixture.nativeElement.querySelector('#i-vertical')).toBeNull();
+    });
+
+    it('says which stair the server refused, in the words of the portal', () => {
+      open(withStair(2));
+      page.addOne({ doorCode: '102', name: 'Aula 102', typeCode: 'CLASSROOM', wing: null });
+      fixture.detectChanges();
+
+      page.save();
+      expectSave().flush(
+        {
+          timestamp: '2026-12-24T12:00:00Z', status: 409, error: 'Conflict', message: 'The floor was not saved: 1 problem(s). Nothing was changed.',
+          path: '/api/map/buildings/B/floors/P1/layout',
+          details: [{ field: 'spaces[1].verticalCode', issue: "'B-ESC-PRINCIPAL' is already another space on this floor" }],
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      expect(page.conflict()).toBe(false);
+      expect(page.saveError()?.details?.[0].field).toBe('Escalera principal · vertical code');
+      const banner = fixture.nativeElement.querySelector('.api-error') as HTMLElement;
+      expect(banner.textContent).toContain('Escalera principal');
+      expect(banner.textContent).toContain('B-ESC-PRINCIPAL');
+    });
+
+    it('keeps its code when changes kept before the field existed are restored', () => {
+      const server = withStair(2);
+      const old = fromDetail(server);
+      const kept = {
+        ...updateSpace(old, 'c:101', { name: 'Biblioteca' }),
+        spaces: updateSpace(old, 'c:101', { name: 'Biblioteca' }).spaces.map(({ verticalCode: _gone, ...rest }) => rest),
+      };
+      storeDraft('B', 'P1', 2, kept, fingerprint(old));
+
+      open(server);
+      page.restorePending();
+      fixture.detectChanges();
+      page.save();
+      const request = expectSave();
+      const sent = (request.request.body as FloorLayoutRequest).spaces;
+      request.flush(withStair(3));
+
+      expect(sent.find((s) => s.code === 'P1-ESC')?.verticalCode).toBe('B-ESC-PRINCIPAL');
+    });
   });
 
   it('sends the version it loaded, and forgets the device copy once the floor is saved', () => {

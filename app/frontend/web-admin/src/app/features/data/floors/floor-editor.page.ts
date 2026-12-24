@@ -51,6 +51,7 @@ import {
   split,
   sameFloor,
   toRequest,
+  withServerVerticalCodes,
   toggleCorridorPoint,
   turn,
   turnUp,
@@ -71,11 +72,11 @@ import { groundToDrawing, margins, outlineOf, placementForFloor, reaches, surrou
 import { blockOf } from '../blocks/block-geometry';
 import { FloorLegendComponent } from './floor-legend.component';
 import { FloorPlanComponent, type EditorMode } from './floor-plan.component';
-import type { FloorDetail } from './floor.model';
+import type { FloorDetail, VerticalCore } from './floor.model';
 import { FloorsService } from './floors.service';
 import { InventoryTrayComponent, type OneSpace } from './inventory-tray.component';
 import { PlaceRoomsPanelComponent } from './place-rooms-panel.component';
-import { SpaceInspectorComponent, type CirculationOption } from './space-inspector.component';
+import { SpaceInspectorComponent, type CirculationOption, type VerticalOption } from './space-inspector.component';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { t } from '../../../core/i18n/i18n.service';
 
@@ -406,6 +407,7 @@ const MAX_ZOOM = 8;
                       [types]="types()"
                       [wings]="buildingDoc()?.wings ?? []"
                       [circulation]="circulation()"
+                      [verticalOptions]="verticalOptions()"
                       [unplaced]="unplaced()"
                       [floorAccessibility]="d.accessibility"
                       [issues]="selectedIssues()"
@@ -846,6 +848,8 @@ export class FloorEditorPage {
   readonly draft = signal<FloorDraft | null>(null);
   readonly types = signal<SpaceType[]>([]);
   readonly circulationElsewhere = signal<Space[]>([]);
+  /** The stairs, lifts and ramps the building already ties across floors, as the server last said. */
+  readonly verticalCores = signal<VerticalCore[]>([]);
 
   readonly saving = signal(false);
   readonly saveError = signal<ApiError | null>(null);
@@ -1048,6 +1052,25 @@ export class FloorEditorPage {
     return [...here, ...elsewhere];
   });
 
+  /**
+   * The codes a stair, lift or ramp may be joined under: those the building has tied, and those
+   * this draft has typed and not saved yet, each with the floors it reaches.
+   */
+  readonly verticalOptions = computed<VerticalOption[]>(() => {
+    const here = this.floor();
+    const floorsByCode = new Map<string, Set<string>>();
+    for (const core of this.verticalCores()) {
+      floorsByCode.set(core.verticalCode, new Set(core.floors.map((f) => f.floorCode).filter((code) => code !== here)));
+    }
+    for (const space of this.draft()?.spaces ?? []) {
+      const code = space.verticalCode?.trim();
+      if (code && !floorsByCode.has(code)) floorsByCode.set(code, new Set());
+    }
+    return [...floorsByCode]
+      .map(([code, floors]) => ({ code, floors: [...floors] }))
+      .sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
+  });
+
   readonly canUndo = computed(() => (this.historyTick(), this.past.length > 0 && !this.pendingDraft()));
   readonly canRedo = computed(() => (this.historyTick(), this.future.length > 0 && !this.pendingDraft()));
   readonly canSave = computed(
@@ -1183,8 +1206,11 @@ export class FloorEditorPage {
       circulation: this.spacesService
         .search({ page: 0, size: 100, buildingCode, category: 'CIRCULATION' })
         .pipe(catchError(() => of({ content: [] as Space[] }))),
+      // Only feeds the suggestions for a vertical code; the field takes any code without them.
+      cores: this.floors.verticalCores(buildingCode).pipe(catchError(() => of([] as VerticalCore[]))),
     }).subscribe({
-      next: ({ building, detail, types, circulation }) => {
+      next: ({ building, detail, types, circulation, cores }) => {
+        this.verticalCores.set(cores);
         this.buildingDoc.set(building);
         this.groundData.set(null);
         this.neighbourBuildings.set([]);
@@ -1225,7 +1251,8 @@ export class FloorEditorPage {
     const pending = this.pendingDraft();
     if (!pending) return;
     this.pendingDraft.set(null);
-    this.apply(pending.draft);
+    const server = this.serverDraft();
+    this.apply(server ? withServerVerticalCodes(pending.draft, server) : pending.draft);
     this.notice.set(t('Your changes are back. Save when they are ready.'));
   }
 
@@ -1662,6 +1689,7 @@ export class FloorEditorPage {
       accessibility: null,
       note: null,
       capacity: null,
+      verticalCode: null,
     };
     this.apply(addSpaces(draft, [space]));
     this.notice.set(t('{value} added to the inventory.', { value: label(space) }));
@@ -1833,6 +1861,7 @@ export class FloorEditorPage {
         const next = fromDetail(saved);
         this.draft.set(next);
         this.savedAt.set(new Date().toISOString());
+        this.refreshVerticalCores();
         // Keys are rebuilt from the saved codes; the selection follows its code across.
         const kept = next.spaces.find((s) => s.code === selectedCode?.trim());
         this.selectedKey.set(kept?.key ?? null);
@@ -1850,6 +1879,14 @@ export class FloorEditorPage {
           this.saveError.set(error ? this.readable(error, draft) : null);
         }
       },
+    });
+  }
+
+  /** A save can tie or untie a stair, so the suggestions are asked for again. */
+  private refreshVerticalCores(): void {
+    this.floors.verticalCores(this.building()).subscribe({
+      next: (cores) => this.verticalCores.set(cores),
+      error: () => undefined,
     });
   }
 
@@ -1887,7 +1924,7 @@ export class FloorEditorPage {
       const [, list, index, field] = match;
       const item = list === 'spaces' ? draft.spaces[Number(index)] : draft.corridors[Number(index)];
       const name = !item ? detail.field : list === 'spaces' ? label(item as DraftSpace) : (item as Corridor).name;
-      return { ...detail, field: field ? `${name} · ${field}` : name };
+      return { ...detail, field: field ? `${name} · ${field === 'verticalCode' ? t('vertical code') : field}` : name };
     });
     return { ...error, details };
   }

@@ -30,6 +30,7 @@ import {
   turn,
   turnUp,
   updateSpace,
+  withServerVerticalCodes,
   withWallMoved,
   type DraftSpace,
   type FloorDraft,
@@ -434,5 +435,99 @@ describe('floor draft', () => {
     expect(fingerprint(a)).toBe(fingerprint(floor([space('101', { shape: box(0, 0, 80, 40) })])));
     expect(fingerprint(a)).not.toBe(fingerprint(floor([space('101', { shape: box(0, 0, 80, 41) })])));
     expect(fingerprint(a)).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  describe('verticalCode', () => {
+    const stairs: FloorDetail = {
+      code: 'P2',
+      level: 2,
+      name: 'Piso 2',
+      status: 'DRAFT',
+      accessibility: 'STEP_FREE',
+      width: 400,
+      height: 240,
+      version: 5,
+      buildingId: 'b',
+      buildingCode: 'EC',
+      buildingName: 'Edificio Central',
+      campus: 'Sede Principal',
+      spaces: [
+        {
+          id: '1', code: 'P2-ESC', name: 'Escalera principal', typeCode: 'STAIRS', buildingId: 'b', buildingCode: 'EC',
+          campus: 'Sede Principal', floorCode: 'P2', floorLevel: 2, aliases: [], effectiveAccessibility: 'STEP_FREE',
+          verticalCode: 'EC-ESC-PRINCIPAL',
+        },
+        {
+          id: '2', code: '201', doorCode: '201', name: 'Aula 201', typeCode: 'CLASSROOM', buildingId: 'b', buildingCode: 'EC',
+          campus: 'Sede Principal', floorCode: 'P2', floorLevel: 2, aliases: [], effectiveAccessibility: 'STEP_FREE',
+        },
+      ],
+    };
+
+    it('is still in the save after a floor is loaded and saved without touching the stair', () => {
+      const request = toRequest(updateSpace(fromDetail(stairs), 'c:201', { name: 'Aula 201 A' }), 5);
+
+      expect(request.spaces.find((s) => s.code === 'P2-ESC')?.verticalCode).toBe('EC-ESC-PRINCIPAL');
+      expect(request.spaces.find((s) => s.code === '201')?.verticalCode ?? null).toBeNull();
+    });
+
+    it('is sent empty as absent, so clearing the field unties the stair', () => {
+      const request = toRequest(updateSpace(fromDetail(stairs), 'c:P2-ESC', { verticalCode: '  ' }), 5);
+
+      expect(request.spaces[0].verticalCode).toBeNull();
+    });
+
+    it('is not part of a space made from scratch', () => {
+      expect(newBox(floor([]), 'P2', null).verticalCode ?? null).toBeNull();
+      expect(rangeSpaces(floor([]), { from: 1, to: 2, suffix: '', wing: null, namePattern: '{n}', typeCode: 'CLASSROOM' })
+        .every((s) => (s.verticalCode ?? null) === null)).toBe(true);
+    });
+
+    it('is taken back from the server for a draft kept before the field existed', () => {
+      const server = fromDetail(stairs);
+      const old = { ...server, spaces: server.spaces.map(({ verticalCode: _dropped, ...rest }) => rest as DraftSpace) };
+
+      const restored = withServerVerticalCodes(old, server);
+
+      expect(restored.spaces.find((s) => s.code === 'P2-ESC')?.verticalCode).toBe('EC-ESC-PRINCIPAL');
+    });
+
+    it('is not put back on a stair the editor untied on purpose', () => {
+      const server = fromDetail(stairs);
+      const untied = updateSpace(server, 'c:P2-ESC', { verticalCode: null });
+
+      expect(withServerVerticalCodes(untied, server).spaces[0].verticalCode).toBeNull();
+    });
+
+    it('stays with the stair when it is drawn, moved, placed on a box or split, and is never copied to the new part', () => {
+      const stair = space('ESC', { typeCode: 'STAIRS', verticalCode: 'EC-ESC-PRINCIPAL', shape: box(0, 0, 80, 40) });
+      const pending = space('ESC-2', { typeCode: 'STAIRS', verticalCode: 'EC-ESC-NORTE' });
+      const empty = newBox(floor([]), 'P2', box(100, 0, 40, 40));
+
+      const matched = assignBox(floor([stair, pending, empty]), empty.key, pending.key);
+      expect(matched.spaces.find((s) => s.code === 'ESC-2')?.verticalCode).toBe('EC-ESC-NORTE');
+
+      const moved = move(floor([stair]), stair.key, 20, 10);
+      expect(moved.spaces[0].verticalCode).toBe('EC-ESC-PRINCIPAL');
+
+      const cut = split(floor([stair]), stair.key, { x: 40, y: 20 }, 'P2');
+      expect(cut?.draft.spaces.find((s) => s.code === 'ESC')?.verticalCode).toBe('EC-ESC-PRINCIPAL');
+      expect(cut?.created.verticalCode ?? null).toBeNull();
+    });
+
+    it('is a problem on a type outside CIRCULATION, and when two spaces of the floor carry the same one', () => {
+      const draft = floor([
+        space('A', { typeCode: 'CLASSROOM', verticalCode: 'EC-ESC-PRINCIPAL' }),
+        space('B', { typeCode: 'STAIRS', verticalCode: 'EC-ESC-NORTE' }),
+        space('C', { typeCode: 'STAIRS', verticalCode: 'ec-esc-norte' }),
+        space('D', { typeCode: 'STAIRS', verticalCode: 'sin espacios' }),
+      ]);
+
+      const texts = problems(draft, CONTEXT).map((p) => p.text);
+
+      expect(texts.some((x) => x.includes('A') && x.includes('lift, stairs or ramp'))).toBe(true);
+      expect(texts.some((x) => x.includes('EC-ESC-NORTE') && x.includes('twice'))).toBe(true);
+      expect(texts.some((x) => x.includes('D') && x.includes('letters, digits and dashes'))).toBe(true);
+    });
   });
 });
