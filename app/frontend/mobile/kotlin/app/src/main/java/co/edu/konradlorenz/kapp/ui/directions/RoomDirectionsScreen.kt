@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -212,7 +213,7 @@ private fun Detail(label: Int, value: String) {
     Row(modifier = Modifier.padding(vertical = 3.dp)) {
         Text(
             text = stringResource(label),
-            modifier = Modifier.padding(end = 16.dp),
+            modifier = Modifier.width(96.dp),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
