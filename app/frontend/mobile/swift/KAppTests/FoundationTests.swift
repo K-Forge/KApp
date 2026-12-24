@@ -17,7 +17,7 @@ final class FoundationTests: XCTestCase {
     func testWithNoArgumentsTheAppTalksToTheMocksOnOnePort() {
         let environment = APIEnvironment.fromLaunchConfiguration(defaults: defaults([:]))
         XCTAssertEqual(environment, .mock)
-        XCTAssertEqual(environment.baseURL.absoluteString, "http://localhost:4001")
+        XCTAssertEqual(environment.baseURL.absoluteString, "http://localhost:4000")
         XCTAssertTrue(environment.isMock)
     }
 
