@@ -1,74 +1,55 @@
 # Core State
 
-> Owner: Core. As of 2026-12-18, `develop` at `126e0a7` (v0.3.0). Written for the session rotation of that day.
+> Owner: Core. As of 2026-12-24, `develop` at `5b52a28`.
 
-Core orchestrates. It asks the other sessions for their state, orders the work, reviews every agent pull request
-(as a comment titled "Revisión de Docs/Chore"), and tells Brian which ones are ready to merge. Brian merges and
-decides. Decisions are recorded in issues or pull requests.
+Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
+Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
 
-From 2026-11-05 all sessions are local (see the README). Kotlin goes first, and Swift resumes when the Android
-app is finished. Core rotates the worker sessions when a purpose is done or they get heavy, and stays the
-long-lived session itself (README, "One session, one purpose").
+**Since 2026-12-24 Core also merges into `develop` and decides contracts and architecture**, on Brian's word. The
+exceptions are the-hive and any other infrastructure, which stay untouched until Brian says they are ready.
+Releases to `main` and anything that costs money or leaves the project are still Brian's.
 
 ---
 
-## Where things stand (2026-12-18)
+## The direction: from the next class to its door (#297)
 
-v0.3.0 was delivered on 2026-11-20 (the Tercera entrega of DAM): tag `v0.3.0` on `main`, release published, the
-course document and ZIP outside the repository. **Nothing has merged into `develop` since then.** 20 pull requests
-wait on Brian (the merge order is below). The sessions were rotated on 2026-12-18 to Sonnet 5.5 with one purpose
-each (README, "Sessions").
+KApp's value is joining what SINU has (the timetable, the pensum) with what only KApp has (the campus map): where a
+class is, how to get there and when to leave. [ADR 0011](../adr/0011-directions-say-only-what-the-map-knows.md)
+says how, and why the app never points at a guessed door.
 
-### Queues, one purpose per session
+| Order | Issue | Area | State |
+|---|---|---|---|
+| 1 | #298 "Cómo llegar" opens the class's room | Kotlin | #305, in review |
+| 2 | #299 "Ubicar salones" in the portal | Backend | #304, in review |
+| 3 | #213 the portal keeps `verticalCode`, **then** its data | Backend | Next. In that order: the portal's floor save does not send the field yet, so saving a floor would erase it |
+| 4 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Needs #213's data |
+| 5 | #302 search the campus | Kotlin | Next, after #298 |
+| 6 | #303 what a course opens, in the semáforo | Kotlin | |
+| 7 | #301 directions screen, with when to leave | Kotlin | Needs #300 |
 
-| Area | Next purposes, in order | Where the detail is |
-|---|---|---|
-| Backend | #213: service (branch `feature/vertical-code-service`, tests missing), then the seed data, then the portal field; then #256; then #285 | `backend.md`, "Next" |
-| Kotlin | #270 (compileSdk 37.1 and the Compose BOM) once Brian installs Android 37.1; then #132 and #196 housekeeping | `kotlin.md`, "Next" |
-| Swift | The end-to-end checks of #283 and #287 once Docker is up, then #133, then #131, then #197 | `swift.md`, "Next" |
+Then #60 (notifications) and #61 (community). Also open: #296 (profile photo), #293, #256, #285 and #292.
+iOS: #294 (CI), then #131 and #197.
 
-At most two of them work at the same time.
+## Merged on 2026-12-24
 
-### Merge order of the open pull requests
+#295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
+#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Issues closed: #133, #143, #157, #255, #270.
 
-Squash each one into `develop`. A pull request into `develop` closes no issue: close the issue by hand after the
-merge.
-
-1. **#261:** v0.3.0 back into `develop`.
-2. **#263, #275, #278:** Dependabot (actions, Maven, npm). **Not #279:** its Compose BOM needs Android 37.1 (#270).
-3. **#266** (#241).
-4. **#268** (#246). When the-hive takes it, **V006/V004 delete the `@kforge.dev` accounts from Atlas**. Its body
-   has a read-only query to list them first.
-5. **#271** (#255), after #266. It conflicts in `docs/api/CHANGELOG.md` and `auth.openapi.yaml` (auth 1.2.1 →
-   1.3.0): a worker merges `develop` into it first.
-6. **#272** (#157). Conflicts in `docs/api/CHANGELOG.md` once a contract PR lands before it.
-7. **#280** (#245), **#282** (#198).
-8. **#281** (#143). Conflicts in `docs/api/CHANGELOG.md`. After the merge, reinstall the-hive's compose (below).
-9. **#284** (#213, contract). Fix its `verticalCode` pattern first (`backend.md`). Conflicts in
-   `docs/api/CHANGELOG.md`.
-10. **#267, #274, #286:** Kotlin.
-11. **#269**, then **#283**, then **#287**: a stack. After each squash, `restack.yml` rebases and retargets the
-    next one onto `develop`. If it does not, a worker does it, only with Brian's OK to force-push that PR's branch.
-12. **#273:** close it, do not merge. This folder supersedes it.
-13. **#288**, this folder's refresh: it touches only `docs/state/`, so it can go first, before the new sessions open.
-
-Every `docs/api/CHANGELOG.md` conflict is the same kind: two entries added at the top. Keep both, newest first.
-
-### Issues to close by hand after the merges
-
-#241, #246, #255, #157, #245, #143, #198. #213 stays open until its data and portal pull requests merge.
+- `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
+  conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
+- #135 and #137 stay open until the iOS sign-in is tried end to end with the fake OIDC users, which needs Docker.
 
 ## Waiting on Brian
 
-- **Merging** the pull requests above, in that order.
-- **the-hive's compose, after #281:** the agent never touches `/opt/kapp/compose.yaml`, so
-  `KAPP_SEMAPHORE_SERVICE_URL` arrives only after the compose is reinstalled (`kapp-dev.sh install`, then
-  `docker compose up -d`). Until then, the profile shows SINU's program name.
-- **#268 deletes the `@kforge.dev` accounts from Atlas** as soon as the-hive runs it.
-- **Android 37.1** in Android Studio's SDK Manager, for #270 (`kotlin.md`, "Waiting on Brian").
+- **Matching rooms on the plan**, once #304 is merged and the-hive is ready: Edificio Central has 71 teaching rooms
+  with no place. It is the one piece no agent can do.
+- **the-hive's compose**: the agent there never touches `/opt/kapp/compose.yaml`, so `KAPP_SEMAPHORE_SERVICE_URL`
+  (#281) arrives only when the compose is reinstalled. Until then the profile shows SINU's program name. Nothing
+  breaks.
+- **One real Microsoft sign-in** on Android with MSAL 8.7.1 (#295).
+- **Android platform 37.1** on the computers of whoever builds the app.
 - **The iOS app in the test tenant**, for MSAL on iOS (#135): Entra → App registrations → KApp → Authentication →
   iOS / macOS, bundle id `co.edu.konradlorenz.kapp`. Swift uses the fake sign-in until then.
-- **Done on 2026-12-18:** the first launch of Xcode 27.3 (`sudo xcodebuild -runFirstLaunch`).
 - **The 9A measures** (84 to 94 in the survey sheet), for the provisional Carrera 9A exit of EC P1 (#221, #248).
 - **Sketches for EC floors 2 to 8**, in `Sketchs/` (phase 5, #58).
 - **Outside the repository:**
@@ -125,9 +106,7 @@ Cloud sessions cannot read these. Ask a local session, or ask Brian to attach th
 
 ## Next for Core
 
-1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and pass the worker's report to Brian
-   exactly as it came (README, "The report to Core").
-2. Open the next worker session from the queues above when one finishes. Never more than two at once.
-3. Relay "necesita Opus" to Brian as a question. He decides.
-4. Keep this folder current after each batch of merges, and close the issues above by hand.
-5. Rotate itself past roughly 200 thousand tokens, or when compacted.
+1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and merge it when it is approved and green.
+2. Open the next worker from the table above when one finishes. Never more than two at once.
+3. Keep this folder current after each batch of merges, and close the issues by hand.
+4. Rotate itself past roughly 200 thousand tokens, or when compacted.
