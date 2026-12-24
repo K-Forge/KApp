@@ -89,7 +89,9 @@ class InboxPagingTest extends AbstractNotificationTest {
         JsonNode refreshed = page(ANA, "?limit=3");
         assertThat(refreshed.get("items").get(0).get("createdAt").asText())
                 .isGreaterThan(first.get("items").get(0).get("createdAt").asText());
-        assertThat(ids(refreshed)).doesNotContainAnyElementsOf(expected);
+        List<String> top = ids(refreshed);
+        assertThat(top.subList(0, 2)).doesNotContainAnyElementsOf(expected);
+        assertThat(top.get(2)).isEqualTo("old-6");
     }
 
     @Test
