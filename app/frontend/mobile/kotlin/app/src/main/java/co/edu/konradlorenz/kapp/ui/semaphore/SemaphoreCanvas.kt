@@ -367,7 +367,7 @@ private fun Links(
                     drawPath(path, colour.copy(alpha = if (on) 0.85f else 0.12f), style = stroke)
                 }
                 // A line left in the wrong order: solid, red and thicker, with a mark on it, so it
-                // is told apart by shape as well as colour. Never dashed: a dotted line is reserved.
+                // is told apart by shape as well as colour. Never dashed.
                 val bad = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 warned.forEach { link ->
                     val a = levels[link.from] ?: return@forEach

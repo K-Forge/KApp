@@ -114,10 +114,10 @@
     <string name="semaphore_palette_credits">%1$d cr</string>
     <string name="semaphore_notice_failed">Una materia perdida se repite en el semestre siguiente. No se puede mover.</string>
     <string name="semaphore_notice_taken">Esa ya está aprobada o en curso. Solo se mueve lo que falta.</string>
-    <string name="semaphore_notice_goes_first">Antes de esa va «%1$s». La línea quedó en rojo.</string>
-    <string name="semaphore_notice_too_early">«%1$s» la necesita antes y quedó primero. La línea quedó en rojo.</string>
+    <string name="semaphore_notice_goes_first">Esta materia exige «%1$s» antes, pero esa quedó en el mismo semestre o en uno posterior. La línea quedó en rojo.</string>
+    <string name="semaphore_notice_too_early">«%1$s» exige esta materia antes, y quedó en un semestre anterior o igual. La línea quedó en rojo.</string>
     <string name="semaphore_notice_plan_created">Creamos tu plan «%1$s». Elige un semestre y toca las materias.</string>
-    <string name="semaphore_notice_refused">No se puede poner ahí. No cambió nada.</string>
+    <string name="semaphore_notice_refused">El servidor no aceptó el cambio. No cambió nada.</string>
     <string name="semaphore_notice_offline">Sin conexión: el cambio no se guardó.</string>
     <string name="semaphore_fit_all">Todo</string>
     <string name="semaphore_zoom_in">Acercar</string>

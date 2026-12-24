@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.data.semaphore
 
 import co.edu.konradlorenz.kapp.ui.home.SemesterState
 import co.edu.konradlorenz.kapp.ui.home.semesterOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -104,22 +105,12 @@ class SemaphoreRepositoryTest {
     }
 
     @Test
-    fun `a refused placement says why in the server's own sentence, and nothing changes`() = runBlocking {
+    fun `a refused placement is a refusal whatever the body says, no network is its own answer`() = runBlocking {
         repository.load()
         val f = data().pensum.courses.first { it.pensumItemCode == "F" }
-        val body = """{"status":400,"error":"Bad Request","message":"Ese semestre ya terminó.","path":"/x"}"""
-        api.placeError = HttpException(Response.error<Any>(400, body.toResponseBody()))
-
-        assertEquals(WriteResult.Refused("Ese semestre ya terminó."), repository.placeResult("p1", f, 1, null))
+        api.placeError = HttpException(Response.error<Any>(400, """{"message":"31614 is pending"}""".toResponseBody()))
+        assertEquals(WriteResult.Refused, repository.placeResult("p1", f, 1, null))
         assertEquals(emptyList<Placement>(), data().plans.single().placements)
-    }
-
-    @Test
-    fun `a refusal with no readable body has no sentence, and no network is its own answer`() = runBlocking {
-        repository.load()
-        val f = data().pensum.courses.first { it.pensumItemCode == "F" }
-        api.placeError = HttpException(Response.error<Any>(400, "oops".toResponseBody()))
-        assertEquals(WriteResult.Refused(null), repository.placeResult("p1", f, 1, null))
         api.placeError = HttpException(Response.error<Any>(503, "".toResponseBody()))
         assertEquals(WriteResult.Failed, repository.placeResult("p1", f, 1, null))
         api.placeError = null
@@ -144,10 +135,15 @@ class SemaphoreRepositoryTest {
         assertEquals(SemesterState.Unavailable, semesterOf(SemaphoreState.Failed))
     }
 
-    private class FakeSemaphore : SemaphoreApi {
+    internal class FakeSemaphore : SemaphoreApi {
         var semaphoreError: Exception? = null
         var placeError: Exception? = null
         var writesFail = false
+        var noPlans = false
+
+        /** When set, a placement waits here, after saying it started: a write in flight. */
+        var gate: CompletableDeferred<Unit>? = null
+        var started: CompletableDeferred<Unit>? = null
         val pensumsAsked = mutableListOf<String>()
         val placed = mutableListOf<Pair<String, PlacementRequest>>()
 
@@ -200,7 +196,7 @@ class SemaphoreRepositoryTest {
         override suspend fun electives(pensumCode: String, period: String?) =
             listOf(ElectiveOffering("59211", "Computación en la Nube", 3, 3.0))
 
-        override suspend fun myPlans() = listOf(example)
+        override suspend fun myPlans() = if (noPlans) emptyList() else listOf(example)
 
         override suspend fun createPlan(request: AcademicPlanRequest): AcademicPlan {
             if (writesFail) throw IOException("offline")
@@ -219,6 +215,8 @@ class SemaphoreRepositoryTest {
         ): AcademicPlan {
             if (writesFail) throw IOException("offline")
             placeError?.let { throw it }
+            started?.complete(Unit)
+            gate?.await()
             placed += pensumItemCode to request
             return example.copy(placements = listOf(Placement("X", 8, "59211", true)))
         }

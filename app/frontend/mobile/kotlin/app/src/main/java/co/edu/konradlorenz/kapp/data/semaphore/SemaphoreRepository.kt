@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -45,8 +43,8 @@ sealed interface SemaphoreState {
 sealed interface WriteResult {
     data object Ok : WriteResult
 
-    /** The server said no, with its sentence for a person when it sent one. */
-    data class Refused(val message: String?) : WriteResult
+    /** The server said no. Its own sentence is not shown: it is not written for a person. */
+    data object Refused : WriteResult
 
     data object Offline : WriteResult
     data object Failed : WriteResult
@@ -177,7 +175,7 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
     } catch (e: CancellationException) {
         throw e
     } catch (e: HttpException) {
-        if (e.code() in 400..499) WriteResult.Refused(refusalOf(e.response()?.errorBody()?.string())) else WriteResult.Failed
+        if (e.code() in 400..499) WriteResult.Refused else WriteResult.Failed
     } catch (_: IOException) {
         WriteResult.Offline
     } catch (_: Exception) {
@@ -202,11 +200,6 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
 
     companion object {
         private const val CACHE = "semaphore"
-
-        /** The `message` of an `ApiError`: the one sentence the contract says a UI may show. */
-        fun refusalOf(body: String?): String? = runCatching {
-            KAppApi.json.parseToJsonElement(body.orEmpty()).jsonObject.getValue("message").jsonPrimitive.content
-        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun updatePlan(planId: String, change: (AcademicPlan) -> AcademicPlan) = update { data ->

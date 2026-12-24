@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -297,7 +295,7 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
                 if (!planning) {
                     viewModel.select(code)
                 } else if (code != null && pen != null && plan != null) {
-                    items.firstOrNull { it.course.pensumItemCode == code }?.let { viewModel.paint(plan, it, pen) }
+                    viewModel.paint(plan, code, pen)
                 }
             },
             onOpen = viewModel::open,
@@ -313,20 +311,18 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
                         Text(stringResource(R.string.semaphore_plan_done))
                     }
                 } else {
-                    OutlinedButton(
+                    Button(
                         onClick = { viewModel.startPlanning(data, defaultName) },
                         enabled = !viewModel.saving,
                         modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) { Text(stringResource(R.string.semaphore_plan_mode), fontWeight = FontWeight.SemiBold) }
                 }
             },
             bottomContent = {
+                val note = viewModel.notice
+                if (note != null) NoticeCard(noticeText(note), onClose = viewModel::dismissNotice)
                 if (planning && pen != null) {
-                    val note = viewModel.notice
-                    if (note != null) {
-                        NoticeCard(noticeText(note), onClose = viewModel::dismissNotice)
-                    } else {
+                    if (note == null) {
                         Text(
                             stringResource(R.string.semaphore_plan_hint_paint),
                             fontSize = 13.sp,
@@ -414,9 +410,8 @@ private fun noticeText(notice: PlanNotice): String = when (notice) {
         is OrderNotice.TooEarly -> stringResource(R.string.semaphore_notice_too_early, n.dependent.displayName)
     }
     is PlanNotice.PlanCreated -> stringResource(R.string.semaphore_notice_plan_created, notice.name)
-    is PlanNotice.NotSaved -> when (val r = notice.result) {
-        is WriteResult.Refused -> r.message?.takeIf { it.isNotBlank() }
-            ?: stringResource(R.string.semaphore_notice_refused)
+    is PlanNotice.NotSaved -> when (notice.result) {
+        WriteResult.Refused -> stringResource(R.string.semaphore_notice_refused)
         WriteResult.Offline -> stringResource(R.string.semaphore_notice_offline)
         else -> stringResource(R.string.semaphore_save_failed)
     }
