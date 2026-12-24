@@ -19,7 +19,8 @@ p{margin:0;max-width:66ch}header p,.n{color:var(--soft)}.n{font-size:14px}
 #w{position:absolute;transform-origin:0 0;left:0;top:0}
 #w svg{position:absolute;overflow:visible;left:0;top:0;pointer-events:none}
 #w path{fill:none;stroke:var(--wire);stroke-width:2.5;transition:opacity .15s}
-#w path.bad{stroke:#e5484d;stroke-dasharray:7 5}
+#w path.bad{stroke:#e5484d;stroke-width:5}
+#w g.mk{pointer-events:none}#w g.mk path{fill:#e5484d;stroke:#fff;stroke-width:3;stroke-linejoin:round}#w g.mk text{fill:#fff;font:800 13px system-ui;text-anchor:middle}
 .b{position:absolute;width:148px;height:58px;border:3px solid var(--c);background:var(--c);color:var(--t);border-radius:6px;padding:3px 7px;font-size:13px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .15s;box-shadow:0 0 0 1px light-dark(#0003,transparent)}
 .b.ahead{background:var(--card);color:var(--ink)}
 .b.now{box-shadow:0 0 0 3px var(--cv),0 0 0 6px var(--c)}
@@ -60,7 +61,7 @@ li{margin:8px 0}ul{padding-left:20px;max-width:72ch}
 <h2 style="margin-top:22px">Cómo se lee</h2><ul>
 <li>La columna es el semestre del pensum. El color y el número son el semestre en que usted la ve; si no coinciden, la movió.</li>
 <li>Rellena: aprobada. Con anillo: la está viendo. Solo borde: le falta. Roja: perdida, con el semestre en que la repite.</li>
-<li>La línea une una materia con la que exige antes. Si el plan las deja en desorden, la línea se vuelve roja y punteada.</li></ul></section>
+<li>La línea une una materia con la que exige antes. Si el plan las deja en desorden, la línea se vuelve roja, continua y más gruesa, con una marca de aviso encima. Una línea punteada no se dibuja: está reservada para un vínculo opcional.</li></ul></section>
 <section><h2>Las otras dos pantallas que más cambian</h2><div class="two">
 <div><div class="ph"><div>Hola, Pepito</div><div class="k">En 40 minutos<b>Desarrollo de Aplicaciones Móviles</b>18:15 a 20:30, Salón 405<span class="go">Cómo llegar</span></div>
 <div class="k"><h3>Tu día</h3><div class="r"><span>14:00</span><span>Arquitectura de Software<br><span class="n">Terminó</span></span></div><div class="r"><span>16:15</span><span>Hueco de 2 horas</span></div><div class="r"><span>18:15</span><span>Desarrollo de Aplicaciones Móviles</span></div></div>
@@ -91,7 +92,7 @@ const B=[...w.querySelectorAll('.b')],L=[...w.querySelectorAll('path')];
 $('hd').innerHTML=R.slice(1,10).map((r,i)=>`<div style="--c:${P[i+1][0]};--t:${P[i+1][1]}"><b>${r}</b><br><span></span></div>`).join('');
 function paint(){const hot=sel&&new Set([sel,...up(sel),...dn(sel)]);
 for(const b of B){const c=by[b.dataset.id],s=st[c.id],p=state?S[s]:s==='bad'?S.bad:P[at[c.id]];b.style.setProperty('--c',p[0]);b.style.setProperty('--t',p[1]);b.className='b '+(s==='ahead'?'ahead ':s==='now'?'now ':'')+(v.k<.5?'far ':'')+(hot&&!hot.has(c.id)?'off ':'')+(sel===c.id?'sel':'');b.innerHTML=`${c.n} (${c.cr})<i>${R[at[c.id]]}</i>`;b.setAttribute('aria-label',`${c.n}, ${c.cr} créditos, ${S[s][2]}, semestre ${R[at[c.id]]}`)}
-for(const l of L){const{a,b}=l.dataset;l.setAttribute('class',(wrong(a,b)?'bad ':'')+(hot&&!(hot.has(a)&&hot.has(b))?'off':''))}
+for(const l of L){const{a,b}=l.dataset,bad=wrong(a,b);l.setAttribute('class',(bad?'bad ':'')+(hot&&!(hot.has(a)&&hot.has(b))?'off':''));if(bad&&!l.mk){const p=l.getPointAtLength(l.getTotalLength()/2),g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','mk');g.innerHTML=`<path d="M${p.x} ${p.y-12}L${p.x+13} ${p.y+10}H${p.x-13}Z"/><text x="${p.x}" y="${p.y+7}">!</text>`;l.after(g);l.mk=g}if(l.mk)l.mk.style.display=bad?'':'none'}
 [...$('hd').children].forEach((d,i)=>d.lastChild.textContent=`${C.filter(c=>c.l===i+1).reduce((a,c)=>a+c.cr,0)} créditos`);
 const ok=C.filter(c=>st[c.id]==='ok').reduce((a,c)=>a+c.cr,0);$('pct').textContent=`${Math.round(ok/143*100)} %`;
 $('pal').hidden=!plan;$('pal').innerHTML=[6,7,8,9,10].map(s=>`<button data-s="${s}" aria-pressed="${s===pen}" style="--c:${P[s][0]};--t:${P[s][1]}">${R[s]}<span>${cred(s)} cr</span></button>`).join('');
