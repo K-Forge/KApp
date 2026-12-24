@@ -25,7 +25,16 @@ final class AppModelTests: XCTestCase {
         func signInWithMicrosoft(idToken: String) async throws -> TokenResponse {
             try answer.get()
         }
+
+        func refresh(refreshToken: String) async throws -> TokenResponse {
+            throw APIError.unauthorized
+        }
+
+        func logout(refreshToken: String) async throws {}
     }
+
+    /// Returns at once: the mock sign-in never opens a page.
+    private static let noPage: WebAuthenticate = { url, _ in url }
 
     nonisolated private static func token(_ roles: [String]) -> TokenResponse {
         TokenResponse(
@@ -50,7 +59,7 @@ final class AppModelTests: XCTestCase {
             environment: .mock,
             services: Services(auth: auth, profile: profile),
             microsoft: MockMicrosoftSignIn(),
-            client: nil,
+            sessions: SessionManager(auth: auth, store: MemorySessionStore()),
             defaults: UserDefaults(suiteName: suite)!
         )
     }
@@ -111,7 +120,7 @@ final class AppModelTests: XCTestCase {
     func testARefusedIdTokenSaysSoAndStaysOnTheLogin() async {
         let app = app(profile: StubProfile(), auth: StubAuth(answer: .failure(.unauthorized)))
         let login = LoginViewModel(app: app)
-        await login.signIn()
+        await login.signIn(authenticate: Self.noPage)
         XCTAssertEqual(login.error, .rejected)
         XCTAssertNil(app.workspace)
     }
@@ -119,14 +128,72 @@ final class AppModelTests: XCTestCase {
     func testADeactivatedAccountIsToldSo() async {
         let app = app(profile: StubProfile(), auth: StubAuth(answer: .failure(.forbidden)))
         let login = LoginViewModel(app: app)
-        await login.signIn()
+        await login.signIn(authenticate: Self.noPage)
         XCTAssertEqual(login.error, .deactivated)
     }
 
     func testSigningOutReturnsToTheLogin() async {
         let app = app(profile: StubProfile(.success(Self.profile(["ROLE_STAFF"]))))
         await app.start(Self.token(["ROLE_STAFF"]))
-        app.signOut()
+        await app.signOut()
+        XCTAssertNil(app.workspace)
+        XCTAssertNil(app.sessions.session)
+        XCTAssertNil(app.signedOutNotice)
+    }
+
+    func testASavedSessionOpensItsTabsAndReadsTheProfileAgain() async {
+        let auth = StubAuth()
+        let saved = Session(Self.token(["ROLE_STUDENT"]), issuedAt: Date(), profileRoles: ["ROLE_PROFESSOR"])
+        let app = AppModel(
+            environment: .mock,
+            services: Services(auth: auth, profile: StubProfile(.success(Self.profile(["ROLE_PROFESSOR"])))),
+            microsoft: MockMicrosoftSignIn(),
+            sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
+            defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
+        )
+        XCTAssertEqual(app.workspace?.profile, .loading)
+        XCTAssertEqual(app.workspace?.destinations, [.profile, .home, .map, .schedule])
+        await app.workspace?.reloadProfile()
+        XCTAssertEqual(app.workspace?.profile, .loaded(Self.profile(["ROLE_PROFESSOR"])))
+    }
+
+    func testASavedSessionReadsItsProfileAtLaunchOnceEvenIfPerfilOpensMeanwhile() async {
+        let auth = StubAuth()
+        let profile = StubProfile(.success(Self.profile(["ROLE_PROFESSOR"])))
+        let saved = Session(Self.token(["ROLE_STUDENT"]), issuedAt: Date(), profileRoles: ["ROLE_STUDENT"])
+        let app = AppModel(
+            environment: .mock,
+            services: Services(auth: auth, profile: profile),
+            microsoft: MockMicrosoftSignIn(),
+            sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
+            defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
+        )
+        // Perfil's own `.task` asks while the launch read may still be open.
+        await app.workspace?.reloadProfile()
+        for _ in 0..<5 { await Task.yield() }
+        XCTAssertEqual(profile.calls, 1)
+        XCTAssertEqual(app.workspace?.profile, .loaded(Self.profile(["ROLE_PROFESSOR"])))
+        XCTAssertEqual(app.workspace?.destinations, [.profile, .home, .map, .schedule])
+    }
+
+    func testClosingMicrosoftsPageIsNotAnError() async {
+        struct Cancelling: MicrosoftSignIn {
+            var isFake: Bool { false }
+            func idToken(authenticate: WebAuthenticate) async throws -> String {
+                throw MicrosoftSignInError.cancelled
+            }
+        }
+        let auth = StubAuth()
+        let app = AppModel(
+            environment: .mock,
+            services: Services(auth: auth, profile: StubProfile()),
+            microsoft: Cancelling(),
+            sessions: SessionManager(auth: auth, store: MemorySessionStore()),
+            defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
+        )
+        let login = LoginViewModel(app: app)
+        await login.signIn(authenticate: Self.noPage)
+        XCTAssertNil(login.error)
         XCTAssertNil(app.workspace)
     }
 }

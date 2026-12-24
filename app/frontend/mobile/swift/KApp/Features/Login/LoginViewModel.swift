@@ -13,6 +13,10 @@ enum SignInError: Equatable {
     case failed
 
     init(_ error: Error) {
+        if let signIn = error as? MicrosoftSignInError {
+            self = signIn == .unreachable ? .offline : .failed
+            return
+        }
         switch error as? APIError {
         case .unauthorized: self = .rejected
         case .forbidden: self = .deactivated
@@ -49,15 +53,18 @@ final class LoginViewModel {
     /// Only offered when the sign-in is the stand-in, which is when the mocks answer.
     var offersMockProfiles: Bool { app.microsoft.isFake && app.environment.isMock }
 
-    func signIn() async {
+    /// `authenticate` shows Microsoft's page (or the fake OIDC server's) and returns the callback.
+    func signIn(authenticate: WebAuthenticate) async {
         guard !signingIn else { return }
         error = nil
         signingIn = true
         defer { signingIn = false }
         do {
-            let idToken = try await app.microsoft.idToken()
+            let idToken = try await app.microsoft.idToken(authenticate: authenticate)
             let token = try await app.services.auth.signInWithMicrosoft(idToken: idToken)
             await app.start(token)
+        } catch MicrosoftSignInError.cancelled {
+            // Closing Microsoft's page is a choice, not a failure.
         } catch {
             self.error = SignInError(error)
         }
