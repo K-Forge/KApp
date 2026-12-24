@@ -163,6 +163,23 @@ class CampusSearchControllerTest {
     }
 
     @Test
+    fun `a result that comes in two pages is listed once, and the next page is still the next`() = runBlocking {
+        api.total = 65
+        api.repeatFirstOfNextPage = true
+        controller.onQuery("aula")
+        results()
+        controller.loadMore()
+        withTimeout(5_000) { while ((controller.state as SearchState.Results).items.size < 39) delay(5) }
+        val second = controller.state as SearchState.Results
+        assertEquals(39, second.items.size)
+        assertEquals(second.items.size, second.items.distinctBy { it.buildingCode to it.code }.size)
+
+        controller.loadMore()
+        withTimeout(5_000) { while ((controller.state as SearchState.Results).items.size < 58) delay(5) }
+        assertEquals(listOf(0, 1, 2), api.asked.map { it.third })
+    }
+
+    @Test
     fun `a page that does not arrive keeps what was read and says so`() = runBlocking {
         api.total = 45
         controller.onQuery("aula")
@@ -203,6 +220,7 @@ class CampusSearchControllerTest {
         var error: Exception? = null
         var none = false
         var total = 45
+        var repeatFirstOfNextPage = false
         val slow = mutableMapOf<String, Long>()
         val asked = java.util.concurrent.CopyOnWriteArrayList<Triple<String?, String?, Int>>()
 
@@ -213,11 +231,14 @@ class CampusSearchControllerTest {
             if (none) return SpacePage()
             val from = (page * size).coerceAtMost(total)
             val to = (from + size).coerceAtMost(total)
-            val content = (from until to).map {
-                SpaceHit("S$it", "$it", if (q == "rapida") "rapida" else "Espacio $it", type ?: "CLASSROOM", "Aula", "EC", "P4")
-            }
-            return SpacePage(content, page, total, last = to >= total)
+            val content = (from until to).map { hitOf(it, q, type) }
+            // Page n starts with the last result of page n - 1, as a tie broken by a repeated code can do.
+            val shown = if (repeatFirstOfNextPage && page > 0) listOf(hitOf(from - 1, q, type)) + content.drop(1) else content
+            return SpacePage(shown, page, total, last = to >= total)
         }
+
+        private fun hitOf(i: Int, q: String?, type: String?) =
+            SpaceHit("S$i", "$i", if (q == "rapida") "rapida" else "Espacio $i", type ?: "CLASSROOM", "Aula", "EC", "P4")
 
         override suspend fun spaceTypes() = listOf(SpaceType("RESTROOM", "Baño", "FACILITIES"))
     }

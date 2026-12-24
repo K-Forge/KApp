@@ -29,7 +29,7 @@ fun ClassOccurrence.ref() = ClassRef(courseName, startTime, endTime, sede, build
 /**
  * A room a search found, as the navigation carries it: where to ask the map for it. Plain text,
  * like [ClassRef], because it is also the route. The internal [code] is only what the map is asked
- * with; [title] is what the card says when the room has neither a door number nor a name.
+ * with.
  */
 @Serializable
 data class SpaceRef(val buildingCode: String, val code: String)

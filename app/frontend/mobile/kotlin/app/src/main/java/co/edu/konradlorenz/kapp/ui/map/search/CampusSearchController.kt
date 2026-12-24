@@ -27,6 +27,8 @@ sealed interface SearchState {
         val items: List<SearchResult>,
         val total: Int,
         val hasMore: Boolean,
+        /** The last page read, from 0. Not worked out from [items]: repeated results are dropped when pages join. */
+        val page: Int = 0,
         val loadingMore: Boolean = false,
         val moreFailed: Boolean = false,
     ) : SearchState
@@ -102,13 +104,16 @@ class CampusSearchController(
         if (!current.hasMore || current.loadingMore) return
         val (words, kind) = asked ?: return
         state = current.copy(loadingMore = true, moreFailed = false)
-        val page = current.items.size / CampusSearch.PAGE_SIZE
+        val page = current.page + 1
         job = scope.launch {
             state = when (val outcome = search.search(words, kind, page)) {
                 is SearchOutcome.Found -> SearchState.Results(
-                    items = current.items + outcome.results,
+                    // The server breaks ties by `code`, which repeats across buildings, so a result can
+                    // come in two pages; a list with the same key twice would crash.
+                    items = (current.items + outcome.results).distinctBy { it.buildingCode to it.code },
                     total = outcome.total,
                     hasMore = outcome.hasMore,
+                    page = page,
                 )
                 else -> current.copy(loadingMore = false, moreFailed = true)
             }
