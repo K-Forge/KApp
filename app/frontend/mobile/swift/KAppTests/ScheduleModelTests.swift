@@ -7,8 +7,18 @@ final class ScheduleModelTests: XCTestCase {
 
     private let calendar = ScheduleCalendar(timeZone: TimeZone(identifier: "America/Bogota")!)
 
-    private func model(_ schedule: StubSchedule, _ map: StubMap? = nil, today: String = "2026-09-23") -> ScheduleModel {
-        ScheduleModel(service: schedule, map: map ?? StubMap(), today: calendar.date(today)!, calendar: calendar)
+    /// Each test gets its own defaults, so the view one chose does not open the next on it.
+    private func freshDefaults() -> UserDefaults {
+        UserDefaults(suiteName: "ScheduleModelTests.\(UUID().uuidString)")!
+    }
+
+    private func model(
+        _ schedule: StubSchedule, _ map: StubMap? = nil, today: String = "2026-09-23", defaults: UserDefaults? = nil
+    ) -> ScheduleModel {
+        ScheduleModel(
+            service: schedule, map: map ?? StubMap(), today: calendar.date(today)!, calendar: calendar,
+            defaults: defaults ?? freshDefaults()
+        )
     }
 
     private func servedWeeks() -> StubSchedule {
@@ -227,5 +237,104 @@ final class ScheduleModelTests: XCTestCase {
         for _ in 0..<50 where schedule.room == .loading {
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    // MARK: Days, Hoy and the remembered view
+
+    func testSwipingPastSundayOpensNextMondaysWeek() async {
+        let service = servedWeeks()
+        let schedule = model(service, today: "2026-09-27")
+        await schedule.load()
+        XCTAssertEqual(schedule.selectedDay, 6)
+        await schedule.shiftDay(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 0)
+        XCTAssertEqual(schedule.weekStart, calendar.date("2026-09-28"))
+        XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-28"])
+        await schedule.shiftDay(by: -1)
+        XCTAssertEqual(schedule.selectedDay, 6)
+        XCTAssertEqual(schedule.weekStart, calendar.date("2026-09-21"))
+    }
+
+    func testSwipingInsideTheWeekReadsNothingMore() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.shiftDay(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 3)
+        XCTAssertEqual(service.weekCalls, ["2026-09-21"])
+    }
+
+    func testHoyBringsBackTodayFromAnotherWeekAndOnlyThenIsHidden() async {
+        let schedule = model(servedWeeks())
+        await schedule.load()
+        XCTAssertTrue(schedule.isOnToday)
+        await schedule.shiftDay(by: 7)
+        XCTAssertFalse(schedule.isOnToday)
+        await schedule.goToToday()
+        XCTAssertTrue(schedule.isOnToday)
+        XCTAssertEqual(schedule.selectedDate, calendar.date("2026-09-23"))
+    }
+
+    func testHoyInTheMonthViewIsTodaysMonth() async {
+        let schedule = model(servedWeeks())
+        await schedule.load()
+        schedule.show(.month)
+        XCTAssertTrue(schedule.isOnToday)
+        await schedule.next()
+        XCTAssertFalse(schedule.isOnToday)
+        await schedule.goToToday()
+        XCTAssertTrue(schedule.isOnToday)
+    }
+
+    func testTheChosenViewIsRememberedAndAnUnknownOneIsIgnored() {
+        let defaults = freshDefaults()
+        model(StubSchedule(), defaults: defaults).show(.week)
+        XCTAssertEqual(model(StubSchedule(), defaults: defaults).view, .week)
+        defaults.set("holograma", forKey: ScheduleModel.viewKey)
+        XCTAssertEqual(model(StubSchedule(), defaults: defaults).view, .day)
+    }
+
+    func testInTwoDaysTheWeekendPairSwipesToMondayAndBackToFriday() async {
+        let service = servedWeeks()
+        let schedule = model(service, today: "2026-09-26")  // Saturday
+        await schedule.load()
+        schedule.show(.twoDays)
+        XCTAssertEqual(schedule.selectedDay, 5)
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDate, calendar.date("2026-09-28"), "Monday of the next week")
+        XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-28"])
+        await schedule.swipe(by: -1)
+        // From Monday, one day back is Sunday: the pair is the weekend again.
+        XCTAssertEqual(schedule.selectedDay, 6)
+        await schedule.swipe(by: -1)
+        XCTAssertEqual(schedule.selectedDate, calendar.date("2026-09-25"), "Friday")
+    }
+
+    func testInTwoDaysAWeekdayStillMovesOneDay() async {
+        let schedule = model(servedWeeks())
+        await schedule.load()
+        schedule.show(.twoDays)
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 3)
+    }
+
+    func testTheDayViewStillMovesOneDayFromTheWeekend() async {
+        let schedule = model(servedWeeks(), today: "2026-09-26")
+        await schedule.load()
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 6)
+    }
+
+    func testAnEmptyDayOfAWeekWithClassesIsSaidToBeEmpty() async {
+        let schedule = model(servedWeeks())  // classes on Monday only
+        await schedule.load()
+        XCTAssertEqual(schedule.emptyDays(among: [0, 1]), [1])
+        XCTAssertEqual(schedule.emptyDays(among: [2, 3]), [2, 3])
+        XCTAssertEqual(schedule.emptyDays(among: [0]), [])
+    }
+
+    func testNoDayIsCalledEmptyBeforeTheWeekIsRead() {
+        let schedule = model(servedWeeks())
+        XCTAssertEqual(schedule.emptyDays(among: [0, 1, 2]), [])
     }
 }

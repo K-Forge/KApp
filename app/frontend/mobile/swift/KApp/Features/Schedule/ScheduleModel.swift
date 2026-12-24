@@ -3,7 +3,7 @@ import Observation
 
 /// The four views of Horario (#184), all drawn from one `GET /api/schedule/me/week`, except the
 /// month, which counts classes out of the whole timetable.
-enum ScheduleViewKind: CaseIterable, Identifiable {
+enum ScheduleViewKind: String, CaseIterable, Identifiable {
     case day, twoDays, week, month
 
     var id: Self { self }
@@ -50,7 +50,8 @@ final class ScheduleModel {
 
     private(set) var schedule: Loadable<Schedule> = .loading
     private(set) var week: Loadable<WeekAgenda> = .loading
-    private(set) var view: ScheduleViewKind = .day
+    /// The view the person chose, kept for the next time the app opens.
+    private(set) var view: ScheduleViewKind
 
     /// Any date inside the week shown; the server snaps it to that week's Monday.
     private(set) var anchor: Date
@@ -70,6 +71,8 @@ final class ScheduleModel {
     let calendar: ScheduleCalendar
     private let service: ScheduleService
     private let map: MapService
+    private let defaults: UserDefaults
+    static let viewKey = "schedule.view"
     private var weeks: [String: WeekAgenda] = [:]
     private var roomTask: Task<Void, Never>?
 
@@ -77,10 +80,13 @@ final class ScheduleModel {
         service: ScheduleService,
         map: MapService,
         today: Date = Date(),
-        calendar: ScheduleCalendar = ScheduleCalendar()
+        calendar: ScheduleCalendar = ScheduleCalendar(),
+        defaults: UserDefaults = .standard
     ) {
         self.service = service
         self.map = map
+        self.defaults = defaults
+        view = defaults.string(forKey: Self.viewKey).flatMap(ScheduleViewKind.init(rawValue:)) ?? .day
         self.calendar = calendar
         let day = calendar.calendar.startOfDay(for: today)
         self.today = day
@@ -162,7 +168,53 @@ final class ScheduleModel {
 
     func show(_ view: ScheduleViewKind) {
         self.view = view
+        defaults.set(view.rawValue, forKey: Self.viewKey)
     }
+
+    /// The day selected, as a date.
+    var selectedDate: Date { calendar.adding(days: selectedDay, to: weekStart) }
+
+    /// Whether the day on screen is today. Hoy is shown only when it is not.
+    var isOnToday: Bool {
+        view == .month
+            ? month == calendar.startOfMonth(today)
+            : calendar.isSameDay(selectedDate, today)
+    }
+
+    /// One day to either side, across the week's edge: Sunday swiped left is the next Monday.
+    func shiftDay(by step: Int) async {
+        await go(to: calendar.adding(days: step, to: selectedDate))
+    }
+
+    /// A swipe in the day views. In 2 días the pair is Saturday and Sunday from either of them, so one
+    /// day more would show the same pair: forward goes straight to Monday and back to Friday.
+    func swipe(by step: Int) async {
+        guard view == .twoDays, selectedDay >= 5 else { return await shiftDay(by: step) }
+        await go(to: calendar.adding(days: step > 0 ? 7 : 4, to: weekStart))
+    }
+
+    /// Which of `days` (weekday indices) have no classes in the week on screen. A week that is not
+    /// read yet has none that are known to be empty.
+    func emptyDays(among days: [Int]) -> [Int] {
+        guard case .loaded = week else { return [] }
+        return days.filter { classes(onWeekday: $0).isEmpty }
+    }
+
+    /// Any day, keeping the view that is open.
+    func go(to date: Date) async {
+        let day = calendar.calendar.startOfDay(for: date)
+        selectedDay = calendar.weekdayIndex(day)
+        month = calendar.startOfMonth(day)
+        if calendar.startOfWeek(day) != calendar.startOfWeek(anchor) {
+            anchor = day
+            await loadWeek()
+        } else {
+            anchor = day
+        }
+    }
+
+    /// Hoy: back to today in one tap, whatever is open.
+    func goToToday() async { await go(to: today) }
 
     func select(day: Int) {
         selectedDay = min(max(day, 0), 6)

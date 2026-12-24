@@ -5,6 +5,10 @@ import SwiftUI
 struct DayView: View {
     let model: HomeModel
     let now: Date
+    /// A class was tapped: its detail opens.
+    var onOpenClass: (ClassOccurrence) -> Void = { _ in }
+    /// "Mañana" was tapped: Horario opens on that day.
+    var onOpenDay: (Date) -> Void = { _ in }
 
     private var calendar: ScheduleCalendar { model.calendar }
     private var today: Date { calendar.calendar.startOfDay(for: now) }
@@ -53,7 +57,7 @@ struct DayView: View {
                 InlineMessage(kind: .info, text: "Sin conexión. Esto es lo último que se leyó, \(when(weeks.readAt)).")
                     .padding(.bottom, 12)
             }
-            FocusCard(focus: plan.focus, place: place)
+            FocusCard(focus: plan.focus, place: place, onOpen: onOpenClass)
             if !plan.items.isEmpty {
                 Text("Tu día")
                     .font(KType.section)
@@ -62,7 +66,7 @@ struct DayView: View {
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
                     ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
-                        DayRow(item: item, place: place)
+                        DayRow(item: item, place: place, onOpen: onOpenClass)
                     }
                 }
                 .padding(.top, 8)
@@ -70,7 +74,7 @@ struct DayView: View {
             // Only what is known: a day with classes, or a next week that was read and is empty.
             // Never "nothing coming up" because a week was not read.
             if weeks.upcoming(after: today, calendar: calendar) != nil || weeks.knowsNextWeek(after: today, calendar: calendar) {
-                UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar)
+                UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar, onOpen: onOpenDay)
                     .padding(.top, 22)
             }
         }
@@ -98,6 +102,7 @@ struct DayView: View {
 private struct FocusCard: View {
     let focus: DayPlan.Focus
     let place: (ClassOccurrence) -> String
+    let onOpen: (ClassOccurrence) -> Void
 
     var body: some View {
         switch focus {
@@ -113,6 +118,12 @@ private struct FocusCard: View {
     }
 
     private func card(eyebrow: String, _ occurrence: ClassOccurrence) -> some View {
+        Button { onOpen(occurrence) } label: { cardBody(eyebrow: eyebrow, occurrence) }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abre el detalle de la clase")
+    }
+
+    private func cardBody(eyebrow: String, _ occurrence: ClassOccurrence) -> some View {
         HStack(spacing: 0) {
             Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 6)
             VStack(alignment: .leading, spacing: 4) {
@@ -139,6 +150,7 @@ private struct FocusCard: View {
 private struct DayRow: View {
     let item: DayPlan.Item
     let place: (ClassOccurrence) -> String
+    let onOpen: (ClassOccurrence) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -172,7 +184,11 @@ private struct DayRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 44, alignment: .top)
             .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 4)
+            .contentShape(Rectangle())
+            .onTapGesture { onOpen(occurrence) }
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Abre el detalle de la clase")
         }
     }
 
@@ -190,8 +206,16 @@ private struct UpcomingCard: View {
     let upcoming: UpcomingDay?
     let today: Date
     let calendar: ScheduleCalendar
+    let onOpen: (Date) -> Void
 
     var body: some View {
+        Button { if let upcoming { onOpen(upcoming.date) } } label: { card }
+            .buttonStyle(.plain)
+            .disabled(upcoming == nil)
+            .accessibilityHint(upcoming == nil ? "" : "Abre ese día en Horario")
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(KType.section)

@@ -48,6 +48,7 @@ extension ClassOccurrence: Identifiable {
 /// The range shown, the arrows to the last and the next, and the four views.
 private struct WeekCard: View {
     let model: ScheduleModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var title: String {
         if model.view == .month { return ScheduleText.monthTitle(model.month, model.calendar) }
@@ -70,17 +71,26 @@ private struct WeekCard: View {
                     await model.next()
                 }
             }
-            HStack(spacing: 6) {
+            // A grid, so that with large text the buttons wrap onto a second line instead of being cut.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 76), spacing: 6)], alignment: .leading, spacing: 6) {
                 ForEach(ScheduleViewKind.allCases) { kind in
                     let selected = kind == model.view
                     Button(kind.title) { model.show(kind) }
                         .font(KType.link)
-                        .foregroundStyle(selected ? KColor.onAction : KColor.text)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: KMetrics.buttonHeight - 8)
-                        .background(selected ? KColor.action : KColor.background)
+                        // The selected view is not an action, so it is not pink: the brand purple, filled.
+                        .foregroundStyle(selected ? Color.white : KColor.text)
+                        .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
+                        .background(selected ? KColor.brand : KColor.background)
                         .clipShape(Capsule())
                         .accessibilityAddTraits(selected ? [.isSelected] : [])
+                }
+                // Hoy is an action, and it is only there when something else is open.
+                if !model.isOnToday {
+                    Button("Hoy") { Task { await model.goToToday() } }
+                        .font(KType.link)
+                        .foregroundStyle(KColor.action)
+                        .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
+                        .accessibilityHint("Vuelve al día de hoy")
                 }
             }
         }
@@ -111,30 +121,32 @@ private struct Views: View {
             switch model.view {
             case .day:
                 DayStrip(model: model)
-                DayColumn(classes: model.classes(onWeekday: model.selectedDay), compact: false, model: model)
+                DayArea(model: model, days: [model.selectedDay])
             case .twoDays:
                 DayStrip(model: model)
                 // The chosen day and the next; from Sunday, Saturday and Sunday, so it stays in the week.
                 let first = min(model.selectedDay, 5)
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach([first, first + 1], id: \.self) { day in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(heading(day))
-                                .font(KType.rowTitle)
-                                .foregroundStyle(KColor.text)
-                            DayColumn(classes: model.classes(onWeekday: day), compact: true, model: model)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
-                }
-                .padding(.top, 12)
+                DayArea(model: model, days: [first, first + 1])
             case .week:
-                ForEach(0..<7, id: \.self) { day in
+                let withClasses = (0..<7).filter { !model.classes(onWeekday: $0).isEmpty }
+                ForEach(withClasses, id: \.self) { day in
                     Text(heading(day))
                         .font(KType.section)
                         .foregroundStyle(KColor.text)
                         .padding(.top, 18)
+                        .accessibilityAddTraits(.isHeader)
                     DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                }
+                // The empty days in one line, not seven headings that say nothing.
+                let empty = (0..<7).filter { !withClasses.contains($0) }
+                if !empty.isEmpty {
+                    Text(withClasses.isEmpty
+                        ? "Sin clases esta semana."
+                        : "Sin clases el \(empty.map { ScheduleText.weekdays[$0].lowercased() }.joined(separator: ", "))."
+                    )
+                    .font(KType.body)
+                    .foregroundStyle(KColor.textSoft)
+                    .padding(.top, 18)
                 }
             case .month:
                 MonthCalendar(model: model)
@@ -149,35 +161,50 @@ private struct Views: View {
     }
 }
 
-/// The seven days of the week on screen, to pick the one the day views start on.
+/// The seven days of the week on screen, to pick the one the day views start on. All seven fit:
+/// when large text leaves no room for them, the strip scrolls rather than cutting the last one.
 private struct DayStrip: View {
     let model: ScheduleModel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<7, id: \.self) { day in
-                let selected = day == model.selectedDay
-                let date = model.calendar.adding(days: day, to: model.weekStart)
-                Button { model.select(day: day) } label: {
-                    VStack(spacing: 2) {
-                        Text(ScheduleText.weekdayShort[day]).font(KType.label)
-                        Text("\(model.calendar.dayOfMonth(date))").font(KType.rowTitle)
-                    }
-                    .foregroundStyle(selected ? KColor.onAction : KColor.text)
-                    .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight + 4)
-                    .background(selected ? KColor.action : KColor.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))")
-                .accessibilityAddTraits(selected ? [.isSelected] : [])
+        Group {
+            if typeSize.isAccessibilitySize {
+                ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 2) }
+            } else {
+                row
             }
         }
         .padding(.top, 12)
     }
+
+    private var row: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<7, id: \.self) { day in
+                let selected = day == model.selectedDay
+                let date = model.calendar.adding(days: day, to: model.weekStart)
+                let isToday = model.calendar.isSameDay(date, model.today)
+                Button { model.select(day: day) } label: {
+                    VStack(spacing: 2) {
+                        Text(ScheduleText.weekdayShort[day]).font(KType.label).lineLimit(1).minimumScaleFactor(0.8)
+                        Text("\(model.calendar.dayOfMonth(date))").font(KType.rowTitle)
+                        // Today is marked with a dot, not a colour: it has to read without colour.
+                        Circle().fill(isToday ? (selected ? Color.white : KColor.brand) : Color.clear).frame(width: 5, height: 5).padding(.bottom, 4)
+                    }
+                    .foregroundStyle(selected ? Color.white : KColor.text)
+                    .frame(minWidth: typeSize.isAccessibilitySize ? 76 : 44, maxWidth: .infinity, minHeight: KMetrics.buttonHeight + 10)
+                    .background(selected ? KColor.brand : KColor.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))\(isToday ? ", hoy" : "")")
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+            }
+        }
+    }
 }
 
-private struct DayColumn: View {
+struct DayColumn: View {
     let classes: [ClassOccurrence]
     let compact: Bool
     let model: ScheduleModel
@@ -299,7 +326,7 @@ private struct MonthCalendar: View {
 }
 
 /// A class in full, and where it is: the map's answer for its room, or why there is none.
-private struct ClassSheet: View {
+struct ClassSheet: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
 
