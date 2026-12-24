@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -101,7 +102,10 @@ public class NotificationDispatcher {
             return true;
         } catch (RestClientResponseException refused) {
             if (refused.getStatusCode().value() == 400) {
-                mongo.save(message.dead());
+                // By id and still PENDING: a message replaced or delivered meanwhile is not brought back.
+                mongo.updateFirst(stillWaiting(message),
+                        new Update().set("status", OutboxMessage.Status.DEAD).inc("attempts", 1),
+                        OutboxMessage.class);
                 log.error("Outbox message {} ({}) was refused with 400 and is set aside", message.id(),
                         message.type());
             } else {
@@ -120,12 +124,21 @@ public class NotificationDispatcher {
         return target;
     }
 
+    private static Query stillWaiting(OutboxMessage message) {
+        return new Query(Criteria.where("_id").is(message.id())
+                .and("status").is(OutboxMessage.Status.PENDING));
+    }
+
     private void retryLater(OutboxMessage message, Instant now, String why) {
         Duration wait = FIRST_WAIT.multipliedBy(1L << Math.min(message.attempts(), 20));
         if (wait.compareTo(LONGEST_WAIT) > 0) {
             wait = LONGEST_WAIT;
         }
-        mongo.save(message.retryAt(StoredInstant.of(now.plus(wait))));
+        // updateFirst, never save: a save would bring back a message that was replaced by a newer
+        // notice, or delivered, while this attempt was in flight.
+        mongo.updateFirst(stillWaiting(message),
+                new Update().set("nextAttemptAt", StoredInstant.of(now.plus(wait))).inc("attempts", 1),
+                OutboxMessage.class);
         log.warn("Outbox message {} ({}) not delivered: {}; next attempt in {}s", message.id(),
                 message.type(), why, wait.toSeconds());
     }

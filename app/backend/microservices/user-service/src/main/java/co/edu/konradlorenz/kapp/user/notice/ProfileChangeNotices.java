@@ -25,8 +25,10 @@ public final class ProfileChangeNotices {
         UserRole oldRole = profileRoleOf(before);
         UserRole newRole = profileRoleOf(after);
         if (newRole != null && newRole != oldRole) {
-            notices.add(new Notice(ROLE_CHANGED, "Tu rol cambió",
-                    "Tu rol en KApp ahora es " + label(newRole) + ".", "PROFILE", null));
+            String body = newRole == UserRole.ROLE_UNASSIGNED
+                    ? "Tu cuenta quedó sin rol en KApp."
+                    : "Tu rol en KApp ahora es " + label(newRole) + ".";
+            notices.add(new Notice(ROLE_CHANGED, "Tu rol cambió", body, "PROFILE", null));
         }
         if (!permissionsOf(before).equals(permissionsOf(after))) {
             notices.add(new Notice(PERMISSIONS_CHANGED, "Tus permisos cambiaron",
@@ -50,7 +52,7 @@ public final class ProfileChangeNotices {
             case ROLE_STUDENT -> "Estudiante";
             case ROLE_PROFESSOR -> "Profesor";
             case ROLE_STAFF -> "Administrativo";
-            default -> "Sin rol";
+            default -> throw new IllegalArgumentException("No label for " + role);
         };
     }
 }

@@ -28,14 +28,4 @@ public record OutboxMessage(
         Instant createdAt) {
 
     public enum Status { PENDING, DEAD }
-
-    public OutboxMessage retryAt(Instant when) {
-        return new OutboxMessage(id, userId, type, title, body, targetKind, targetId, status, attempts + 1,
-                when, createdAt);
-    }
-
-    public OutboxMessage dead() {
-        return new OutboxMessage(id, userId, type, title, body, targetKind, targetId, Status.DEAD,
-                attempts + 1, nextAttemptAt, createdAt);
-    }
 }
