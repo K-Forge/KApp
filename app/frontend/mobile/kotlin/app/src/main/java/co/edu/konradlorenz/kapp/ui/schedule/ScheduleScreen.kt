@@ -25,13 +25,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -54,7 +54,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
-import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
@@ -62,6 +61,7 @@ import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.WeekDays
 import co.edu.konradlorenz.kapp.data.schedule.classesPerDay
 import co.edu.konradlorenz.kapp.data.schedule.monthGrid
+import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.ui.common.BandContentHeight
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
 import co.edu.konradlorenz.kapp.ui.common.ScreenPadding
@@ -71,8 +71,8 @@ import co.edu.konradlorenz.kapp.ui.navigation.BarContentPadding
 import co.edu.konradlorenz.kapp.ui.theme.Brand
 import co.edu.konradlorenz.kapp.ui.theme.InProgress
 import co.edu.konradlorenz.kapp.ui.theme.Subject
-import co.edu.konradlorenz.kapp.ui.theme.tones
 import co.edu.konradlorenz.kapp.ui.theme.toned
+import co.edu.konradlorenz.kapp.ui.theme.tones
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle

@@ -1,9 +1,9 @@
 package co.edu.konradlorenz.kapp.ui.home
 
-import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.konradlorenz.kapp.data.network.UserProfile
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
 
