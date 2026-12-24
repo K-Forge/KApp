@@ -24,12 +24,12 @@ final class HomeModelTests: XCTestCase {
         XCTAssertEqual(next?.classes.count, 2)
     }
 
-    func testTheNextWeekIsNotReadWhenThisOneStillHasADayLeft() async {
+    func testTheNextWeekIsReadWhenNothingIsLeftAfterToday() async {
         let service = StubSchedule()
         service.weeks["2026-09-21"] = .success(ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27", monday: [ScheduleFixtures.occurrence()]))
         let model = HomeModel(service: service, calendar: calendar)
         await model.load(now: at("2026-09-21").addingTimeInterval(3600))
-        // Monday's class is today, nothing after it this week: the next week is read.
+        // Monday's class is today and nothing comes after it this week: the next week is read.
         XCTAssertEqual(service.weekCalls.count, 2)
     }
 
@@ -59,5 +59,98 @@ final class HomeModelTests: XCTestCase {
         let model = HomeModel(service: service, calendar: calendar)
         await model.load(now: at("2026-09-21"))
         XCTAssertEqual(model.weeks, .failed(.offline))
+    }
+
+    func testTheNextWeekIsNotReadWhenThisOneStillHasADayLeft() async {
+        let service = StubSchedule()
+        var days = Dictionary(uniqueKeysWithValues: WeekAgenda.dayKeys.map { ($0, [ClassOccurrence]()) })
+        days["TUESDAY"] = [ScheduleFixtures.occurrence()]
+        service.weeks["2026-09-21"] = .success(WeekAgenda(weekStart: "2026-09-21", weekEnd: "2026-09-27", days: days))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        XCTAssertEqual(service.weekCalls, ["2026-09-21"])
+    }
+
+    func testAWeekThatWasNeverReadIsNotKnownToBeEmpty() async {
+        let service = StubSchedule()
+        service.weeks["2026-09-23"] = .success(ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27"))
+        service.weeks["2026-09-28"] = .success(ScheduleFixtures.week(start: "2026-09-28", end: "2026-10-04"))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-23"))
+        guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
+        // Read: empty, and that is known.
+        XCTAssertEqual(weeks.classes(on: at("2026-09-23"), calendar: calendar), [])
+        // Not read: unknown. The app left open past the end of the week must not say "no classes".
+        XCTAssertNil(weeks.classes(on: at("2026-10-12"), calendar: calendar))
+    }
+
+    func testAFailedNextWeekIsNotPassedOffAsNoClasses() async {
+        let service = StubSchedule()
+        service.weeks["2026-09-21"] = .success(ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27"))
+        service.weeks["2026-09-28"] = .failure(.offline)
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
+        XCTAssertTrue(weeks.followingFailed)
+        XCTAssertNil(weeks.upcoming(after: at("2026-09-21"), calendar: calendar))
+    }
+
+    func testAnEmptyNextWeekThatWasReadIsKnownToBeEmpty() async {
+        let service = StubSchedule()
+        service.weeks["2026-09-21"] = .success(ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27"))
+        service.weeks["2026-09-28"] = .success(ScheduleFixtures.week(start: "2026-09-28", end: "2026-10-04"))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
+        XCTAssertFalse(weeks.followingFailed)
+    }
+
+    /// Leaving the tab cancels the read, and APIClient reports a cancelled request as `offline`.
+    func testALeftTabDoesNotTurnTheReadIntoAFailure() async {
+        let slow = SlowSchedule()
+        let model = HomeModel(service: slow, calendar: calendar)
+        let task = Task { await model.load(now: at("2026-09-21")) }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        task.cancel()
+        await task.value
+        XCTAssertEqual(model.weeks, .loading)
+        XCTAssertFalse(model.isStale)
+    }
+
+    func testALeftTabKeepsWhatWasReadAndDoesNotMarkItOld() async {
+        let service = FlakySchedule(week: ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27", monday: [ScheduleFixtures.occurrence()]))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        service.slow = true
+        let task = Task { await model.load(now: at("2026-09-21")) }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        task.cancel()
+        await task.value
+        XCTAssertFalse(model.isStale)
+        guard case .loaded = model.weeks else { return XCTFail("the reading must stay") }
+    }
+}
+
+/// A service that is slow, and that fails with `offline` when it is finally answered, as APIClient does for a cancelled request.
+final class SlowSchedule: ScheduleService, @unchecked Sendable {
+    func mySchedule() async throws -> Schedule { throw APIError.offline }
+    func week(containing date: String) async throws -> WeekAgenda {
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        throw APIError.offline
+    }
+}
+
+/// Answers once, then is slow and fails with `offline`.
+final class FlakySchedule: ScheduleService, @unchecked Sendable {
+    let week: WeekAgenda
+    var slow = false
+    init(week: WeekAgenda) { self.week = week }
+    func mySchedule() async throws -> Schedule { throw APIError.offline }
+    func week(containing date: String) async throws -> WeekAgenda {
+        if slow {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            throw APIError.offline
+        }
+        return week
     }
 }

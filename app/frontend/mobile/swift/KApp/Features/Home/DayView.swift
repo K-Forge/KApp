@@ -34,7 +34,20 @@ struct DayView: View {
 
     @ViewBuilder
     private func loaded(_ weeks: HomeWeeks) -> some View {
-        let plan = DayPlan(classes: weeks.classes(on: today, calendar: calendar), minute: minuteOfDay)
+        // The week of today was not read (the app stayed open past midnight into a new week, or the
+        // reading is old and the refresh failed): what today holds is not known, so it is not said.
+        if let todays = weeks.classes(on: today, calendar: calendar) {
+            content(weeks, DayPlan(classes: todays, minute: minuteOfDay))
+        } else if model.isStale {
+            FailureCard(error: .offline) { Task { await model.load(now: now) } }
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 168)
+                .kCard(elevated: true)
+        }
+    }
+
+    private func content(_ weeks: HomeWeeks, _ plan: DayPlan) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if model.isStale {
                 InlineMessage(kind: .info, text: "Sin conexión. Esto es lo último que se leyó, \(when(weeks.readAt)).")
@@ -54,8 +67,11 @@ struct DayView: View {
                 }
                 .padding(.top, 8)
             }
-            UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar)
-                .padding(.top, 22)
+            // If the next week could not be read, what comes next is unknown: no card, not a wrong one.
+            if !weeks.followingFailed {
+                UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar)
+                    .padding(.top, 22)
+            }
         }
     }
 
@@ -197,7 +213,7 @@ private struct UpcomingCard: View {
     }
 
     private var summary: String {
-        guard let upcoming else { return "No hay clases a la vista." }
+        guard let upcoming else { return "No tienes clases esta semana ni la próxima." }
         let first = upcoming.classes.compactMap { Clock.minutes($0.startTime) == nil ? nil : $0.startTime }.min()
         let start = first.map { "Primera clase a las \($0)" } ?? "Con clases"
         let count = upcoming.classes.count

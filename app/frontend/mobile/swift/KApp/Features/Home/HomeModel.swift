@@ -6,6 +6,9 @@ import Observation
 struct HomeWeeks: Equatable {
     let today: WeekAgenda
     let following: WeekAgenda?
+    /// The next week was needed and could not be read. Then "nothing coming up" is not known, and
+    /// Inicio must not say it.
+    let followingFailed: Bool
     let readAt: Date
 }
 
@@ -16,11 +19,12 @@ struct UpcomingDay: Equatable {
 }
 
 extension HomeWeeks {
-    /// Today's classes.
-    func classes(on day: Date, calendar: ScheduleCalendar) -> [ClassOccurrence] {
+    /// The classes of `day`, or nil when the week that day falls in was never read. An empty list
+    /// means "no classes", which is something known; nil means "not known", and is not the same.
+    func classes(on day: Date, calendar: ScheduleCalendar) -> [ClassOccurrence]? {
         let start = calendar.startOfWeek(day)
         guard let agenda = [today, following].compactMap({ $0 }).first(where: { calendar.date($0.weekStart) == start })
-        else { return [] }
+        else { return nil }
         return agenda.classes(onWeekday: calendar.weekdayIndex(day))
     }
 
@@ -28,7 +32,7 @@ extension HomeWeeks {
     func upcoming(after day: Date, calendar: ScheduleCalendar) -> UpcomingDay? {
         for offset in 1...14 {
             let date = calendar.adding(days: offset, to: calendar.calendar.startOfDay(for: day))
-            let classes = classes(on: date, calendar: calendar)
+            guard let classes = classes(on: date, calendar: calendar) else { continue }
             if !classes.isEmpty { return UpcomingDay(date: date, classes: classes) }
         }
         return nil
@@ -59,17 +63,29 @@ final class HomeModel {
         do {
             let current = try await service.week(containing: calendar.text(today))
             var following: WeekAgenda?
-            let draft = HomeWeeks(today: current, following: nil, readAt: now)
+            var followingFailed = false
+            let draft = HomeWeeks(today: current, following: nil, followingFailed: false, readAt: now)
             if draft.upcoming(after: today, calendar: calendar) == nil {
                 let nextMonday = calendar.adding(weeks: 1, to: calendar.startOfWeek(today))
-                following = try? await service.week(containing: calendar.text(nextMonday))
+                do {
+                    following = try await service.week(containing: calendar.text(nextMonday))
+                } catch APIError.notFound {
+                    // No timetable: nothing is coming up, and that is known.
+                } catch {
+                    followingFailed = true
+                }
             }
-            weeks = .loaded(HomeWeeks(today: current, following: following, readAt: now))
+            // Leaving the tab cancels this task. A cancelled read is not a failed one: change nothing.
+            if Task.isCancelled { return }
+            weeks = .loaded(HomeWeeks(today: current, following: following, followingFailed: followingFailed, readAt: now))
             isStale = false
         } catch APIError.notFound {
+            if Task.isCancelled { return }
             weeks = .none
             isStale = false
         } catch {
+            // APIClient reports a cancelled request as `offline`, so the task is what says it.
+            if Task.isCancelled || error is CancellationError { return }
             if case .loaded = weeks {
                 isStale = true
             } else {
