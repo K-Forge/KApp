@@ -70,7 +70,9 @@ Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4
 
 - The axis runs from the first to the last class of the **week**, in whole hours, so swiping between days will not
   move the hours. 72 dp an hour: SINU's 45-minute block is 54 dp and still holds a name and a room.
-- Overlapping classes share a row. In 2 días they are narrow, so they show the room number and no building.
+- Things that coincide share a row, but SINU never lets two classes cross: only an event or a club meeting, once
+  those exist, can coincide with a class. Nothing of that exists yet, and the samples have no crossing classes.
+  In 2 días a shared row is narrow, so it shows the room number and no building.
 - **#293, the sede in the rows:** rows no longer show the sede at all, because it was the same on every row and does
   not say where to walk. The building from the map shows next to the room once the room resolves ("Salón 405 ·
   Edificio Central"); until then, and when the map cannot place the room, the row says only the room. The class
@@ -79,7 +81,10 @@ Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4
   back; a person who was on today when midnight passes moves to the new today (`ScheduleViewModel.refresh`).
 - Text at 1.3x or more takes the list in place of the axis; the list shows the building too.
 - The strip of days takes the screen's width, not its margins, so seven 48 dp targets fit; today is a dot, not a colour.
-- Known limit: opening a day scrolls the page to its hour, so the strip and the controls are one scroll up.
+- The card, the strip and the column headings stay fixed; only the axis scrolls, and it opens at the hour of now
+  (an empty day opens at the top, with "Sin clases" next to the headings). With large text the whole page scrolls.
+- A building the map could not answer (no network, a failure) is asked again the next time the day is drawn; one it
+  answered that it does not know is not.
 - **Second part, not started:** Semana skips the days with no classes and says so in one line, a horizontal swipe
   moves a day (across the week's edge), and the chosen view is kept.
 
