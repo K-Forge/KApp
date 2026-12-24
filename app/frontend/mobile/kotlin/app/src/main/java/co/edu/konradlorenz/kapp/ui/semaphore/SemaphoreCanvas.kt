@@ -201,10 +201,12 @@ fun SemaphoreCanvas(
                     var panMotion = 0f
                     var zoomMotion = 0f
                     var fingers: Int
+                    var lifted: Long
                     do {
                         val event = awaitPointerEvent()
                         val cancelled = event.changes.any { it.isConsumed }
                         fingers = event.changes.count { it.pressed }
+                        lifted = event.changes.maxOf { it.uptimeMillis }
                         if (!cancelled) {
                             val zoom = event.calculateZoom()
                             val pan = event.calculatePan()
@@ -214,13 +216,15 @@ fun SemaphoreCanvas(
                                 panMotion += pan.getDistance()
                                 if (zoomMotion > slop || panMotion > slop) moved = true
                             }
+                            // Every sample counts, the ones before the slop too: a short flick is over
+                            // soon after it starts moving.
+                            tracker.add(
+                                event.changes.first().uptimeMillis,
+                                event.changes.filter { it.pressed }.map { it.position.x to it.position.y },
+                            )
                             if (moved) {
                                 if (centroid != Offset.Unspecified) {
                                     viewport = viewport.zoomed(current, zoom, centroid.x, centroid.y).panned(current, pan.x, pan.y)
-                                    tracker.add(
-                                        event.changes.first().uptimeMillis,
-                                        event.changes.filter { it.pressed }.map { it.position.x to it.position.y },
-                                    )
                                 }
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
@@ -228,7 +232,7 @@ fun SemaphoreCanvas(
                     } while (!cancelled && event.changes.any { it.pressed })
                     if (moved && fingers == 0) {
                         // A pinch that ends has no velocity: only one finger, moving, throws it.
-                        val v = tracker.finish() ?: return@awaitEachGesture
+                        val v = tracker.finish(lifted) ?: return@awaitEachGesture
                         fling = scope.launch {
                             var last = Offset.Zero
                             Animatable(Offset.Zero, Offset.VectorConverter).animateDecay(
