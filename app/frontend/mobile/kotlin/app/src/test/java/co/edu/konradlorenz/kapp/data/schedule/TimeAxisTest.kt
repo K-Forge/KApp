@@ -6,7 +6,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Horario's time axis (#313): where a class goes and how tall it is, apart from any screen. */
+/**
+ * Horario's time axis (#313): where a class goes and how tall it is, apart from any screen. SINU never
+ * lets two classes cross, so the shared rows are tested with activities that are not classes yet, which
+ * the sample [occurrence] stands in for.
+ */
 class TimeAxisTest {
 
     private fun occurrence(start: String, end: String, name: String = "Materia") = ClassOccurrence(
@@ -78,7 +82,7 @@ class TimeAxisTest {
     }
 
     @Test
-    fun `two classes that overlap go side by side`() {
+    fun `two activities that coincide go side by side`() {
         val a = occurrence("14:00", "17:00", "A")
         val b = occurrence("16:00", "18:00", "B")
         val axis = timeAxisOf(listOf(a, b))!!
@@ -152,6 +156,14 @@ class TimeAxisTest {
         // Past the last class, or another day: the first class.
         assertEquals(0, focusMinute(axis, classes, isToday = true, nowMinute = 23 * 60))
         assertEquals(0, focusMinute(axis, classes, isToday = false, nowMinute = 16 * 60))
+    }
+
+    @Test
+    fun `an empty day opens at the top, today or not`() {
+        val axis = TimeAxis(14 * 60, 20 * 60)
+        // Today, with the time now inside the axis but nothing to look at.
+        assertEquals(0, focusMinute(axis, emptyList(), isToday = true, nowMinute = 16 * 60))
+        assertEquals(0, focusMinute(axis, emptyList(), isToday = false, nowMinute = 16 * 60))
     }
 
     @Test
