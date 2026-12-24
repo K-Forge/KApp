@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp User API
-  version: 1.2.1
+  version: 1.2.2
   summary: Profile service for the KApp platform.
   description: |
     Profile service for KApp, the mobile application of Fundación Universitaria
@@ -107,6 +107,8 @@ paths:
                   $ref: '#/components/examples/ProfessorProfile'
                 staffAdmin:
                   $ref: '#/components/examples/StaffAdminProfile'
+                unassigned:
+                  $ref: '#/components/examples/UnassignedProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -851,6 +853,17 @@ components:
         lastName: Ruiz Mejía
         avatarUrl: null
         roles: [ROLE_STAFF, ROLE_ADMIN]
+        active: true
+        academic: null
+    UnassignedProfile:
+      summary: A member the directory does not classify, with no role yet
+      value:
+        id: 5b7d2a90-3c41-4f68-8e15-c0a9d4e7b236
+        email: lucia.torres@konradlorenz.edu.co
+        firstName: Lucía
+        lastName: Torres Rojas
+        avatarUrl: null
+        roles: [ROLE_UNASSIGNED]
         active: true
         academic: null
 

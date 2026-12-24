@@ -47,6 +47,14 @@ field is absent and the list is empty.
 **Migrating a client:** nothing breaks. A client that draws routes between floors groups spaces by
 `verticalCode`, or reads the list.
 
+## December 2026: user 1.2.2 (additive, #292)
+
+- **`GET /api/users/me` has an `unassigned` example**: a member whose profile role is `ROLE_UNASSIGNED`,
+  with no permission and `academic: null`. The mocks serve it, so a client can draw the screens of a
+  member the directory did not classify. The data is invented. No shape changes.
+
+**Migrating a client:** nothing to do. The Android demo may add the example to its accounts.
+
 ## December 2026: user 1.2.1 (#143)
 
 - **`academic.programName` is the catalog's name.** SINU says which program a student is in; the
