@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import co.edu.konradlorenz.kapp.ui.navigation.BarContentPadding
@@ -124,9 +126,11 @@ fun DayAxis(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     // Opens the day at its hour whenever the day, the view or the week's axis change, and not every
-    // minute when the line moves. A short axis has nothing to scroll and stays at the top.
-    LaunchedEffect(focusKey, axis, focus) {
-        val target = with(density) { (HourHeight * (focus / 60f) - 48.dp).roundToPx() }.coerceAtLeast(0)
+    // minute when the line moves: [focus] is today's time now, so it is read, never a key. A short
+    // axis has nothing to scroll and stays at the top.
+    val latestFocus by rememberUpdatedState(focus)
+    LaunchedEffect(focusKey, axis) {
+        val target = with(density) { (HourHeight * (latestFocus / 60f) - 48.dp).roundToPx() }.coerceAtLeast(0)
         snapshotFlow { scroll.maxValue }.first { it > 0 }
         scroll.scrollTo(target)
     }

@@ -24,9 +24,9 @@ data class TimeAxis(
 
 /**
  * An activity placed on a [TimeAxis]: [top] and [height] in minutes from the axis's start, and the
-
- * [column] it takes among the [columns] that share its row with whatever coincides with it. SINU never
- * lets two classes cross, so today this only happens to what is not a class (an event, a club meeting) once those exist.
+ * [column] it takes among the [columns] that share its row with whatever coincides with it. SINU
+ * never lets two classes cross, so today this only happens to what is not a class (an event, a
+ * club meeting) once those exist.
  */
 data class Placement(
     val occurrence: ClassOccurrence,
