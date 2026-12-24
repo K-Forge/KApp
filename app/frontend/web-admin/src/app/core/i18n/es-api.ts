@@ -180,6 +180,8 @@ export const ES_API: Record<string, string> = {
   'Account identifier, the same one the User API keys its profile on and the `sub` claim of every token signed for this account.':
     'Identificador de la cuenta, el mismo por el que la API de usuarios indexa su perfil y el claim `sub` de todo token firmado para esta cuenta.',
   // user.openapi.yaml
+  'The program\'s name as the academic catalog publishes it, the same the semáforo shows.\nSINU\'s own spelling only when the catalog does not know the program or cannot be\nreached.':
+    'El nombre del programa tal como lo publica el catálogo académico, el mismo que muestra el semáforo. La forma en que SINU lo escribe solo cuando el catálogo no conoce el programa o no responde.',
   'Get the authenticated user\'s profile':
     'Obtener el perfil del usuario autenticado',
   'Returns the profile of the account the bearer token belongs to,\nresolved from the token\'s `sub` claim. No user id is accepted in the\nrequest, so one account can never read another through this path.\n\n**Access: every authenticated role except `ROLE_GUEST`** — `ROLE_STUDENT`,\n`ROLE_PROFESSOR` and `ROLE_ADMIN` reach their own profile here.\n\n`ROLE_GUEST` is refused with `403`. It used to be allowed, when a guest was an account\nwhose `academic` block was null. A guest is now a visitor holding a day pass: there is\nno account, the token\'s subject is `visitor:<pass id>`, and this endpoint could only\never have answered `404`.':

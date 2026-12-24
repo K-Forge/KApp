@@ -41,7 +41,7 @@ class UserProfileControllerTest extends AbstractUserServiceTest {
     // ---------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("a student's own profile carries the academic block, read from SINU")
+    @DisplayName("a student's own profile carries the academic block, read from SINU, with SINU's name when the catalog says nothing")
     void getMe_student_readsAcademicFromSinu() throws Exception {
         save(fullyPopulated(STUDENT_ID, "pepito.perez@konradlorenz.edu.co"));
 
@@ -60,6 +60,19 @@ class UserProfileControllerTest extends AbstractUserServiceTest {
                 .andExpect(jsonPath("$.identification").doesNotExist())
                 .andExpect(jsonPath("$.phone").doesNotExist())
                 .andExpect(jsonPath("$.role").doesNotExist());
+    }
+
+    /** #143: the semáforo shows the catalog's name, so the profile does too. */
+    @Test
+    @DisplayName("a student's program is called by the catalog's name, not SINU's spelling")
+    void getMe_student_programNameIsTheCatalogs() throws Exception {
+        save(fullyPopulated(STUDENT_ID, "pepito.perez@konradlorenz.edu.co"));
+        org.mockito.Mockito.when(programNames.nameOf("506")).thenReturn(java.util.Optional.of("Ingeniería de Sistemas"));
+
+        mockMvc.perform(get("/api/users/me").with(callerWith(STUDENT_ID, UserRole.ROLE_STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.academic.programCode").value("506"))
+                .andExpect(jsonPath("$.academic.programName").value("Ingeniería de Sistemas"));
     }
 
     /**

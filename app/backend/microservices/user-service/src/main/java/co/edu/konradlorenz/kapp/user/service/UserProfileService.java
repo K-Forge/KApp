@@ -12,6 +12,7 @@ import co.edu.konradlorenz.kapp.user.domain.UserRole;
 import co.edu.konradlorenz.kapp.user.repository.UserDirectoryRepository;
 import co.edu.konradlorenz.kapp.user.repository.UserProfileRepository;
 import co.edu.konradlorenz.kapp.user.sinu.SinuStudentPort;
+import co.edu.konradlorenz.kapp.user.catalog.ProgramNames;
 import co.edu.konradlorenz.kapp.user.web.dto.AcademicInfoResponse;
 import co.edu.konradlorenz.kapp.user.web.dto.DirectoryEntry;
 import co.edu.konradlorenz.kapp.user.web.dto.InternalUserUpsertRequest;
@@ -46,15 +47,18 @@ public class UserProfileService {
     private final UserDirectoryRepository directory;
     private final CredentialStatusClient credentials;
     private final SinuStudentPort sinu;
+    private final ProgramNames programNames;
 
     public UserProfileService(UserProfileRepository repository,
                               UserDirectoryRepository directory,
                               CredentialStatusClient credentials,
-                              SinuStudentPort sinu) {
+                              SinuStudentPort sinu,
+                              ProgramNames programNames) {
         this.repository = repository;
         this.directory = directory;
         this.credentials = credentials;
         this.sinu = sinu;
+        this.programNames = programNames;
     }
 
     /** The caller's own profile, with their program, pensum and level when they are a student. */
@@ -222,7 +226,8 @@ public class UserProfileService {
     /**
      * The profile with the academic block a student's carries, read from SINU now. With SINU out of
      * reach the profile is still served, the block null: a person's name and picture do not depend
-     * on the university's record.
+     * on the university's record. The program's name is the catalog's, as the semáforo shows it,
+     * and SINU's own spelling only when the catalog does not answer (#143).
      */
     private UserProfileResponse withAcademic(UserProfile profile) {
         if (!profile.hasRole(UserRole.ROLE_STUDENT)) {
@@ -230,7 +235,10 @@ public class UserProfileService {
         }
         AcademicInfoResponse academic;
         try {
-            academic = sinu.student(profile.id(), profile.email()).map(AcademicInfoResponse::from).orElse(null);
+            academic = sinu.student(profile.id(), profile.email())
+                    .map(student -> AcademicInfoResponse.from(student,
+                            programNames.nameOf(student.programCode()).orElse(student.programName())))
+                    .orElse(null);
         } catch (RuntimeException e) {
             log.warn("Could not read the academic block of {} from SINU; serving the profile without it",
                     profile.id(), e);
