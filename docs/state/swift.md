@@ -48,14 +48,13 @@ Both need Docker, which Brian starts. Agents never open Docker Desktop.
 
 One purpose at a time, in this order:
 
-1. **#294, CI for iOS:** an `ios-client` job on a macOS runner, behind the path filter, with the Xcode version
-   pinned. Until it merges, every iOS check runs on Brian's Mac.
-2. **#315, Inicio and Horario comfortable on iOS** (part of #310), once Android settles the behaviour in #312 and
-   #313 and the sketches at the end of `docs/design/mobile/Semaforo-lienzo.html`: the next class, Tu día and Mañana;
-   a time axis, swipe between days and Hoy; pink only for actions; no endpoint or technical name on any screen.
-3. **#131, the semáforo as a canvas.** The redesign is no longer lost: it is the prototype
-   `docs/design/mobile/Semaforo-lienzo.html` and Kotlin's issue #311. Pan and zoom, chains drawn, colour by semester,
-   plan by painting. The semester and chain functions of #319 are Kotlin's reference.
-4. **#197:** draw any floor from the map API with `docs/design/map-style.json`, following Kotlin's renderer (#196,
-   #200, #206, #217, #219).
-5. Keep this file current after each merge.
+1. **#329, dark mode** (this PR): every `KColor` role has a light and a dark value, checked for contrast.
+2. **#131, the semáforo as a canvas.** The prototype is `docs/design/mobile/Semaforo-lienzo.html` and Kotlin's issue
+   #311. Pan and zoom, chains drawn, colour by semester, plan by painting. Kotlin's functions of #319 are the
+   reference. Add `semaphore.openapi.yaml` to the `ios` filter of `ci.yml` when it starts.
+3. **#197:** draw any floor from the map API with `docs/design/map-style.json`, following Kotlin's renderer (#196,
+   #200, #206, #217, #219). Inicio gets "Cómo llegar" once Mapa exists.
+4. Keep this file current after each merge.
+
+Done since the stack: CI for iOS (#294, #320), Inicio with the whole day and Horario on a time axis (#315, #328,
+#334), type that follows Dynamic Type. Two classes never overlap, so no sample or capture draws them.
