@@ -135,27 +135,16 @@ fun ScheduleScreen(
         }
     }
 
-    // Where the axis starts in the window, and the headings above it, to open the day at the right
-    // hour; and where the scrolling column starts, since the axis is placed relative to the window.
-    var axisTop by remember { mutableFloatStateOf(-1f) }
-    var headings by remember { mutableFloatStateOf(0f) }
-    var viewportTop by remember { mutableFloatStateOf(0f) }
-    val density = LocalDensity.current
     val week = (viewModel.week as? ScheduleResult.Ready)?.value
     val axis = week?.let { timeAxisOf(it.days.values.flatten()) }
     val shown = shownDays(week, viewModel)
-    LaunchedEffect(viewModel.selectedDate, viewModel.view, axis, axisTop >= 0f) {
-        if (axis == null || axisTop < 0f || viewModel.view !in listOf(ScheduleView.Day, ScheduleView.TwoDays)) return@LaunchedEffect
-        val focus = focusMinute(axis, shown.flatMap { it.second }, shown.any { it.first == viewModel.today }, viewModel.nowMinute)
-        // A little above the hour, so what comes before it shows.
-        val inContent = axisTop - viewportTop + scroll.value
-        val target = inContent - headings + with(density) { (72.dp * (focus / 60f) - 48.dp).toPx() }
-        scroll.scrollTo(target.toInt().coerceAtLeast(0))
-    }
     // The map names the building of every class on screen, once.
     LaunchedEffect(week, viewModel.selectedDate, viewModel.view) {
         viewModel.resolveBuildings(if (viewModel.view == ScheduleView.Week) week?.days?.values?.flatten().orEmpty() else shown.flatMap { it.second })
     }
+    // Day and 2 días on the axis keep the controls and the headings fixed and scroll only the axis.
+    val onAxis = week != null && axis != null && shown.isNotEmpty() && usesAxis(LocalDensity.current.fontScale)
+    val testSource = (schedule as? ScheduleResult.Ready)?.value?.source == "TEST"
 
     Box(
         modifier = Modifier
@@ -169,33 +158,59 @@ fun ScheduleScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(top = BandContentHeight - 24.dp)
-                .onGloballyPositioned { viewportTop = it.positionInWindow().y }
-                .verticalScroll(scroll)
-                .padding(start = ScreenPadding, end = ScreenPadding, bottom = BarContentPadding)
-                .navigationBarsPadding(),
+                .padding(horizontal = ScreenPadding),
         ) {
-            when (val week = viewModel.week) {
-                null -> Card {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 32.dp),
-                        color = Brand.toned(),
-                    )
+            if (onAxis && week != null && axis != null) {
+                val names = stringArrayResource(R.array.weekdays)
+                val axisDays = shown.map { (date, classes) ->
+                    AxisDay("${names[date.dayOfWeek.value - 1]} ${date.dayOfMonth}", classes, date == viewModel.today)
                 }
-                ScheduleResult.NoSchedule -> Card { Message(R.string.schedule_none) }
-                ScheduleResult.Failed -> Card {
-                    Message(R.string.schedule_failed)
-                    TextButton(
-                        onClick = viewModel::retry,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) { Text(stringResource(R.string.schedule_retry)) }
-                }
-                is ScheduleResult.Ready -> {
-                    WeekCard(week.value, viewModel)
-                    val source = (schedule as? ScheduleResult.Ready)?.value?.source
-                    if (source == "TEST") TestNotice()
-                    Week(week.value, viewModel, (schedule as? ScheduleResult.Ready)?.value, axis, onAxisTop = { top, heading -> axisTop = top; headings = heading })
+                WeekCard(week, viewModel)
+                DayStrip(LocalDate.parse(week.weekStart), viewModel.selectedDay, viewModel.today, onSelect = viewModel::select)
+                DayHeadings(axisDays)
+                val focus = focusMinute(axis, shown.flatMap { it.second }, shown.any { it.first == viewModel.today }, viewModel.nowMinute)
+                DayAxis(
+                    axis = axis,
+                    days = axisDays,
+                    nowMinute = viewModel.nowMinute,
+                    buildings = viewModel.buildings,
+                    focus = focus,
+                    focusKey = viewModel.selectedDate to viewModel.view,
+                    onOpen = viewModel::open,
+                    modifier = Modifier.weight(1f),
+                    header = { if (testSource) TestNotice() },
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(scroll)
+                        .padding(bottom = BarContentPadding)
+                        .navigationBarsPadding(),
+                ) {
+                    when (val result = viewModel.week) {
+                        null -> Card {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(vertical = 32.dp),
+                                color = Brand.toned(),
+                            )
+                        }
+                        ScheduleResult.NoSchedule -> Card { Message(R.string.schedule_none) }
+                        ScheduleResult.Failed -> Card {
+                            Message(R.string.schedule_failed)
+                            TextButton(
+                                onClick = viewModel::retry,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            ) { Text(stringResource(R.string.schedule_retry)) }
+                        }
+                        is ScheduleResult.Ready -> {
+                            WeekCard(result.value, viewModel)
+                            if (testSource) TestNotice()
+                            Week(result.value, viewModel, (schedule as? ScheduleResult.Ready)?.value, axis)
+                        }
+                    }
                 }
             }
         }
@@ -232,7 +247,7 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val previous = if (inMonth) viewModel::previousMonth else viewModel::previousWeek
-            val previousLabel = stringResource(R.string.schedule_previous_week)
+            val previousLabel = stringResource(if (inMonth) R.string.schedule_previous_month else R.string.schedule_previous_week)
             TextButton(
                 onClick = previous,
                 modifier = Modifier.semantics { contentDescription = previousLabel },
@@ -255,7 +270,7 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
                 textAlign = TextAlign.Center,
             )
             val next = if (inMonth) viewModel::nextMonth else viewModel::nextWeek
-            val nextLabel = stringResource(R.string.schedule_next_week)
+            val nextLabel = stringResource(if (inMonth) R.string.schedule_next_month else R.string.schedule_next_week)
             TextButton(
                 onClick = next,
                 modifier = Modifier.semantics { contentDescription = nextLabel },
@@ -336,7 +351,6 @@ private fun Week(
     viewModel: ScheduleViewModel,
     schedule: Schedule?,
     axis: TimeAxis?,
-    onAxisTop: (Float, Float) -> Unit,
 ) {
     val start = LocalDate.parse(week.weekStart)
     val names = stringArrayResource(R.array.weekdays)
@@ -368,16 +382,8 @@ private fun Week(
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> DayAxis(
-                    axis = axis,
-                    days = days.map { (date, classes) ->
-                        AxisDay(label(date.dayOfWeek.value - 1), classes, date == viewModel.today)
-                    },
-                    nowMinute = viewModel.nowMinute,
-                    buildings = viewModel.buildings,
-                    onOpen = viewModel::open,
-                    onTop = onAxisTop,
-                )
+                // On the axis the screen draws it with its own scroll, before it gets here.
+                else -> Unit
             }
         }
         ScheduleView.Month -> MonthCalendar(

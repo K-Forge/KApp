@@ -20,17 +20,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
+import co.edu.konradlorenz.kapp.ui.navigation.BarContentPadding
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,9 +67,47 @@ private val BlockShape = RoundedCornerShape(10.dp)
 private fun Int.toDp(): Dp = HourHeight * (this / 60f)
 
 /**
+ * The headings of the days on the axis, and "Sin clases" for the ones with none. They stay fixed
+ * above the axis, so which day is each column, and that a day is empty, are always in view.
+ */
+@Composable
+fun DayHeadings(days: List<AxisDay>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(top = 12.dp)) {
+        if (days.size > 1) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.width(Gutter))
+                days.forEach { day ->
+                    Text(
+                        text = day.heading,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        if (days.any { it.classes.isEmpty() }) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Box(Modifier.width(Gutter))
+                days.forEach { day ->
+                    Text(
+                        text = if (day.classes.isEmpty()) stringResource(R.string.schedule_no_classes) else "",
+                        modifier = Modifier.weight(1f),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * The days on a time axis: the hours down the left, one column per day, and a line at the time
- * now on today's. [onTop] reports where the axis starts in the window and how tall the headings
- * above it are, so the screen can open the day at the right hour without hiding them.
+ * now on today's. It scrolls by itself, under the controls and the headings, and opens at
+ * [focus] minutes from the top of the axis, a little above it so what comes before shows.
  */
 @Composable
 fun DayAxis(
@@ -76,44 +115,29 @@ fun DayAxis(
     days: List<AxisDay>,
     nowMinute: Int,
     buildings: Map<String, String>,
+    focus: Int,
+    focusKey: Any,
     onOpen: (ClassOccurrence) -> Unit,
-    onTop: (axisTop: Float, headingsHeight: Float) -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
 ) {
-    var headings by remember { mutableFloatStateOf(0f) }
-    Column(modifier = modifier.padding(top = 12.dp)) {
-        Column(Modifier.onSizeChanged { headings = it.height.toFloat() }) {
-            if (days.size > 1) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(Modifier.width(Gutter))
-                    days.forEach { day ->
-                        Text(
-                            text = day.heading,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-            // The empty days say so at the top of their column, where the eye is, and keep their hours.
-            if (days.any { it.classes.isEmpty() }) {
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Box(Modifier.width(Gutter))
-                    days.forEach { day ->
-                        Text(
-                            text = if (day.classes.isEmpty()) stringResource(R.string.schedule_no_classes) else "",
-                            modifier = Modifier.weight(1f),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-        }
-        AxisBody(axis, days, nowMinute, buildings, onOpen) { onTop(it, headings) }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    // Opens the day at its hour whenever the day, the view or the week's axis change, and not every
+    // minute when the line moves. A short axis has nothing to scroll and stays at the top.
+    LaunchedEffect(focusKey, axis, focus) {
+        val target = with(density) { (HourHeight * (focus / 60f) - 48.dp).roundToPx() }.coerceAtLeast(0)
+        snapshotFlow { scroll.maxValue }.first { it > 0 }
+        scroll.scrollTo(target)
+    }
+    Column(
+        modifier = modifier
+            .verticalScroll(scroll)
+            .padding(bottom = BarContentPadding)
+            .navigationBarsPadding(),
+    ) {
+        header()
+        AxisBody(axis, days, nowMinute, buildings, onOpen)
     }
 }
 
@@ -124,7 +148,6 @@ private fun AxisBody(
     nowMinute: Int,
     buildings: Map<String, String>,
     onOpen: (ClassOccurrence) -> Unit,
-    onTop: (Float) -> Unit,
 ) {
     val line = tones.borderSoft
     val nowOffset = axis.offsetOf(nowMinute)
@@ -133,8 +156,7 @@ private fun AxisBody(
         modifier = Modifier
             .padding(top = 8.dp)
             .fillMaxWidth()
-            .height(axis.length.toDp())
-            .onGloballyPositioned { onTop(it.positionInWindow().y) },
+            .height(axis.length.toDp()),
     ) {
         val columnWidth = (maxWidth - Gutter) / days.size
 

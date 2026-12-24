@@ -199,6 +199,8 @@
     <string name="schedule_today_hint">Vuelve al día de hoy</string>
     <string name="schedule_previous_week">Semana anterior</string>
     <string name="schedule_next_week">Semana siguiente</string>
+    <string name="schedule_previous_month">Mes anterior</string>
+    <string name="schedule_next_month">Mes siguiente</string>
     <string name="schedule_day_description">%1$s %2$d</string>
     <string name="schedule_day_description_today">%1$s %2$d, hoy</string>
     <string name="schedule_room_building">Salón %1$s · %2$s</string>
