@@ -85,6 +85,13 @@
 
 ## In flight
 
+- **user-service tells people when their role or permissions change (#60, PR 3).** A transactional outbox
+  (`notificationOutbox`, V005) written in the same transaction as the change, and a dispatcher that posts it to
+  notification-service's `/internal/notifications` with a key made from the message id. It is OFF while
+  `KAPP_NOTIFICATION_SERVICE_URL` is empty (the default, and what the dev server has): no outbox write, no
+  transaction, nothing sent. A 400 sets the message aside as `DEAD`; 5xx, 401 and network errors retry with a wait
+  that doubles up to an hour. The dev server stays untouched until Brian decides to deploy notification-service.
+
 | PR / branch | Issue | State |
 |---|---|---|
 | #266 | #241 | `KAPP_FIRST_ADMINS` grants ADMIN only to a new account, or to one with no permission whose roles no admin ever set; auth 1.2.1. Green |
