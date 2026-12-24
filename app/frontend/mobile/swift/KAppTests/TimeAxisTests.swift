@@ -81,4 +81,33 @@ final class TimeAxisTests: XCTestCase {
         XCTAssertNil(axis.offset(ofMinute: 13 * 60))
         XCTAssertNil(axis.offset(ofMinute: 17 * 60))
     }
+
+    // MARK: Where a day opens
+
+    func testAnEmptyTodayOpensAtTheTopNotAtNow() {
+        let a = lesson("A", "08:00", "10:00")
+        let axis = TimeAxis(classes: [a, lesson("B", "14:00", "16:00")])!
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[]], nowMinute: 16 * 60), 0)
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[], []], nowMinute: 9 * 60), 0)
+    }
+
+    func testTodayWithClassesOpensAtNow() {
+        let a = lesson("A", "08:00", "10:00"), b = lesson("B", "14:00", "16:00")
+        let axis = TimeAxis(classes: [a, b])!
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[a, b]], nowMinute: 11 * 60), 180)
+    }
+
+    func testTodayWithNowOutsideTheAxisOpensAtItsFirstClass() {
+        let a = lesson("A", "08:00", "10:00"), b = lesson("B", "14:00", "16:00")
+        let axis = TimeAxis(classes: [a, b])!
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[b]], nowMinute: 20 * 60), 360)
+    }
+
+    func testAnotherDayOpensAtItsFirstClass() {
+        let a = lesson("A", "08:00", "10:00"), b = lesson("B", "14:00", "16:00")
+        let axis = TimeAxis(classes: [a, b])!
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[b]], nowMinute: nil), 360)
+        // 2 días: the earlier of the two days' first classes.
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[b], [a]], nowMinute: nil), 0)
+    }
 }

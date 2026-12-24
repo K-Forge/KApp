@@ -82,12 +82,12 @@ private struct AxisDays: View {
         model.calendar.isSameDay(model.calendar.adding(days: day, to: model.weekStart), now)
     }
 
-    /// Where the day opens: a little above the time now when today is open and inside the axis, else
-    /// above the first class of the day.
+    /// Where the days open, decided by `TimeAxis.openingOffset`.
     private var focusMinute: Int {
-        if days.contains(where: isToday), let offset = axis.offset(ofMinute: nowMinute) { return offset }
-        let first = days.flatMap { model.classes(onWeekday: $0) }.compactMap { Clock.minutes($0.startTime) }.min()
-        return (first ?? axis.startMinute) - axis.startMinute
+        axis.openingOffset(
+            classesPerDay: days.map { model.classes(onWeekday: $0) },
+            nowMinute: days.contains(where: isToday) ? nowMinute : nil
+        )
     }
 
     var body: some View {

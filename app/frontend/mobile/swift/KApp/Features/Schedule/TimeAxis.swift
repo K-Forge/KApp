@@ -79,4 +79,19 @@ struct TimeAxis: Equatable {
         flush()
         return result
     }
+
+    /// Where the days shown open, in minutes from the top of the axis.
+    ///
+    /// - None of them has classes: the top, where "Sin clases este día." is written, never the line of
+    ///   now further down, which would leave an empty grid on screen.
+    /// - Today is among them and now is on the axis: now.
+    /// - Otherwise the first class of any of them.
+    ///
+    /// `nowMinute` is nil when none of the days shown is today.
+    func openingOffset(classesPerDay: [[ClassOccurrence]], nowMinute: Int?) -> Int {
+        let starts = classesPerDay.flatMap { $0 }.compactMap { Clock.minutes($0.startTime) }
+        guard let first = starts.min() else { return 0 }
+        if let nowMinute, let offset = offset(ofMinute: nowMinute) { return offset }
+        return max(first - startMinute, 0)
+    }
 }
