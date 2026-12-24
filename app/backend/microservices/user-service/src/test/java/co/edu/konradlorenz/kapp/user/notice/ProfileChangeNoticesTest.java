@@ -69,4 +69,11 @@ class ProfileChangeNoticesTest {
             assertThat(notice.body()).hasSizeLessThanOrEqualTo(240).doesNotContain("@", "ROLE_");
         }
     }
+
+    @Test
+    @DisplayName("losing the role reads naturally, not as 'ahora es Sin rol'")
+    void unassignedReadsWell() {
+        assertThat(between(List.of(ROLE_STUDENT), List.of(ROLE_UNASSIGNED)).get(0).body())
+                .isEqualTo("Tu cuenta quedó sin rol en KApp.");
+    }
 }

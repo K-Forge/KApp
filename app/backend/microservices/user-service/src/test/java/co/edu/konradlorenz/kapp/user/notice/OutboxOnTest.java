@@ -44,6 +44,8 @@ class OutboxOnTest extends AbstractOutboxTest {
 
     private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
     private static final AtomicInteger ANSWER = new AtomicInteger(201);
+    /** Runs while the stub holds a request, before it answers: a change that lands mid-attempt. */
+    private static volatile Runnable DURING_ATTEMPT = () -> { };
     private static final HttpServer STUB = startStub();
 
     private static HttpServer startStub() {
@@ -53,6 +55,7 @@ class OutboxOnTest extends AbstractOutboxTest {
                 String raw = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 CALLS.add(new Call(exchange.getRequestHeaders().getFirst(InternalTokenInterceptor.HEADER),
                         new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw)));
+                DURING_ATTEMPT.run();
                 exchange.sendResponseHeaders(ANSWER.get(), -1);
                 exchange.close();
             });
@@ -83,6 +86,7 @@ class OutboxOnTest extends AbstractOutboxTest {
     void resetStub() {
         CALLS.clear();
         ANSWER.set(201);
+        DURING_ATTEMPT = () -> { };
     }
 
     @Test
@@ -216,6 +220,67 @@ class OutboxOnTest extends AbstractOutboxTest {
 
         assertThat(outbox()).extracting(OutboxMessage::type)
                 .containsExactlyInAnyOrder("ROLE_CHANGED", "PERMISSIONS_CHANGED");
+    }
+
+    @Test
+    @DisplayName("a newer notice of the same type replaces the one still waiting: only the current role is told")
+    void aNewerNoticeReplacesTheWaitingOne() throws Exception {
+        save(professor("p-1", "laura.gomez@konradlorenz.edu.co", "Laura", "Gómez"));
+        save(professor("p-9", "otra.persona@konradlorenz.edu.co", "Otra", "Persona"));
+        changeRoles("p-9", "ROLE_STAFF");
+        changeRoles("p-1", "ROLE_STAFF");
+        String first = outboxOfUser("p-1", "ROLE_CHANGED").id();
+        ANSWER.set(503);
+        makeDue(first);
+        assertThat(dispatcher.runOnce()).isZero(); // the first one fails and waits
+
+        changeRoles("p-1", "ROLE_STUDENT");
+
+        assertThat(outbox().stream().filter(m -> m.userId().equals("p-1"))).hasSize(1);
+        OutboxMessage current = outboxOfUser("p-1", "ROLE_CHANGED");
+        assertThat(current.id()).isNotEqualTo(first);
+        assertThat(current.body()).contains("Estudiante");
+        assertThat(outbox().stream().filter(m -> m.userId().equals("p-9"))).hasSize(1); // somebody else's stays
+    }
+
+    @Test
+    @DisplayName("a message replaced or removed while an attempt fails does not come back")
+    void aFailedAttemptDoesNotResurrectAMessage() throws Exception {
+        save(professor("p-1", "laura.gomez@konradlorenz.edu.co", "Laura", "Gómez"));
+        changeRoles("p-1", "ROLE_STAFF");
+        String id = outbox().get(0).id();
+        ANSWER.set(503);
+        DURING_ATTEMPT = () -> mongoTemplate.remove(
+                org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id)),
+                OutboxMessage.class);
+
+        assertThat(dispatcher.runOnce()).isZero();
+
+        assertThat(outbox()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a message removed while the service answers 400 is not recreated as DEAD")
+    void aRefusalDoesNotResurrectAMessage() throws Exception {
+        save(professor("p-1", "laura.gomez@konradlorenz.edu.co", "Laura", "Gómez"));
+        changeRoles("p-1", "ROLE_STAFF");
+        String id = outbox().get(0).id();
+        ANSWER.set(400);
+        DURING_ATTEMPT = () -> mongoTemplate.remove(
+                org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id)),
+                OutboxMessage.class);
+
+        assertThat(dispatcher.runOnce()).isZero();
+
+        assertThat(outbox()).isEmpty();
+    }
+
+    private OutboxMessage outboxOfUser(String userId, String type) {
+        return mongoTemplate.findOne(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("userId").is(userId)
+                        .and("type").is(type)), OutboxMessage.class);
     }
 
     private void makeDue(String id) {
