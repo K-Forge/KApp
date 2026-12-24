@@ -1,7 +1,7 @@
 # KApp · Diseño móvil
 
-Maquetas de **Login** e **Inicio** para los dos clientes nativos. Estáticas: sirven para
-escribir la vista mirándolas, no para navegar.
+Maquetas de **Login** e **Inicio** para los dos clientes nativos, estáticas: sirven para
+escribir la vista mirándolas, no para navegar. La del **Semáforo** es un prototipo que se toca.
 
 ## Archivos
 
@@ -13,10 +13,11 @@ escribir la vista mirándolas, no para navegar.
 | `HomeAndroid.dc.html` | Inicio · Android (360×800) |
 | `EstadosLogin.dc.html` | Enviando, 401, 403, sin conexión |
 | `EstadosHome.dc.html` | Cargando, hoy sin clases, sin horario (404) |
+| `Semaforo-lienzo.html` | Semáforo como lienzo (#311), interactivo: se arrastra, se amplía y se planea. Al final, bocetos de Inicio (#312) y Horario (#313). El pensum es el 1015 real; el estudiante es inventado |
 | `Tokens.dc.html` | Paleta, semántica, tipografía, contraste |
 | `canvas.json` | Posición de cada lámina y las notas al margen |
 
-Cada lámina se abre sola en el navegador. Son estáticas y se editan a mano: son la fuente, y
+Cada lámina se abre sola en el navegador. Las `.dc.html` son estáticas y se editan a mano: son la fuente, y
 `canvas.json` guarda dónde va cada una y las notas al margen.
 
 ## Reglas de color
