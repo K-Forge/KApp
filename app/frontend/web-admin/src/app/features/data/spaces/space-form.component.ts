@@ -230,6 +230,17 @@ export class SpaceFormComponent {
     const space = this.initial();
     return !!space?.shape && this.buildingCode() === space.buildingCode && this.floorCode() === space.floorCode;
   });
+  /**
+   * The form has no field for the stair this space is tied to, and an update replaces the whole
+   * space, so it hands the stored one back - while the space is still a lift, stairs or ramp of the
+   * same building. Anything else would be refused, or would tie another building's stair.
+   */
+  private keepsVerticalCode(): boolean {
+    const space = this.initial();
+    if (!space?.verticalCode || this.buildingCode() !== space.buildingCode) return false;
+    return this.types().find((t) => t.code === this.form.controls.typeCode.value)?.category === 'CIRCULATION';
+  }
+
   readonly doorCount = computed(() => this.initial()?.doors?.length ?? 0);
 
   readonly floorAccessibility = computed(() => t(ACCESSIBILITY_LABELS[this.floor()?.accessibility ?? 'UNKNOWN']).toLowerCase());
@@ -362,6 +373,7 @@ export class SpaceFormComponent {
       accessibility: raw.accessibility || null,
       note: raw.note.trim() || null,
       capacity: raw.capacity ?? undefined,
+      verticalCode: this.keepsVerticalCode() ? this.initial()?.verticalCode ?? null : null,
     });
   }
 }

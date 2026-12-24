@@ -137,6 +137,41 @@ describe('SpaceFormComponent', () => {
     expect(request.aliases).toEqual(['S-503']);
   });
 
+  describe('the stair a space is tied to', () => {
+    const STAIR: Space = { ...AULA_503, code: 'P5-ESC', doorCode: null, typeCode: 'STAIRS', verticalCode: 'A-ESC-PRINCIPAL' };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('types', [
+        { code: 'STAIRS', name: 'Escalera', category: 'CIRCULATION' },
+        { code: 'CLASSROOM', name: 'Aula', category: 'TEACHING' },
+      ]);
+    });
+
+    it('goes back with the update, since the form has no field for it and an update replaces the space', () => {
+      edit(STAIR);
+      circulationRequest().flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+
+      form.submit();
+
+      expect(emitted[0].verticalCode).toBe('A-ESC-PRINCIPAL');
+    });
+
+    it('is let go when the space stops being a stair, or moves to another building', () => {
+      edit(STAIR);
+      circulationRequest().flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+
+      form.form.controls.typeCode.setValue('CLASSROOM');
+      form.submit();
+      form.form.controls.typeCode.setValue('STAIRS');
+      form.form.controls.buildingCode.setValue('B');
+      form.onBuildingChange();
+      form.form.controls.floorCode.setValue('P1');
+      form.submit();
+
+      expect(emitted.map((r) => r.verticalCode)).toEqual([null, null]);
+    });
+  });
+
   it('forgets the floor and the wing when the building changes, since they belong to the old one', () => {
     edit(AULA_503);
     circulationRequest().flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
