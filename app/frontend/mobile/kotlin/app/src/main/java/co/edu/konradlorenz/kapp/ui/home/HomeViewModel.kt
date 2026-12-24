@@ -20,7 +20,6 @@ import co.edu.konradlorenz.kapp.data.schedule.minutesUntil
 import co.edu.konradlorenz.kapp.data.schedule.nextClass
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreRepository
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreState
-import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.data.session.SessionManager
 import co.edu.konradlorenz.kapp.ui.common.hexColor
 import co.edu.konradlorenz.kapp.ui.theme.Subject
@@ -76,8 +75,9 @@ class HomeViewModel(
             // Each card is read only for a role that has it: the others answer 403, and Inicio
             // does not draw the card for them. The role can arrive after this screen does.
             session.session.map { it?.profileRole }.distinctUntilChanged().collect { role ->
-                if (role == ProfileRole.Student) launch { semaphore.load() }
-                if (role == ProfileRole.Student || role == ProfileRole.Professor) launch { loadDay() }
+                val reads = homeReadsFor(role)
+                if (reads.semester) launch { semaphore.load() }
+                if (reads.day) launch { loadDay() }
             }
         }
         viewModelScope.launch {
