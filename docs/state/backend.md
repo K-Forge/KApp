@@ -85,11 +85,12 @@
 
 ## In flight
 
-- **notification-service (#60), PR 2 in two parts.** The contract is in `develop` (#327). Part 1 (this work) is the
-  service with the inbox, its 90-day TTL and the idempotent `/internal/notifications` (closed while
-  `KAPP_INTERNAL_TOKEN` is empty), a gateway route and the Compose profile `notification` (port 8086, needs
-  `MONGO_NOTIFICATION_URI`; no Atlas account exists yet). Part 2: preferences and devices. Then the outbox with
-  user-service as the first producer, then push behind a port. Nothing here touches the dev server.
+- **notification-service (#60).** Contract (#327), inbox and internal endpoint (#330), preferences and devices
+  (#331) are in `develop`; the user-service outbox (role and permission changes) is #333. This PR puts the push
+  behind the `PushSender` port: a new notification is pushed to the person's phones when the topic's preference
+  allows it, a rejected token removes its device, and a failing sender never fails the call. The only adapter is
+  `NoopPushSender` (no Firebase yet), so nothing is sent. Service needs `MONGO_NOTIFICATION_URI` (profile
+  `notification`; no Atlas account exists yet). Nothing here touches the dev server.
 
 | PR / branch | Issue | State |
 |---|---|---|
