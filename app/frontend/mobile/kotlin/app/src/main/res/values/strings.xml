@@ -102,6 +102,23 @@
     <string name="semaphore_status_postponed">Aplazada</string>
     <string name="semaphore_status_other">Otro estado</string>
     <string name="semaphore_test_notice">Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real.</string>
+    <string name="semaphore_view_canvas">Lienzo</string>
+    <string name="semaphore_view_list">Lista</string>
+    <string name="semaphore_by_semester">Por semestre</string>
+    <string name="semaphore_by_status">Por estado</string>
+    <string name="semaphore_fit_all">Todo</string>
+    <string name="semaphore_zoom_in">Acercar</string>
+    <string name="semaphore_zoom_out">Alejar</string>
+    <string name="semaphore_card_status">%1$s · %2$d créditos</string>
+    <string name="semaphore_card_status_semester">%1$s · %2$d créditos · semestre %3$s</string>
+    <string name="semaphore_card_requires">Exige antes: %1$s</string>
+    <string name="semaphore_card_requires_none">No exige otra materia antes</string>
+    <string name="semaphore_card_opens_none">No abre otras materias</string>
+    <plurals name="semaphore_card_opens">
+        <item quantity="one">Abre %1$d materia</item>
+        <item quantity="other">Abre %1$d materias</item>
+    </plurals>
+    <string name="semaphore_card_details">Ver detalle</string>
     <string name="semaphore_level">Semestre %1$d</string>
     <string name="semaphore_current_level">Semestre %1$d · el tuyo</string>
     <string name="semaphore_credits">%1$d créditos</string>
