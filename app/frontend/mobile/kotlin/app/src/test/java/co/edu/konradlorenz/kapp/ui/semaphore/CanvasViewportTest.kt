@@ -103,6 +103,17 @@ class CanvasViewportTest {
     }
 
     @Test
+    fun `turning the phone keeps the point at the centre where it was`() {
+        val v = CanvasViewport(1.2f, -900f, 150f)
+        val kept = v.memory(frame)
+        val turned = frame.copy(viewWidth = 2000f, viewHeight = 1080f, topInset = 200f, bottomInset = 200f)
+        val back = CanvasViewport.restore(turned, kept)
+        assertEquals(kept.zoom, back.zoom, 0.0001f)
+        assertEquals(kept.centreX, back.contentX(turned, 1000f), 0.5f)
+        assertEquals(kept.centreY, back.contentY(turned, 540f), 0.5f)
+    }
+
+    @Test
     fun `a tap on empty canvas selects nothing`() {
         val v = CanvasViewport(1f, 0f, 0f)
         assertNull(v.boxAt(frame, boxes, 700f * 3, 600f * 3, minTouch = 144f))

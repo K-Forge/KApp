@@ -4,12 +4,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import java.io.Closeable
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.semaphore.AcademicPlan
+import co.edu.konradlorenz.kapp.data.semaphore.CourseStatus
+import co.edu.konradlorenz.kapp.data.semaphore.OrderNotice
+import co.edu.konradlorenz.kapp.data.semaphore.Painted
+import co.edu.konradlorenz.kapp.data.semaphore.PlanPainter
+import co.edu.konradlorenz.kapp.data.semaphore.UndoStep
+import co.edu.konradlorenz.kapp.data.semaphore.PaintOutcome
+import co.edu.konradlorenz.kapp.data.semaphore.PensumCourse
+import co.edu.konradlorenz.kapp.data.semaphore.Placement
+import co.edu.konradlorenz.kapp.data.semaphore.WriteResult
+import co.edu.konradlorenz.kapp.data.semaphore.buildSemaphore
+import co.edu.konradlorenz.kapp.data.semaphore.canvasLinks
+import co.edu.konradlorenz.kapp.data.semaphore.orderNotice
+import co.edu.konradlorenz.kapp.data.semaphore.orderWarnings
+import co.edu.konradlorenz.kapp.data.semaphore.paintOutcome
+import co.edu.konradlorenz.kapp.data.semaphore.studentPeriod
 import co.edu.konradlorenz.kapp.data.semaphore.ElectiveOffering
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreData
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreItem
@@ -32,6 +53,14 @@ sealed interface PlanSelection {
 /** How the semáforo is shown: the canvas, or the list of every semester. */
 enum class SemaphoreView { Canvas, List }
 
+/** What Planear tells the student after a tap, in plain words. The screen turns it into text. */
+sealed interface PlanNotice {
+    data class Refused(val status: CourseStatus) : PlanNotice
+    data class Order(val notice: OrderNotice) : PlanNotice
+    data class NotSaved(val result: WriteResult) : PlanNotice
+    data class PlanCreated(val name: String) : PlanNotice
+}
+
 /** The elective bank, read when a slot's sheet asks for it. */
 sealed interface ElectiveBank {
     data object NotAsked : ElectiveBank
@@ -45,7 +74,17 @@ sealed interface ElectiveBank {
  * their plans. There is no action anywhere here that changes a status or a grade, because the
  * contract has none: those are SINU's.
  */
-class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewModel() {
+/** The scope the screen's work runs in; closed with the view model. */
+private class MainScope : Closeable, CoroutineScope {
+    override val coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Main.immediate
+    override fun close() = coroutineContext.cancel()
+}
+
+/** [scope] is the main one on a phone; a test hands in its own, which never touches the main thread. */
+class SemaphoreViewModel(
+    private val repository: SemaphoreRepository,
+    scope: CoroutineScope = MainScope(),
+) : ViewModel(scope) {
 
     val state: StateFlow<SemaphoreState> = repository.state
 
@@ -77,6 +116,25 @@ class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewMode
     /** The course tapped on the canvas, by `pensumItemCode`: its chain is lit. */
     var selected by mutableStateOf<String?>(null)
         private set
+
+    /** Planear: tapping a course paints it with [pen] instead of selecting it. */
+    var planning by mutableStateOf(false)
+        private set
+
+    /** The pensum level being painted, or `null` for the first one the palette offers. */
+    var pen by mutableStateOf<Int?>(null)
+        private set
+
+    var undo by mutableStateOf<List<UndoStep>>(emptyList())
+        private set
+
+    var notice by mutableStateOf<PlanNotice?>(null)
+        private set
+
+    /** Where the student was on the canvas, to come back to it after a turn or another tab. */
+    var canvasMemory: CanvasMemory? = null
+
+    private val painter = PlanPainter(repository)
 
     var bank by mutableStateOf<ElectiveBank>(ElectiveBank.NotAsked)
         private set
@@ -110,10 +168,82 @@ class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewMode
 
     fun showOriginal() {
         selection = PlanSelection.Original
+        stopPlanning()
+        painter.begin(null)
     }
 
     fun showPlan(id: String) {
         selection = PlanSelection.Plan(id)
+        painter.begin(id)
+        undo = painter.steps
+    }
+
+    /**
+     * Starts Planear. It paints on a plan, so with none shown the first plan is, and with no plan
+     * at all one is created, named [defaultName]: the first use creates it. If that cannot be done
+     * the student is not left in Planear: the screen says why.
+     */
+    fun startPlanning(data: SemaphoreData, defaultName: String) {
+        planning = true
+        selected = null
+        notice = null
+        planOf(data)?.let { painter.begin(it.id); undo = painter.steps; return }
+        val existing = data.plans.firstOrNull { it.primary } ?: data.plans.firstOrNull()
+        if (existing != null) {
+            showPlan(existing.id)
+        } else {
+            write {
+                val created = repository.createPlan(defaultName)
+                if (created == null) {
+                    planning = false
+                    notice = PlanNotice.NotSaved(WriteResult.Failed)
+                } else {
+                    selection = PlanSelection.Plan(created.id)
+                    painter.begin(created.id)
+                    undo = painter.steps
+                    notice = PlanNotice.PlanCreated(created.name)
+                }
+                created != null
+            }
+        }
+    }
+
+    fun stopPlanning() {
+        planning = false
+        painter.clear()
+        undo = painter.steps
+        notice = null
+    }
+
+    fun choosePen(level: Int) {
+        pen = level
+    }
+
+    fun dismissNotice() {
+        notice = null
+    }
+
+    /** One tap in Planear: [code] to pensum level [level] of [plan]. Taps queue: none is lost. */
+    fun paint(plan: AcademicPlan, code: String, level: Int) {
+        viewModelScope.launch {
+            val result = painter.paint(plan.id, code, level)
+            if (painter.steps.size != undo.size || result is Painted.Placed) undo = painter.steps
+            when (result) {
+                Painted.Nothing -> Unit
+                is Painted.Refused -> notice = PlanNotice.Refused(result.status)
+                is Painted.NotSaved -> notice = PlanNotice.NotSaved(result.result)
+                is Painted.Placed -> notice = result.notice?.let { PlanNotice.Order(it) }
+            }
+        }
+    }
+
+    /** Takes back the last painted course. */
+    fun undoLast(plan: AcademicPlan) {
+        viewModelScope.launch {
+            val result = painter.undo(plan.id) ?: return@launch
+            undo = painter.steps
+            notice = if (result == WriteResult.Ok) null else PlanNotice.NotSaved(result)
+        }
     }
 
     fun startNaming() {
@@ -126,11 +256,28 @@ class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewMode
 
     fun createPlan(name: String) = write {
         naming = false
-        repository.createPlan(name.trim())?.also { selection = PlanSelection.Plan(it.id) } != null
+        val created = repository.createPlan(name.trim())
+        if (created != null) {
+            selection = PlanSelection.Plan(created.id)
+            painter.begin(created.id)
+            undo = painter.steps
+        } else {
+            notice = PlanNotice.NotSaved(WriteResult.Failed)
+        }
+        created != null
     }
 
     fun deletePlan(plan: AcademicPlan) = write {
-        repository.deletePlan(plan.id).also { if (it) selection = PlanSelection.Default }
+        repository.deletePlan(plan.id).also {
+            if (it) {
+                selection = PlanSelection.Default
+                planning = false
+                painter.begin(null)
+                undo = painter.steps
+            } else {
+                notice = PlanNotice.NotSaved(WriteResult.Failed)
+            }
+        }
     }
 
     fun open(item: SemaphoreItem) {

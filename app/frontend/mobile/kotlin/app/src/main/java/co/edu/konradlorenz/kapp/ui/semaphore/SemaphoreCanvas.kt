@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -122,6 +124,12 @@ fun SemaphoreCanvas(
     onOpen: (SemaphoreItem) -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    warnings: List<CanvasLink> = emptyList(),
+    memory: CanvasMemory? = null,
+    onMemory: (CanvasMemory) -> Unit = {},
+    barLeading: @Composable () -> Unit = {},
+    bottomContent: @Composable ColumnScope.() -> Unit = {},
+    showCard: Boolean = true,
 ) {
     val dark = tones.dark
     val pensum = data.pensum
@@ -156,12 +164,24 @@ fun SemaphoreCanvas(
         )
     }
     val current by rememberUpdatedState(frame)
+    // The tap handler lives as long as the screen: it must call what the screen says now, not what it said then.
+    val select by rememberUpdatedState(onSelect)
     val currentLeft = geometry.left(period.current.coerceIn(1, pensum.levels))
     // One state for the life of the screen, so the gestures and `far` never hold an old one. It
     // opens on the student's own semester, at a size where names read, once the view has a size.
     var viewport by remember { mutableStateOf(CanvasViewport(1f, 0f, 0f)) }
+    // Turning the phone, or coming back from the list, keeps the point that was at the centre.
+    var lastFrame by remember { mutableStateOf<CanvasViewport.Frame?>(null) }
+    val remembered by rememberUpdatedState(memory)
     LaunchedEffect(pensum, size) {
-        if (size != IntSize.Zero) viewport = CanvasViewport.opening(frame, currentLeft, geometry.boxWidth)
+        if (size == IntSize.Zero) return@LaunchedEffect
+        val before = lastFrame
+        val keep = if (before != null && before.viewWidth > 0f) viewport.memory(before) else remembered
+        viewport = if (keep != null) CanvasViewport.restore(frame, keep) else CanvasViewport.opening(frame, currentLeft, geometry.boxWidth)
+        lastFrame = frame
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (lastFrame != null) onMemory(viewport.memory(current)) }
     }
     // A tapped course must not end up under its own card: bring it into what is left free.
     val reserve = with(density) { CardReserve.toPx() }
@@ -188,7 +208,7 @@ fun SemaphoreCanvas(
             .semantics { contentDescription = canvasLabel }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { at -> onSelect(viewport.boxAt(current, boxes, at.x, at.y, minTouch)?.code) },
+                    onTap = { at -> select(viewport.boxAt(current, boxes, at.x, at.y, minTouch)?.code) },
                     onDoubleTap = { at -> viewport = viewport.doubleTapped(current, at.x, at.y) },
                 )
             }
@@ -260,7 +280,7 @@ fun SemaphoreCanvas(
                         translationY = viewport.offsetY
                     },
             ) {
-                Links(links, layout.rows, geometry, levels, hot, contentWidth, contentHeight)
+                Links(links, layout.rows, geometry, levels, hot, warnings, contentWidth, contentHeight)
                 pensum.courses.forEach { course ->
                     val item = itemOf[course.pensumItemCode] ?: return@forEach
                     CourseBox(
@@ -285,6 +305,9 @@ fun SemaphoreCanvas(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = bottomInset + 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            bottomContent()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            barLeading()
             ZoomBar(
                 onIn = { viewport = viewport.zoomed(current, CanvasViewport.BUTTON_ZOOM, current.viewWidth / 2, current.viewHeight / 2) },
                 onOut = { viewport = viewport.zoomed(current, 1 / CanvasViewport.BUTTON_ZOOM, current.viewWidth / 2, current.viewHeight / 2) },
@@ -295,9 +318,9 @@ fun SemaphoreCanvas(
                         CanvasViewport.fitAll(current)
                     }
                 },
-                modifier = Modifier.align(Alignment.End),
             )
-            if (chosen != null) {
+            }
+            if (chosen != null && showCard) {
                 ChainCard(
                     item = chosen,
                     semester = semesters[chosen.course.pensumItemCode],
@@ -319,9 +342,11 @@ private fun Links(
     geometry: CanvasGeometry,
     levels: Map<String, Int>,
     hot: Set<String>?,
+    warnings: List<CanvasLink>,
     width: Float,
     height: Float,
 ) {
+    val warned = warnings.toSet()
     val colour = if (tones.dark) Color.White else Color(0xFF3B3142)
     Box(
         Modifier
@@ -338,10 +363,41 @@ private fun Links(
                             if (i == 0) moveTo(p.x.dp.toPx(), p.y.dp.toPx()) else lineTo(p.x.dp.toPx(), p.y.dp.toPx())
                         }
                     }
+                    if (link in warned) return@forEach
                     drawPath(path, colour.copy(alpha = if (on) 0.85f else 0.12f), style = stroke)
+                }
+                // A line left in the wrong order: solid, red and thicker, with a mark on it, so it
+                // is told apart by shape as well as colour. Never dashed.
+                val bad = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                warned.forEach { link ->
+                    val a = levels[link.from] ?: return@forEach
+                    val b = levels[link.to] ?: return@forEach
+                    val points = geometry.elbow(a, rows.getValue(link.from), b, rows.getValue(link.to))
+                    val path = Path().apply {
+                        points.forEachIndexed { i, p ->
+                            if (i == 0) moveTo(p.x.dp.toPx(), p.y.dp.toPx()) else lineTo(p.x.dp.toPx(), p.y.dp.toPx())
+                        }
+                    }
+                    drawPath(path, ErrorRed, style = bad)
+                    val mid = points[(points.size - 1) / 2].let { p -> points[points.size / 2].let { q -> Offset((p.x + q.x) / 2f, (p.y + q.y) / 2f) } }
+                    drawWarningMark(Offset(mid.x.dp.toPx(), mid.y.dp.toPx()), 11.dp.toPx())
                 }
             },
     )
+}
+
+/** A triangle with an exclamation mark, centred on [at]: the mark a line out of order carries. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWarningMark(at: Offset, r: Float) {
+    val triangle = Path().apply {
+        moveTo(at.x, at.y - r)
+        lineTo(at.x + r * 1.1f, at.y + r * 0.8f)
+        lineTo(at.x - r * 1.1f, at.y + r * 0.8f)
+        close()
+    }
+    drawPath(triangle, Color.White, style = Stroke(r * 0.5f, join = StrokeJoin.Round))
+    drawPath(triangle, ErrorRed)
+    drawLine(Color.White, Offset(at.x, at.y - r * 0.35f), Offset(at.x, at.y + r * 0.2f), strokeWidth = r * 0.28f, cap = StrokeCap.Round)
+    drawCircle(Color.White, r * 0.15f, Offset(at.x, at.y + r * 0.5f))
 }
 
 /** One course: its colour, a ring when it is being taken, its semester in the corner. */
@@ -484,7 +540,7 @@ private fun Headings(
 }
 
 @Composable
-private fun ZoomBar(onIn: () -> Unit, onOut: () -> Unit, onAll: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ZoomBar(onIn: () -> Unit, onOut: () -> Unit, onAll: () -> Unit, modifier: Modifier = Modifier) {
     val zoomOut = stringResource(R.string.semaphore_zoom_out)
     val zoomIn = stringResource(R.string.semaphore_zoom_in)
     Row(

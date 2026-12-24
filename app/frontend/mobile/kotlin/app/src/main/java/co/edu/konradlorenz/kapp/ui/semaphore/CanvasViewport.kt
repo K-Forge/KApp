@@ -85,6 +85,9 @@ data class CanvasViewport(val zoom: Float, val offsetX: Float, val offsetY: Floa
         return if (dx == 0f && dy == 0f) this else panned(frame, dx, dy)
     }
 
+    /** What to keep to come back to this place at another size of view: the point at its centre. */
+    fun memory(frame: Frame) = CanvasMemory(zoom, contentX(frame, frame.viewWidth / 2f), contentY(frame, frame.viewHeight / 2f))
+
     /** Far out, a box is only its colour: names and credits do not fit. */
     fun isFar(): Boolean = zoom < FAR_ZOOM
 
@@ -110,6 +113,20 @@ data class CanvasViewport(val zoom: Float, val offsetX: Float, val offsetY: Floa
         /** dp of air around the canvas when it is fitted. */
         private const val FIT_MARGIN = 10f
 
+        /**
+         * The place [memory] kept, in a view that may have another size (the phone turned, or the
+         * student came back from another tab): the same point at the centre, at the same zoom.
+         */
+        fun restore(frame: Frame, memory: CanvasMemory): CanvasViewport {
+            val zoom = memory.zoom.coerceIn(frame.minZoom, frame.maxZoom)
+            val scale = frame.density * zoom
+            return CanvasViewport(
+                zoom,
+                frame.viewWidth / 2f - memory.centreX * scale,
+                frame.viewHeight / 2f - memory.centreY * scale,
+            ).clamped(frame)
+        }
+
         /** **Todo**: the whole canvas, centred under the headings. */
         fun fitAll(frame: Frame): CanvasViewport {
             val zoom = frame.fitZoom.coerceIn(frame.minZoom, frame.maxZoom)
@@ -128,6 +145,9 @@ data class CanvasViewport(val zoom: Float, val offsetX: Float, val offsetY: Floa
         }
     }
 }
+
+/** Where the student was on the canvas: the zoom, and the point (dp) under the centre of the view. */
+data class CanvasMemory(val zoom: Float, val centreX: Float, val centreY: Float)
 
 /** A course's box on the canvas, in dp at zoom 1, for finding what a finger touched. */
 data class CanvasBox(val code: String, val left: Float, val top: Float, val width: Float, val height: Float) {

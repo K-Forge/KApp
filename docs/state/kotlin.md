@@ -44,7 +44,8 @@ The last features merged were #267, #274 and #286.
 
 | PR | Branch | What it does | State |
 |---|---|---|---|
-| #311 PR 2 | `feature/semaphore-canvas` | The semáforo canvas: drag with a fling, pinch around the fingers, double tap, Todo and + / -, headings fixed with their credits, boxes coloured by semester (`SemesterColors`, 4.5:1 checked) or by status, filled / ring / outline / red as the shape of the status, a lit chain and a card with "Abre N materias" (the tapped course is brought out from under it), lines in elbows, Lista. One layer is moved (`CanvasViewport` + `graphicsLayer`); nothing is laid out again on a frame. Captures in `docs/screenshots/semaforo-lienzo/` | Open, green. Not measured on a phone: the emulator without a window has no GPU (a plain list scrolls at the same 65 ms median) |
+| #311 PR 2 | `feature/semaphore-canvas` | The semáforo canvas (merged #321, fling fix #322): drag with a fling, pinch around the fingers, double tap, Todo, headings, colour by semester or status, lit chain, Lista | Merged. Not measured on a phone: the emulator without a window has no GPU |
+| #311 PR 3 | `feature/semaphore-planear` | Planear: palette of semesters with their live credits, tap a course to paint it (one write per tap, queued), Deshacer, a refused write says so in Spanish (the server's English sentence is never shown), a passed / current / failed course says why it does not move. A course put before its prerequisite draws that line solid, red, thicker, with a warning mark, and the text says which goes first. The first use creates a plan. Also: compact band, one Lienzo / Lista control, "Color: semestre", the canvas keeps its centre when the phone turns | Open. Pinch, smoothness and TalkBack still to check on a real phone |
 | #267 | `feature/encrypt-offline-cache` | Inicio's offline copies (`filesDir/offline/`) sealed with AES-GCM under their own Android Keystore key (`kapp.offline`), sharing `AesGcmCipher` with the session. Files are `<name>.sealed`; a file that cannot be opened is dropped; old `.json` copies are deleted unread; sign-out deletes the folder | Approved, green, checked on the emulator |
 | #274 | `feature/class-room-building` | #251 on the client: Inicio's next-class card and Horario's class sheet show the room's building ("Edificio Central") in place of "Sede Principal" when the map resolves the room. One map query per building and room, kept until sign-out | Approved, green, checked on the emulator 2026-12-18 |
 | #286 | `feature/visitor-and-no-role-polish` | Visitor (`ProfileRole.Guest`) and "Sin rol" polish: "Salir" asks first, since a pass works once; the map's intro tells a visitor until when the pass works; Done on the keyboard sends the visitor form; the first screen, Inicio's headline and the role label are pulled out and tested; the visitor session and every redemption failure are tested. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/visitor-pass/` | Opened ready 2026-12-18, each commit builds, 205 tests, checked on the emulator |
@@ -71,9 +72,9 @@ Tests: 312 on `develop` at `f660059` (2026-12-24); before #308 it was 186; 200 w
 
 ## Next
 
-- **#311, the semáforo as a canvas** (parent #310), in three pull requests: the pure functions (`PrerequisiteGraph`,
-  `layoutLanes`, `canvasLinks`, `semesterTaken` in `data/semaphore`), then the canvas with today's list kept as the
-  "Lista" view, then Planear. The prototype is `docs/design/mobile/Semaforo-lienzo.html`.
+- **#311, the semáforo as a canvas** (parent #310): pure functions (#319), canvas (#321, #322) and Planear (PR 3, in
+  flight) are done; what is left is checking pinch, smoothness and TalkBack on a real phone. The prototype is
+  `docs/design/mobile/Semaforo-lienzo.html`.
 
 The Tercera entrega (#234) was on 2026-11-20. Open issues for this area:
 
