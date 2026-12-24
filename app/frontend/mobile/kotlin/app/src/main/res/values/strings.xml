@@ -37,11 +37,19 @@
     <string name="home_greeting">Hola, %1$s</string>
     <string name="home_greeting_anonymous">Hola</string>
     <string name="home_loading">Cargando</string>
-
-    <string name="home_next_class">PRÓXIMA CLASE</string>
-    <string name="home_next_starts_in">Empieza en %1$d min</string>
     <!-- Start, end, room and building: "8:00 – 10:00 · Salón 401 · Bloque B". -->
-    <string name="home_next_when_where">%1$s – %2$s · %3$s · %4$s</string>
+    <string name="home_next_when_where">%1$s a %2$s, %3$s · %4$s</string>
+    <string name="home_focus_in">En %1$s</string>
+    <string name="home_focus_now">Ahora, hasta las %1$s</string>
+    <string name="home_day_title">Tu día</string>
+    <string name="home_day_gap">Hueco de %1$s</string>
+    <string name="home_day_finished">Terminó a las %1$s</string>
+    <string name="home_day_current">Ahora, hasta las %1$s · %2$s</string>
+    <string name="home_upcoming_tomorrow">Mañana</string>
+    <string name="home_upcoming_day">%1$s %2$d</string>
+    <string name="home_upcoming_first">Primera clase a las %1$s</string>
+    <string name="home_upcoming_first_count">Primera clase a las %1$s · %2$d clases</string>
+    <string name="home_upcoming_none">No tienes clases esta semana ni la próxima.</string>
     <string name="home_directions">Cómo llegar</string>
 
     <string name="home_free_day_title">Hoy no tienes clases</string>
@@ -61,11 +69,8 @@
     <string name="home_semester_level">Semestre %1$d</string>
     <string name="home_semester_percent">%1$d%%</string>
     <string name="home_semester_credits">Créditos</string>
-
-    <string name="home_rest_title">Resto del día</string>
     <string name="home_rest_link">Ver horario</string>
     <!-- Room and building: "Salón 302 · Bloque A". -->
-    <string name="home_class_where">%1$s · %2$s</string>
 
     <string name="sign_out">Cerrar sesión</string>
 
@@ -178,7 +183,7 @@
     <string name="home_day_retry">Reintentar</string>
     <!-- Inicio opened with no network shows the last data it saved, and from when (#232). -->
     <string name="home_offline_note">Sin conexión · datos de las %1$s</string>
-    <string name="home_done_title">Ya terminaste las clases de hoy</string>
+    <string name="home_done_title">Terminaste por hoy</string>
     <string name="room_number">Salón %1$s</string>
     <string name="room_none">Sin salón asignado</string>
 
@@ -286,6 +291,8 @@
 
     <string name="band_go_home">Ir a Inicio</string>
     <string name="home_no_role">Tu cuenta aún no tiene un rol asignado. Comunícate con TI.</string>
+    <string name="home_staff_title">Tu cuenta no tiene horario de clases</string>
+    <string name="home_staff_body">Lo que necesites de la universidad lo encuentras en las otras pestañas.</string>
     <string name="home_open_profile">Abrir Perfil</string>
     <string name="invitation_band">Visitante</string>
     <string name="invitation_title">Código de visitante</string>

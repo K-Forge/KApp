@@ -1,6 +1,6 @@
 # Kotlin State
 
-> Owner: Kotlin. Refreshed on 2026-12-23 against `develop` at `1d2c99e` plus `chore/compile-sdk-37-1` (#270). The
+> Owner: Kotlin. Refreshed on 2026-12-24 against `develop` at `449e0c4` (#326 merged) plus `feature/home-full-day` (#312). The
 > screens table was checked against the dev server on 2026-11-17 (#230); what merged since (#267, #274, #286) is
 > marked with its number. On 2026-12-23 the demo build was walked on the emulator with #270's dependencies: visitor
 > pass, map and floor, Inicio, Semáforo, Horario and Perfil.
@@ -15,7 +15,7 @@ The last features merged were #267, #274 and #286.
 |---|---|---|
 | Sign-in | MSAL. FakeSignIn or DevOidc in debug. In the demo build, a "Modo demostración" menu (#180) | Test tenant and the dev server |
 | Visitor | Redeems a visitor pass with a 4-field visual check (#173). The pass's map-only token is a visitor session (`ROLE_GUEST`): Mapa alone, no bar, "Salir" on the band, and back to the login when it expires 24 hours later (#232). The map says until when the pass is good, "Salir" asks first because the code works once, and "Done" on the keyboard sends the form (#286) | Demo build |
-| Home | Greeting with the photo picked in Perfil, or the initials without one (#231), next class (from `GET /api/schedule/me/day`, in `HomeViewModel`), semester progress, shortcuts by role. With no network it shows the last profile, semáforo and day it saved (`OfflineCache`, `filesDir/offline/`), with "Sin conexión · datos de las HH:MM"; cleared on sign-out (#232). The offline copies are sealed with a Keystore key (#267). The next class's card names the room's building once the map resolves it (#274) | Dev server, student and professor (#230) |
+| Home | Greeting with the photo picked in Perfil, or the initials without one (#231). **Since #312 it shows the whole day** (`DayPlan`, `data/schedule/DayPlan.kt`): the card says "En 40 minutos" or "Ahora, hasta las 20:30" with a full-width "Cómo llegar"; "Tu día" lists today's classes with the finished ones muted and "Hueco de 2 horas" between them (overlapping classes leave no gap); "Mañana", or the next day with classes, says when the first starts and how many there are, read from this week and next week only when this one has no later day. The four shortcuts are gone (the tab bar has them). It never says "Hoy no tienes clases" for a timetable that was not read: Loading is a skeleton, a failed read is "Unavailable", only a successful empty read says no classes; if the next week cannot be read, no "Mañana" card at all. Course names are the pensum's when the SINU code matches, else exactly what SINU sent; the client never re-cases text. The time on screen updates every minute and on resume; when the date changes under a running app the day is read again (`HomeDay`, tested with the clock injected). The building is asked of the map each time the card moves to another class. Staff see "Tu cuenta no tiene horario de clases". Semester progress as before. With no network it shows the last profile, semáforo and day it saved (`OfflineCache`, `filesDir/offline/`), with "Sin conexión · datos de las HH:MM", sealed with a Keystore key (#232, #267). The card names the room's building once the map resolves it (#274). Wording and rules match iOS #328 | Demo build on the emulator (light, dark, 1.3x text); not yet on the dev server |
 | Semáforo | The pensum with each course's status. Plans: create, switch, and move courses, even past the last semester (#186). The demo has the real 1015 pensum (#187) Since #311 it opens on a canvas (below), and this list is the **Lista** view, which opens by itself with a screen reader or text at 1.3x or more. | Dev server, including creating a plan and moving a course in it (#230) |
 | Timetable | Day, two days, week and month views (#184). Tapping a class opens its room from `GET /api/map/spaces/{room}`; a `404` says the room is not on the map yet, and only a network or server failure says the search failed (#231). The class sheet shows the building in place of the sede when the room resolves (#274); the week rows still show the sede (#293) | Dev server, student and professor (#230). Switching between them on one phone showed the previous person's week until `bugfix/forget-tabs-on-sign-out` |
 | Profile | Microsoft and SINU data, a profile photo (add, crop, remove; #185), and sign-out | Dev server. The photo stays on the phone, because user 1.x has no upload endpoint |
@@ -45,12 +45,13 @@ The last features merged were #267, #274 and #286.
 | PR | Branch | What it does | State |
 |---|---|---|---|
 | #311 PR 2 | `feature/semaphore-canvas` | The semáforo canvas (merged #321, fling fix #322): drag with a fling, pinch around the fingers, double tap, Todo, headings, colour by semester or status, lit chain, Lista | Merged. Not measured on a phone: the emulator without a window has no GPU |
-| #311 PR 3 | `feature/semaphore-planear` | Planear: palette of semesters with their live credits, tap a course to paint it (one write per tap, queued), Deshacer, a refused write says so in Spanish (the server's English sentence is never shown), a passed / current / failed course says why it does not move. A course put before its prerequisite draws that line solid, red, thicker, with a warning mark, and the text says which goes first. The first use creates a plan. Also: compact band, one Lienzo / Lista control, "Color: semestre", the canvas keeps its centre when the phone turns | Open. Pinch, smoothness and TalkBack still to check on a real phone |
+| #311 PR 3 | `feature/semaphore-planear` | Planear: palette of semesters with their live credits, tap a course to paint it (one write per tap, queued), Deshacer, a refused write says so in Spanish (the server's English sentence is never shown), a passed / current / failed course says why it does not move. A course put before its prerequisite draws that line solid, red, thicker, with a warning mark, and the text says which goes first. The first use creates a plan. Also: compact band, one Lienzo / Lista control, "Color: semestre", the canvas keeps its centre when the phone turns | Merged (#326, 2026-12-24). Pinch, smoothness and TalkBack still to check on a real phone |
+| #312 | `feature/home-full-day` | Inicio shows the whole day (part of #310): `dayPlan` and `upcomingDay` as pure functions with tests (before, during, between and after classes; overlaps; midnight), `HomeViewModel` re-draws each minute and reads the week for "Mañana", `nextClass` and `minutesUntil` removed. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/inicio-dia/` | Open, 371 tests, checked on the emulator |
 | #267 | `feature/encrypt-offline-cache` | Inicio's offline copies (`filesDir/offline/`) sealed with AES-GCM under their own Android Keystore key (`kapp.offline`), sharing `AesGcmCipher` with the session. Files are `<name>.sealed`; a file that cannot be opened is dropped; old `.json` copies are deleted unread; sign-out deletes the folder | Approved, green, checked on the emulator |
 | #274 | `feature/class-room-building` | #251 on the client: Inicio's next-class card and Horario's class sheet show the room's building ("Edificio Central") in place of "Sede Principal" when the map resolves the room. One map query per building and room, kept until sign-out | Approved, green, checked on the emulator 2026-12-18 |
 | #286 | `feature/visitor-and-no-role-polish` | Visitor (`ProfileRole.Guest`) and "Sin rol" polish: "Salir" asks first, since a pass works once; the map's intro tells a visitor until when the pass works; Done on the keyboard sends the visitor form; the first screen, Inicio's headline and the role label are pulled out and tested; the visitor session and every redemption failure are tested. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/visitor-pass/` | Opened ready 2026-12-18, each commit builds, 205 tests, checked on the emulator |
 
-Tests: 312 on `develop` at `f660059` (2026-12-24); before #308 it was 186; 200 with #267, 193 with #274, 205 with #286, each counted on its own branch.
+Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4`, 312 at `f660059`; before #308 it was 186; 200 with #267, 193 with #274, 205 with #286, each counted on its own branch.
 
 ## Waiting on Brian
 
@@ -72,9 +73,10 @@ Tests: 312 on `develop` at `f660059` (2026-12-24); before #308 it was 186; 200 w
 
 ## Next
 
-- **#311, the semáforo as a canvas** (parent #310): pure functions (#319), canvas (#321, #322) and Planear (PR 3, in
-  flight) are done; what is left is checking pinch, smoothness and TalkBack on a real phone. The prototype is
-  `docs/design/mobile/Semaforo-lienzo.html`.
+- **#311, the semáforo as a canvas** (parent #310): pure functions (#319), canvas (#321, #322) and Planear (#326) are
+  merged; what is left is checking pinch, smoothness and TalkBack on a real phone (#314 also holds the large-text
+  bottom bar, which clips). The prototype is `docs/design/mobile/Semaforo-lienzo.html`.
+- **#312, Inicio shows the whole day:** in flight on `feature/home-full-day`. After it: #313 to #315 of #310.
 
 The Tercera entrega (#234) was on 2026-11-20. Open issues for this area:
 

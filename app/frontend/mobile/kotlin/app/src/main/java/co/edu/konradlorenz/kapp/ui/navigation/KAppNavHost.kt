@@ -121,6 +121,7 @@ fun KAppNavHost(container: AppContainer) {
                         KAppDestination.Home -> HomeScreen(
                             destinations = destinations,
                             noRole = session?.profileRole == ProfileRole.Unassigned,
+                            staff = session?.profileRole == ProfileRole.Staff,
                             onOpen = { navController.openTab(it) },
                             onDirections = { navController.navigate(it) },
                         )
