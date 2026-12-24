@@ -32,8 +32,10 @@ Flat, clean 2D indoor maps in the style of Mappedin (Brian's choice, 2026-11-04)
 - amenities (elevator, stairs, restroom, cafeteria and so on) carry a small round icon;
 - a level switcher sits on top of the map, and a selected space is outlined in the institutional pink.
 
-The category fills are the ones the portal's floor editor already uses (`CATEGORY_COLORS` in
-`app/frontend/web-admin/src/app/features/data/spaces/space.model.ts`), so the portal and the apps agree.
+The portal reads its category fills from this file (#198): `scripts/generate-map-style.mjs` copies it into
+the portal at build time and `CATEGORY_COLORS` in `app/frontend/web-admin/src/app/features/data/spaces/space.model.ts`
+takes the light fills, so the floor editor, the campus map and the apps never disagree. Change a colour here, not
+there.
 
 ## Drawing order
 

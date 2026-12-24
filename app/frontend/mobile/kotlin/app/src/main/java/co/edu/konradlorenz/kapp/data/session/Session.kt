@@ -29,6 +29,13 @@ data class Session(
      */
     val profileRoles: List<String> = emptyList(),
 ) {
+    /**
+     * When a visitor pass ends (epoch milliseconds), or `null` for a member's session. A pass has
+     * no refresh token: its one access token is the whole visit, and it does not renew (#232).
+     */
+    val visitorPassEndsAt: Long?
+        get() = if (refreshToken == null) accessExpiresAt else null
+
     /** The profile role the tabs follow: the profile's if it has answered, the token's if not. */
     val profileRole: ProfileRole?
         get() = ProfileRole.of(profileRoles) ?: ProfileRole.of(tokenRoles)

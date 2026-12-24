@@ -1,6 +1,7 @@
 # Backend State
 
-> Owner: Backend. As of 2026-11-19, v0.3.0. Backend | Local: idle after #252, #253 and #257.
+> Owner: Backend. Refreshed by Core on 2026-12-18 from Backend's hand-over, `develop` at `126e0a7` (v0.3.0). Nothing
+> has merged since 2026-11-20: "In flight" lists what waits on Brian.
 
 ---
 
@@ -74,7 +75,26 @@
 
 ## In flight
 
-- **`verticalCode` (#213):** issue open, not started. Contract, service, seed data and portal, one PR each.
+| PR / branch | Issue | State |
+|---|---|---|
+| #266 | #241 | `KAPP_FIRST_ADMINS` grants ADMIN only to a new account, or to one with no permission whose roles no admin ever set; auth 1.2.1. Green |
+| #268 | #246 | Fake OIDC only with `local-db`; `StandInSignInGuard` stops auth-service on Atlas with a non-Microsoft issuer; auth V006 and user V004 delete the `@kforge.dev` accounts and profiles; `create-dev-accounts.sh` removed. Green |
+| #271 | #255 | Invitation codes removed everywhere; auth V007 drops the collection; `/auth/register` stays for local development only, with no code, and gives `ROLE_UNASSIGNED`; auth 1.3.0. Green, conflicts after #266 (see `core.md`) |
+| #272 | #157 | The gateway answers 503 when a service is down and 504 on a timeout, with the ApiError body; `docs/api/README.md`. Green |
+| #273 | none | `docs/state/backend.md` as of 2026-11-25. **Superseded by this file: close it, do not merge** |
+| #280 | #245 | Usuarios redesign: profile and permission columns, a side panel, bulk actions, confirm dialogs. Screenshots in `app/frontend/web-admin/docs/screenshots/usuarios-245/` |
+| #281 | #143 | The profile's program name is the catalog's (`ProgramNames`, kept an hour), with SINU's spelling as the fallback; user 1.2.1. The dev-server compose gives user-service `KAPP_SEMAPHORE_SERVICE_URL` |
+| #282 | #198 | The portal's `CATEGORY_COLORS` generated from `docs/design/map-style.json` |
+| #284 | #213 | Contract: `verticalCode` and `GET /api/map/buildings/{code}/vertical-cores`; map 3.9.0 |
+| branch `feature/vertical-code-service`, no PR | #213 | map-service: the field through every layer, `SpaceRules`, `FloorMerge`, the vertical-cores read, `export-map-snapshot.py`. Compiles; **no new tests yet** |
+
+## Pending decisions
+
+- **#284's contract:** the `verticalCode` pattern forbids `""`, but its text says "send empty to untie". The service
+  accepts `^$|^[A-Za-z0-9][A-Za-z0-9-]*$`. Fix the pattern in #284 before it merges.
+- Testcontainers integration tests run only in CI while Docker Desktop is quit on the Mac.
+- `user.openapi.yaml` has no `unassigned` example, so the Kotlin demo cannot show "Sin rol". A contract change, if
+  wanted.
 
 ## Map direction (Brian, 2026-11-04)
 
@@ -118,7 +138,18 @@
 
 ## Next
 
-1. After the delivery: #255 (remove invitation codes), #256 (outlines on every floor), #220 (P2's gallery), the 9A measures.
-2. #157 (gateway 503), in a new Backend | Local session. Then #143 (one program name).
-3. #213 (`verticalCode`), contract first.
-4. EC P2 as soon as Brian sketches it. Otherwise, start phase 4 (#57).
+1. **#213, service (`feature/vertical-code-service`):** add tests in a new `VerticalCoreTest`, styled like
+   `MapBusinessRulesTest`:
+   - a STAIRS space with a code works, and an OFFICE space with one answers 400;
+   - the same code twice on one floor answers 409;
+   - a layout save with the same code twice answers 400;
+   - vertical-cores is grouped with the lowest floor first, empty when there are none, and 404 for an unknown building;
+   - `FloorMergeTest` keeps the code;
+   - the route is in `MapAuthorizationMatrixTest`.
+   Then open the PR (Refs #213).
+2. **#213, data:** `verticalCode` on the ~90 stairs, lifts and ramps (EC 45, CPC1 16, JAAB 13, BI 12, MU 5), from each
+   floor spec's `stack` in `scripts/plan-tracing`, in a migration plus the seeds through `export-map-snapshot.py`.
+3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
+4. **#256:** an outline on every EC floor, traced with `scripts/plan-tracing` like #221, never by eye. The overlays go
+   to Core before the PR.
+5. **#285:** hide "Contraseña temporal" in the portal when local sign-in is off.
