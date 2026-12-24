@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `ca44a04`.
+> Owner: Core. As of 2026-12-24, `develop` at `21f6105`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -22,7 +22,7 @@ says how, and why the app never points at a guessed door.
 | 1 | #298 "Cómo llegar" opens the class's room | Kotlin | Done (#305) |
 | 2 | #299 "Ubicar salones" in the portal | Backend | Done (#304) |
 | 3 | #213 `verticalCode`: the portal keeps it, and its data | Backend | Done (#307, #309) |
-| 4 | #302 search the campus | Kotlin | #308, in review |
+| 4 | #302 search the campus | Kotlin | Done (#308) |
 | 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Next |
 | 6 | #301 directions screen, with when to leave | Kotlin | Needs #300 |
 
@@ -45,8 +45,8 @@ Then #60 (notifications) and #61 (community). Also open: #296 (profile photo), #
 ## Merged on 2026-12-24
 
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
-#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #307 and #309. Issues
-closed: #133, #143, #157, #213, #255, #270, #298, #299, and #303, absorbed by #311.
+#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309. Issues
+closed: #133, #143, #157, #213, #255, #270, #298, #299, #302, and #303, absorbed by #311.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
