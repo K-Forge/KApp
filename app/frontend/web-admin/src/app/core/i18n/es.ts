@@ -17,6 +17,7 @@ export const ES: Record<string, string> = {
   'Semaphore': 'Semáforo',
   'Schedule': 'Horarios',
   'Map': 'Mapa',
+  'Notification': 'Notificaciones',
   // features/console/console.page.ts
   'API console': 'Consola de la API',
   'Call any service endpoint with your own token.': 'Llame a cualquier endpoint de los servicios con su propio token.',

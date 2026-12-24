@@ -1400,4 +1400,111 @@ export const ES_API: Record<string, string> = {
     '`TAKE_VERTICAL`: el nombre de ese piso.',
   'The name of the space on `fromFloorCode`, to show.':
     'El nombre del espacio en `fromFloorCode`, para mostrar.',
+  // notification.openapi.yaml
+  'Read the caller\'s inbox, newest first':
+    'Leer la bandeja de quien llama, de la más reciente a la más antigua',
+  'Returns one page of the caller\'s notifications, newest first, with the number they have\nnot read. Read the first page without a `cursor`; to go on, send back the `nextCursor`\nthe last page gave. The paging guarantees are in the description of this API.\n\n`unreadOnly=true` keeps only the notifications not read yet. Its pages follow the same\norder and cursor rules, and the cursor of one filter is refused by the other.\n\nAn empty inbox is `200` with `items: []`, never `404`.':
+    'Devuelve una página de las notificaciones de quien llama, de la más reciente a la más antigua, con el número de las que no ha leído. Lea la primera página sin `cursor`; para seguir, envíe el `nextCursor` que dio la última página. Las garantías de la paginación están en la descripción de esta API.\n\n`unreadOnly=true` deja solo las notificaciones aún no leídas. Sus páginas siguen el mismo orden y las mismas reglas de cursor, y el cursor de un filtro es rechazado por el otro.\n\nUna bandeja vacía es `200` con `items: []`, nunca `404`.',
+  'How many notifications a page holds at most.':
+    'Cuántas notificaciones tiene una página como máximo.',
+  'The `nextCursor` of the previous page. Opaque: send it back exactly as it came. Omit it for the first page.':
+    'El `nextCursor` de la página anterior. Es opaco: envíelo de vuelta exactamente como llegó. Omítalo para la primera página.',
+  'Only the notifications the caller has not read.':
+    'Solo las notificaciones que quien llama no ha leído.',
+  'One page of the inbox, newest first.':
+    'Una página de la bandeja, de la más reciente a la más antigua.',
+  'The notifications of this page. Empty when the inbox is.':
+    'Las notificaciones de esta página. Vacío cuando la bandeja lo está.',
+  'One notification in a person\'s inbox.':
+    'Una notificación en la bandeja de una persona.',
+  'Stable identifier. Also the tie-breaker of the inbox\'s order.':
+    'Identificador estable. También desempata el orden de la bandeja.',
+  'What happened, for the client to pick an icon with. Open-ended: a client that does not\nknow a `type` still shows `title` and `body`. A `type` belongs to exactly one `topic`.\nToday `ROLE_CHANGED` (the profile role) and `PERMISSIONS_CHANGED`, both of `ACCOUNT`.':
+    'Qué ocurrió, para que el cliente elija un ícono. Es abierto: un cliente que no conozca un `type` igual muestra `title` y `body`. Un `type` pertenece a exactamente un `topic`.\nHoy existen `ROLE_CHANGED` (el rol de perfil) y `PERMISSIONS_CHANGED`, ambos de `ACCOUNT`.',
+  'What a notification is about, and the unit of the push preferences. `ACCOUNT` is the\nperson\'s own account: a change of role or permissions. The community topics are added\nwith their features, without a new version of this contract, so a client must tolerate a\nvalue it does not know and never reads this as a closed list. Today only `ACCOUNT`.':
+    'De qué trata una notificación, y la unidad de las preferencias de push. `ACCOUNT` es la cuenta de la propia persona: un cambio de rol o de permisos. Los temas de la comunidad se agregan con sus funciones, sin una versión nueva de este contrato, así que un cliente debe tolerar un valor que no conozca y nunca leer esto como una lista cerrada. Hoy solo existe `ACCOUNT`.',
+  'A few words, in Spanish. It is the push\'s title, so it holds nothing sensitive.':
+    'Pocas palabras, en español. Es el título del push, así que no contiene nada sensible.',
+  'One or two sentences, in Spanish. It is the push\'s text, so it holds nothing academic and nothing sensitive: it shows on a locked phone.':
+    'Una o dos frases, en español. Es el texto del push, así que no contiene nada académico ni sensible: se muestra en un teléfono bloqueado.',
+  'Where a tap on the notification leads, so each client opens its own screen. A client that\ndoes not know the `kind` opens the inbox instead.':
+    'A dónde lleva tocar la notificación, para que cada cliente abra su propia pantalla. Un cliente que no conozca el `kind` abre la bandeja.',
+  'The screen: `PROFILE` is the caller\'s own profile. Open-ended; more kinds arrive\nwith the features that need them.':
+    'La pantalla: `PROFILE` es el perfil de quien llama. Es abierto; llegan más tipos con las funciones que los necesiten.',
+  'The thing to open on that screen, when the screen needs one. `null` when the kind says it all, as `PROFILE` does.':
+    'Lo que se abre en esa pantalla, cuando la pantalla lo necesita. Es `null` cuando el `kind` lo dice todo, como en `PROFILE`.',
+  'Whether the caller has read it. Only ever changes from `false` to `true`.':
+    'Si quien llama la ha leído. Solo cambia de `false` a `true`.',
+  'When it was first marked read, or `null` while it has not been.':
+    'Cuándo se marcó como leída por primera vez, o `null` mientras no se ha marcado.',
+  'When notification-service received the notification, in UTC, with milliseconds. It is the service that sets it, never the producer: a late message from an outbox would otherwise land in the middle of a list that was already read. The inbox is ordered by it.':
+    'Cuándo recibió la notificación notification-service, en UTC y con milisegundos. Lo fija el servicio, nunca el productor: un mensaje atrasado de un outbox caería, si no, en medio de una lista que ya se leyó. La bandeja se ordena por este campo.',
+  'When it disappears, 90 days after `createdAt`. The client may hide it from then; the service deletes it shortly after.':
+    'Cuándo desaparece: 90 días después de `createdAt`. El cliente puede ocultarla desde ese momento; el servicio la borra poco después.',
+  'Opaque. Send it back as `cursor` to read the notifications after this page. `null` on the last page.':
+    'Es opaco. Envíelo como `cursor` para leer las notificaciones que siguen a esta página. Es `null` en la última página.',
+  'Every unread notification of the caller, not only those of this page or this filter.':
+    'Todas las notificaciones sin leer de quien llama, no solo las de esta página o este filtro.',
+  'Count the caller\'s unread notifications':
+    'Contar las notificaciones sin leer de quien llama',
+  'Only the number, for the badge on the app\'s bell when the inbox itself is not open.\nIt is the same figure `unreadCount` carries on every page of the inbox, and a cheap one:\nnothing is listed.':
+    'Solo el número, para la insignia de la campana de la app cuando la bandeja no está abierta.\nEs la misma cifra que trae `unreadCount` en cada página de la bandeja, y es barata: no se lista nada.',
+  'The caller\'s unread notifications.':
+    'Las notificaciones sin leer de quien llama.',
+  'Mark one notification as read':
+    'Marcar una notificación como leída',
+  '**Idempotent.** Marking a notification that is already read changes nothing, keeps its\nfirst `readAt` and answers `200` like the first time, so a client may retry after a\ntimeout. There is no way to mark a notification unread again.\n\n`404` when the id is not one of the caller\'s notifications, which includes one that\nexpired.':
+    '**Idempotente.** Marcar una notificación que ya está leída no cambia nada, conserva su primer `readAt` y responde `200` igual que la primera vez, así que un cliente puede reintentar tras un tiempo de espera agotado. No hay forma de volver a marcar una notificación como no leída.\n\n`404` cuando el id no es de una notificación de quien llama, lo que incluye una que ya expiró.',
+  'The `id` of one of the caller\'s notifications.':
+    'El `id` de una de las notificaciones de quien llama.',
+  'The caller\'s unread notifications after this one was marked.':
+    'Las notificaciones sin leer de quien llama después de marcar esta.',
+  'Mark the caller\'s notifications as read':
+    'Marcar como leídas las notificaciones de quien llama',
+  'Marks as read every unread notification of the caller **created at or before `upTo`**; with\nno body, or no `upTo`, every one. A client that shows an inbox sends the `createdAt` of\nthe newest notification it drew as `upTo`, so a notice that arrived while the person was\nlooking at the screen stays unread: they have not seen it.\n\n**Idempotent.** Repeating it marks nothing new and answers `200` with `updated: 0`.':
+    'Marca como leída cada notificación sin leer de quien llama **creada en `upTo` o antes**; sin cuerpo, o sin `upTo`, todas. Un cliente que muestra una bandeja envía como `upTo` el `createdAt` de la notificación más reciente que dibujó, de modo que una que llegó mientras la persona miraba la pantalla sigue sin leer: no la ha visto.\n\n**Idempotente.** Repetirlo no marca nada nuevo y responde `200` con `updated: 0`.',
+  'How many notifications this call changed from unread to read.':
+    'Cuántas notificaciones pasó esta llamada de sin leer a leídas.',
+  'The caller\'s unread notifications afterwards: not zero when `upTo` left newer ones unread.':
+    'Las notificaciones sin leer de quien llama después: no es cero cuando `upTo` dejó sin leer otras más recientes.',
+  'Read the caller\'s push preferences, by topic':
+    'Leer las preferencias de push de quien llama, por tema',
+  'One entry for every topic the service can notify about, in the order a settings screen\nshows them, whether or not the caller ever changed it. A topic the caller never touched\nis on. The list grows when a feature adds a topic (the community topics arrive with\ntheir features), so a client draws what it receives and never a list of its own.\n\nPreferences choose **only the push**. The inbox always keeps every notification.':
+    'Una entrada por cada tema sobre el que el servicio puede notificar, en el orden en que una pantalla de ajustes los muestra, haya cambiado o no quien llama alguno. Un tema que nunca ha tocado está activado. La lista crece cuando una función agrega un tema (los temas de la comunidad llegan con sus funciones), así que un cliente dibuja lo que recibe y nunca una lista propia.\n\nLas preferencias eligen **solo el push**. La bandeja siempre conserva todas las notificaciones.',
+  'One entry per topic the service can notify about, in display order.':
+    'Una entrada por cada tema sobre el que el servicio puede notificar, en el orden de presentación.',
+  'Whether the caller\'s devices get a push for one topic.':
+    'Si los dispositivos de quien llama reciben un push de un tema.',
+  'Whether this topic is pushed. On until the caller turns it off.':
+    'Si este tema se envía como push. Está activado hasta que quien llama lo desactive.',
+  'When `true`, `push` is always `true` and cannot be changed: a client shows the switch as on and disabled.':
+    'Cuando es `true`, `push` siempre es `true` y no se puede cambiar: un cliente muestra el interruptor activado y deshabilitado.',
+  'Turn one topic\'s push on or off':
+    'Activar o desactivar el push de un tema',
+  'Sets whether the caller\'s devices get a push for this topic. **Idempotent**: it states the\nvalue, it does not toggle it, so a retry cannot flip it back.\n\nA `locked` topic cannot be turned off: the notices about the caller\'s own account (a\nchange of role or permissions) are the ones a person must not miss. Turning one off\nanswers `400`.\n\n`404` for a topic the service does not know.':
+    'Fija si los dispositivos de quien llama reciben un push de este tema. **Idempotente**: indica el valor, no lo alterna, así que un reintento no puede revertirlo.\n\nUn tema `locked` no se puede desactivar: los avisos sobre la propia cuenta de quien llama (un cambio de rol o de permisos) son los que una persona no debe perderse. Desactivarlo responde `400`.\n\n`404` para un tema que el servicio no conoce.',
+  'A topic, as `GET /api/notifications/me/preferences` lists them.':
+    'Un tema, tal como los lista `GET /api/notifications/me/preferences`.',
+  'Register a phone to receive the caller\'s pushes':
+    'Registrar un teléfono para recibir los push de quien llama',
+  'The app calls it after every sign-in, and whenever the push provider hands it a new token.\n**Idempotent**, keyed by `token`: registering a token the caller already has refreshes\nits `lastSeenAt` and returns the same device with `200`; a new one answers `201`.\n\n**A token belongs to one person at a time.** When the same phone signs in as somebody\nelse, its token moves to the new account and stops delivering the first person\'s\nnotifications to it. The earlier account is not told. The same happens when the app signs\nout and calls the `DELETE` below, which a client should do.\n\nA person holds at most **10 devices**. Registering an eleventh drops the one that has not\nbeen seen for longest.\n\nIf the session is lost and the refresh token no longer works, the client cannot call\n`DELETE`. It then deletes its push token on the phone itself, so that no more notifications\nof that account arrive there.\n\nThe token is a secret of the person\'s phone: it is never returned, never logged, and a\ndevice is told apart by its `id`.':
+    'La app lo llama después de cada inicio de sesión, y cada vez que el proveedor de push le entrega un token nuevo.\n**Idempotente**, por `token`: registrar un token que quien llama ya tiene actualiza su `lastSeenAt` y devuelve el mismo dispositivo con `200`; uno nuevo responde `201`.\n\n**Un token pertenece a una sola persona a la vez.** Cuando el mismo teléfono inicia sesión como otra persona, su token pasa a la cuenta nueva y deja de entregarle las notificaciones de la primera. A la cuenta anterior no se le avisa. Lo mismo ocurre cuando la app cierra sesión y llama al `DELETE` de abajo, lo que un cliente debe hacer.\n\nUna persona tiene como máximo **10 dispositivos**. Registrar un undécimo descarta el que lleva más tiempo sin verse.\n\nSi la sesión se pierde y el token de renovación ya no sirve, el cliente no puede llamar a `DELETE`. Entonces borra su token de push en el propio teléfono, para que no lleguen más notificaciones de esa cuenta.\n\nEl token es un secreto del teléfono de la persona: nunca se devuelve, nunca se registra en logs, y un dispositivo se distingue por su `id`.',
+  'A phone registered to receive the caller\'s pushes. The token is never shown.':
+    'Un teléfono registrado para recibir los push de quien llama. El token nunca se muestra.',
+  'What identifies the device in `DELETE`. Not the token.':
+    'Lo que identifica al dispositivo en `DELETE`. No es el token.',
+  'When this token was first registered for the caller.':
+    'Cuándo se registró este token por primera vez para quien llama.',
+  'The last time the app registered it. A device not seen for a long time is dropped first when the caller passes 10.':
+    'La última vez que la app lo registró. Un dispositivo que lleva mucho tiempo sin verse se descarta primero cuando quien llama pasa de 10.',
+  'Stop pushing to a phone':
+    'Dejar de enviar push a un teléfono',
+  'Call it when the person signs out of the app, so the phone stops receiving their\nnotifications. **Idempotent**: it answers `204` whether the device was there, was already\nremoved, or is somebody else\'s (in which case nothing is removed), so a retry is safe and\nthe answer never says which devices exist.':
+    'Llámelo cuando la persona cierre sesión en la app, para que el teléfono deje de recibir sus notificaciones. **Idempotente**: responde `204` tanto si el dispositivo estaba, como si ya se había quitado, o es de otra persona (en cuyo caso no se quita nada), así que un reintento es seguro y la respuesta nunca dice qué dispositivos existen.',
+  'The `id` the registration returned.':
+    'El `id` que devolvió el registro.',
+  'Leave a notification in a person\'s inbox':
+    'Dejar una notificación en la bandeja de una persona',
+  'Service-to-service endpoint. A service that has something to tell a person calls it (the\nfirst one is User API, when a profile\'s role or permissions change), through its\ntransactional outbox, which retries until it gets an answer.\n\n**Not reachable from outside.** The API gateway does not route `/internal/**`; the path\nexists only on the notification-service port inside the Docker network. A request arriving\nat the gateway for this path gets a `404` from the gateway itself and never reaches this\nservice. Do not build any client against it.\n\n**Access: `X-Internal-Token` header only.** No bearer token is involved and no user role\napplies. A missing or wrong token gives `401`, compared in constant time. **The endpoint\nis closed, and answers `401` to everyone, while the service has no token configured.**\n\n**Idempotent by `idempotencyKey`.** The first call with a key creates the notification and\nanswers `201`; every later call with the same key answers `200` with the notification\nalready created, and creates nothing, whatever the rest of its body says. The outbox may\ntherefore deliver a message twice after a crash and the person still gets one notice.\nA `type` the service does not know answers `400` and stores nothing, since the `topic`\ncomes from it. The producer treats a `400` as final: it does not retry it forever, it sets\nthe message aside and logs it **without the text of the notice**. A `5xx`, a `401` and a\nnetwork error are retried, with a growing wait between attempts.\n\n`createdAt` is set by this service when it receives the call, not by the producer.\n\nA key is up to 100 characters; the producer builds it from the fact it reports (for\nexample the change\'s id), so the same fact always has the same key.\n\nThe notification is left in the inbox of `userId`, the account id (the `sub` of the\nperson\'s tokens), and pushed to that person\'s devices unless they turned the topic off.\nAn id that matches no account still creates the notification: the service keeps no\ndirectory, and the person may sign in later.':
+    'Endpoint entre servicios. Un servicio que tiene algo que decirle a una persona lo llama (el primero es la API de usuarios, cuando cambian el rol o los permisos de un perfil), a través de su outbox transaccional, que reintenta hasta obtener una respuesta.\n\n**No es alcanzable desde afuera.** El API gateway no enruta `/internal/**`; la ruta existe solo en el puerto de notification-service dentro de la red de Docker. Una solicitud que llegue al gateway por esta ruta recibe un `404` del propio gateway y nunca llega a este servicio. No construya ningún cliente contra ella.\n\n**Acceso: solo el encabezado `X-Internal-Token`.** No interviene ningún token bearer y no se aplica ningún rol de usuario. Un token ausente o incorrecto da `401`, comparado en tiempo constante. **El endpoint está cerrado, y responde `401` a todos, mientras el servicio no tenga un token configurado.**\n\n**Idempotente por `idempotencyKey`.** La primera llamada con una clave crea la notificación y responde `201`; toda llamada posterior con la misma clave responde `200` con la notificación ya creada, y no crea nada, diga lo que diga el resto de su cuerpo. Por eso el outbox puede entregar un mensaje dos veces tras una caída y la persona igual recibe un solo aviso.\nUn `type` que el servicio no conoce responde `400` y no guarda nada, porque de él sale el `topic`. El productor trata un `400` como definitivo: no lo reintenta sin fin, aparta el mensaje y lo registra **sin el texto del aviso**. Un `5xx`, un `401` y un error de red sí se reintentan, con una espera creciente entre intentos.\n\n`createdAt` lo fija este servicio al recibir la llamada, no el productor.\n\nUna clave tiene hasta 100 caracteres; el productor la construye a partir del hecho que informa (por ejemplo el id del cambio), de modo que el mismo hecho siempre tenga la misma clave.\n\nLa notificación se deja en la bandeja de `userId`, el id de la cuenta (el `sub` de los tokens de la persona), y se envía como push a los dispositivos de esa persona salvo que haya desactivado el tema. Un id que no corresponde a ninguna cuenta igual crea la notificación: el servicio no guarda un directorio, y la persona puede iniciar sesión más tarde.',
 };

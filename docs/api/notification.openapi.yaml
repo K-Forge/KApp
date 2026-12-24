@@ -1,0 +1,994 @@
+openapi: 3.1.0
+
+info:
+  title: KApp Notification API
+  version: 1.0.0
+  summary: The inbox, the topic preferences and the devices of each member of KApp.
+  description: |
+    Notification service for KApp, the mobile application of Fundación Universitaria Konrad
+    Lorenz built by the K-Forge club.
+
+    A **notification** is a short message KApp leaves for one person: what happened, and where in
+    the app to look. The service keeps each person's **inbox**, their **preferences** by topic
+    and the **devices** that may receive a push. Other services leave notifications here through
+    an internal endpoint; nobody else can write to an inbox.
+
+    ## What a notification says
+
+    A `type`, a short `title` and `body`, and where it leads (`target`: a kind and, when the
+    screen needs one, an id), so each client opens its own screen. Nothing more.
+
+    - **No academic data and nothing sensitive** goes in `title` or `body`. The same text is the
+      push, and a push shows on a locked phone.
+    - **Nothing is stored that SINU owns.** "Your class starts soon" is not a notification: it is
+      a reminder the phone schedules itself, because KApp keeps no timetable.
+    - The text is written in Spanish, in the informal register the app itself uses ("tú", as in "Tu semestre"),
+      by the service that leaves it. A client shows it as it arrives and never builds a sentence
+      from `type`.
+
+    ## Everything is under `/me`
+
+    Every route acts on the account the token belongs to, resolved from its `sub` claim. No route
+    takes a person's id, so nobody can read, mark or change another person's inbox, preferences
+    or devices, administrators included. An id that is not yours answers `404`, the same as an
+    id that does not exist, so a response never says which ones exist.
+
+    ## Authorization
+
+    Every operation requires a bearer token, validated at the API Gateway (`:8080`) and again by
+    the service. The inbox is for members, so `ROLE_GUEST` (a visitor with a day pass, who has no
+    account) is refused with `403`. A member with no role yet, `ROLE_UNASSIGNED`, has an inbox:
+    the notice that an administrator gave them a role is the first one they get.
+
+    `POST /internal/notifications` is the exception: service to service, with the
+    `X-Internal-Token` header and no gateway route. It is documented here so the services that
+    call it build against one description, and **no client ever calls it**.
+
+    ## Paging the inbox without skips or repeats
+
+    The inbox is read newest first, a page at a time, and it keeps growing while it is read. A
+    page number would shift under the reader's feet (a new notice pushes everything down one place
+    and the last notice of page 1 shows again at the top of page 2), so the list pages by
+    **cursor** instead.
+
+    - The order is fixed: `createdAt` descending, then `id` descending to break ties. It never
+      depends on whether a notice is read, so marking one read moves nothing.
+    - `nextCursor` marks the place of the last notice of the page. The next page is the notices
+      **strictly after that place** in the order, whatever has happened since.
+    - A notice that arrives while the reader pages is newer than the first page, so it sits
+      before every cursor and **never appears in the middle of the list**: no notice is skipped and
+      none is repeated. It shows when the client reads the first page again, which is what a
+      pull-to-refresh does.
+    - A notice that expires (see below) while the reader pages is the oldest, so it can only
+      leave the end of the list.
+    - `nextCursor` is `null` on the last page. A page may have fewer than `limit` notices only
+      then.
+    - The cursor is **opaque**: a client keeps it and sends it back, and never builds or reads one.
+      It is bound to the filter it came from, so it is refused with `400` when `unreadOnly`
+      differs from the request that issued it. An old cursor stays valid until the notices it
+      points at expire; one that does not decode, or is too old to be trusted, answers `400` and
+      the client starts again from the first page.
+
+    `unreadCount` counts **every** unread notice of the person, not only those in the page or the
+    filter, so a badge can be drawn from the first page alone.
+
+    ## Retention
+
+    A notification is kept **90 days** from `createdAt` and then it disappears, read or not.
+    `expiresAt` says when. The service deletes them with a MongoDB TTL index rather than a
+    scheduled job, so a job that stops running cannot leave old notices behind. Nothing is
+    archived.
+
+    ## Push
+
+    A notification is also sent as a push to the person's registered devices, unless they turned
+    that topic's push off (see `Preferences`). The push carries `title`, `body` and `target`, and
+    never more. A push that cannot be delivered does not change the inbox: the notification is
+    there when the app opens. Whatever the preferences say, **the inbox always keeps the
+    notification**.
+
+    ## Conventions
+
+    - Ids are UUIDs, timestamps are UTC (`date-time`).
+    - A `type`, a `topic` or a `target.kind` that a client does not know is not an error. New
+      values are added without a new version, so a client shows the notification as it arrives,
+      treats an unknown `target.kind` as "open the inbox" and draws an unknown `topic` in its
+      settings screen under its own name.
+    - Errors share the `ApiError` shape across every KApp service.
+
+    ## Mocking
+
+    This document is served by Prism. Operations that carry more than one named example return
+    the first by default; ask for a specific one with the `Prefer: example=empty` request header.
+  contact:
+    name: K-Forge
+    url: https://github.com/K-Forge
+
+servers:
+  - url: http://localhost:8080
+    description: Local API gateway
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Inbox
+    description: The caller's notifications, newest first, and what is read.
+  - name: Preferences
+    description: What the caller wants to be pushed, by topic.
+  - name: Devices
+    description: The phones that may receive the caller's pushes.
+  - name: Internal
+    description: Service-to-service endpoint, unreachable from outside the Docker network.
+
+paths:
+  /api/notifications/me:
+    get:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: listMyNotifications
+      summary: Read the caller's inbox, newest first
+      description: |
+        Returns one page of the caller's notifications, newest first, with the number they have
+        not read. Read the first page without a `cursor`; to go on, send back the `nextCursor`
+        the last page gave. The paging guarantees are in the description of this API.
+
+        `unreadOnly=true` keeps only the notifications not read yet. Its pages follow the same
+        order and cursor rules, and the cursor of one filter is refused by the other.
+
+        An empty inbox is `200` with `items: []`, never `404`.
+      tags: [Inbox]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: How many notifications a page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            The `nextCursor` of the previous page. Opaque: send it back exactly as it came.
+            Omit it for the first page.
+          schema:
+            type: string
+            maxLength: 200
+        - name: unreadOnly
+          in: query
+          required: false
+          description: Only the notifications the caller has not read.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: One page of the inbox
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+              examples:
+                firstPage:
+                  summary: The first page, with more behind it
+                  value:
+                    items:
+                      - id: 6b0f4c1e-2d85-4a7b-9e13-5c8a7d2f0b64
+                        type: ROLE_CHANGED
+                        topic: ACCOUNT
+                        title: Tu rol cambió
+                        body: Un administrador te asignó el rol de Profesor.
+                        target: { kind: PROFILE, id: null }
+                        read: false
+                        readAt: null
+                        createdAt: '2026-12-22T15:04:11.482Z'
+                        expiresAt: '2027-03-22T15:04:11.482Z'
+                      - id: 1d93a7e0-48cb-4f26-b0a5-93e7c41d8f20
+                        type: PERMISSIONS_CHANGED
+                        topic: ACCOUNT
+                        title: Tus permisos cambiaron
+                        body: Un administrador te dio acceso al portal de recepción.
+                        target: { kind: PROFILE, id: null }
+                        read: true
+                        readAt: '2026-12-20T09:31:40Z'
+                        createdAt: '2026-12-19T22:10:03.107Z'
+                        expiresAt: '2027-03-19T22:10:03.107Z'
+                    nextCursor: eyJ0IjoiMjAyNi0xMi0xOVQyMjoxMDowM1oiLCJpIjoiMWQ5M2E3ZTAifQ
+                    unreadCount: 3
+                lastPage:
+                  summary: The last page
+                  value:
+                    items:
+                      - id: 9a2e5d70-1c3f-4b88-a6d4-0f7b8c2e5a19
+                        type: PERMISSIONS_CHANGED
+                        topic: ACCOUNT
+                        title: Tus permisos cambiaron
+                        body: Un administrador te quitó el acceso al portal de mantenimiento.
+                        target: { kind: PROFILE, id: null }
+                        read: true
+                        readAt: '2026-10-02T13:00:12Z'
+                        createdAt: '2026-10-02T12:41:55.107Z'
+                        expiresAt: '2026-12-31T12:41:55.107Z'
+                    nextCursor: null
+                    unreadCount: 3
+                empty:
+                  summary: Nothing yet
+                  value:
+                    items: []
+                    nextCursor: null
+                    unreadCount: 0
+        '400':
+          description: >-
+            `limit` outside `1..50`, or a `cursor` that does not decode, is too old to be trusted or
+            was issued for the other `unreadOnly`. The client starts again from the first page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                timestamp: '2026-12-24T10:15:30Z'
+                status: 400
+                error: Bad Request
+                message: El cursor no es válido. Vuelva a cargar la bandeja desde el principio.
+                path: /api/notifications/me
+                details:
+                  - field: cursor
+                    issue: not a cursor this service issued for this filter
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/notifications/me/unread-count:
+    get:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: getMyUnreadCount
+      summary: Count the caller's unread notifications
+      description: |
+        Only the number, for the badge on the app's bell when the inbox itself is not open.
+        It is the same figure `unreadCount` carries on every page of the inbox, and a cheap one:
+        nothing is listed.
+      tags: [Inbox]
+      responses:
+        '200':
+          description: The number of unread notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+              example:
+                unreadCount: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/notifications/me/items/{notificationId}/read:
+    parameters:
+      - $ref: '#/components/parameters/NotificationIdPath'
+    put:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: markNotificationRead
+      summary: Mark one notification as read
+      description: |
+        **Idempotent.** Marking a notification that is already read changes nothing, keeps its
+        first `readAt` and answers `200` like the first time, so a client may retry after a
+        timeout. There is no way to mark a notification unread again.
+
+        `404` when the id is not one of the caller's notifications, which includes one that
+        expired.
+      tags: [Inbox]
+      responses:
+        '200':
+          description: The notification is read. `unreadCount` is the caller's count after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkReadResult'
+              example:
+                unreadCount: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/notifications/me/read-all:
+    post:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: markAllNotificationsRead
+      summary: Mark the caller's notifications as read
+      description: |
+        Marks as read every unread notification of the caller **created at or before `upTo`**; with
+        no body, or no `upTo`, every one. A client that shows an inbox sends the `createdAt` of
+        the newest notification it drew as `upTo`, so a notice that arrived while the person was
+        looking at the screen stays unread: they have not seen it.
+
+        **Idempotent.** Repeating it marks nothing new and answers `200` with `updated: 0`.
+      tags: [Inbox]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkAllReadRequest'
+            examples:
+              upToWhatWasSeen:
+                summary: Only what the screen showed
+                value:
+                  upTo: '2026-12-22T15:04:11.482Z'
+              everything:
+                summary: Everything, with no body
+                value: {}
+      responses:
+        '200':
+          description: How many notifications were marked, and how many are still unread
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllReadResult'
+              example:
+                updated: 3
+                unreadCount: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/notifications/me/preferences:
+    get:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: listMyPreferences
+      summary: Read the caller's push preferences, by topic
+      description: |
+        One entry for every topic the service can notify about, in the order a settings screen
+        shows them, whether or not the caller ever changed it. A topic the caller never touched
+        is on. The list grows when a feature adds a topic (the community topics arrive with
+        their features), so a client draws what it receives and never a list of its own.
+
+        Preferences choose **only the push**. The inbox always keeps every notification.
+      tags: [Preferences]
+      responses:
+        '200':
+          description: The caller's preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+              example:
+                topics:
+                  - topic: ACCOUNT
+                    push: true
+                    locked: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/notifications/me/preferences/{topic}:
+    parameters:
+      - $ref: '#/components/parameters/TopicPath'
+    put:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: setMyPreference
+      summary: Turn one topic's push on or off
+      description: |
+        Sets whether the caller's devices get a push for this topic. **Idempotent**: it states the
+        value, it does not toggle it, so a retry cannot flip it back.
+
+        A `locked` topic cannot be turned off: the notices about the caller's own account (a
+        change of role or permissions) are the ones a person must not miss. Turning one off
+        answers `400`.
+
+        `404` for a topic the service does not know.
+      tags: [Preferences]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceUpdate'
+            examples:
+              turnOn:
+                summary: Ask for the push to be on
+                value:
+                  push: true
+              turnOff:
+                summary: Ask for it to be off (refused for a locked topic)
+                value:
+                  push: false
+      responses:
+        '200':
+          description: >-
+            The topic as it is now. Every topic today is `locked`, so this is `ACCOUNT` with its
+            push on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicPreference'
+              example:
+                topic: ACCOUNT
+                push: true
+                locked: true
+        '400':
+          description: >-
+            The body is not valid, or it asks to turn off a `locked` topic.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                timestamp: '2026-12-24T10:15:30Z'
+                status: 400
+                error: Bad Request
+                message: Los avisos de tu cuenta no se pueden desactivar.
+                path: /api/notifications/me/preferences/ACCOUNT
+                details:
+                  - field: push
+                    issue: the topic is locked and stays on
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/notifications/me/devices:
+    post:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: registerMyDevice
+      summary: Register a phone to receive the caller's pushes
+      description: |
+        The app calls it after every sign-in, and whenever the push provider hands it a new token.
+        **Idempotent**, keyed by `token`: registering a token the caller already has refreshes
+        its `lastSeenAt` and returns the same device with `200`; a new one answers `201`.
+
+        **A token belongs to one person at a time.** When the same phone signs in as somebody
+        else, its token moves to the new account and stops delivering the first person's
+        notifications to it. The earlier account is not told. The same happens when the app signs
+        out and calls the `DELETE` below, which a client should do.
+
+        A person holds at most **10 devices**. Registering an eleventh drops the one that has not
+        been seen for longest.
+
+        If the session is lost and the refresh token no longer works, the client cannot call
+        `DELETE`. It then deletes its push token on the phone itself, so that no more notifications
+        of that account arrive there.
+
+        The token is a secret of the person's phone: it is never returned, never logged, and a
+        device is told apart by its `id`.
+      tags: [Devices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegistration'
+            example:
+              platform: ANDROID
+              token: fK3v9Qx0Rj2m...the-token-the-push-provider-gave-the-app
+      responses:
+        '201':
+          description: A new device
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+              example:
+                id: 2c7e91d4-60b3-4f18-8a5e-d3b94a1c7e05
+                platform: ANDROID
+                registeredAt: '2026-12-24T10:15:30Z'
+                lastSeenAt: '2026-12-24T10:15:30Z'
+        '200':
+          description: The token was already registered for the caller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+              example:
+                id: 2c7e91d4-60b3-4f18-8a5e-d3b94a1c7e05
+                platform: ANDROID
+                registeredAt: '2026-12-20T08:02:17Z'
+                lastSeenAt: '2026-12-24T10:15:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/notifications/me/devices/{deviceId}:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        description: The `id` the registration returned.
+        schema:
+          type: string
+          format: uuid
+          example: 2c7e91d4-60b3-4f18-8a5e-d3b94a1c7e05
+    delete:
+      # Authorization as the code enforces it, not as prose describes it.
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: removeMyDevice
+      summary: Stop pushing to a phone
+      description: |
+        Call it when the person signs out of the app, so the phone stops receiving their
+        notifications. **Idempotent**: it answers `204` whether the device was there, was already
+        removed, or is somebody else's (in which case nothing is removed), so a retry is safe and
+        the answer never says which devices exist.
+      tags: [Devices]
+      responses:
+        '204':
+          description: The device is not registered for the caller any more
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /internal/notifications:
+    post:
+      # Not role-protected: reachable only from inside the compose network, with the
+      # shared internal token, and it has no gateway route at all.
+      x-roles: [SERVICE_ONLY]
+      operationId: createInternalNotification
+      summary: Leave a notification in a person's inbox
+      description: |
+        Service-to-service endpoint. A service that has something to tell a person calls it (the
+        first one is User API, when a profile's role or permissions change), through its
+        transactional outbox, which retries until it gets an answer.
+
+        **Not reachable from outside.** The API gateway does not route `/internal/**`; the path
+        exists only on the notification-service port inside the Docker network. A request arriving
+        at the gateway for this path gets a `404` from the gateway itself and never reaches this
+        service. Do not build any client against it.
+
+        **Access: `X-Internal-Token` header only.** No bearer token is involved and no user role
+        applies. A missing or wrong token gives `401`, compared in constant time. **The endpoint
+        is closed, and answers `401` to everyone, while the service has no token configured.**
+
+        **Idempotent by `idempotencyKey`.** The first call with a key creates the notification and
+        answers `201`; every later call with the same key answers `200` with the notification
+        already created, and creates nothing, whatever the rest of its body says. The outbox may
+        therefore deliver a message twice after a crash and the person still gets one notice.
+        A `type` the service does not know answers `400` and stores nothing, since the `topic`
+        comes from it. The producer treats a `400` as final: it does not retry it forever, it sets
+        the message aside and logs it **without the text of the notice**. A `5xx`, a `401` and a
+        network error are retried, with a growing wait between attempts.
+
+        `createdAt` is set by this service when it receives the call, not by the producer.
+
+        A key is up to 100 characters; the producer builds it from the fact it reports (for
+        example the change's id), so the same fact always has the same key.
+
+        The notification is left in the inbox of `userId`, the account id (the `sub` of the
+        person's tokens), and pushed to that person's devices unless they turned the topic off.
+        An id that matches no account still creates the notification: the service keeps no
+        directory, and the person may sign in later.
+      tags: [Internal]
+      security:
+        - internalToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternalNotification'
+            example:
+              idempotencyKey: user-roles-changed:7d2b94e1-3f60-4a85-b1c7-0e9a58d3f462
+              userId: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+              type: ROLE_CHANGED
+              title: Tu rol cambió
+              body: Un administrador te asignó el rol de Profesor.
+              target: { kind: PROFILE, id: null }
+      responses:
+        '201':
+          description: The notification was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 6b0f4c1e-2d85-4a7b-9e13-5c8a7d2f0b64
+                type: ROLE_CHANGED
+                topic: ACCOUNT
+                title: Tu rol cambió
+                body: Un administrador te asignó el rol de Profesor.
+                target: { kind: PROFILE, id: null }
+                read: false
+                readAt: null
+                createdAt: '2026-12-22T15:04:11.482Z'
+                expiresAt: '2027-03-22T15:04:11.482Z'
+        '200':
+          description: The key was already used; this is the notification it created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+              example:
+                id: 6b0f4c1e-2d85-4a7b-9e13-5c8a7d2f0b64
+                type: ROLE_CHANGED
+                topic: ACCOUNT
+                title: Tu rol cambió
+                body: Un administrador te asignó el rol de Profesor.
+                target: { kind: PROFILE, id: null }
+                read: false
+                readAt: null
+                createdAt: '2026-12-22T15:04:11.482Z'
+                expiresAt: '2027-03-22T15:04:11.482Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: |
+        Shared secret for service-to-service calls inside the Docker network, injected as an
+        environment variable in the notification service and in each service that calls it. It is
+        not a JWT, it carries no user identity and it is never handed to a client application.
+
+  parameters:
+    NotificationIdPath:
+      name: notificationId
+      in: path
+      required: true
+      description: The `id` of one of the caller's notifications.
+      schema:
+        type: string
+        format: uuid
+        example: 6b0f4c1e-2d85-4a7b-9e13-5c8a7d2f0b64
+    TopicPath:
+      name: topic
+      in: path
+      required: true
+      description: A topic, as `GET /api/notifications/me/preferences` lists them.
+      schema:
+        type: string
+        maxLength: 50
+        example: ACCOUNT
+
+  schemas:
+    ApiError:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          description: >-
+            When the service produced this error, in UTC. Not when the request was sent.
+          type: string
+          format: date-time
+        status:
+          description: >-
+            The HTTP status, repeated in the body so a logged response is self-contained.
+          type: integer
+          example: 400
+        error:
+          description: >-
+            The status's standard name - `Bad Request`, `Conflict`. For developers, not for users.
+          type: string
+          example: Bad Request
+        message:
+          description: >-
+            One sentence a person can act on. This is the line worth surfacing in a UI.
+          type: string
+        path:
+          description: >-
+            The path that produced the error, so a log line identifies itself.
+          type: string
+        details:
+          description: >-
+            Field-by-field reasons, when there are any. `field` names what was wrong and `issue` says what
+            about it - this is what a form binds its per-field errors to.
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              issue: { type: string }
+
+    Topic:
+      type: string
+      description: |
+        What a notification is about, and the unit of the push preferences. `ACCOUNT` is the
+        person's own account: a change of role or permissions. The community topics are added
+        with their features, without a new version of this contract, so a client must tolerate a
+        value it does not know and never reads this as a closed list. Today only `ACCOUNT`.
+      maxLength: 50
+      pattern: '^[A-Z][A-Z0-9_]*$'
+      example: ACCOUNT
+
+    NotificationType:
+      type: string
+      description: |
+        What happened, for the client to pick an icon with. Open-ended: a client that does not
+        know a `type` still shows `title` and `body`. A `type` belongs to exactly one `topic`.
+        Today `ROLE_CHANGED` (the profile role) and `PERMISSIONS_CHANGED`, both of `ACCOUNT`.
+      maxLength: 50
+      pattern: '^[A-Z][A-Z0-9_]*$'
+      example: ROLE_CHANGED
+
+    Target:
+      type: object
+      description: |
+        Where a tap on the notification leads, so each client opens its own screen. A client that
+        does not know the `kind` opens the inbox instead.
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          description: |
+            The screen: `PROFILE` is the caller's own profile. Open-ended; more kinds arrive
+            with the features that need them.
+          maxLength: 50
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          example: PROFILE
+        id:
+          description: >-
+            The thing to open on that screen, when the screen needs one. `null` when the kind says
+            it all, as `PROFILE` does.
+          type: [string, 'null']
+          maxLength: 100
+          example: null
+
+    Notification:
+      type: object
+      description: One notification in a person's inbox.
+      required: [id, type, topic, title, body, target, read, readAt, createdAt, expiresAt]
+      properties:
+        id:
+          description: Stable identifier. Also the tie-breaker of the inbox's order.
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        topic:
+          $ref: '#/components/schemas/Topic'
+        title:
+          description: >-
+            A few words, in Spanish. It is the push's title, so it holds nothing sensitive.
+          type: string
+          maxLength: 80
+        body:
+          description: >-
+            One or two sentences, in Spanish. It is the push's text, so it holds nothing
+            academic and nothing sensitive: it shows on a locked phone.
+          type: string
+          maxLength: 240
+        target:
+          $ref: '#/components/schemas/Target'
+        read:
+          description: Whether the caller has read it. Only ever changes from `false` to `true`.
+          type: boolean
+        readAt:
+          description: When it was first marked read, or `null` while it has not been.
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          description: >-
+            When notification-service received the notification, in UTC, with milliseconds. It
+            is the service that sets it, never the producer: a late message from an outbox
+            would otherwise land in the middle of a list that was already read. The inbox is
+            ordered by it.
+          type: string
+          format: date-time
+        expiresAt:
+          description: >-
+            When it disappears, 90 days after `createdAt`. The client may hide it from then;
+            the service deletes it shortly after.
+          type: string
+          format: date-time
+
+    NotificationPage:
+      type: object
+      description: One page of the inbox, newest first.
+      required: [items, nextCursor, unreadCount]
+      properties:
+        items:
+          description: The notifications of this page. Empty when the inbox is.
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Notification'
+        nextCursor:
+          description: >-
+            Opaque. Send it back as `cursor` to read the notifications after this page. `null`
+            on the last page.
+          type: [string, 'null']
+          maxLength: 200
+        unreadCount:
+          description: >-
+            Every unread notification of the caller, not only those of this page or this filter.
+          type: integer
+          minimum: 0
+
+    UnreadCount:
+      type: object
+      required: [unreadCount]
+      properties:
+        unreadCount:
+          description: The caller's unread notifications.
+          type: integer
+          minimum: 0
+
+    MarkReadResult:
+      type: object
+      required: [unreadCount]
+      properties:
+        unreadCount:
+          description: The caller's unread notifications after this one was marked.
+          type: integer
+          minimum: 0
+
+    MarkAllReadRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        upTo:
+          description: >-
+            Marks only the notifications created at or before this instant. Send the `createdAt` of
+            the newest notification the client drew **exactly as it received it**, milliseconds
+            included: a rounded value would leave that notice unread or mark one the person has
+            not seen. Omit it to mark every unread one. An instant in the future counts as now.
+          type: string
+          format: date-time
+
+    MarkAllReadResult:
+      type: object
+      required: [updated, unreadCount]
+      properties:
+        updated:
+          description: How many notifications this call changed from unread to read.
+          type: integer
+          minimum: 0
+        unreadCount:
+          description: >-
+            The caller's unread notifications afterwards: not zero when `upTo` left newer ones
+            unread.
+          type: integer
+          minimum: 0
+
+    TopicPreference:
+      type: object
+      description: Whether the caller's devices get a push for one topic.
+      required: [topic, push, locked]
+      properties:
+        topic:
+          $ref: '#/components/schemas/Topic'
+        push:
+          description: Whether this topic is pushed. On until the caller turns it off.
+          type: boolean
+        locked:
+          description: >-
+            When `true`, `push` is always `true` and cannot be changed: a client shows the switch
+            as on and disabled.
+          type: boolean
+
+    Preferences:
+      type: object
+      required: [topics]
+      properties:
+        topics:
+          description: One entry per topic the service can notify about, in display order.
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicPreference'
+
+    PreferenceUpdate:
+      type: object
+      additionalProperties: false
+      required: [push]
+      properties:
+        push:
+          description: The value to set, not a toggle.
+          type: boolean
+
+    DeviceRegistration:
+      type: object
+      additionalProperties: false
+      required: [platform, token]
+      properties:
+        platform:
+          description: Which push network the token belongs to.
+          type: string
+          enum: [ANDROID, IOS]
+        token:
+          description: >-
+            The registration token the push provider gave the app (FCM on Android, APNs through
+            Firebase on iOS). A secret of the phone: never returned and never logged.
+          type: string
+          minLength: 20
+          maxLength: 4096
+          writeOnly: true
+
+    Device:
+      type: object
+      description: A phone registered to receive the caller's pushes. The token is never shown.
+      required: [id, platform, registeredAt, lastSeenAt]
+      properties:
+        id:
+          description: What identifies the device in `DELETE`. Not the token.
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [ANDROID, IOS]
+        registeredAt:
+          description: When this token was first registered for the caller.
+          type: string
+          format: date-time
+        lastSeenAt:
+          description: >-
+            The last time the app registered it. A device not seen for a long time is dropped
+            first when the caller passes 10.
+          type: string
+          format: date-time
+
+    InternalNotification:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, userId, type, title, body, target]
+      properties:
+        idempotencyKey:
+          description: >-
+            Identifies the fact being reported, so a repeated call creates nothing new. Built by
+            the producer, for example from the id of the change; unique across producers.
+          type: string
+          minLength: 1
+          maxLength: 100
+        userId:
+          description: >-
+            The account that receives it, the `sub` of the person's tokens.
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          description: >-
+            A few words, in Spanish, with nothing sensitive, since it is the push's title.
+          type: string
+          minLength: 1
+          maxLength: 80
+        body:
+          description: >-
+            One or two sentences, in Spanish, with nothing academic or sensitive: it shows on a
+            locked phone.
+          type: string
+          minLength: 1
+          maxLength: 240
+        target:
+          $ref: '#/components/schemas/Target'
+
+  responses:
+    BadRequest:
+      description: Validation failed
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Unauthorized:
+      description: Missing or invalid token
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Forbidden:
+      description: Authenticated but not allowed
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    NotFound:
+      description: Resource not found, or not the caller's
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Converts the five authoritative OpenAPI contracts in docs/api/*.openapi.yaml into JSON so the
+// Converts the six authoritative OpenAPI contracts in docs/api/*.openapi.yaml into JSON so the
 // API console and role inspector can `import` them as ordinary TypeScript modules and get them
 // bundled at build time - no runtime fetch, no risk of the portal shipping without them.
 //
@@ -25,6 +25,7 @@ const SPECS = [
   { file: 'semaphore.openapi.yaml', id: 'semaphore' },
   { file: 'schedule.openapi.yaml', id: 'schedule' },
   { file: 'map.openapi.yaml', id: 'map' },
+  { file: 'notification.openapi.yaml', id: 'notification' },
 ];
 
 async function main() {
