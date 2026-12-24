@@ -212,6 +212,19 @@ class MapAuthorizationMatrixTest {
     }
 
     @Test
+    @DisplayName("GET /api/map/directions: guest, student, professor, staff, unassigned and admin succeed; anonymous is 401")
+    void getDirections_authorizationMatrix() throws Exception {
+        String url = "/api/map/directions?to=302&toBuilding=A";
+        mockMvc.perform(get(url).with(guest())).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(student())).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(professor())).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(staff())).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(unassigned())).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(admin())).andExpect(status().isOk());
+        mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("GET /api/map/buildings/{code}/vertical-cores: guest, student, professor, staff, unassigned and admin succeed; anonymous is 401")
     void getVerticalCores_authorizationMatrix() throws Exception {
         mockMvc.perform(get("/api/map/buildings/A/vertical-cores").with(guest())).andExpect(status().isOk());

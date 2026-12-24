@@ -13,7 +13,7 @@
 | user-service | user 1.2.0 | Profiles without identity document or phone. `academic` is read-only from the test SINU (#76–#80). `PUT /internal/users/{id}/roles` | V003 |
 | semaphore-service | semaphore 2.0.2 | SINU course statuses, read-only through `SinuRecordPort` and `FakeSinuRecordAdapter` (#79). Editable plans at `/me/plans` (`plannedLevel` 1 to 12; a pending course not before the current level, a failed one only in the next period, #253). The catalogue of the 23 pensums | V010 |
 | schedule-service | schedule 2.0.2 | Current classes only: `/me`, `/me/day`, `/me/week`, `/me/periods`, from the test SINU (`SinuTimetablePort`, #78). No database | none |
-| map-service | map 3.8.0 (#252) | Buildings, floors, layouts, spaces, types, campuses, ground, structures and survey. ETag. `sinuSedes` (#77). `labelPoint` on every drawn space | V017 (EC P1's auditorium, outline and Carrera 9A exit, #221) |
+| map-service | map 3.10.0 (#252, #213, #300) | Buildings, floors, layouts, spaces, types, campuses, ground, structures and survey. ETag. `sinuSedes` (#77). `labelPoint` on every drawn space. `verticalCode` and `GET /api/map/buildings/{code}/vertical-cores` (#213). `GET /api/map/directions` (#300): steps with a `kind` and a `precision`, never sentences (ADR 0011) | V018 (`verticalCode` on 78 stairs, lifts and ramps, #309) |
 | api-gateway | none | Routes by name, with no registry (#64). Answers 500 when a service is down (#157) | none |
 
 - **Local helpers:** fake OIDC (mock-oauth2-server on `:8090`, with test users for student, professor and staff;
@@ -72,6 +72,16 @@
 - **#252 (#249):** `ROLE_UNASSIGNED`, read access to the map and `/api/users/me` only; the portal shows "Sin rol".
 - **#253 (#250):** the two plan level rules in `AcademicPlanService.place`, from `PlanLevels`.
 - **#257 (#255):** the portal's invitation codes page hidden.
+
+## Done on 2026-12-24
+
+- **#309 (#213):** V018 loads `verticalCode` on 78 stairs, lifts and ramps of the seeds (EC, CPC1, JAAB, BI, MU). EC's
+  stairs A, B and C each reach only some floors; its lifts reach P1 to P8.
+- **#300:** `GET /api/map/directions` (map 3.10.0), `DirectionsService` and `WalkEstimate`. Precision is `ROOM` when
+  placed, `WING`, `FLOOR`, or `BUILDING` for a placeholder space. Cores are never chained; options come lifts, ramps,
+  stairs, then by `verticalCode`. `stepFree` is `UNKNOWN` until a floor is checked. Tests on the real seeds
+  (`DirectionsTest`) and on fixtures (`DirectionsFixtureTest`).
+- **Search order (#317):** ties break by building, floor and code, so a result never shows on two pages.
 
 ## In flight
 
