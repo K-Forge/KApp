@@ -16,7 +16,11 @@ import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
+import co.edu.konradlorenz.kapp.data.schedule.dayAfterClock
+import co.edu.konradlorenz.kapp.data.schedule.isOnToday
+import co.edu.konradlorenz.kapp.data.schedule.weekStartOf
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -50,14 +54,15 @@ sealed interface RoomState {
  */
 class ScheduleViewModel(
     private val repository: ScheduleRepository,
-    today: LocalDate = LocalDate.now(),
+    private val todayOf: () -> LocalDate = LocalDate::now,
+    private val nowOf: () -> LocalTime = LocalTime::now,
 ) : ViewModel() {
 
     /** The whole schedule: what says whether the data is `TEST`. */
     val schedule: StateFlow<ScheduleResult<Schedule>?> = repository.schedule
 
     /** Any date inside the week shown; the server snaps it to that week's Monday. */
-    var anchor by mutableStateOf(today)
+    var anchor by mutableStateOf(todayOf())
         private set
 
     var week by mutableStateOf<ScheduleResult<WeekAgenda>?>(null)
@@ -66,16 +71,33 @@ class ScheduleViewModel(
     var view by mutableStateOf(ScheduleView.Day)
         private set
 
+    /** The day Horario marks as today, read again by [refresh]: the process may outlive the day. */
+    var today by mutableStateOf(todayOf())
+        private set
+
+    /** The minute of the day the line of "ahora" is drawn at, also read again by [refresh]. */
+    var nowMinute by mutableStateOf(minuteNow())
+        private set
+
     /** 0 is Monday. Starts on today. */
     var selectedDay by mutableStateOf(today.dayOfWeek.value - 1)
         private set
 
-    /** The day the Mes view marks as today. */
-    val today: LocalDate = today
-
     /** The month the Mes view shows, which starts on today's. */
     var month by mutableStateOf(YearMonth.from(today))
         private set
+
+    /** The day open, as a date: the selected weekday of the week [anchor] is in. */
+    val selectedDate: LocalDate get() = weekStartOf(anchor).plusDays(selectedDay.toLong())
+
+    /** Whether Hoy has nothing to do. It is shown only when it has. */
+    val onToday: Boolean get() = isOnToday(view == ScheduleView.Month, selectedDate, month, today)
+
+    /** The building the map names for a room, by `buildingCode/room`. A room it cannot place is absent. */
+    var buildings by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    private val buildingsAsked = mutableSetOf<String>()
 
     var openClass by mutableStateOf<ClassOccurrence?>(null)
         private set
@@ -91,8 +113,68 @@ class ScheduleViewModel(
     }
 
     fun retry() {
+        buildingsAsked.clear()
         viewModelScope.launch { repository.loadSchedule() }
         loadWeek()
+    }
+
+    private fun minuteNow() = nowOf().let { it.hour * 60 + it.minute }
+
+    /**
+     * Reads the clock again: the line of "ahora" moves, and if the date changed while the app was
+     * open, so does today. Called every minute and when the app comes back, as Inicio does, since a
+     * timer does not run while the phone sleeps.
+     */
+    fun refresh() {
+        nowMinute = minuteNow()
+        val wasToday = today
+        val isToday = todayOf()
+        if (isToday == wasToday) return
+        today = isToday
+        val open = dayAfterClock(selectedDate, wasToday, isToday)
+        if (open != selectedDate) goTo(open)
+        if (view == ScheduleView.Month && month == YearMonth.from(wasToday)) month = YearMonth.from(isToday)
+    }
+
+    /** Hoy: back to today in one tap, whatever is open. */
+    fun goToToday() {
+        refresh()
+        goTo(today)
+    }
+
+    /** Any day, keeping the view that is open, and reading its week when it is another one. */
+    private fun goTo(date: LocalDate) {
+        selectedDay = date.dayOfWeek.value - 1
+        month = YearMonth.from(date)
+        if (weekStartOf(date) != weekStartOf(anchor)) {
+            anchor = date
+            loadWeek()
+        } else {
+            anchor = date
+        }
+    }
+
+    /**
+     * Asks the map for the building of each of [classes] once, for the rows: the building says where
+     * to walk, the sede does not (#293). What the map cannot place gets no building and no sede.
+     */
+    fun resolveBuildings(classes: List<ClassOccurrence>) {
+        classes.forEach { occurrence ->
+            val key = roomKey(occurrence) ?: return@forEach
+            if (!buildingsAsked.add(key)) return@forEach
+            val room = occurrence.room ?: return@forEach
+            val code = occurrence.buildingCode ?: return@forEach
+            viewModelScope.launch {
+                when (val found = repository.space(room, code)) {
+                    is RoomLookup.Found -> found.space.building.name.takeIf { it.isNotBlank() }
+                        ?.let { buildings = buildings + (key to it) }
+                    // The map answered that it does not know the room: asking again would say the same.
+                    RoomLookup.NotOnMap -> Unit
+                    // No network, or the map failed: the next time the day is drawn it is asked again.
+                    RoomLookup.Offline, RoomLookup.Failed -> buildingsAsked.remove(key)
+                }
+            }
+        }
     }
 
     fun show(view: ScheduleView) {
@@ -113,12 +195,8 @@ class ScheduleViewModel(
 
     /** A day tapped in the Mes view: Día, on that day's week. */
     fun openDay(date: LocalDate) {
-        selectedDay = date.dayOfWeek.value - 1
         view = ScheduleView.Day
-        if (date != anchor) {
-            anchor = date
-            loadWeek()
-        }
+        goTo(date)
     }
 
     fun previousWeek() {
@@ -174,8 +252,15 @@ class ScheduleViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as KAppApplication).container
-                ScheduleViewModel(container.schedule, container.today())
+                ScheduleViewModel(container.schedule, container.today, container.now)
             }
         }
     }
+}
+
+/** What identifies a class's room across buildings, since room numbers repeat; `null` with no room or building. */
+fun roomKey(occurrence: ClassOccurrence): String? {
+    val room = occurrence.room ?: return null
+    val building = occurrence.buildingCode ?: return null
+    return "$building/$room"
 }

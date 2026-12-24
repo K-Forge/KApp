@@ -9,7 +9,7 @@
 
 | Service | Contract | What it does | Latest migration |
 |---|---|---|---|
-| auth-service | auth 1.2.0 | Microsoft sign-in through `POST /auth/microsoft`, checked by `MicrosoftIdTokenVerifier` (RS256, iss, aud, exp; #102, #104). The PORTAL client requires a permission. Rotating refresh tokens with family revocation on reuse (#82). `GET /auth/sign-in-options` (#141). Password sign-in only behind `KAPP_LOCAL_SIGN_IN`, and 404 when it is off (#83). One profile role (STUDENT, PROFESSOR, STAFF, or UNASSIGNED when the directory says nothing, #252) plus permissions (ADMIN, RECEPTION, MAINTENANCE, MODERATION, WELLBEING). `KAPP_FIRST_ADMINS` grants the first ADMIN. `PUT /auth/admin/accounts/{id}/roles`, synced to user-service (#103). Admin endpoints for accounts, temporary passwords (#116), invitation codes (hidden in the portal, #257; removed in #255) and visitor passes | V005 |
+| auth-service | auth 1.3.0 | Microsoft sign-in through `POST /auth/microsoft`, checked by `MicrosoftIdTokenVerifier` (RS256, iss, aud, exp; #102, #104). The PORTAL client requires a permission. Rotating refresh tokens with family revocation on reuse (#82). `GET /auth/sign-in-options` (#141). Password sign-in only behind `KAPP_LOCAL_SIGN_IN`, and 404 when it is off (#83). One profile role (STUDENT, PROFESSOR, STAFF, or UNASSIGNED when the directory says nothing, #252) plus permissions (ADMIN, RECEPTION, MAINTENANCE, MODERATION, WELLBEING). `KAPP_FIRST_ADMINS` grants the first ADMIN. `PUT /auth/admin/accounts/{id}/roles`, synced to user-service (#103). Admin endpoints for accounts, temporary passwords (#116), invitation codes (hidden in the portal, #257; removed in #255) and visitor passes | V005 |
 | user-service | user 1.2.2 | Profiles without identity document or phone. `academic` is read-only from the test SINU (#76–#80). `PUT /internal/users/{id}/roles` | V003 |
 | semaphore-service | semaphore 2.0.2 | SINU course statuses, read-only through `SinuRecordPort` and `FakeSinuRecordAdapter` (#79). Editable plans at `/me/plans` (`plannedLevel` 1 to 12; a pending course not before the current level, a failed one only in the next period, #253). The catalogue of the 23 pensums; a prerequisite may name an elective slot (#323; the plans print Énfasis I-II-III and Área profesional I-II-Práctica) | V011 |
 | schedule-service | schedule 2.0.2 | Current classes only: `/me`, `/me/day`, `/me/week`, `/me/periods`, from the test SINU (`SinuTimetablePort`, #78). No database | none |
@@ -83,6 +83,10 @@
   (`DirectionsTest`) and on fixtures (`DirectionsFixtureTest`).
 - **Search order (#317):** ties break by building, floor and code, so a result never shows on two pages.
 
+- **#285:** the portal's Usuarios page reads `GET /auth/sign-in-options` and shows "Temporary password" and "Create an
+  account" only when `localSignIn` is true. It hides both while the answer is pending and when it could not be read,
+  the opposite of the login page, because a button that can only fail is worse than none. The bulk actions have no
+  password action, so they are unchanged. PR on `bugfix/portal-password-actions`.
 - **#292:** user 1.2.2 adds an `unassigned` example (`ROLE_UNASSIGNED`, invented person) to `GET /api/users/me`, so the
   Android demo can show "Sin rol". Additive. The Android demo itself is not touched. PR on
   `feature/user-no-role-example`.
@@ -119,8 +123,6 @@
 
 ## Pending decisions
 
-- **#284's contract:** the `verticalCode` pattern forbids `""`, but its text says "send empty to untie". The service
-  accepts `^$|^[A-Za-z0-9][A-Za-z0-9-]*$`. Fix the pattern in #284 before it merges.
 - Testcontainers integration tests run only in CI while Docker Desktop is quit on the Mac.
 
 ## Map direction (Brian, 2026-11-04)
@@ -172,4 +174,3 @@
 3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
 4. **#256:** an outline on every EC floor, traced with `scripts/plan-tracing` like #221, never by eye. The overlays go
    to Core before the PR.
-5. **#285:** hide "Contraseña temporal" in the portal when local sign-in is off.

@@ -18,6 +18,7 @@ import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
 import { CopyButtonComponent } from '../../../shared/ui/copy-button/copy-button.component';
 import { ACCOUNT_ROLES, AccountsService, type AccountRole, type TemporaryPassword } from './accounts.service';
+import { MicrosoftSignInService } from '../../../core/auth/microsoft-sign-in.service';
 import { PORTAL_PERMISSIONS } from '../../../core/auth/permissions';
 import { PERMISSION_META, PROFILE_META, permissionRoles, permissionsOf, profileOf, roleName, shortEmail, type RoleMeta } from './role-meta';
 
@@ -74,8 +75,8 @@ type BulkKind = 'profile' | 'grant' | 'revoke' | 'deactivate' | 'delete';
       <app-page-intro
         [title]="'Users' | t"
         [what]="'Everyone with a KApp account.' | t"
-        [can]="[('Open an account to change its profile, its permissions or its status' | t), ('Select several accounts and change them at once' | t), ('Search by name or e-mail' | t), ('Filter by profile, by permission and by status' | t), ('Create an account, with a temporary password to hand over' | t)]"
-        [note]="'A temporary password works for 7 days and signs nobody in by itself: the first time, the person chooses their own. Deactivating takes access away, and can be undone.' | t"
+        [can]="can()"
+        [note]="note()"
       />
 
       @if (issued(); as given) {
@@ -126,7 +127,9 @@ type BulkKind = 'profile' | 'grant' | 'revoke' | 'deactivate' | 'delete';
               <option value="false">{{ 'Deactivated' | t }}</option>
             </select>
           </div>
-          <button type="button" class="btn btn-primary work-create" (click)="openCreate()">{{ 'Create an account' | t }}</button>
+          @if (passwords()) {
+            <button type="button" class="btn btn-primary work-create" (click)="openCreate()">{{ 'Create an account' | t }}</button>
+          }
         </div>
 
         <app-api-error-banner [error]="error()" />
@@ -343,9 +346,11 @@ type BulkKind = 'profile' | 'grant' | 'revoke' | 'deactivate' | 'delete';
                 <button type="button" class="btn btn-sm" [class.btn-danger]="user.active" [disabled]="updatingId() === user.id" (click)="askToggleActive(user)">
                   {{ user.active ? ('Deactivate' | t) : ('Activate' | t) }}
                 </button>
-                <button type="button" class="btn btn-sm" [disabled]="updatingId() === user.id" (click)="askTemporaryPassword(user)">
-                  {{ 'Temporary password' | t }}
-                </button>
+                @if (passwords()) {
+                  <button type="button" class="btn btn-sm" [disabled]="updatingId() === user.id" (click)="askTemporaryPassword(user)">
+                    {{ 'Temporary password' | t }}
+                  </button>
+                }
                 @if (!user.roles.includes('ROLE_ADMIN')) {
                   <button type="button" class="btn btn-sm btn-danger" [disabled]="updatingId() === user.id" (click)="askDelete(user)">
                     {{ 'Delete' | t }}
@@ -378,6 +383,7 @@ type BulkKind = 'profile' | 'grant' | 'revoke' | 'deactivate' | 'delete';
       }
     </app-modal>
 
+    @if (passwords()) {
     <app-modal #createModal [title]="'Create an account' | t" (closed)="createError.set(null)">
       <app-api-error-banner [error]="createError()" />
       <form [formGroup]="createForm" (ngSubmit)="createAccount()" class="stack">
@@ -417,6 +423,7 @@ type BulkKind = 'profile' | 'grant' | 'revoke' | 'deactivate' | 'delete';
         </div>
       </form>
     </app-modal>
+    }
   `,
   styles: `
     .col-check {
@@ -584,6 +591,7 @@ export class UsersPage {
   private readonly usersService = inject(UsersService);
   private readonly tokens = inject(TokenStore);
   private readonly accounts = inject(AccountsService);
+  private readonly microsoft = inject(MicrosoftSignInService);
 
   readonly profiles = PROFILE_META;
   readonly permissions = PERMISSION_META;
@@ -632,6 +640,27 @@ export class UsersPage {
     return selectable.length > 0 && selectable.every((user) => this.selected().includes(user.id));
   });
 
+  /**
+   * Whether the server takes passwords at all. Temporary passwords and accounts created with one
+   * belong to local sign-in, which answers 404 anywhere it is off, so their buttons show only when
+   * the server says it is on. Until it answers, and when it cannot be asked, they stay hidden:
+   * a button that can only fail is worse than none.
+   */
+  readonly passwords = signal(false);
+
+  /** What the page says it does: creating an account belongs to passwords too. */
+  readonly can = computed(() => [
+    t('Open an account to change its profile, its permissions or its status'),
+    t('Select several accounts and change them at once'),
+    t('Search by name or e-mail'),
+    t('Filter by profile, by permission and by status'),
+    ...(this.passwords() ? [t('Create an account, with a temporary password to hand over')] : []),
+  ]);
+  readonly note = computed(() =>
+    this.passwords()
+      ? t('A temporary password works for 7 days and signs nobody in by itself: the first time, the person chooses their own. Deactivating takes access away, and can be undone.')
+      : t('Deactivating takes access away, and can be undone.'));
+
   readonly creating = signal(false);
   readonly createError = signal<ApiError | null>(null);
   /** The temporary password just issued, shown once: the server keeps only its hash. */
@@ -653,6 +682,13 @@ export class UsersPage {
   });
 
   private debounceHandle?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    this.microsoft.options().then(
+      (options) => this.passwords.set(options.localSignIn === true),
+      () => this.passwords.set(false),
+    );
+  }
 
   private readonly fetchEffect = effect(() => {
     this.refresh();
