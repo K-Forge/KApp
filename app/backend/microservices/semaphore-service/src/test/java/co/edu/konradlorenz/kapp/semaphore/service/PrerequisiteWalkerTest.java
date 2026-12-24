@@ -96,6 +96,39 @@ class PrerequisiteWalkerTest {
         assertThat(walker.allPrerequisitesPassed(item, byCode)).isFalse();
     }
 
+    @Test
+    @DisplayName("a slot filled by a passed course unlocks what comes after it")
+    void aPassedSlotUnlocks() {
+        PensumCourse second = slot("ENF_II", List.of("ENF_I"));
+        Map<String, SemaphoreEntry> byCode = Map.of("ENF_I", new SemaphoreEntry(
+                "ENF_I", CourseStatus.PASSED, "APROBADA", "20252", 40, "99001", "Topología"));
+
+        assertThat(walker.allPrerequisitesPassed(second, byCode)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a slot nobody has filled does not unlock the next one")
+    void anEmptySlotDoesNotUnlock() {
+        PensumCourse second = slot("ENF_II", List.of("ENF_I"));
+
+        assertThat(walker.allPrerequisitesPassed(second, Map.of("ENF_I", SemaphoreEntry.pending("ENF_I"))))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("a slot whose course was failed does not unlock the next one")
+    void aFailedSlotDoesNotUnlock() {
+        PensumCourse second = slot("ENF_II", List.of("ENF_I"));
+        Map<String, SemaphoreEntry> byCode = Map.of("ENF_I", new SemaphoreEntry(
+                "ENF_I", CourseStatus.FAILED, "REPROBADA", "20252", 12, "99001", "Topología"));
+
+        assertThat(walker.allPrerequisitesPassed(second, byCode)).isFalse();
+    }
+
+    private static PensumCourse slot(String code, List<String> prerequisites) {
+        return new PensumCourse(code, "Énfasis " + code, 3, 4, 4, "BIS", true, prerequisites, null);
+    }
+
     private static PensumCourse course(String code, List<String> prerequisites) {
         return new PensumCourse(code, "Course " + code, 1, 3, 4, "BIS", false, prerequisites, null);
     }

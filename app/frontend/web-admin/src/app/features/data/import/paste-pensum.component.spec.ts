@@ -129,6 +129,21 @@ describe('PastePensumComponent · reading the paste', () => {
     expect(f.componentInstance.itemCodeFromCourseCode()).toBe(false);
   });
 
+  // A plan can say that one elective slot comes before another. A slot has no course code, so it
+  // is named by its item code, and the import accepts that.
+  it('accepts a prerequisite that names an elective slot by its item code', async () => {
+    const f = await make(
+      'ENF1\tÉnfasis I\t3\t4\t4\tBASICA\t\n' +
+        'ENF2\tÉnfasis II\t4\t4\t4\tBASICA\tENF1\n' +
+        'ENF3\tÉnfasis III\t5\t4\t4\tBASICA\tENF9',
+    );
+    f.componentInstance.mapping.set({
+      0: 'pensumItemCode', 1: 'courseName', 2: 'courseLevel', 3: 'credits', 4: 'weeklyHours',
+      5: 'areaCode', 6: 'prerequisites',
+    });
+    expect(f.componentInstance.unknownPrerequisites()).toEqual(['ENF9']);
+  });
+
   it('flags a row whose values shifted a column', async () => {
     const f = await make(PASTED.replace('17003\tCátedra Konrad\t1\t1\t2\tCOMPLEMENTARIA', '17003\tCátedra Konrad\t1\t1\t2'));
     expect(f.componentInstance.raggedRows()).toEqual([3]);

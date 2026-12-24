@@ -32,18 +32,29 @@ class PensumValidatorTest {
 
 
     @Test
-    @DisplayName("a prerequisite naming an elective slot is rejected: a slot's content is not known yet")
-    void prerequisiteOnASlotIsRejected() {
-        PensumCourseDto slot = new PensumCourseDto(
-                "ELECTIVA_I", "Electiva I", 1, 3, 3, null, "ISA", true, List.of(), null);
-        PensumCourseDto dependent = new PensumCourseDto(
-                "1102", "Calculo I", 2, 4, 5, null, "CB", false, List.of("ELECTIVA_I"), null);
-        PensumDto dto = withCourses(List.of(slot, dependent));
+    @DisplayName("a prerequisite may name an elective slot: the plan prints the order between slots")
+    void prerequisiteOnASlotIsAccepted() {
+        PensumCourseDto first = new PensumCourseDto(
+                "ENF_I", "Énfasis I", 1, 3, 3, null, "ISA", true, List.of(), null);
+        PensumCourseDto second = new PensumCourseDto(
+                "ENF_II", "Énfasis II", 2, 3, 3, null, "ISA", true, List.of("ENF_I"), null);
+        PensumCourseDto fixed = new PensumCourseDto(
+                "1102", "Calculo I", 3, 4, 5, null, "CB", false, List.of("ENF_II"), null);
 
-        assertThatThrownBy(() -> validator.validate(dto))
+        validator.validate(withCourses(List.of(first, second, fixed)));
+        // No exception: that is the assertion.
+    }
+
+    @Test
+    @DisplayName("an item that requires itself is rejected, slot or not")
+    void selfRequirementIsRejected() {
+        PensumCourseDto slot = new PensumCourseDto(
+                "ENF_I", "Énfasis I", 1, 3, 3, null, "ISA", true, List.of("ENF_I"), null);
+
+        assertThatThrownBy(() -> validator.validate(withCourses(List.of(slot))))
                 .isInstanceOf(BusinessRuleException.class)
                 .satisfies(ex -> assertThat(((BusinessRuleException) ex).getDetails())
-                        .anySatisfy(issue -> assertThat(issue.field()).isEqualTo("courses[1].prerequisites")));
+                        .anySatisfy(issue -> assertThat(issue.issue()).contains("cannot require itself")));
     }
 
     @Test
