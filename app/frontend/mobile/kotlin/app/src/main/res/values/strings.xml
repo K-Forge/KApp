@@ -194,6 +194,20 @@
     <!-- "21 sep – 27 sep". -->
     <string name="schedule_week_range">%1$d %2$s – %3$d %4$s</string>
     <string name="schedule_no_classes">Sin clases</string>
+    <string name="schedule_no_classes_week">Sin clases esta semana.</string>
+    <string name="schedule_today">Hoy</string>
+    <string name="schedule_today_hint">Vuelve al día de hoy</string>
+    <string name="schedule_previous_week">Semana anterior</string>
+    <string name="schedule_next_week">Semana siguiente</string>
+    <string name="schedule_previous_month">Mes anterior</string>
+    <string name="schedule_next_month">Mes siguiente</string>
+    <string name="schedule_day_description">%1$s %2$d</string>
+    <string name="schedule_day_description_today">%1$s %2$d, hoy</string>
+    <string name="schedule_room_building">Salón %1$s · %2$s</string>
+    <string name="schedule_class_description">%1$s, de %2$s a %3$s, salón %4$s</string>
+    <string name="schedule_class_description_no_room">%1$s, de %2$s a %3$s, sin salón asignado</string>
+    <string name="schedule_axis_now">Ahora son las %1$s</string>
+    <string name="schedule_open_class">Abrir la clase</string>
     <string name="schedule_none">SINU no tiene un horario para ti en este periodo.</string>
     <string name="schedule_failed">No pudimos cargar tu horario</string>
     <string name="schedule_retry">Reintentar</string>
@@ -348,6 +362,15 @@
         <item>Vie</item>
         <item>Sáb</item>
         <item>Dom</item>
+    </string-array>
+    <string-array name="weekdays_long">
+        <item>lunes</item>
+        <item>martes</item>
+        <item>miércoles</item>
+        <item>jueves</item>
+        <item>viernes</item>
+        <item>sábado</item>
+        <item>domingo</item>
     </string-array>
     <string-array name="months_short">
         <item>ene</item>

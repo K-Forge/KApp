@@ -3,11 +3,12 @@ package co.edu.konradlorenz.kapp.ui.schedule
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,18 +31,33 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -50,17 +67,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
+import co.edu.konradlorenz.kapp.data.schedule.TimeAxis
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.WeekDays
 import co.edu.konradlorenz.kapp.data.schedule.classesPerDay
+import co.edu.konradlorenz.kapp.data.schedule.focusMinute
 import co.edu.konradlorenz.kapp.data.schedule.monthGrid
+import co.edu.konradlorenz.kapp.data.schedule.timeAxisOf
+import co.edu.konradlorenz.kapp.data.schedule.usesAxis
 import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.ui.common.BandContentHeight
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
@@ -75,6 +99,7 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
 import co.edu.konradlorenz.kapp.ui.theme.tones
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.delay
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -97,6 +122,30 @@ fun ScheduleScreen(
     val schedule by viewModel.schedule.collectAsState()
 
     val scroll = rememberScrollState()
+
+    // The line of "ahora" and the day of today follow the clock while the screen is in front: every
+    // minute, and the moment the app comes back, since a timer does not run while the phone sleeps.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                viewModel.refresh()
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+            }
+        }
+    }
+
+    val week = (viewModel.week as? ScheduleResult.Ready)?.value
+    val axis = week?.let { timeAxisOf(it.days.values.flatten()) }
+    val shown = shownDays(week, viewModel)
+    // The map names the building of every class on screen, once.
+    LaunchedEffect(week, viewModel.selectedDate, viewModel.view) {
+        viewModel.resolveBuildings(if (viewModel.view == ScheduleView.Week) week?.days?.values?.flatten().orEmpty() else shown.flatMap { it.second })
+    }
+    // Day and 2 días on the axis keep the controls and the headings fixed and scroll only the axis.
+    val onAxis = week != null && axis != null && shown.isNotEmpty() && usesAxis(LocalDensity.current.fontScale)
+    val testSource = (schedule as? ScheduleResult.Ready)?.value?.source == "TEST"
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -109,32 +158,59 @@ fun ScheduleScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(top = BandContentHeight - 24.dp)
-                .verticalScroll(scroll)
-                .padding(start = ScreenPadding, end = ScreenPadding, bottom = BarContentPadding)
-                .navigationBarsPadding(),
+                .padding(horizontal = ScreenPadding),
         ) {
-            when (val week = viewModel.week) {
-                null -> Card {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 32.dp),
-                        color = Brand.toned(),
-                    )
+            if (onAxis && week != null && axis != null) {
+                val names = stringArrayResource(R.array.weekdays)
+                val axisDays = shown.map { (date, classes) ->
+                    AxisDay("${names[date.dayOfWeek.value - 1]} ${date.dayOfMonth}", classes, date == viewModel.today)
                 }
-                ScheduleResult.NoSchedule -> Card { Message(R.string.schedule_none) }
-                ScheduleResult.Failed -> Card {
-                    Message(R.string.schedule_failed)
-                    TextButton(
-                        onClick = viewModel::retry,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) { Text(stringResource(R.string.schedule_retry)) }
-                }
-                is ScheduleResult.Ready -> {
-                    WeekCard(week.value, viewModel)
-                    val source = (schedule as? ScheduleResult.Ready)?.value?.source
-                    if (source == "TEST") TestNotice()
-                    Week(week.value, viewModel, (schedule as? ScheduleResult.Ready)?.value)
+                WeekCard(week, viewModel)
+                DayStrip(LocalDate.parse(week.weekStart), viewModel.selectedDay, viewModel.today, onSelect = viewModel::select)
+                DayHeadings(axisDays)
+                val focus = focusMinute(axis, shown.flatMap { it.second }, shown.any { it.first == viewModel.today }, viewModel.nowMinute)
+                DayAxis(
+                    axis = axis,
+                    days = axisDays,
+                    nowMinute = viewModel.nowMinute,
+                    buildings = viewModel.buildings,
+                    focus = focus,
+                    focusKey = viewModel.selectedDate to viewModel.view,
+                    onOpen = viewModel::open,
+                    modifier = Modifier.weight(1f),
+                    header = { if (testSource) TestNotice() },
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(scroll)
+                        .padding(bottom = BarContentPadding)
+                        .navigationBarsPadding(),
+                ) {
+                    when (val result = viewModel.week) {
+                        null -> Card {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(vertical = 32.dp),
+                                color = Brand.toned(),
+                            )
+                        }
+                        ScheduleResult.NoSchedule -> Card { Message(R.string.schedule_none) }
+                        ScheduleResult.Failed -> Card {
+                            Message(R.string.schedule_failed)
+                            TextButton(
+                                onClick = viewModel::retry,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            ) { Text(stringResource(R.string.schedule_retry)) }
+                        }
+                        is ScheduleResult.Ready -> {
+                            WeekCard(result.value, viewModel)
+                            if (testSource) TestNotice()
+                            Week(result.value, viewModel, (schedule as? ScheduleResult.Ready)?.value, axis)
+                        }
+                    }
                 }
             }
         }
@@ -160,7 +236,8 @@ fun ScheduleScreen(
     }
 }
 
-/** The week shown, the arrows to the next and the last, and the three views. */
+/** The week shown, the arrows to the next and the last, the views, and Hoy when another day is open. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
     val months = stringArrayResource(R.array.months_short)
@@ -170,7 +247,11 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val previous = if (inMonth) viewModel::previousMonth else viewModel::previousWeek
-            TextButton(onClick = previous) { Text("‹", fontSize = 22.sp) }
+            val previousLabel = stringResource(if (inMonth) R.string.schedule_previous_month else R.string.schedule_previous_week)
+            TextButton(
+                onClick = previous,
+                modifier = Modifier.semantics { contentDescription = previousLabel },
+            ) { Text("‹", fontSize = 22.sp) }
             Text(
                 text = if (inMonth) {
                     monthTitle(viewModel.month)
@@ -189,16 +270,27 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
                 textAlign = TextAlign.Center,
             )
             val next = if (inMonth) viewModel::nextMonth else viewModel::nextWeek
-            TextButton(onClick = next) { Text("›", fontSize = 22.sp) }
+            val nextLabel = stringResource(if (inMonth) R.string.schedule_next_month else R.string.schedule_next_week)
+            TextButton(
+                onClick = next,
+                modifier = Modifier.semantics { contentDescription = nextLabel },
+            ) { Text("›", fontSize = 22.sp) }
         }
-        Row(
+        // A flow, so that with large text the buttons wrap onto a second line instead of being cut.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             ScheduleView.entries.forEach { view ->
                 FilterChip(
                     selected = view == viewModel.view,
                     onClick = { viewModel.show(view) },
+                    // What is chosen is not an action, so it is not pink: the brand's purple.
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
                     label = {
                         Text(
                             stringResource(
@@ -212,6 +304,14 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
                         )
                     },
                 )
+            }
+            // Hoy is an action, and only there when something else is open.
+            if (!viewModel.onToday) {
+                val hint = stringResource(R.string.schedule_today_hint)
+                TextButton(
+                    onClick = viewModel::goToToday,
+                    modifier = Modifier.semantics { contentDescription = hint },
+                ) { Text(stringResource(R.string.schedule_today)) }
             }
         }
     }
@@ -233,36 +333,57 @@ private fun TestNotice() {
     )
 }
 
+/** The date and classes of what Día or 2 días shows: the day open, and the next for 2 días; empty in the other views. */
+private fun shownDays(week: WeekAgenda?, viewModel: ScheduleViewModel): List<Pair<LocalDate, List<ClassOccurrence>>> {
+    if (week == null || viewModel.view !in listOf(ScheduleView.Day, ScheduleView.TwoDays)) return emptyList()
+    val start = LocalDate.parse(week.weekStart)
+    // From Sunday, Saturday and Sunday, so 2 días stays in the week.
+    val first = if (viewModel.view == ScheduleView.TwoDays) viewModel.selectedDay.coerceAtMost(5) else viewModel.selectedDay
+    val count = if (viewModel.view == ScheduleView.TwoDays) 2 else 1
+    return (first until first + count).map { day ->
+        start.plusDays(day.toLong()) to week.days[WeekDays[day]].orEmpty()
+    }
+}
+
 @Composable
-private fun Week(week: WeekAgenda, viewModel: ScheduleViewModel, schedule: Schedule?) {
+private fun Week(
+    week: WeekAgenda,
+    viewModel: ScheduleViewModel,
+    schedule: Schedule?,
+    axis: TimeAxis?,
+) {
     val start = LocalDate.parse(week.weekStart)
     val names = stringArrayResource(R.array.weekdays)
     val classesOf = { day: Int -> week.days[WeekDays[day]].orEmpty() }
     val label = { day: Int -> "${names[day]} ${start.plusDays(day.toLong()).dayOfMonth}" }
+    val building = { occurrence: ClassOccurrence -> viewModel.buildings[roomKey(occurrence)] }
 
     when (viewModel.view) {
-        ScheduleView.Day -> {
-            DayStrip(start, viewModel.selectedDay, onSelect = viewModel::select)
-            DayColumn(classesOf(viewModel.selectedDay), compact = false, onOpen = viewModel::open)
-        }
-        ScheduleView.TwoDays -> {
-            DayStrip(start, viewModel.selectedDay, onSelect = viewModel::select)
-            // The chosen day and the next; from Sunday, Saturday and Sunday, so it stays in the week.
-            val first = viewModel.selectedDay.coerceAtMost(5)
-            Row(
-                modifier = Modifier.padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                listOf(first, first + 1).forEach { day ->
-                    Column(modifier = Modifier.weight(1f)) {
+        ScheduleView.Day, ScheduleView.TwoDays -> {
+            DayStrip(start, viewModel.selectedDay, viewModel.today, onSelect = viewModel::select)
+            val days = shownDays(week, viewModel)
+            when {
+                // Large text: a row has to grow with its text, and a row as tall as its class cannot.
+                !usesAxis(LocalDensity.current.fontScale) -> days.forEach { (date, classes) ->
+                    if (days.size > 1) {
                         Text(
-                            text = label(day),
+                            text = label(date.dayOfWeek.value - 1),
+                            modifier = Modifier.padding(top = 12.dp),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        DayColumn(classesOf(day), compact = true, onOpen = viewModel::open)
                     }
+                    DayColumn(classes, compact = false, building = building, onOpen = viewModel::open)
                 }
+                // A timetable that was read and has no class in the whole week.
+                axis == null -> Text(
+                    text = stringResource(R.string.schedule_no_classes_week),
+                    modifier = Modifier.padding(top = 18.dp),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // On the axis the screen draws it with its own scroll, before it gets here.
+                else -> Unit
             }
         }
         ScheduleView.Month -> MonthCalendar(
@@ -279,7 +400,7 @@ private fun Week(week: WeekAgenda, viewModel: ScheduleViewModel, schedule: Sched
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            DayColumn(classesOf(day), compact = false, onOpen = viewModel::open)
+            DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
         }
     }
 }
@@ -366,38 +487,85 @@ private fun monthTitle(month: YearMonth): String {
     return "${name.replaceFirstChar { it.titlecase(Locale.forLanguageTag("es-CO")) }} ${month.year}"
 }
 
-/** The seven days of the week, Monday first, to pick the one the day views start on. */
+/**
+ * The seven days of the week, Monday first, to pick the one the day views open on. All seven are
+ * always there, with a touch target of 48 dp each: the strip takes the width the screen's margins
+ * would leave it, since seven targets of that size do not fit inside them. Today is marked with a
+ * dot, not a colour, so it reads without one.
+ */
 @Composable
-private fun DayStrip(start: LocalDate, selected: Int, onSelect: (Int) -> Unit) {
+private fun DayStrip(start: LocalDate, selected: Int, today: LocalDate, onSelect: (Int) -> Unit) {
     val names = stringArrayResource(R.array.weekdays)
+    val longNames = stringArrayResource(R.array.weekdays_long)
     Row(
         modifier = Modifier
             .padding(top = 12.dp)
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .bleed(ScreenPadding - 4.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         (0..6).forEach { day ->
-            FilterChip(
-                selected = day == selected,
-                onClick = { onSelect(day) },
-                label = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(names[day], fontSize = 12.sp)
-                        Text(
-                            text = start.plusDays(day.toLong()).dayOfMonth.toString(),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                },
+            val date = start.plusDays(day.toLong())
+            val isToday = date == today
+            val isSelected = day == selected
+            val description = stringResource(
+                if (isToday) R.string.schedule_day_description_today else R.string.schedule_day_description,
+                longNames[day],
+                date.dayOfMonth,
             )
+            val container = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface
+            val content = if (isSelected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 44.dp)
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(container)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(day) })
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        this.selected = isSelected
+                    }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(names[day], fontSize = 12.sp, color = content, maxLines = 1, softWrap = false)
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(if (isToday) content else Color.Transparent),
+                )
+            }
         }
     }
 }
 
+/** Takes [extra] more room on each side than the screen's margins leave, to the edge of the screen but [ScreenPadding] less [extra]. */
+private fun Modifier.bleed(extra: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val both = (extra * 2).roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + both, maxWidth = constraints.maxWidth + both))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-both / 2, 0) }
+}
+
 @Composable
-private fun DayColumn(classes: List<ClassOccurrence>, compact: Boolean, onOpen: (ClassOccurrence) -> Unit) {
+private fun DayColumn(
+    classes: List<ClassOccurrence>,
+    compact: Boolean,
+    building: (ClassOccurrence) -> String?,
+    onOpen: (ClassOccurrence) -> Unit,
+) {
     Column(
         modifier = Modifier.padding(top = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -409,7 +577,7 @@ private fun DayColumn(classes: List<ClassOccurrence>, compact: Boolean, onOpen: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        classes.forEach { ClassRow(it, compact, onClick = { onOpen(it) }) }
+        classes.forEach { ClassRow(it, compact, building(it), onClick = { onOpen(it) }) }
     }
 }
 
@@ -418,7 +586,7 @@ private fun DayColumn(classes: List<ClassOccurrence>, compact: Boolean, onOpen: 
  * there: "Sin salon asignado" in italics when SINU has none for that stretch.
  */
 @Composable
-private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, onClick: () -> Unit) {
+private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: String?, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -456,19 +624,21 @@ private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, onClick: () 
                 maxLines = if (compact) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            RoomLine(occurrence, compact)
+            RoomLine(occurrence, compact, building)
         }
     }
 }
 
 @Composable
-private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean) {
+private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean, building: String?) {
     val room = occurrence.room
     Text(
+        // The building the map names, once it does (#293): "Sede Principal" was on every row and said
+        // nothing about where to walk. Until it does, or when it cannot, the room alone.
         text = when {
             room == null -> stringResource(R.string.room_none)
-            compact -> stringResource(R.string.room_number, room)
-            else -> stringResource(R.string.room_number, room) + " · " + occurrence.sede
+            building != null && !compact -> stringResource(R.string.schedule_room_building, room, building)
+            else -> stringResource(R.string.room_number, room)
         },
         fontSize = 12.sp,
         fontStyle = if (room == null) FontStyle.Italic else FontStyle.Normal,
