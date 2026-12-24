@@ -162,9 +162,17 @@ class ScheduleViewModel(
         classes.forEach { occurrence ->
             val key = roomKey(occurrence) ?: return@forEach
             if (!buildingsAsked.add(key)) return@forEach
+            val room = occurrence.room ?: return@forEach
+            val code = occurrence.buildingCode ?: return@forEach
             viewModelScope.launch {
-                val name = repository.buildingOf(occurrence) ?: return@launch
-                buildings = buildings + (key to name)
+                when (val found = repository.space(room, code)) {
+                    is RoomLookup.Found -> found.space.building.name.takeIf { it.isNotBlank() }
+                        ?.let { buildings = buildings + (key to it) }
+                    // The map answered that it does not know the room: asking again would say the same.
+                    RoomLookup.NotOnMap -> Unit
+                    // No network, or the map failed: the next time the day is drawn it is asked again.
+                    RoomLookup.Offline, RoomLookup.Failed -> buildingsAsked.remove(key)
+                }
             }
         }
     }
