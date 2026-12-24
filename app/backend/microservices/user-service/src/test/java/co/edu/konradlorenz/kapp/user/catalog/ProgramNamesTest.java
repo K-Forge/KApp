@@ -23,12 +23,23 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** {@link ProgramNames} and its client's configuration, without Spring (#143). */
+/** {@link ProgramNames} and its client's configuration, without a server or a database (#143). */
 class ProgramNamesTest {
 
     private final ProgramCatalogClient catalog = mock(ProgramCatalogClient.class);
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-18T15:00:00Z"));
     private final ProgramNames names = new ProgramNames(catalog, clock);
+
+    @Test
+    @DisplayName("Spring builds it from the catalog client alone, so the service's context loads")
+    void spring_buildsItThroughThePublicConstructor() {
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            context.registerBean(ProgramCatalogClient.class, () -> catalog);
+            context.register(ProgramNames.class);
+            context.refresh();
+            assertThat(context.getBean(ProgramNames.class)).isNotNull();
+        }
+    }
 
     @AfterEach
     void noRequest() {

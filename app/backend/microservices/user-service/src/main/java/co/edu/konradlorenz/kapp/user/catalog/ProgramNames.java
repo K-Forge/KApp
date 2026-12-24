@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.user.catalog;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -35,6 +36,7 @@ public class ProgramNames {
     private final Clock clock;
     private final Map<String, Known> known = new ConcurrentHashMap<>();
 
+    @Autowired
     public ProgramNames(ProgramCatalogClient catalog) {
         this(catalog, Clock.systemUTC());
     }
