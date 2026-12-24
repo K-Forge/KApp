@@ -2,10 +2,10 @@ package co.edu.konradlorenz.kapp.data.schedule
 
 import co.edu.konradlorenz.kapp.data.map.FloorPlan
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
-import kotlinx.serialization.Serializable
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.Serializable
 
 /**
  * What the timetable says about one class, which is all "Cómo llegar" has to show when the map
@@ -31,7 +31,10 @@ fun ClassOccurrence.ref() = ClassRef(courseName, startTime, endTime, sede, build
  * code, and the floor and wing as the building calls them.
  */
 data class RoomPlace(
-    val room: String,
+    /** Exactly as printed on the door. Absent when the door has no number: then there is no "Salón 405" to say. */
+    val doorCode: String?,
+    /** What the card is headed with when there is no [doorCode]: the space's name, else the room as the timetable writes it. */
+    val title: String,
     val buildingName: String,
     /** The street address, when the map has it. */
     val address: String?,
@@ -102,7 +105,8 @@ class RoomDirectionsLoader(
             is RoomLookup.Found -> {
                 val space = lookup.space
                 val place = RoomPlace(
-                    room = space.doorCode?.takeIf { it.isNotBlank() } ?: room,
+                    doorCode = space.doorCode?.takeIf { it.isNotBlank() },
+                    title = space.name?.takeIf { it.isNotBlank() } ?: room,
                     buildingName = space.building.name,
                     address = addressOf(space.building.code),
                     floorCode = space.floor.code,

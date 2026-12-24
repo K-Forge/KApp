@@ -44,6 +44,27 @@ class RoomDirectionsTest {
     }
 
     @Test
+    fun `a room with a door number is headed by it`() = runBlocking {
+        val place = (loader(FakeMap()).load(ref()) as RoomDirections.Unplaced).place
+        assertEquals("405", place.doorCode)
+    }
+
+    @Test
+    fun `a room with no door number is headed by its name, never by its internal code`() = runBlocking {
+        val place = (loader(FakeMap(doorCode = null, name = "Sala de cómputo 1")).load(ref("P2-SALA-1"))
+            as RoomDirections.Unplaced).place
+        assertNull(place.doorCode)
+        assertEquals("Sala de cómputo 1", place.title)
+    }
+
+    @Test
+    fun `with neither door number nor name the card says what the timetable says`() = runBlocking {
+        val place = (loader(FakeMap(doorCode = null, name = null)).load(ref("P2-SALA-1")) as RoomDirections.Unplaced).place
+        assertNull(place.doorCode)
+        assertEquals("P2-SALA-1", place.title)
+    }
+
+    @Test
     fun `a room known but not drawn is its own answer, with its floor and nothing selected`() = runBlocking {
         val result = loader(FakeMap(shape = emptyList())).load(ref())
 
@@ -146,6 +167,8 @@ class RoomDirectionsTest {
         private val shape: List<MapPoint> = emptyList(),
         private val wing: String? = "C",
         private val address: String? = "Cra. 9 Bis # 62-43",
+        private val doorCode: String? = "405",
+        private val name: String? = "Aula 405",
     ) : MapApi {
         var spaceError: Exception? = null
         var buildingsError: Exception? = null
@@ -170,7 +193,8 @@ class RoomDirectionsTest {
             spaceError?.let { throw it }
             return SpaceDetail(
                 code = room,
-                doorCode = room,
+                doorCode = doorCode,
+                name = name,
                 wing = wing,
                 shape = shape,
                 floor = SpaceFloor("P4", "Piso 4", 4.0),

@@ -139,7 +139,8 @@ private fun PlaceCard(place: RoomPlace, unplaced: Boolean, modifier: Modifier = 
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = stringResource(R.string.schedule_detail_room) + " " + place.room,
+                // "Salón 405" only for a door that has a number; the internal code is never shown.
+                text = place.doorCode?.let { stringResource(R.string.schedule_detail_room) + " " + it } ?: place.title,
                 style = MaterialTheme.typography.titleLarge,
             )
             Detail(R.string.schedule_detail_building, place.buildingName)
