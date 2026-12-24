@@ -19,6 +19,7 @@ COPY user-service/pom.xml user-service/
 COPY semaphore-service/pom.xml semaphore-service/
 COPY schedule-service/pom.xml schedule-service/
 COPY map-service/pom.xml map-service/
+COPY notification-service/pom.xml notification-service/
 
 RUN ./mvnw -B -ntp -pl api-gateway -am dependency:go-offline -DskipTests || true
 

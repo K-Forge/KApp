@@ -155,6 +155,8 @@ final class Workspace {
     var selectedTab: KAppDestination
     /// Horario's state. Born with the workspace, so a second account never sees the first one's.
     let schedule: ScheduleModel
+    /// Inicio's reading of the same timetable.
+    let home: HomeModel
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -169,6 +171,7 @@ final class Workspace {
         self.services = services
         self.profile = profile
         schedule = ScheduleModel(service: services.schedule, map: services.map)
+        home = HomeModel(service: services.schedule)
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }

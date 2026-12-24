@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Inicio: the greeting, and a shortcut to each of the other tabs this role sees.
+/// Inicio (#315): the greeting, the next class and the whole day, from the timetable alone.
 ///
-/// The day's classes and the semester's progress arrive with the schedule (#133) and semáforo
-/// (#131) contracts. An account with no profile role is told why it sees so little.
+/// The four shortcuts that repeated the tab bar are gone. The time on screen follows the clock
+/// while the screen is open. An account with no profile role is told why it sees so little.
 struct HomeView: View {
     let workspace: Workspace
 
@@ -12,20 +12,29 @@ struct HomeView: View {
         return .unknown
     }
 
-    private var shortcuts: [KAppDestination] {
-        workspace.destinations.filter { $0 != .home }
-    }
-
     var body: some View {
-        BandScreen(title: greeting.title, onRefresh: workspace.reloadProfile, trailing: { avatar }) {
+        BandScreen(
+            title: greeting.title,
+            onRefresh: {
+                async let profile: Void = workspace.reloadProfile()
+                async let day: Void = workspace.home.load()
+                _ = await (profile, day)
+            },
+            trailing: { avatar }
+        ) {
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
-                PendingScreenCard(destination: .home)
+                TimelineView(.everyMinute) { context in
+                    DayView(model: workspace.home, now: context.date)
+                }
+            } else {
+                NoticeCard(
+                    systemImage: "calendar",
+                    title: "Tu cuenta no tiene horario de clases",
+                    message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
+                )
             }
-
-            shortcutTiles
-                .padding(.top, 18)
         }
     }
 
@@ -33,7 +42,7 @@ struct HomeView: View {
         Button { workspace.open(.profile) } label: {
             Group {
                 if greeting.initials.isEmpty {
-                    Image(systemName: "person.fill").font(.system(size: 14))
+                    Image(systemName: "person.fill").font(KType.body)
                 } else {
                     Text(greeting.initials).font(.system(size: 13, weight: .semibold))
                 }
@@ -47,29 +56,6 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Abrir tu perfil")
-    }
-
-    private var shortcutTiles: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ForEach(shortcuts) { destination in
-                Button { workspace.open(destination) } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: destination.symbol)
-                            .font(.system(size: 20))
-                            .foregroundStyle(destination.colour)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(destination.colour.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: KMetrics.tileRadius, style: .continuous))
-                        Text(destination.title)
-                            .font(KType.label)
-                            .foregroundStyle(KColor.text)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 }
 

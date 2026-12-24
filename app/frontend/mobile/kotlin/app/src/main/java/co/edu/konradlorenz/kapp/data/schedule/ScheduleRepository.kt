@@ -156,23 +156,3 @@ private const val DAY_CACHE = "day"
 
 /** The seven keys of `WeekAgenda.days`, Monday first, as the contract runs its weeks. */
 val WeekDays = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
-
-/** `"18:15"` as a time. The contract's `LocalTime` is always `HH:mm`. */
-fun parseTime(time: String): LocalTime = LocalTime.parse(time)
-
-/**
- * The classes of a day split the way Inicio draws them: the first one not over yet, and the ones
- * after it. `null` when every class of [classes] has ended by [now].
- */
-fun nextClass(classes: List<ClassOccurrence>, now: LocalTime): Pair<ClassOccurrence, List<ClassOccurrence>>? {
-    val index = classes.indexOfFirst { parseTime(it.endTime) > now }
-    if (index < 0) return null
-    return classes[index] to classes.drop(index + 1)
-}
-
-/** Minutes from [now] to [occurrence]'s start; `null` when it has already begun. */
-fun minutesUntil(occurrence: ClassOccurrence, now: LocalTime): Int? {
-    val start = parseTime(occurrence.startTime)
-    if (start <= now) return null
-    return ((start.toSecondOfDay() - now.toSecondOfDay()) / 60)
-}

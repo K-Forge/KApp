@@ -3,9 +3,10 @@ package co.edu.konradlorenz.kapp.ui.home
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.konradlorenz.kapp.data.network.UserProfile
-import co.edu.konradlorenz.kapp.data.schedule.ClassRef
+import co.edu.konradlorenz.kapp.data.schedule.DayPlan
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
+import java.time.LocalDate
 
 /**
  * What Inicio has on it.
@@ -22,6 +23,8 @@ import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
 data class HomeUiState(
     val student: Student?,
     val day: DayState,
+    /** The next day with classes after today; only asked once today's classes are on screen. */
+    val upcoming: UpcomingState = UpcomingState.Unknown,
     val semester: SemesterState,
     /** The photo picked in Perfil on this phone (LocalAvatar), drawn instead of the initials. */
     val photo: ImageBitmap? = null,
@@ -69,9 +72,8 @@ fun UserProfile.toStudent(): Student {
 /**
  * The student's classes today, as `GET /api/schedule/me/day` answers.
  *
- * The three cases below are the three the contract has: a list, an empty list and a 404. There is
- * no error case here yet, for the same reason the login has none - nothing is calling anything, so
- * there is no failure to render. It arrives with the network layer.
+ * Loading, a 404, an empty list, a failure and a list. Only a read that succeeded and came back
+ * empty says there are no classes: a timetable that has not been read, or could not be, never does.
  */
 sealed interface DayState {
 
@@ -88,51 +90,36 @@ sealed interface DayState {
     /** `day` answered `[]`: there is a schedule, and nothing on it today. */
     data object NoClassesToday : DayState
 
-    /** There were classes today, and the last one has ended. */
-    data object DoneForToday : DayState
-
     /** It could not be read. One line, rather than a skeleton that never resolves. */
     data object Unavailable : DayState
 
     /**
-     * `day` answered with classes. [next] is the first one still to come and [later] is the rest,
-     * in the order the server sorted them, which is by `startTime` ascending.
+     * `day` answered with classes. [plan] is the whole day: what is next or under way, what is
+     * over and the gaps between (also when every class is over, so "Tu día" still shows them).
+     * [building] is the building's name for the focus class once the map resolves its room
+     * (#251); until then, or when it does not, the card shows the sede.
      */
-    data class Classes(val next: NextClass, val later: List<UpcomingClass>) : DayState
+    data class Classes(val plan: DayPlan, val building: String? = null) : DayState
 }
 
 /**
- * The class at the top of the screen, on the card that carries the "Como llegar" button.
+ * What Inicio says about the next day with classes, under "Tu día".
  *
- * [startsInMinutes] is null when the class has already begun. The mockup does not draw that case,
- * so nothing is invented for it: the badge simply goes away.
+ * [Unknown] is not [None]: when the week could not be read nothing is said, rather than a day
+ * that may be wrong or a claim that there are no classes.
  */
-data class NextClass(
-    val courseName: String,
-    val startTime: String,
-    val endTime: String,
-    /** The room number, or `null`: no classroom assigned for this stretch. Drawn, never hidden. */
-    val room: String?,
-    /**
-     * The building's name once the map resolves the room ("Edificio Central", #251); until then,
-     * or when it does not, the sede as SINU writes it.
-     */
-    val building: String,
-    val color: Color,
-    val startsInMinutes: Int?,
-    /** What the timetable says about the class: "Cómo llegar" opens its room from this (#298). */
-    val ref: ClassRef,
-)
+sealed interface UpcomingState {
+    data object Unknown : UpcomingState
 
-/** One of the later rows under "Resto del dia". */
-data class UpcomingClass(
-    val courseName: String,
-    val startTime: String,
-    val endTime: String,
-    val room: String?,
-    val building: String,
-    val color: Color,
-)
+    /** Neither this week nor the next has a later class. */
+    data object None : UpcomingState
+
+    /**
+     * [date] is the day, [firstStart] the time of its first class, [count] how many there are, and
+     * [tomorrow] whether it is the day after today (by the app's clock, which the demo fixes).
+     */
+    data class Day(val date: LocalDate, val firstStart: String, val count: Int, val tomorrow: Boolean) : UpcomingState
+}
 
 /**
  * Progress through the pensum, as `GET /api/semaphore/me/summary` answers.
@@ -186,7 +173,7 @@ enum class Headline {
     /** An account the directory has not classified (#249): a card saying to contact TI. */
     NoRole,
 
-    /** Staff, or a role this build does not know: no card, the shortcuts go first. */
+    /** Staff, or a role not known yet: no day. Staff get a card that says so. */
     None,
 }
 

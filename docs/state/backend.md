@@ -85,12 +85,20 @@
 
 ## In flight
 
-- **user-service tells people when their role or permissions change (#60, PR 3).** A transactional outbox
-  (`notificationOutbox`, V005) written in the same transaction as the change, and a dispatcher that posts it to
-  notification-service's `/internal/notifications` with a key made from the message id. It is OFF while
-  `KAPP_NOTIFICATION_SERVICE_URL` is empty (the default, and what the dev server has): no outbox write, no
-  transaction, nothing sent. A 400 sets the message aside as `DEAD`; 5xx, 401 and network errors retry with a wait
-  that doubles up to an hour. The dev server stays untouched until Brian decides to deploy notification-service.
+- **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
+  devices (#331) and the push port (#335) are in `develop`; the user-service outbox is this PR (#333).
+  - *Service.* Needs `MONGO_NOTIFICATION_URI` (Compose profile `notification`; no Atlas account exists yet). A new
+    notification is pushed to the person's phones when the topic's preference allows it. The push runs in its own
+    small executor (2 threads, queue of 200): when full it is dropped with a log line that names only the notice,
+    and the call still answers. A rejected token removes its device. The only adapter is `NoopPushSender` (no
+    Firebase yet), so nothing is sent.
+  - *user-service outbox.* A transactional outbox (`notificationOutbox`, V005) written in the same transaction as a
+    role or permission change, and a dispatcher that posts it to `/internal/notifications` with a key made from the
+    message id. A newer notice of the same type replaces the one still waiting, so a late retry never tells a
+    role the person no longer has. It is OFF while `KAPP_NOTIFICATION_SERVICE_URL` is empty (the default, and what
+    the dev server has): no outbox write, no transaction, nothing sent. A 400 sets the message aside as `DEAD`; 5xx,
+    401 and network errors retry with a wait that doubles up to an hour.
+  - The dev server stays untouched until Brian decides to deploy notification-service.
 
 | PR / branch | Issue | State |
 |---|---|---|
