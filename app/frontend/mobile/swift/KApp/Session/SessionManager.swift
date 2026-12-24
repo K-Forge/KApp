@@ -105,16 +105,22 @@ final class SessionManager: AccessTokenProvider {
     private func performRenewal(of session: Session) async -> Renewal {
         guard let refreshToken = session.refreshToken else {
             // A visitor's pass does not renew. Once its token is over, so is the session.
+            guard self.session?.accessToken == session.accessToken else { return .ended }
             end(expired: true)
             return .ended
         }
         do {
             let token = try await auth.refresh(refreshToken: refreshToken)
+            // The person may have signed out, or another account signed in, while this was in
+            // flight. What came back belongs to a session that is no longer the current one: it
+            // is not saved, and it does not end whatever is current now.
+            guard self.session?.refreshToken == refreshToken else { return .ended }
             // Both tokens are replaced: the refresh token just sent no longer works.
             return .renewed(save(Session(token, issuedAt: now(), profileRoles: session.profileRoles)))
         } catch APIError.unauthorized, APIError.forbidden {
             // Unknown, expired, revoked, reused or deactivated: sign in again. Never retry with the
             // same refresh token: if it was reused, its family is already gone.
+            guard self.session?.refreshToken == refreshToken else { return .ended }
             end(expired: true)
             return .ended
         } catch {
