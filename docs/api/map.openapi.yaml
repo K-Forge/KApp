@@ -509,9 +509,12 @@ paths:
         - With another building: `WALK_TO_BUILDING` comes first, and `walk` is set when both
           buildings have a footprint.
         - With the **same** building: the person is already inside, so there is neither
-          `WALK_TO_BUILDING` nor `ENTER`, and they are taken to be on the building's entrance floor.
+          `WALK_TO_BUILDING` nor `ENTER`. Where they are is not guessed: with `from`, a space of that
+          building, the trip starts on that space's floor, and `TAKE_VERTICAL` appears if the floors differ
+          and a core serves both; without `from` the answer is `FIND_SPACE` alone, and `stepFree` is `NO`
+          if the destination is `STAIRS_ONLY` and `UNKNOWN` otherwise. An unknown `from` is `404`.
 
-        **The entrance floor** is the floor of the building's lowest `ENTRANCE` space, and then the
+        **The entrance floor**, where a person from outside starts, is the floor of the building's lowest `ENTRANCE` space, and then the
         lowest floor from level 0 up, when no space is an entrance.
 
         **Steps, in this order, each left out when it does not apply:**
@@ -519,12 +522,12 @@ paths:
         | `kind` | When | Fields |
         | --- | --- | --- |
         | `WALK_TO_BUILDING` | `fromBuilding` is another building | `fromBuildingCode`, `buildingCode`, `address` when known |
-        | `ENTER` | not the same building | `buildingCode`, `floorCode` (where the entrance is), `entranceSpaceCodes` (every `ENTRANCE` space of that floor, by code; empty when none is recorded) |
-        | `TAKE_VERTICAL` | `precision` is not `BUILDING`, the floors differ and at least one core serves both | `fromFloorCode`, `toFloorCode`, `options` |
+        | `ENTER` | not the same building | `buildingCode`, `floorCode` and `floorName` (where the entrance is), `entrances` (every `ENTRANCE` space of that floor, by code, each with its `spaceCode` and `name`; empty when none is recorded) |
+        | `TAKE_VERTICAL` | `precision` is not `BUILDING`, the floors differ and at least one core serves both | `fromFloorCode`, `fromFloorName`, `toFloorCode`, `toFloorName`, `options` |
         | `FIND_SPACE` | always | `spaceCode`, and `floorCode` and `wing` unless `precision` is `BUILDING`; `wing` only when the space has one |
 
         **`options` of `TAKE_VERTICAL`.** Each is a `verticalCode` whose space stands on **both**
-        floors (`fromSpaceCode`, `toSpaceCode`), compared ignoring case. A core that does not reach
+        floors (`fromSpaceCode`, `toSpaceCode`), with the `name` of the one on the floor the trip starts from, compared ignoring case. A core that does not reach
         both floors is never named, and cores are never chained: two stairs, each reaching one floor
         of the trip, give no option. The order is **fixed and is not a recommendation**:
 
@@ -537,7 +540,7 @@ paths:
         **`stepFree`** answers whether the destination can be reached without stairs by the cores
         listed, whatever `stepFree` the request sent:
 
-        - `NO` when the entrance floor or the destination is `STAIRS_ONLY`;
+        - `NO` when the floor the trip starts on or the destination is `STAIRS_ONLY`;
         - `YES` when both are `STEP_FREE` and either they are the same floor or an `ELEVATOR` or
           `RAMP` serves both;
         - `UNKNOWN` otherwise. Nothing here assumes: a floor nobody has checked is `UNKNOWN`, and so is
@@ -567,6 +570,12 @@ paths:
           description: The building the person leaves. Without it, directions start at the destination's entrance.
           schema: { type: string, minLength: 1, maxLength: 10 }
           example: BI
+        - name: from
+          in: query
+          required: false
+          description: The `code` or `doorCode` of the space the person is in, in `fromBuilding`. Counts only when `fromBuilding` is `toBuilding`; with any other starting building it is ignored.
+          schema: { type: string, minLength: 1, maxLength: 20 }
+          example: '501'
         - name: stepFree
           in: query
           required: false
@@ -583,56 +592,23 @@ paths:
               schema: { $ref: '#/components/schemas/Directions' }
               examples:
                 room:
-                  summary: ROOM. MU's Sala de cómputo 1 is drawn, from outside
-                  value:
-                    destination: { spaceCode: P2-SALA-COMPUTO-1, name: Sala de cómputo 1, buildingCode: MU, buildingName: Casa Medio Universitario, floorCode: P2, floorLevel: 2 }
-                    precision: ROOM
-                    steps:
-                      - { kind: ENTER, buildingCode: MU, floorCode: P0, entranceSpaceCodes: [P0-ENTRADA] }
-                      - kind: TAKE_VERTICAL
-                        fromFloorCode: P0
-                        toFloorCode: P2
-                        options:
-                          - { verticalCode: MU-ESC, typeCode: STAIRS, fromSpaceCode: P0-ESC, toSpaceCode: P2-ESC }
-                      - { kind: FIND_SPACE, spaceCode: P2-SALA-COMPUTO-1, floorCode: P2 }
-                    stepFree: UNKNOWN
+                  summary: "ROOM. MU's Sala de cómputo 1 is drawn, from outside"
+                  value: {"destination": {"spaceCode": "P2-SALA-COMPUTO-1", "name": "Sala de cómputo 1", "buildingCode": "MU", "buildingName": "Casa Medio Universitario", "buildingAddress": "Cl. 62 # 9-65", "floorCode": "P2", "floorName": "Piso 2", "floorLevel": 2}, "precision": "ROOM", "steps": [{"kind": "ENTER", "buildingCode": "MU", "floorCode": "P0", "floorName": "Piso 0", "entrances": [{"spaceCode": "P0-ENTRADA", "name": "Entrada"}]}, {"kind": "TAKE_VERTICAL", "fromFloorCode": "P0", "fromFloorName": "Piso 0", "toFloorCode": "P2", "toFloorName": "Piso 2", "options": [{"verticalCode": "MU-ESC", "typeCode": "STAIRS", "name": "Escalera interior", "fromSpaceCode": "P0-ESC", "toSpaceCode": "P2-ESC"}]}, {"kind": "FIND_SPACE", "spaceCode": "P2-SALA-COMPUTO-1", "floorCode": "P2"}], "stepFree": "UNKNOWN"}
+                walk:
+                  summary: "ROOM, from another building, with the walk between the two"
+                  value: {"destination": {"spaceCode": "P2-SALA-COMPUTO-1", "name": "Sala de cómputo 1", "buildingCode": "MU", "buildingName": "Casa Medio Universitario", "buildingAddress": "Cl. 62 # 9-65", "floorCode": "P2", "floorName": "Piso 2", "floorLevel": 2}, "precision": "ROOM", "walk": {"metres": 24, "minutes": 1}, "steps": [{"kind": "WALK_TO_BUILDING", "fromBuildingCode": "BI", "buildingCode": "MU", "address": "Cl. 62 # 9-65"}, {"kind": "ENTER", "buildingCode": "MU", "floorCode": "P0", "floorName": "Piso 0", "entrances": [{"spaceCode": "P0-ENTRADA", "name": "Entrada"}]}, {"kind": "TAKE_VERTICAL", "fromFloorCode": "P0", "fromFloorName": "Piso 0", "toFloorCode": "P2", "toFloorName": "Piso 2", "options": [{"verticalCode": "MU-ESC", "typeCode": "STAIRS", "name": "Escalera interior", "fromSpaceCode": "P0-ESC", "toSpaceCode": "P2-ESC"}]}, {"kind": "FIND_SPACE", "spaceCode": "P2-SALA-COMPUTO-1", "floorCode": "P2"}], "stepFree": "UNKNOWN"}
                 wing:
-                  summary: WING. An EC room that is inventoried, from another building
-                  value:
-                    destination: { spaceCode: '405', doorCode: '405', name: Aula 405, buildingCode: EC, buildingName: Edificio Central, floorCode: P4, floorLevel: 4, wing: C }
-                    precision: WING
-                    walk: { metres: 190, minutes: 3 }
-                    steps:
-                      - { kind: WALK_TO_BUILDING, fromBuildingCode: BI, buildingCode: EC, address: 'Cra. 9 Bis # 62-43' }
-                      - { kind: ENTER, buildingCode: EC, floorCode: P1, entranceSpaceCodes: [P1-ENTRADA-NORTE, P1-ENTRADA-SUR] }
-                      - kind: TAKE_VERTICAL
-                        fromFloorCode: P1
-                        toFloorCode: P4
-                        options:
-                          - { verticalCode: EC-ASC-BANOS, typeCode: ELEVATOR, fromSpaceCode: P1-ASC-BANOS, toSpaceCode: P4-ASC-BANOS }
-                          - { verticalCode: EC-ASC-CENTRAL, typeCode: ELEVATOR, fromSpaceCode: P1-ASC-CENTRAL, toSpaceCode: P4-ASC-CENTRAL }
-                          - { verticalCode: EC-ESC-EMERGENCIA, typeCode: STAIRS, fromSpaceCode: P1-ESC-EMERGENCIA, toSpaceCode: P4-ESC-EMERGENCIA }
-                          - { verticalCode: EC-ESC-PRINCIPAL, typeCode: STAIRS, fromSpaceCode: P1-ESC-PRINCIPAL, toSpaceCode: P4-ESC-PRINCIPAL }
-                      - { kind: FIND_SPACE, spaceCode: '405', floorCode: P4, wing: C }
-                    stepFree: UNKNOWN
+                  summary: "WING. An EC classroom nobody has placed yet; lifts first, then stairs"
+                  value: {"destination": {"spaceCode": "405", "doorCode": "405", "name": "Aula 405", "buildingCode": "EC", "buildingName": "Edificio Central", "buildingAddress": "Cra. 9 Bis # 62-43", "floorCode": "P4", "floorName": "Piso 4", "floorLevel": 4, "wing": "C"}, "precision": "WING", "steps": [{"kind": "ENTER", "buildingCode": "EC", "floorCode": "P1", "floorName": "Piso 1", "entrances": [{"spaceCode": "P1-ENTRADA-NORTE", "name": "Entrada norte"}, {"spaceCode": "P1-ENTRADA-SUR", "name": "Entrada sur"}]}, {"kind": "TAKE_VERTICAL", "fromFloorCode": "P1", "fromFloorName": "Piso 1", "toFloorCode": "P4", "toFloorName": "Piso 4", "options": [{"verticalCode": "EC-ASC-BANOS", "typeCode": "ELEVATOR", "name": "Ascensor central", "fromSpaceCode": "P1-ASC-BANOS", "toSpaceCode": "P4-ASC-BANOS"}, {"verticalCode": "EC-ASC-CENTRAL", "typeCode": "ELEVATOR", "name": "Ascensores centrales", "fromSpaceCode": "P1-ASC-CENTRAL", "toSpaceCode": "P4-ASC-CENTRAL"}, {"verticalCode": "EC-ESC-EMERGENCIA", "typeCode": "STAIRS", "name": "Escalera de emergencia", "fromSpaceCode": "P1-ESC-EMERGENCIA", "toSpaceCode": "P4-ESC-EMERGENCIA"}, {"verticalCode": "EC-ESC-PRINCIPAL", "typeCode": "STAIRS", "name": "Escalera principal", "fromSpaceCode": "P1-ESC-PRINCIPAL", "toSpaceCode": "P4-ESC-PRINCIPAL"}]}, {"kind": "FIND_SPACE", "spaceCode": "405", "floorCode": "P4", "wing": "C"}], "stepFree": "UNKNOWN"}
                 floor:
-                  summary: FLOOR. Inventoried, with no wing, and no core serves both floors
-                  value:
-                    destination: { spaceCode: P3-12, name: Sala de profesores, buildingCode: EC, buildingName: Edificio Central, floorCode: P3, floorLevel: 3 }
-                    precision: FLOOR
-                    steps:
-                      - { kind: ENTER, buildingCode: EC, floorCode: P1, entranceSpaceCodes: [P1-ENTRADA-NORTE, P1-ENTRADA-SUR] }
-                      - { kind: FIND_SPACE, spaceCode: P3-12, floorCode: P3 }
-                    stepFree: UNKNOWN
+                  summary: "FLOOR. CPC1's ClinikLab: its stairs do not reach P1, so only the lift is named"
+                  value: {"destination": {"spaceCode": "P4-CLINIKLAB", "name": "ClinikLab", "buildingCode": "CPC1", "buildingName": "Centro de Psicología Clínica 1", "buildingAddress": "Cra. 9 # 61-38", "floorCode": "P4", "floorName": "Piso 4", "floorLevel": 4}, "precision": "FLOOR", "steps": [{"kind": "ENTER", "buildingCode": "CPC1", "floorCode": "P1", "floorName": "Piso 1", "entrances": [{"spaceCode": "P1-ENTRADA", "name": "Entrada"}]}, {"kind": "TAKE_VERTICAL", "fromFloorCode": "P1", "fromFloorName": "Piso 1", "toFloorCode": "P4", "toFloorName": "Piso 4", "options": [{"verticalCode": "CPC1-ASC", "typeCode": "ELEVATOR", "name": "Ascensor", "fromSpaceCode": "P1-ASC", "toSpaceCode": "P4-ASC"}]}, {"kind": "FIND_SPACE", "spaceCode": "P4-CLINIKLAB", "floorCode": "P4"}], "stepFree": "UNKNOWN"}
+                sameBuilding:
+                  summary: "WING, from a room of the same building: no walk, no ENTER, and the trip starts on the floor of `from`"
+                  value: {"destination": {"spaceCode": "201", "doorCode": "201", "name": "Aula 201", "buildingCode": "EC", "buildingName": "Edificio Central", "buildingAddress": "Cra. 9 Bis # 62-43", "floorCode": "P2", "floorName": "Piso 2", "floorLevel": 2, "wing": "C"}, "precision": "WING", "steps": [{"kind": "TAKE_VERTICAL", "fromFloorCode": "P5", "fromFloorName": "Piso 5", "toFloorCode": "P2", "toFloorName": "Piso 2", "options": [{"verticalCode": "EC-ASC-BANOS", "typeCode": "ELEVATOR", "name": "Ascensor de los baños", "fromSpaceCode": "P5-ASC-BANOS", "toSpaceCode": "P2-ASC-BANOS"}, {"verticalCode": "EC-ASC-CENTRAL", "typeCode": "ELEVATOR", "name": "Ascensores centrales", "fromSpaceCode": "P5-ASC-CENTRAL", "toSpaceCode": "P2-ASC-CENTRAL"}, {"verticalCode": "EC-ESC-EMERGENCIA", "typeCode": "STAIRS", "name": "Escalera de emergencia", "fromSpaceCode": "P5-ESC-EMERGENCIA", "toSpaceCode": "P2-ESC-EMERGENCIA"}, {"verticalCode": "EC-ESC-PRINCIPAL", "typeCode": "STAIRS", "name": "Escalera principal", "fromSpaceCode": "P5-ESC-PRINCIPAL", "toSpaceCode": "P2-ESC-PRINCIPAL"}]}, {"kind": "FIND_SPACE", "spaceCode": "201", "floorCode": "P2", "wing": "C"}], "stepFree": "UNKNOWN"}
                 building:
-                  summary: BUILDING. A space of the invented placeholder campus
-                  value:
-                    destination: { spaceCode: '302', doorCode: '302', name: Laboratorio de Sistemas, buildingCode: A, buildingName: Bloque A }
-                    precision: BUILDING
-                    steps:
-                      - { kind: ENTER, buildingCode: A, floorCode: P1, entranceSpaceCodes: [] }
-                      - { kind: FIND_SPACE, spaceCode: '302' }
-                    stepFree: UNKNOWN
+                  summary: BUILDING. A space of the invented placeholder campus (not checked against the service)
+                  value: {"destination": {"spaceCode": "302", "doorCode": "302", "name": "Laboratorio de Sistemas", "buildingCode": "A", "buildingName": "Bloque A"}, "precision": "BUILDING", "steps": [{"kind": "ENTER", "buildingCode": "A", "floorCode": "P1", "floorName": "Piso 1", "entrances": []}, {"kind": "FIND_SPACE", "spaceCode": "302"}], "stepFree": "UNKNOWN"}
         '304': { $ref: '#/components/responses/NotModified' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1843,7 +1819,9 @@ components:
             name: { type: string }
             buildingCode: { type: string }
             buildingName: { type: string }
+            buildingAddress: { type: string, description: 'The street address, when the building has one.' }
             floorCode: { type: string, description: Absent when `precision` is `BUILDING`. }
+            floorName: { type: string, description: Absent with `floorCode`. }
             floorLevel: { type: number, description: Absent with `floorCode`. }
             wing: { type: string, description: "The space's wing, when it has one and `precision` is not `BUILDING`." }
         precision:
@@ -1863,7 +1841,7 @@ components:
           items: { $ref: '#/components/schemas/DirectionsStep' }
         stepFree:
           type: string
-          enum: [YES, NO, UNKNOWN]
+          enum: ["YES", "NO", "UNKNOWN"]
           description: Whether the space can be reached without stairs by the cores in `steps`. `UNKNOWN` is the answer until somebody has checked the floors.
 
     DirectionsStep:
@@ -1878,21 +1856,30 @@ components:
         buildingCode: { type: string, description: "`WALK_TO_BUILDING` (the destination) and `ENTER`." }
         address: { type: string, description: "`WALK_TO_BUILDING`, when the destination building has one." }
         floorCode: { type: string, description: "`ENTER` (the floor of the entrance) and `FIND_SPACE`." }
-        entranceSpaceCodes:
+        floorName: { type: string, description: "`ENTER`: the name of that floor." }
+        entrances:
           type: array
-          items: { type: string }
           description: "`ENTER`. Every `ENTRANCE` space of that floor, by code; empty when none is recorded."
+          items:
+            type: object
+            required: [spaceCode, name]
+            properties:
+              spaceCode: { type: string }
+              name: { type: string }
         fromFloorCode: { type: string, description: "`TAKE_VERTICAL`." }
+        fromFloorName: { type: string, description: "`TAKE_VERTICAL`: the name of that floor." }
         toFloorCode: { type: string, description: "`TAKE_VERTICAL`." }
+        toFloorName: { type: string, description: "`TAKE_VERTICAL`: the name of that floor." }
         options:
           type: array
           description: "`TAKE_VERTICAL`. At least one; in the fixed order the operation describes, which is not a recommendation."
           items:
             type: object
-            required: [verticalCode, typeCode, fromSpaceCode, toSpaceCode]
+            required: [verticalCode, typeCode, name, fromSpaceCode, toSpaceCode]
             properties:
               verticalCode: { type: string, example: EC-ESC-PRINCIPAL }
               typeCode: { type: string, example: STAIRS }
+              name: { type: string, description: 'The name of the space on `fromFloorCode`, to show.' }
               fromSpaceCode: { type: string, description: The space that is this core on `fromFloorCode`. }
               toSpaceCode: { type: string, description: The space that is this core on `toFloorCode`. }
         spaceCode: { type: string, description: "`FIND_SPACE`." }

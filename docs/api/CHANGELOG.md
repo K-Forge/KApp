@@ -21,8 +21,13 @@ that follow. Until a service has caught up, its contract describes where it is g
 - **`walk`**, between two buildings that have a footprint: `metres` and `minutes`, both estimates (the
   straight line between the footprints times 1.3, at 1.2 m/s).
 - `toBuilding` is required: the same room code exists in more than one building.
-
-The service follows in its own pull request; until it merges the mocks answer with the examples.
+- **`from`**, a space of `fromBuilding`, counts only when `fromBuilding` is `toBuilding`: the trip then starts on
+  that space's floor. Without it, inside the building, the answer is `FIND_SPACE` alone: where the person is is
+  not guessed. With another starting building it is ignored.
+- **Names for the screen:** `destination.floorName` and `buildingAddress`; `ENTER` has `floorName` and
+  `entrances` (`spaceCode` and `name`); `TAKE_VERTICAL` has `fromFloorName`, `toFloorName` and a `name` on each
+  option. A client never has to show a code.
+- The examples are real answers about the surveyed campus, and a test asks the service for each.
 
 **Migrating a client:** nothing breaks. A client that shows directions builds its sentences from the
 steps and says the `precision`; it never draws a path.
