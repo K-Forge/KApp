@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
+import co.edu.konradlorenz.kapp.data.session.Session
 import co.edu.konradlorenz.kapp.ui.theme.Brand
 import co.edu.konradlorenz.kapp.ui.theme.Passed
 import co.edu.konradlorenz.kapp.ui.theme.Person
@@ -60,4 +61,14 @@ fun destinationsFor(role: ProfileRole?): List<KAppDestination> {
         ProfileRole.Staff, ProfileRole.Unassigned, null -> setOf(KAppDestination.Semaphore, KAppDestination.Schedule)
     }
     return KAppDestination.entries.filterNot { it in hidden }
+}
+
+/**
+ * The screen the app opens on: none - the login - with no session, the map for a visitor, whose
+ * pass opens nothing else, and Inicio for everybody with a university account.
+ */
+fun firstScreenFor(session: Session?): KAppDestination? = when {
+    session == null -> null
+    session.profileRole == ProfileRole.Guest -> KAppDestination.Map
+    else -> KAppDestination.Home
 }

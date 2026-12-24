@@ -182,8 +182,8 @@ docker compose --profile full --profile dev down       # stop your containers
 `-v` no longer has anything to remove here: there are no volumes left in this stack.
 
 **M0 has no backups.** If somebody drops a collection there is no restore: the data is gone. What
-makes that survivable is that almost everything is reproducible — Mongock re-seeds the buildings,
-spaces and invitation codes on startup, and the pensums reload from the CSVs in
+makes that survivable is that almost everything is reproducible — Mongock re-seeds the buildings
+and spaces on startup, and the pensums reload from the CSVs in
 `docs/templates/pensums/`. What is *not* reproducible is anything typed straight into the portal.
 Keep the CSV as the source and import it; do not treat the cluster as the only copy.
 
@@ -242,48 +242,24 @@ set one up on any host, and what a push can and cannot change there, is in
 
 ---
 
-## Local accounts
+## Accounts
 
-The four development accounts are created by a script, which generates their passwords on your
-machine and writes them to `app/backend/microservices/.dev-accounts` (mode 600, gitignored):
+**The team signs in with Microsoft**, each with their own account in the test tenant (#62). The
+first sign-in creates the KApp account; nobody creates one by hand. `.env` names the tenant, as
+[`fake-oidc/README.md`](../app/backend/microservices/fake-oidc/README.md) says under "Against the
+real tenant".
 
-```bash
-scripts/create-dev-accounts.sh
-```
+- **The profile role** comes from the tenant's app roles: Student, Professor or Staff. An account
+  the directory does not classify has no role (`ROLE_UNASSIGNED`) until an administrator gives it one.
+- **ADMIN** comes from `KAPP_FIRST_ADMINS` only to start a server. After that, every permission is
+  granted and taken away in the portal.
 
-| E-mail                              | Role       |
-| ----------------------------------- | ---------- |
-| `brian@kforge.dev`     | ADMIN |
-| `ivan@kforge.dev`      | ADMIN |
-| `alejandro@kforge.dev` | ADMIN |
-| `santiago@kforge.dev`  | ADMIN |
-
-**`kforge.dev`, not the university's domain.** These are development identities, not people. One
-of them can never collide with somebody's real institutional address once KApp authenticates
-against Entra ID, and a development account is recognisable as one at a glance — in the
-directory, in a log line, in a screenshot pasted into a chat.
-
-The domain is not registered to us and does not need to be: nothing sends mail to it, because
-e-mail verification is off and these accounts are created ACTIVE. **If verification is ever
-turned on, these four have to be reissued on a domain we control**, or their confirmation mail
-goes to whoever owns `kforge.dev`.
-
-All four hold ADMIN because the team is still building KApp and everyone needs to reach
-everything. There is deliberately no admin/developer split yet — and that has to change before
-KApp is reachable from outside a laptop. It is recorded in `SECURITY-AUDIT.md`.
-
-The passwords are **not** shared here, in the repository or in the group chat: anything said in
-one of those stays in its history forever, and rotating the password later does not remove it.
-Give each teammate their line from `.dev-accounts` privately.
-
-`--recreate` deletes the four and issues new passwords:
-
-```bash
-scripts/create-dev-accounts.sh --recreate
-```
-
-These live in the **shared cluster**, so they are the same four accounts for everybody and they
-survive every `down`. Create them once; running the script again reports them as existing.
+**The fake OIDC server is for evaluation only** (#246): it starts with the `local-db` profile, on a
+computer with none of our accounts ([RUN-LOCALLY.md](RUN-LOCALLY.md)). Its invented `@kforge.dev`
+people never reach the shared cluster: auth-service refuses to start when its Microsoft issuer is
+not Microsoft's and its database is on Atlas. The four `@kforge.dev` team accounts that
+`create-dev-accounts.sh` used to make, and the fake sign-in's people, were deleted by auth-service's
+migration V006 and user-service's V004.
 
 ### Visitors
 
@@ -308,27 +284,23 @@ The token that comes back lasts 24 hours, carries `ROLE_GUEST`, and is refused e
 `/api/map/**`. The register is at `GET /auth/admin/visitor-passes` and **deletes itself after 30
 days** — MongoDB does it, not a scheduled job. See `SECURITY-AUDIT.md`, S12.
 
-**To register any other account** you need an active invitation code, and **both seeded codes are
-deactivated** — see S11 in `SECURITY-AUDIT.md`. They were the only way into the admin portal that
-did not go through the four accounts above, and the portal now requires `ROLE_ADMIN` anyway.
-
-Mint one from the portal (*Invitation codes → New code*) when the mobile app needs registration,
-then:
+**A password account, for local development only** (local sign-in enabled): registration needs no
+code since #255, and the account has no profile role until an administrator gives it one in the
+portal:
 
 ```bash
 curl -X POST http://localhost:8080/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"email":"you@konradlorenz.edu.co","password":"KForge2026Dev!",
-       "firstName":"Your","lastName":"Name","invitationCode":"KL-20262-STUDENT",
-       "studentCode":"506000000","programCode":"506"}'
+       "firstName":"Your","lastName":"Name"}'
 ```
 
 Register no more than a handful at a time — the gateway allows 10 attempts per minute on the
 credential endpoints and will answer 429.
 
-`ROLE_ADMIN` is never granted by an invitation code, on purpose: the codes ship in the repository,
-so a code that granted admin would let anyone who can read the repo escalate. Promote an existing
-account instead. The role lives in two databases, and no account reaches both, so it is two calls:
+Registration never grants a permission. Give one in the portal, or, with no administrator yet, put
+the address in `KAPP_FIRST_ADMINS`. By hand, the role lives in two databases, and no account
+reaches both, so it is two calls:
 
 ```bash
 cd app/backend/microservices
@@ -339,8 +311,6 @@ docker run --rm mongo:7 mongosh "$MONGO_AUTH_URI" --quiet --eval \
 docker run --rm mongo:7 mongosh "$MONGO_USER_URI" --quiet --eval \
   "db.users.updateOne({email:'$EMAIL'}, {\$set:{role:'ROLE_ADMIN'}})"
 ```
-
-`scripts/create-dev-accounts.sh` does exactly this for the four team accounts.
 
 ---
 
@@ -556,6 +526,12 @@ gateway.
 Expected, once. Services fetch the signing keys from auth-service lazily — deliberately, because
 fetching them eagerly would deadlock startup — so the first authenticated request pays for that
 fetch plus JVM warm-up and can exceed the gateway's 10-second timeout. Retry; it will be fast.
+
+### A route answers 503
+
+The service behind it is not running, or is still starting: the gateway could not connect to it
+(#157). The body is an `ApiError` that names no address; the gateway's log says which route, where
+it points and why (`ServiceUnavailableHandler`). `docker compose ps` shows which one is down.
 
 ### 429 Too Many Requests on login or register
 

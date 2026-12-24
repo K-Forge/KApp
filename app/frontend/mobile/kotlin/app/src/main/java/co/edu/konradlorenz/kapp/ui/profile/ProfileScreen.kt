@@ -449,7 +449,7 @@ private fun FailedCard(onRetry: () -> Unit) {
 
 /** The profile role in words. Permissions open the admin portal and are not shown here. */
 @StringRes
-private fun roleLabel(roles: List<String>): Int? = when (ProfileRole.of(roles)) {
+internal fun roleLabel(roles: List<String>): Int? = when (ProfileRole.of(roles)) {
     ProfileRole.Student -> R.string.profile_role_student
     ProfileRole.Professor -> R.string.profile_role_professor
     ProfileRole.Staff -> R.string.profile_role_staff

@@ -22,6 +22,46 @@ field is absent and the list is empty.
 **Migrating a client:** nothing breaks. A client that draws routes between floors groups spaces by
 `verticalCode`, or reads the list.
 
+## December 2026: user 1.2.1 (#143)
+
+- **`academic.programName` is the catalog's name.** SINU says which program a student is in; the
+  academic catalog says what it is called. The profile showed SINU's sentence case ("Ingeniería de
+  sistemas") while the semáforo showed the catalog's ("Ingeniería de Sistemas"). Both now show the
+  catalog's. SINU's spelling is the fallback when the catalog does not know the program or cannot
+  be reached. Prose only; no shape changes.
+
+**Migrating a client:** nothing to do. Inicio, Perfil and Semáforo now get the same text.
+
+## November 2026: every contract, 503 and 504 from the gateway (#157)
+
+- **Any route can answer `503` when its service is down, and `504` when it answers too late**, with
+  the `ApiError` body. Before, the gateway answered Spring's `500` and its own body, so a client
+  could not tell a fault from a service that was down for a moment. [README.md](README.md) holds the
+  table. No contract version changes: no operation's shape does.
+
+**Migrating a client:** treat `503` and `504` from any route as "try again in a moment", not as an
+error. `500` is still a fault.
+
+## November 2026: auth 1.3.0 (#255)
+
+- **Invitation codes are gone.** `/auth/admin/invitation-codes` and
+  `/auth/admin/invitation-codes/{code}`, with the `InvitationCode` and `InvitationCodeRequest`
+  schemas, are removed. They were development only and answered `404` on the dev server and in
+  production. Members sign in with Microsoft, and a visitor gets a day pass, which does not change.
+- **`POST /auth/register` needs no code.** `RegistrationRequest` loses `invitationCode`. It is
+  still development only, and the account has no profile role (`ROLE_UNASSIGNED`) until an
+  administrator gives it one. A client that still sends a code is not refused: the field is
+  ignored.
+
+**Migrating a client:** drop any screen or call for invitation codes. Nothing else changes.
+
+## November 2026: auth 1.2.1 (#241)
+
+- **The first administrators only start a server.** An address in the server's list of first
+  administrators gets `ROLE_ADMIN` when its account is created, or when its account holds no
+  permission and no administrator has set its roles. Before, it got `ROLE_ADMIN` back at every
+  sign-in, so taking it away in the portal did not stick. Prose only; no shape changes.
+
 ## November 2026: semaphore 2.0.2 (#250)
 
 - **Two rules on `PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}`**, for a plan

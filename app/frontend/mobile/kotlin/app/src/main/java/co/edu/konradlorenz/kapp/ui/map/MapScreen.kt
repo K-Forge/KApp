@@ -21,12 +21,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +60,14 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
  * hand.
  *
  * [onExit] is a visitor's way out (#232): the map is all they have, so "Salir" sits on its band.
+ * It asks first, because a pass works once: whoever leaves needs a new code from reception.
+ * [visitorPassEndsAt] is when the visitor's pass ends, said at the top in place of Horario, which a
+ * visitor does not have.
  */
 @Composable
 fun MapScreen(
     onExit: (() -> Unit)? = null,
+    visitorPassEndsAt: Long? = null,
     viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
 ) {
     val opened = viewModel.opened
@@ -72,6 +81,7 @@ fun MapScreen(
         return
     }
     val list = rememberLazyListState()
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -93,7 +103,7 @@ fun MapScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { ComingNext() }
+            item { ComingNext(visitorPassEndsAt) }
             when (val state = viewModel.state) {
                 BuildingsState.Loading -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -119,20 +129,37 @@ fun MapScreen(
             scrolled = coverScrolled {
                 if (list.firstVisibleItemIndex > 0) Int.MAX_VALUE else list.firstVisibleItemScrollOffset
             },
-            trailing = onExit?.let { exit ->
+            trailing = onExit?.let {
                 {
-                    TextButton(onClick = exit) {
+                    TextButton(onClick = { confirmExit = true }) {
                         Text(stringResource(R.string.map_visitor_exit), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
         )
     }
+    if (confirmExit && onExit != null) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text(stringResource(R.string.map_visitor_exit_title)) },
+            text = { Text(stringResource(R.string.map_visitor_exit_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmExit = false; onExit() }) {
+                    Text(stringResource(R.string.map_visitor_exit))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExit = false }) {
+                    Text(stringResource(R.string.map_visitor_exit_cancel))
+                }
+            },
+        )
+    }
 }
 
-/** What Mapa does, said plainly, at the top. */
+/** What Mapa does, said plainly, at the top; for a visitor, with when their pass ends. */
 @Composable
-private fun ComingNext() {
+private fun ComingNext(visitorPassEndsAt: Long?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -158,8 +185,13 @@ private fun ComingNext() {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(6.dp))
+        val end = visitorPassEndsAt?.let { visitorPassEnd(it, System.currentTimeMillis()) }
         Text(
-            stringResource(R.string.map_next_body),
+            when {
+                end == null -> stringResource(R.string.map_next_body)
+                end.tomorrow -> stringResource(R.string.map_visitor_body_tomorrow, end.time)
+                else -> stringResource(R.string.map_visitor_body_today, end.time)
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
