@@ -17,7 +17,7 @@ struct BrandBand<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(KColor.surface)
+                .fill(KColor.crestTile)
                 .frame(width: 40, height: 40)
                 .overlay(
                     Image("KonradLogo")

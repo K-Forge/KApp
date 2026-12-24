@@ -44,6 +44,10 @@ enum KColor {
     /// All three at once. The person: the profile shortcut and the profile tab.
     static let person = dynamic(light: 0x592E2A, dark: 0xD9A39B)
 
+    /// The tile behind the crest. White in both appearances, as on Android: the crest's purple parts
+    /// are lost on a dark tile.
+    static let crestTile = Color.white
+
     static let background = dynamic(light: 0xF7F4F8, dark: 0x141018)
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x1F1A26)
     static let text = dynamic(light: 0x1C1420, dark: 0xF3EEF5)
@@ -59,9 +63,6 @@ enum KColor {
     /// Hint text inside an empty field, and quiet secondary text. Darker than before in light: the
     /// old value was 2.7:1 on white, below the 4.5:1 text needs.
     static let placeholder = dynamic(light: 0x706879, dark: 0x8B8294)
-
-    /// The fixed "@konradlorenz.edu.co" printed after what the student types.
-    static let domainSuffix = dynamic(light: 0xC4BDCA, dark: 0x6E6677)
 
     /// White at 74%, for text sitting on the purple band.
     static let onBrandSoft = Color.white.opacity(0.74)

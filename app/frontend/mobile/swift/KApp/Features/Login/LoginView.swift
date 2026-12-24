@@ -35,7 +35,7 @@ struct LoginView: View {
     private var brandMark: some View {
         VStack(spacing: 16) {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(KColor.surface)
+                .fill(KColor.crestTile)
                 .frame(width: 84, height: 84)
                 .overlay(
                     Image("KonradLogo")
