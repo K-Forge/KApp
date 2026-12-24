@@ -232,7 +232,7 @@ paths:
                 timestamp: '2026-12-24T10:15:30Z'
                 status: 400
                 error: Bad Request
-                message: El cursor no es válido. Vuelva a cargar la bandeja desde el principio.
+                message: El cursor no es válido. Vuelve a cargar la bandeja desde el principio.
                 path: /api/notifications/me
                 details:
                   - field: cursor

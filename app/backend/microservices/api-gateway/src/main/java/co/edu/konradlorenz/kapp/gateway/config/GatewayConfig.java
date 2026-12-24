@@ -32,7 +32,8 @@ public class GatewayConfig {
                                @Value("${kapp.services.user}") String user,
                                @Value("${kapp.services.semaphore}") String semaphore,
                                @Value("${kapp.services.schedule}") String schedule,
-                               @Value("${kapp.services.map}") String map) {
+                               @Value("${kapp.services.map}") String map,
+                               @Value("${kapp.services.notification}") String notification) {
         return builder.routes()
 
                 // Declared FIRST, deliberately. The gateway takes the first matching
@@ -91,6 +92,11 @@ public class GatewayConfig {
                 .route("map-service", r -> r
                         .path("/api/map/**")
                         .uri(map))
+
+                // Only /api/notifications/**: /internal/notifications has no route, as no /internal/** has.
+                .route("notification-service", r -> r
+                        .path("/api/notifications/**")
+                        .uri(notification))
 
                 .build();
     }

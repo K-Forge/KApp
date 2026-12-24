@@ -85,6 +85,12 @@
 
 ## In flight
 
+- **notification-service (#60), PR 2 in two parts.** The contract is in `develop` (#327). Part 1 (this work) is the
+  service with the inbox, its 90-day TTL and the idempotent `/internal/notifications` (closed while
+  `KAPP_INTERNAL_TOKEN` is empty), a gateway route and the Compose profile `notification` (port 8086, needs
+  `MONGO_NOTIFICATION_URI`; no Atlas account exists yet). Part 2: preferences and devices. Then the outbox with
+  user-service as the first producer, then push behind a port. Nothing here touches the dev server.
+
 | PR / branch | Issue | State |
 |---|---|---|
 | #266 | #241 | `KAPP_FIRST_ADMINS` grants ADMIN only to a new account, or to one with no permission whose roles no admin ever set; auth 1.2.1. Green |
