@@ -34,12 +34,8 @@ public record InboxCursor(long t, String i, boolean u) {
         return Instant.ofEpochMilli(t);
     }
 
-    static InboxCursor of(StoredLast last, boolean unreadOnly) {
-        return new InboxCursor(last.createdAt().toEpochMilli(), last.id(), unreadOnly);
-    }
-
-    /** What a cursor needs from the last notification of a page. */
-    record StoredLast(Instant createdAt, String id) {
+    static InboxCursor of(Instant createdAt, String id, boolean unreadOnly) {
+        return new InboxCursor(createdAt.toEpochMilli(), id, unreadOnly);
     }
 
     /**

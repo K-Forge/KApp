@@ -71,8 +71,7 @@ public class InboxService {
         String next = null;
         if (more) {
             StoredNotification last = items.get(items.size() - 1);
-            next = InboxCursor.of(new InboxCursor.StoredLast(last.createdAt(), last.id()), unreadOnly)
-                    .encode();
+            next = InboxCursor.of(last.createdAt(), last.id(), unreadOnly).encode();
         }
         return new NotificationPageDto(items.stream().map(NotificationDto::of).toList(), next,
                 unreadCount(userId));
