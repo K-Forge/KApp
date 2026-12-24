@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `21f6105`.
+> Owner: Core. As of 2026-12-24, `develop` at `e52afde`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -23,8 +23,8 @@ says how, and why the app never points at a guessed door.
 | 2 | #299 "Ubicar salones" in the portal | Backend | Done (#304) |
 | 3 | #213 `verticalCode`: the portal keeps it, and its data | Backend | Done (#307, #309) |
 | 4 | #302 search the campus | Kotlin | Done (#308) |
-| 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Next |
-| 6 | #301 directions screen, with when to leave | Kotlin | Needs #300 |
+| 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Done (#317, #318) |
+| 6 | #301 directions screen, with when to leave | Kotlin | Ready to start |
 
 ## Comfortable screens (#310)
 
@@ -32,21 +32,26 @@ Brian asked on 2026-12-24 for a semáforo like the canvas he keeps by hand, and 
 The prototype is [Semaforo-lienzo.html](../design/mobile/Semaforo-lienzo.html). It replaces an earlier redesign as a
 vertical list, which hid the chains between courses.
 
-| Order | Issue | Area |
-|---|---|---|
-| 1 | #311 the semáforo as a canvas (absorbs #303) | Kotlin |
-| 2 | #312 Inicio shows the whole day | Kotlin |
-| 3 | #313 Horario on a time axis (settles #293) | Kotlin |
-| 4 | #314 small fixes in Mapa and Cómo llegar | Kotlin |
-| 5 | #294 iOS CI, then #315 Inicio and Horario, then #131 the canvas | Swift |
+Lines on the canvas: one kind only, solid, for the prerequisites printed in the official plans (`docs/pensums/`).
 
-Then #60 (notifications) and #61 (community). Also open: #296 (profile photo), #256, #285, #292 and #197.
+## The queue
+
+One worker per area, each with one purpose. In this order:
+
+| Area | Now | Then |
+|---|---|---|
+| Kotlin | #311 Planear, the last part of the canvas (#319, #321 and #322 are in) | #312 Inicio shows the whole day; #313 Horario on a time axis (settles #293 and the Kotlin half of #251); #301 directions screen; #314 small fixes; #296 profile photo |
+| Swift | #315 Inicio and Horario | #131 the canvas; #197 the map from the API |
+| Backend | #60 notifications, contract first | #323 prerequisites between elective slots; #285 temporary password in the portal; #292 "Sin rol" example; #256 floor outlines; #61 community |
+
+Waiting for something outside the code: #58, #220 and #248 (sketches and measures), #59 (production server), #135 and
+#137 (an end-to-end try with Docker).
 
 ## Merged on 2026-12-24
 
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
-#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309. Issues
-closed: #133, #143, #157, #213, #255, #270, #298, #299, #302, and #303, absorbed by #311.
+#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309 and #316 to #322 (iOS CI is #320). Issues
+closed: #133, #143, #157, #213, #255, #270, #294, #298, #299, #300, #302, and #303, absorbed by #311.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
@@ -122,6 +127,6 @@ Cloud sessions cannot read these. Ask a local session, or ask Brian to attach th
 ## Next for Core
 
 1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and merge it when it is approved and green.
-2. Open the next worker from the table above when one finishes. Never more than two at once.
+2. Open the next worker from the queue above when one finishes. Never more than one per area.
 3. Keep this folder current after each batch of merges, and close the issues by hand.
 4. Rotate itself past roughly 200 thousand tokens, or when compacted.
