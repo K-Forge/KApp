@@ -5,8 +5,11 @@ on:
     # develop is the integration branch - the previous workflow watched main only, so
     # everything merged into develop went unbuilt until release time.
     branches: [main, develop]
+  # No branch filter: a pull request stacked on another branch (the iOS stack was four of them) has that branch
+  # as its base, and a filter on the base meant none of the jobs below ran on it. The conventions workflow
+  # still checks every one of them; the path filter below keeps the macOS and Gradle minutes for the ones
+  # that touch the code.
   pull_request:
-    branches: [main, develop]
   # The merge queue tests each pull request on top of the ones queued before it, and only merges what
   # passes. Without this trigger the required checks never report on the queue's branch and it waits forever.
   merge_group:
@@ -33,6 +36,7 @@ jobs:
       contracts: ${{ steps.paths.outputs.contracts }}
       pensums: ${{ steps.paths.outputs.pensums }}
       android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
       portal: ${{ steps.paths.outputs.portal }}
 
     steps:
@@ -71,6 +75,9 @@ jobs:
           out contracts 'docs/api/'
           out pensums   'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/'
           out android   'app/frontend/mobile/kotlin/'
+          # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
+          # client decodes are watched too: a change there is the one a client has to notice.
+          out ios       'app/frontend/mobile/swift/|docs/api/(auth|user|schedule|map)\.openapi\.yaml'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
@@ -198,6 +205,56 @@ jobs:
         with:
           name: android-reports
           path: app/frontend/mobile/kotlin/app/build/reports/**
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ios-client:
+    name: Build and test the iOS client (Xcode 27.3)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+    # xcode-27 is the runner image with Xcode 27.x and the iOS 27 simulators. A macOS minute costs ten times a
+    # Linux one and is free only while the repository is public, which is why this job is behind the path filter.
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    # Nothing built the iOS client until this job existed: its pull requests were green because every job was
+    # skipped. No signing and no secrets: the tests run on the simulator, which needs neither.
+    permissions:
+      contents: read
+
+    env:
+      # The version the project is built with. The image carries 27.0 to 27.3 side by side and defaults to
+      # 27.1, so the version has to be named, or a runner image update moves the build under us.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available iPhone
+
+      # CODE_SIGNING_ALLOWED=NO: the simulator runs unsigned code. The result bundle is what a failed run
+      # uploads, so a red test can be read without reproducing it on a Mac.
+      - name: Build and test
+        working-directory: app/frontend/mobile/swift
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project KApp.xcodeproj \
+            -scheme KApp \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -resultBundlePath "$RUNNER_TEMP/KApp.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload the result bundle
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-xcresult
+          path: ${{ runner.temp }}/KApp.xcresult
           retention-days: 7
           if-no-files-found: ignore
 
