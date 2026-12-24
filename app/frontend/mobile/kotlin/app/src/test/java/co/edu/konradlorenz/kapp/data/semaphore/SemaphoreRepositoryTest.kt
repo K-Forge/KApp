@@ -104,6 +104,30 @@ class SemaphoreRepositoryTest {
     }
 
     @Test
+    fun `a refused placement says why in the server's own sentence, and nothing changes`() = runBlocking {
+        repository.load()
+        val f = data().pensum.courses.first { it.pensumItemCode == "F" }
+        val body = """{"status":400,"error":"Bad Request","message":"Ese semestre ya terminó.","path":"/x"}"""
+        api.placeError = HttpException(Response.error<Any>(400, body.toResponseBody()))
+
+        assertEquals(WriteResult.Refused("Ese semestre ya terminó."), repository.placeResult("p1", f, 1, null))
+        assertEquals(emptyList<Placement>(), data().plans.single().placements)
+    }
+
+    @Test
+    fun `a refusal with no readable body has no sentence, and no network is its own answer`() = runBlocking {
+        repository.load()
+        val f = data().pensum.courses.first { it.pensumItemCode == "F" }
+        api.placeError = HttpException(Response.error<Any>(400, "oops".toResponseBody()))
+        assertEquals(WriteResult.Refused(null), repository.placeResult("p1", f, 1, null))
+        api.placeError = HttpException(Response.error<Any>(503, "".toResponseBody()))
+        assertEquals(WriteResult.Failed, repository.placeResult("p1", f, 1, null))
+        api.placeError = null
+        api.writesFail = true
+        assertEquals(WriteResult.Offline, repository.placeResult("p1", f, 1, null))
+    }
+
+    @Test
     fun `deleting a plan drops it`() = runBlocking {
         repository.load()
         assertTrue(repository.deletePlan("p1"))
@@ -122,6 +146,7 @@ class SemaphoreRepositoryTest {
 
     private class FakeSemaphore : SemaphoreApi {
         var semaphoreError: Exception? = null
+        var placeError: Exception? = null
         var writesFail = false
         val pensumsAsked = mutableListOf<String>()
         val placed = mutableListOf<Pair<String, PlacementRequest>>()
@@ -193,6 +218,7 @@ class SemaphoreRepositoryTest {
             request: PlacementRequest,
         ): AcademicPlan {
             if (writesFail) throw IOException("offline")
+            placeError?.let { throw it }
             placed += pensumItemCode to request
             return example.copy(placements = listOf(Placement("X", 8, "59211", true)))
         }

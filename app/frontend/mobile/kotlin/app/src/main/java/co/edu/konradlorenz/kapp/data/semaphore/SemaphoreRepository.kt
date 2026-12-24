@@ -1,6 +1,7 @@
 package co.edu.konradlorenz.kapp.data.semaphore
 
 import co.edu.konradlorenz.kapp.data.cache.OfflineCache
+import co.edu.konradlorenz.kapp.data.network.KAppApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +11,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -36,6 +39,17 @@ sealed interface SemaphoreState {
     data object NoProgram : SemaphoreState
 
     data object Failed : SemaphoreState
+}
+
+/** How a plan write went. */
+sealed interface WriteResult {
+    data object Ok : WriteResult
+
+    /** The server said no, with its sentence for a person when it sent one. */
+    data class Refused(val message: String?) : WriteResult
+
+    data object Offline : WriteResult
+    data object Failed : WriteResult
 }
 
 /**
@@ -125,9 +139,13 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
      * Puts an item at [level] in a plan, with [elective] chosen when it is an elective slot.
      * Whether the bank offers that elective is read off the bank already loaded, if it is.
      */
-    suspend fun place(planId: String, item: PensumCourse, level: Int, elective: String?): Boolean {
-        attempt { api.place(planId, item.pensumItemCode, PlacementRequest(level, elective)) }
-            ?: return false
+    suspend fun place(planId: String, item: PensumCourse, level: Int, elective: String?): Boolean =
+        placeResult(planId, item, level, elective) == WriteResult.Ok
+
+    /** [place], saying why when it did not go through. */
+    suspend fun placeResult(planId: String, item: PensumCourse, level: Int, elective: String?): WriteResult {
+        val failure = writeFailure { api.place(planId, item.pensumItemCode, PlacementRequest(level, elective)) }
+        if (failure != null) return failure
         val placement = Placement(
             pensumItemCode = item.pensumItemCode,
             plannedLevel = level,
@@ -137,16 +155,33 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
         updatePlan(planId) { plan ->
             plan.copy(placements = plan.placements.filterNot { it.pensumItemCode == item.pensumItemCode } + placement)
         }
-        return true
+        return WriteResult.Ok
     }
 
     /** Takes an item back to its pensum level, and an elective slot back to no chosen course. */
-    suspend fun reset(planId: String, item: PensumCourse): Boolean {
-        attempt { api.resetPlacement(planId, item.pensumItemCode) } ?: return false
+    suspend fun reset(planId: String, item: PensumCourse): Boolean = resetResult(planId, item) == WriteResult.Ok
+
+    suspend fun resetResult(planId: String, item: PensumCourse): WriteResult {
+        val failure = writeFailure { api.resetPlacement(planId, item.pensumItemCode) }
+        if (failure != null) return failure
         updatePlan(planId) { plan ->
             plan.copy(placements = plan.placements.filterNot { it.pensumItemCode == item.pensumItemCode })
         }
-        return true
+        return WriteResult.Ok
+    }
+
+    /** `null` when [call] went through; otherwise how it failed. */
+    private suspend fun writeFailure(call: suspend () -> Any?): WriteResult? = try {
+        call()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: HttpException) {
+        if (e.code() in 400..499) WriteResult.Refused(refusalOf(e.response()?.errorBody()?.string())) else WriteResult.Failed
+    } catch (_: IOException) {
+        WriteResult.Offline
+    } catch (_: Exception) {
+        WriteResult.Failed
     }
 
     /** Forgets everything. Called when the session ends. */
@@ -165,8 +200,13 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
         ready()?.let { offline?.save(CACHE, SemaphoreData.serializer(), it) }
     }
 
-    private companion object {
-        const val CACHE = "semaphore"
+    companion object {
+        private const val CACHE = "semaphore"
+
+        /** The `message` of an `ApiError`: the one sentence the contract says a UI may show. */
+        fun refusalOf(body: String?): String? = runCatching {
+            KAppApi.json.parseToJsonElement(body.orEmpty()).jsonObject.getValue("message").jsonPrimitive.content
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun updatePlan(planId: String, change: (AcademicPlan) -> AcademicPlan) = update { data ->
