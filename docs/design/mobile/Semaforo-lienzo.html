@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semáforo en lienzo</title>
+<meta name="claude:search" content="Prototipo interactivo del semáforo de KApp como un lienzo que se arrastra y se amplía: el pensum en columnas por semestre, líneas de prerrequisito y cada materia pintada con el color del semestre en que se ve. Incluye maquetas de Inicio y Horario. Datos de ejemplo.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d15);--ink:light-dark(#1c1420,#f1ebf4);--soft:light-dark(#5d5464,#b3a9ba);--rule:light-dark(#ddd4e2,#382d3f);--act:light-dark(#d51a65,#f0699b);--brand:#522567;
+--cv:light-dark(#f7f4f8,#000);--dot:light-dark(#cfc6d5,#36313a);--wire:light-dark(#3b3142,#fff);--card:light-dark(#fff,#211b25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"SF Pro Text",Roboto,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+header,section{max-width:1160px;margin:auto;padding:28px 16px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}h2{font-size:26px;line-height:1.15;margin:0 0 8px}h3{font-size:18px;margin:0 0 4px}
+p{margin:0;max-width:66ch}header p,.n{color:var(--soft)}.n{font-size:14px}
+#app{position:relative;height:min(780px,86vh);max-width:1160px;margin:auto;overflow:hidden;background:var(--cv);border-block:1px solid var(--rule)}
+@media(min-width:760px){#app{border:1px solid var(--rule);border-radius:28px}}
+#cv{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden;background-image:radial-gradient(var(--dot) 1.2px,transparent 1.4px)}
+#w{position:absolute;transform-origin:0 0;left:0;top:0}
+#w svg{position:absolute;overflow:visible;left:0;top:0;pointer-events:none}
+#w path{fill:none;stroke:var(--wire);stroke-width:2.5;transition:opacity .15s}
+#w path.bad{stroke:#e5484d;stroke-dasharray:7 5}
+.b{position:absolute;width:148px;height:58px;border:3px solid var(--c);background:var(--c);color:var(--t);border-radius:6px;padding:3px 7px;font-size:13px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .15s;box-shadow:0 0 0 1px light-dark(#0003,transparent)}
+.b.ahead{background:var(--card);color:var(--ink)}
+.b.now{box-shadow:0 0 0 3px var(--cv),0 0 0 6px var(--c)}
+.b i{position:absolute;font:700 11px/18px system-ui;top:-10px;right:-8px;min-width:20px;height:19px;border-radius:10px;padding:0 5px;background:var(--c);color:var(--t);border:1px solid var(--cv)}
+.b.far{font-size:0}.off{opacity:.16}.sel{outline:4px solid var(--act);outline-offset:3px}
+#hd{position:absolute;top:0;left:0;right:0;height:112px;pointer-events:none;background:linear-gradient(var(--cv) 82%,transparent)}
+#hd div{position:absolute;top:60px;text-align:center;white-space:nowrap;transform:translateX(-50%);font-size:13px;color:var(--soft)}
+#hd b{display:inline-block;font-size:15px;border-radius:8px;padding:1px 10px;background:var(--c);color:var(--t)}
+.pill{position:absolute;display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--rule);border-radius:24px;box-shadow:0 4px 18px #0003;padding:3px}
+.pill button{border:0;background:none;height:42px;min-width:42px;padding:0 13px;border-radius:21px;font-size:14px;font-weight:600}
+.pill button[aria-pressed=true]{background:var(--act);color:light-dark(#fff,#2a0615)}.pill button:disabled{opacity:.35}
+#top{left:12px;top:10px;padding:8px 16px;font-size:14px;gap:8px;height:40px}#zoom{right:12px;top:6px}#mode{left:12px;bottom:14px}
+#pal{position:absolute;left:0;right:0;bottom:72px;display:flex;gap:8px;overflow-x:auto;padding:8px 12px}
+#pal button{flex:none;border:3px solid var(--c);background:var(--c);color:var(--t);border-radius:14px;min-width:66px;height:54px;font-weight:700;line-height:1.1}
+#pal button span{display:block;font-size:12px;font-weight:500}#pal [aria-pressed=true]{outline:3px solid var(--act);outline-offset:2px}
+#sh{position:absolute;left:12px;right:12px;bottom:74px;max-width:460px;background:var(--card);border:1px solid var(--rule);border-radius:20px;padding:14px 16px;box-shadow:0 8px 30px #0004;font-size:14px}
+#sh button{position:absolute;right:6px;top:6px;border:0;background:none;width:44px;height:44px;font-size:20px}#sh h3{padding-right:36px}
+#msg{position:absolute;left:50%;transform:translateX(-50%);bottom:144px;width:min(92%,440px);background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;font-size:14px}
+[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:22px}
+.ph{background:light-dark(#f4f0f6,#1c1621);border:1px solid var(--rule);border-radius:28px;overflow:hidden;margin-bottom:14px}
+.ph>div:first-child{background:var(--brand);color:#fff;font-weight:700;font-size:21px;padding:20px 18px 34px}
+.k{background:var(--card);border-radius:16px;margin:0 12px 12px;padding:14px;font-size:14px;box-shadow:0 2px 10px #52256718}.ph>.k:nth-child(2){margin-top:-20px}
+.k b{font-size:17px;display:block}.k .go{display:block;background:var(--act);color:light-dark(#fff,#2a0615);border-radius:12px;text-align:center;font-weight:600;padding:11px;margin-top:10px}
+.r{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--rule)}.r:first-of-type{border:0}
+.tl{position:relative;height:330px;margin:0 12px 14px;font-size:13px}.tl>span{position:absolute;left:0;right:0;border-top:1px solid var(--rule);color:var(--soft)}
+.tl>div{position:absolute;left:52px;right:0;border-radius:10px;padding:7px 10px;background:var(--card);border-left:5px solid var(--c)}.tl>em{position:absolute;left:0;right:0;border-top:2px solid var(--act);color:var(--act);font-style:normal;font-weight:600}
+li{margin:8px 0}ul{padding-left:20px;max-width:72ch}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>El semáforo como lienzo</h1><p>Arrastre para moverse y pellizque para acercarse. Toque una materia para ver su cadena, o entre a Planear, escoja un semestre y toque materias para pintarlas.</p></header>
+<main id="app"><div id="cv"><div id="w"></div></div><div id="hd"></div>
+<div class="pill" id="top"><b>Semestre VI</b><span id="pct"></span></div>
+<div class="pill" id="zoom"><button id="out" aria-label="Alejar">−</button><button id="all">Todo</button><button id="in" aria-label="Acercar">+</button></div>
+<div id="pal" hidden></div><div id="sh" hidden aria-live="polite"></div><div id="msg" hidden role="status"></div>
+<div class="pill" id="mode"><button id="ver" aria-pressed="true">Ver</button><button id="plan" aria-pressed="false">Planear</button><button id="undo" disabled>Deshacer</button><button id="col" aria-pressed="false">Por estado</button></div></main>
+<section><p class="n">Pensum 1015 real; el estudiante y su avance son inventados.</p>
+<h2 style="margin-top:22px">Cómo se lee</h2><ul>
+<li>La columna es el semestre del pensum. El color y el número son el semestre en que usted la ve; si no coinciden, la movió.</li>
+<li>Rellena: aprobada. Con anillo: la está viendo. Solo borde: le falta. Roja: perdida, con el semestre en que la repite.</li>
+<li>La línea une una materia con la que exige antes. Si el plan las deja en desorden, la línea se vuelve roja y punteada.</li></ul></section>
+<section><h2>Las otras dos pantallas que más cambian</h2><div class="two">
+<div><div class="ph"><div>Hola, Pepito</div><div class="k">En 40 minutos<b>Desarrollo de Aplicaciones Móviles</b>18:15 a 20:30, Salón 405<span class="go">Cómo llegar</span></div>
+<div class="k"><h3>Tu día</h3><div class="r"><span>14:00</span><span>Arquitectura de Software<br><span class="n">Terminó</span></span></div><div class="r"><span>16:15</span><span>Hueco de 2 horas</span></div><div class="r"><span>18:15</span><span>Desarrollo de Aplicaciones Móviles</span></div></div>
+<div class="k"><h3>Mañana</h3>Primera clase a las 18:15</div></div><h3>Inicio</h3><p class="n">Los cuatro accesos repiten la barra de abajo. Ese espacio pasa a mostrar el día completo, los huecos y mañana.</p></div>
+<div><div class="ph"><div>Horario</div><div class="k" style="text-align:center"><b>Lunes 21</b></div><div class="tl"><span style="top:0">14:00</span><span style="top:75px">16:00</span><span style="top:150px">18:00</span><span style="top:225px">20:00</span><span style="top:300px">22:00</span>
+<div style="--c:#539392;top:0;height:82px"><strong>Arquitectura de Software</strong><br>Salón 508</div><div style="--c:#c9d329;top:160px;height:84px"><strong>Desarrollo de Aplicaciones Móviles</strong><br>Salón 405</div><em style="top:134px">17:35</em></div></div><h3>Horario</h3><p class="n">Una clase de tres horas se ve más larga que una de una. Se desliza entre días y una línea marca la hora actual.</p></div>
+</div></section>
+<script>{
+const C=[["11015","Precálculo",3,1,"CB",0,[]],["21012","Lógica Matemática",3,1,"CB",0,[]],["41025","Fundamentos de Programación",3,1,"BIS",0,[]],["41012","Introducción a la Ingeniería de Sistemas",3,1,"BIS",0,[]],["71181","Inglés Intermedio Bajo",2,1,"SI",0,[]],["71071","Habilidades comunicativas",2,1,"SI",0,[]],["12015","Cálculo I",3,2,"CB",0,["11015"]],["63202","Álgebra Lineal I",3,2,"CB",0,["21012"]],["23012","Matemáticas Discretas",3,2,"CB",0,[]],["31013","Técnicas de Programación I",3,2,"BIS",0,["41025"]],["72081","Inglés Intermedio Medio",2,2,"SI",0,["71181"]],["71221","Cultura I",2,2,"SI",0,[]],["13015","Cálculo II",3,3,"CB",0,["12015"]],["54034","Cinemática",3,3,"CB",0,[]],["31014","Técnicas de Programación II",3,3,"BIS",0,["31013"]],["54033","Estructuras de Datos",3,3,"BIS",0,["31013"]],["73081","Inglés Intermedio Alto",2,3,"SI",0,["72081"]],["76011","Cátedra de Cultura II",2,3,"SI",0,[]],["14015","Cálculo III",3,4,"CB",0,["13015"]],["54044","Electromagnetismo",3,4,"CB",0,[]],["54043","Análisis y Diseño de Sistemas",3,4,"BIS",0,["31014"]],["31506","Lógica Digital y Microprocesadores",2,4,"BIS",0,[]],["45012","Bases de Datos I",3,4,"ISA",0,[]],["74081","Inglés Avanzado",2,4,"SI",0,["73081"]],["13013","Ecuaciones Diferenciales",3,5,"CB",0,["14015"]],["46033","Sistemas Operacionales",2,5,"BIS",0,[]],["31404","Diseño de Interfaces de usuario",3,5,"ISA",0,[]],["31614","Nuevas Tecnologías de Desarrollo",3,5,"ISA",0,["54043"]],["46012","Bases de Datos II",3,5,"ISA",0,["45012"]],["75081","Inglés Proficiencia",2,5,"SI",0,["74081"]],["17018","Estadística Descriptiva",3,6,"CB",0,["13013"]],["47022","Ingeniería de Software I",3,6,"ISA",0,["31404"]],["31750","Redes de Comunicación I",2,6,"ISA",0,["31506"]],["59075","Electiva I",3,6,"ISA",1,[]],["59078","Electiva II",3,6,"ISA",1,[]],["9a032","Cátedra de cultura III: ética profesional",2,6,"SI",0,[]],["17070","Inferencia Estadística",3,7,"CB",0,["17018"]],["48022","Ingeniería de Software II",3,7,"ISA",0,["47022"]],["31850","Redes de Comunicación II",2,7,"ISA",0,["31750"]],["40012","Gestión en TIC",2,7,"ISA",0,[]],["59085","Electiva III",3,7,"ISA",1,[]],["59088","Electiva IV",3,7,"ISA",1,[]],["48050","Arquitectura de Software",3,8,"ISA",0,["48022"]],["59035","Desarrollo de Aplicaciones Móviles",3,8,"ISA",0,[]],["59045","Taller de emprendimiento",3,8,"ISA",0,[]],["56201","Metodología de Investigación",2,8,"ISA",0,[]],["59096","Electiva V",3,8,"ISA",1,[]],["59098","Electiva VI",3,8,"ISA",1,[]],["9a020","Práctica Profesional",8,9,"ISA",0,[]],["39020","Trabajo de grado",4,9,"ISA",0,["56201"]],["4a033","Gerencia de Proyectos TIC",2,9,"ISA",0,[]]].map(([id,n,cr,l,a,e,p])=>({id,n,cr,l,a,e,p})),by=Object.fromEntries(C.map(c=>[c.id,c]));
+const R=['','I','II','III','IV','V','VI','VII','VIII','IX','X'],P=['',['#2f72a6','#fff'],['#5b5b63','#fff'],['#f2e9d8','#1c1420'],['#237a68','#fff'],['#a32a62','#fff'],['#5a2fc2','#fff'],['#e08a2e','#1c1420'],['#c9d329','#1c1420'],['#8cc4ee','#1c1420'],['#c9a6f2','#1c1420']];
+const NOW=6,took={'23012':3,'54034':4,'45012':3,'31404':4,'46033':4,'46012':4,'31750':5};
+// ejemplo: perdió Ecuaciones Diferenciales en V y la repite en VII
+const at={},st={};for(const c of C){at[c.id]=took[c.id]||c.l;st[c.id]=at[c.id]<NOW?'ok':at[c.id]===NOW?'now':'ahead'}
+st['13013']='bad';at['13013']=7;at['17018']=8;st['17018']='ahead';at['17070']=9;
+const kids=id=>C.filter(c=>c.p.includes(id));
+const walk=(id,f,s=new Set)=>{for(const x of f(id))if(!s.has(x)){s.add(x);walk(x,f,s)}return s};
+const up=id=>walk(id,i=>by[i].p.filter(x=>by[x])),dn=id=>walk(id,i=>kids(i).map(c=>c.id));
+// carriles: cada cadena ocupa uno; la formación en cultura e inglés va abajo
+const row={},seen=new Set,chains=[];
+for(const c of C){if(seen.has(c.id))continue;const ch=[c];seen.add(c.id);let k;while(k=kids(ch.at(-1).id).find(x=>!seen.has(x.id)&&x.l>ch.at(-1).l)){ch.push(k);seen.add(k.id)}chains.push(ch)}
+let base=0;for(const g of [x=>x[0].a!=='SI'&&!x[0].e,x=>x[0].e,x=>x[0].a==='SI']){const lanes=[];for(const ch of chains.filter(g)){const a=ch[0].l,z=ch.at(-1).l;let i=lanes.findIndex(L=>L.every(([p,q])=>z<p||a>q));if(i<0)i=lanes.push([])-1;lanes[i].push([a,z]);for(const c of ch)row[c.id]=base+i}base+=lanes.length+.5}
+const W=148,H=58,GX=196,GY=80,X=c=>(c.l-1)*GX+20,Y=c=>row[c.id]*GY+20,WW=9*GX,HH=base*GY;
+const $=i=>document.getElementById(i),cv=$('cv'),w=$('w');let v={x:0,y:0,k:1},sel=null,plan=false,pen=7,state=false,hist=[];
+const S={ok:['#3e823e','#fff','Aprobada'],now:['#c9d329','#522567','En curso'],bad:['#b62325','#fff','Perdida'],ahead:['#539392','#fff','Te falta']};
+const cred=s=>C.filter(c=>at[c.id]===s).reduce((a,c)=>a+c.cr,0),wrong=(a,b)=>at[a]>=at[b]&&st[b]==='ahead';
+w.innerHTML='<svg>'+C.flatMap(c=>c.p.filter(p=>by[p]).map(p=>{const q=by[p],x=X(q)+W,y=Y(q)+H/2,X2=X(c),y2=Y(c)+H/2,m=X2-24;return`<path data-a="${p}" data-b="${c.id}" d="M${x} ${y}H${m}V${y2}H${X2}"/>`})).join('')+'</svg>'+C.map(c=>`<button class="b" data-id="${c.id}" style="left:${X(c)}px;top:${Y(c)}px"></button>`).join('');
+const B=[...w.querySelectorAll('.b')],L=[...w.querySelectorAll('path')];
+$('hd').innerHTML=R.slice(1,10).map((r,i)=>`<div style="--c:${P[i+1][0]};--t:${P[i+1][1]}"><b>${r}</b><br><span></span></div>`).join('');
+function paint(){const hot=sel&&new Set([sel,...up(sel),...dn(sel)]);
+for(const b of B){const c=by[b.dataset.id],s=st[c.id],p=state?S[s]:s==='bad'?S.bad:P[at[c.id]];b.style.setProperty('--c',p[0]);b.style.setProperty('--t',p[1]);b.className='b '+(s==='ahead'?'ahead ':s==='now'?'now ':'')+(v.k<.5?'far ':'')+(hot&&!hot.has(c.id)?'off ':'')+(sel===c.id?'sel':'');b.innerHTML=`${c.n} (${c.cr})<i>${R[at[c.id]]}</i>`;b.setAttribute('aria-label',`${c.n}, ${c.cr} créditos, ${S[s][2]}, semestre ${R[at[c.id]]}`)}
+for(const l of L){const{a,b}=l.dataset;l.setAttribute('class',(wrong(a,b)?'bad ':'')+(hot&&!(hot.has(a)&&hot.has(b))?'off':''))}
+[...$('hd').children].forEach((d,i)=>d.lastChild.textContent=`${C.filter(c=>c.l===i+1).reduce((a,c)=>a+c.cr,0)} créditos`);
+const ok=C.filter(c=>st[c.id]==='ok').reduce((a,c)=>a+c.cr,0);$('pct').textContent=`${Math.round(ok/143*100)} %`;
+$('pal').hidden=!plan;$('pal').innerHTML=[6,7,8,9,10].map(s=>`<button data-s="${s}" aria-pressed="${s===pen}" style="--c:${P[s][0]};--t:${P[s][1]}">${R[s]}<span>${cred(s)} cr</span></button>`).join('');
+$('undo').disabled=!hist.length;$('ver').setAttribute('aria-pressed',!plan);$('plan').setAttribute('aria-pressed',plan);$('col').setAttribute('aria-pressed',state);
+const sh=$('sh');sh.hidden=!sel||plan;if(sel&&!plan){const c=by[sel],o=dn(sel).size,pr=c.p.filter(x=>by[x]);sh.innerHTML=`<button aria-label="Cerrar">×</button><h3>${c.n}</h3>${S[st[sel]][2]}, ${c.cr} créditos. ${st[sel]==='ok'?'La vio':st[sel]==='bad'?'La repite':'La ve'} en semestre ${R[at[sel]]}.<br>${pr.length?'Exige antes: '+pr.map(x=>by[x].n).join(', '):'No exige otra antes'}.<br><b>${o?`Abre ${o} ${o===1?'materia':'materias'}`:'No abre otras materias'}</b>`;sh.firstChild.onclick=()=>{sel=null;paint()}}}
+function place(){w.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`;const g=26*Math.max(v.k,.6);cv.style.backgroundSize=`${g}px ${g}px`;cv.style.backgroundPosition=`${v.x}px ${v.y}px`;[...$('hd').children].forEach((d,i)=>{d.style.left=v.x+(i*GX+20+W/2)*v.k+'px';d.lastChild.hidden=v.k<.5});const f=v.k<.5;B.forEach(b=>b.classList.toggle('far',f))}
+function clamp(){const a=cv.clientWidth,h=cv.clientHeight;v.x=Math.min(a*.6,Math.max(a*.4-WW*v.k,v.x));v.y=Math.min(h*.5,Math.max(h*.4-HH*v.k,v.y))}
+function zoom(k,x=cv.clientWidth/2,y=cv.clientHeight/2){k=Math.min(1.8,Math.max(.18,k));v.x=x-(x-v.x)*k/v.k;v.y=y-(y-v.y)*k/v.k;v.k=k;clamp();place()}
+function all(){const k=Math.min(cv.clientWidth/(WW+10),(cv.clientHeight-200)/HH);v={k,x:(cv.clientWidth-WW*k)/2,y:118};place()}
+function home(){v={k:.9,x:cv.clientWidth/2-((NOW-1)*GX+94)*.9,y:112};place()}
+let tm;const say=t=>{const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(tm);tm=setTimeout(()=>m.hidden=true,4200)};
+function tap(id){if(!plan){sel=sel===id?null:id;return paint()}
+if(st[id]!=='ahead')return say(st[id]==='bad'?'Una materia perdida se repite en el semestre siguiente.':'Esa ya está aprobada o en curso. Solo se mueve lo que falta.');
+if(at[id]===pen)return;hist.push([id,at[id]]);at[id]=pen;const b=by[id].p.find(p=>by[p]&&wrong(p,id)),n=kids(id).find(k=>wrong(id,k.id));paint();if(b)say(`Antes va ${by[b].n}, y está en semestre ${R[at[b]]}.`);else if(n)say(`${n.n} queda antes de tiempo: exige esta.`)}
+const pt=new Map;let moved=0,last=null,hit=null;
+cv.onpointerdown=e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1){moved=0;hit=e.target.closest('.b')}last=null};
+addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;const o=pt.get(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);const q=[...pt.values()];if(q.length===1){moved+=Math.abs(e.clientX-o[0])+Math.abs(e.clientY-o[1]);if(moved>8){v.x+=e.clientX-o[0];v.y+=e.clientY-o[1];clamp();place()}}else{moved=99;const r=cv.getBoundingClientRect(),d=Math.hypot(q[0][0]-q[1][0],q[0][1]-q[1][1]);if(last)zoom(v.k*d/last,(q[0][0]+q[1][0])/2-r.left,(q[0][1]+q[1][1])/2-r.top);last=d}});
+const end=e=>{if(!pt.delete(e.pointerId))return;last=null;if(e.type==='pointerup'&&!pt.size&&moved<=8){if(hit)tap(hit.dataset.id);else if(sel){sel=null;paint()}}};
+addEventListener('pointerup',end);addEventListener('pointercancel',end);
+cv.addEventListener('click',e=>{if(e.detail===0&&e.target.closest('.b'))tap(e.target.closest('.b').dataset.id)});
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();if(e.ctrlKey||e.metaKey)zoom(v.k*Math.exp(-e.deltaY/200),e.clientX-r.left,e.clientY-r.top);else{v.x-=e.deltaX;v.y-=e.deltaY;clamp();place()}},{passive:false});
+$('in').onclick=()=>zoom(v.k*1.35);$('out').onclick=()=>zoom(v.k/1.35);$('all').onclick=()=>v.k<.5?home():all();
+$('ver').onclick=()=>{plan=false;paint()};$('plan').onclick=()=>{plan=true;sel=null;paint()};$('col').onclick=()=>{state=!state;paint()};
+$('undo').onclick=()=>{const[i,s]=hist.pop();at[i]=s;paint()};$('pal').onclick=e=>{const b=e.target.closest('button');if(b){pen=+b.dataset.s;const x=$('pal').scrollLeft;paint();$('pal').scrollLeft=x}};
+paint();home();
+
+}</script></body></html>

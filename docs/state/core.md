@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `5b52a28`.
+> Owner: Core. As of 2026-12-24, `develop` at `21f6105`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -19,21 +19,34 @@ says how, and why the app never points at a guessed door.
 
 | Order | Issue | Area | State |
 |---|---|---|---|
-| 1 | #298 "Cómo llegar" opens the class's room | Kotlin | #305, in review |
-| 2 | #299 "Ubicar salones" in the portal | Backend | #304, in review |
-| 3 | #213 the portal keeps `verticalCode`, **then** its data | Backend | Next. In that order: the portal's floor save does not send the field yet, so saving a floor would erase it |
-| 4 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Needs #213's data |
-| 5 | #302 search the campus | Kotlin | Next, after #298 |
-| 6 | #303 what a course opens, in the semáforo | Kotlin | |
-| 7 | #301 directions screen, with when to leave | Kotlin | Needs #300 |
+| 1 | #298 "Cómo llegar" opens the class's room | Kotlin | Done (#305) |
+| 2 | #299 "Ubicar salones" in the portal | Backend | Done (#304) |
+| 3 | #213 `verticalCode`: the portal keeps it, and its data | Backend | Done (#307, #309) |
+| 4 | #302 search the campus | Kotlin | Done (#308) |
+| 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Next |
+| 6 | #301 directions screen, with when to leave | Kotlin | Needs #300 |
 
-Then #60 (notifications) and #61 (community). Also open: #296 (profile photo), #293, #256, #285 and #292.
-iOS: #294 (CI), then #131 and #197.
+## Comfortable screens (#310)
+
+Brian asked on 2026-12-24 for a semáforo like the canvas he keeps by hand, and for every screen to be comfortable.
+The prototype is [Semaforo-lienzo.html](../design/mobile/Semaforo-lienzo.html). It replaces an earlier redesign as a
+vertical list, which hid the chains between courses.
+
+| Order | Issue | Area |
+|---|---|---|
+| 1 | #311 the semáforo as a canvas (absorbs #303) | Kotlin |
+| 2 | #312 Inicio shows the whole day | Kotlin |
+| 3 | #313 Horario on a time axis (settles #293) | Kotlin |
+| 4 | #314 small fixes in Mapa and Cómo llegar | Kotlin |
+| 5 | #294 iOS CI, then #315 Inicio and Horario, then #131 the canvas | Swift |
+
+Then #60 (notifications) and #61 (community). Also open: #296 (profile photo), #256, #285, #292 and #197.
 
 ## Merged on 2026-12-24
 
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
-#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Issues closed: #133, #143, #157, #255, #270.
+#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309. Issues
+closed: #133, #143, #157, #213, #255, #270, #298, #299, #302, and #303, absorbed by #311.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
@@ -41,8 +54,10 @@ iOS: #294 (CI), then #131 and #197.
 
 ## Waiting on Brian
 
-- **Matching rooms on the plan**, once #304 is merged and the-hive is ready: Edificio Central has 71 teaching rooms
+- **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
+- **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
+  right has to be seen in the building. Until then they carry no `verticalCode`.
 - **the-hive's compose**: the agent there never touches `/opt/kapp/compose.yaml`, so `KAPP_SEMAPHORE_SERVICE_URL`
   (#281) arrives only when the compose is reinstalled. Until then the profile shows SINU's program name. Nothing
   breaks.
