@@ -26,6 +26,7 @@
         <module>semaphore-service</module>
         <module>schedule-service</module>
         <module>map-service</module>
+        <module>notification-service</module>
     </modules>
 
     <properties>
