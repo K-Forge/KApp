@@ -9,7 +9,12 @@ import co.edu.konradlorenz.kapp.user.sinu.SinuStudent;
 public record AcademicInfoResponse(String programCode, String programName, String pensumCode, int currentLevel) {
 
     public static AcademicInfoResponse from(SinuStudent student) {
-        return new AcademicInfoResponse(student.programCode(), student.programName(), student.pensumCode(),
+        return from(student, student.programName());
+    }
+
+    /** With the program's display name, which is the catalog's when it knows the program (#143). */
+    public static AcademicInfoResponse from(SinuStudent student, String programName) {
+        return new AcademicInfoResponse(student.programCode(), programName, student.pensumCode(),
                 student.currentLevel());
     }
 }
