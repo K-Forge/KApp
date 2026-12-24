@@ -921,9 +921,17 @@ export class PastePensumComponent {
     () => this.header().declaredHours !== null && this.header().declaredHours !== this.totals().hours,
   );
 
-  /** Prerequisites naming a course code that is not in this paste — the import refuses those. */
+  /**
+   * Prerequisites naming an item that is not in this paste — the import refuses those. An item is
+   * named by its course code or its item code: an elective slot has no course code, and a plan
+   * can still say that one slot comes before another.
+   */
   readonly unknownPrerequisites = computed(() => {
-    const known = new Set(this.rows().map((r) => this.valueOf(r, 'courseCode')).filter(Boolean));
+    const known = new Set(
+      this.rows()
+        .flatMap((r) => [this.valueOf(r, 'courseCode'), this.valueOf(r, 'pensumItemCode')])
+        .filter(Boolean),
+    );
     const unknown = new Set<string>();
     for (const row of this.rows()) {
       for (const p of this.valueOf(row, 'prerequisites').split(/[;,]/)) {

@@ -31,10 +31,10 @@ public class PensumValidator {
         List<ApiError.FieldIssue> issues = new ArrayList<>();
 
         Set<String> areaCodes = dto.areas().stream().map(PensumAreaDto::code).collect(Collectors.toSet());
-        // Prerequisites name fixed courses by their item code: a slot's content is not known until
-        // the student fills it, so nothing can depend on one.
-        Set<String> courseCodes = dto.courses().stream()
-                .filter(course -> !course.isElectiveSlot())
+        // Prerequisites name any item of the pensum by its item code, a slot included: what fills a
+        // slot is not known until the student fills it, but the order between slots is, because the
+        // plan prints it. A slot counts as passed when the course that filled it is.
+        Set<String> itemCodes = dto.courses().stream()
                 .map(PensumCourseDto::pensumItemCode)
                 .collect(Collectors.toSet());
 
@@ -61,9 +61,12 @@ public class PensumValidator {
                         "must equal weeklyHours * %d when supplied".formatted(PensumCourse.WEEKS_PER_SEMESTER)));
             }
             for (String prerequisite : course.prerequisites()) {
-                if (!courseCodes.contains(prerequisite)) {
+                if (prerequisite.equals(course.pensumItemCode())) {
                     issues.add(new ApiError.FieldIssue(prefix + ".prerequisites",
-                            "'%s' is not a course of this pensum".formatted(prerequisite)));
+                            "'%s' cannot require itself".formatted(prerequisite)));
+                } else if (!itemCodes.contains(prerequisite)) {
+                    issues.add(new ApiError.FieldIssue(prefix + ".prerequisites",
+                            "'%s' is not an item of this pensum".formatted(prerequisite)));
                 }
             }
         }

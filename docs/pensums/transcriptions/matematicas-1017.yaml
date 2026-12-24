@@ -11,7 +11,7 @@ notes:
   - "Práctica Profesional: the coded grid prints 24 contact hours, the brochure 22. That is the whole 197 vs 195 difference."
   - "Enseñanza de las Matemáticas: 2 credits here; the brochure prints 3, but its own semester VIII total (16) only adds up with 2."
   - "Matemática fundamental prints HTI 3, Metodología de la Investigación HTI 3 and Trabajo de Grado HTI 4, which break credits x 3 = HTD + HTI. Credits and HTD agree with the brochure and are kept."
-  - "Énfasis I -> II -> III are drawn as a chain, but all three are elective slots and the model only accepts prerequisites that are course codes, so the chain is not stored."
+  - "Énfasis I -> II -> III are drawn as a chain between three elective slots, and are stored as one: a slot counts as passed when the course that filled it is."
   - "The brochure calls Electiva 1-4 'Electiva Profesional I-IV'."
 columns: [code, name, credits, hours, area]    # hours = weekly contact hours as printed
 areas:
@@ -99,3 +99,5 @@ prerequisites:                 # course code: codes that must be passed first, r
   "18012": ["61701"]
   "39020": ["56205"]
   "9a020": ["18012"]
+  "22344": ["22144"]      # Énfasis II needs Énfasis I (elective slots)
+  "22544": ["22344"]      # Énfasis III needs Énfasis II

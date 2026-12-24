@@ -29,7 +29,8 @@ python3 docs/pensums/tools/build_seed.py
 ```
 
 A change unit runs once. A database that already ran `V006` will not pick up a regenerated seed by
-itself: ship the change as a new change unit, or update the pensum through the admin portal.
+itself: ship the change as a new change unit (`V007`, `V009` and `V011` are examples that touch only
+what still holds the seeded value), or update the pensum through the admin portal.
 
 ## How the PDFs were read
 
@@ -59,7 +60,7 @@ vector geometry like the grids.
 | A printed 4,5 or 1,5 hours is stored as it is printed. | `weeklyHours` accepts a half and nothing finer. It affects four items: the two Psicología practices and the Marketing and Negocios Internacionales practices. Psicología then adds up to exactly the 174 it prints — its own printed semester totals say 175 because they round each half up (14,5 printed as 15, 10,5 as 11). |
 | Missing credits or hours are stored as 0, and the pensum keeps the total the document prints. | Inventing per-course values would hide the gap; storing the printed total keeps it visible. |
 | A course whose name says it is an elective is an elective slot. | A slot has no course code, so the printed code moves to `pensumItemCode` and `sinuCode`. |
-| A prerequisite between two slots is not stored. | The model only accepts course codes as prerequisites. It drops Matemáticas' Énfasis I → II → III and Psicología's Área profesional I → II → Práctica profesional Área Electiva. |
+| A prerequisite may name an elective slot. | The plans print the order between slots even though what fills a slot is unknown: Matemáticas' Énfasis I → II → III and Psicología's Área profesional I → II → Práctica profesional Área Electiva. A slot counts as passed when the course that filled it is. An unknown item, or an item that requires itself, is still refused. |
 | Printed typos in course names are corrected, and only those listed in `build_seed.py`. | *Internedio*, *Sofware*, *Aplicac Móviles* and the like would otherwise be on a student's screen. The transcriptions keep the printed text. |
 | Brochure plans load as `DRAFT`. | Their course codes are placeholders; a student pinned to one would lose the pin when the real codes arrive. |
 | A generated course code is never displayed. | `sinuCode` is filled only where the code is the university's own, and it is the only one any screen shows. An invented code looks institutional, and a student would quote it to the registrar. Plans without codes show their prerequisites by name instead. |
@@ -69,9 +70,9 @@ vector geometry like the grids.
 | Pensum | Program | Level | Status | Items | Credits | Weekly hours | Prerequisites |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | `1015` | Ingeniería de Sistemas (`506`) | Pregrado | ACTIVE | 51 | 143 | 194 | 23 |
-| `1017` | Matemáticas (`MATEMATICAS`) | Pregrado | ACTIVE | 51 | 143 | 197 vs 195 ⚠️ | 15 |
+| `1017` | Matemáticas (`MATEMATICAS`) | Pregrado | ACTIVE | 51 | 143 | 197 vs 195 ⚠️ | 17 |
 | `1020` | Ingeniería Industrial (`ING-INDUSTRIAL`) | Pregrado | ACTIVE | 51 | 142 | 173 | 21 |
-| `PSI-2020` | Psicología (`PSICOLOGIA`) | Pregrado | ACTIVE | 54 | 151 | 174 | 21 |
+| `PSI-2020` | Psicología (`PSICOLOGIA`) | Pregrado | ACTIVE | 54 | 151 | 174 | 23 |
 | `TDS-2026` | Tecnología en Desarrollo (`TEC-DESARROLLO`) | Tecnología | DRAFT | 34 | 96 | — | 24 |
 | `ADV-2026` | Administración de Empresas (virtual) (`ADM-EMPRESAS-VIRT`) | Pregrado | DRAFT | 50 | 147 | — | — |
 | `SSTV-2026` | Administración en Seguridad y Salud en el Trabajo (virtual) (`ADM-SST-VIRTUAL`) | Pregrado | DRAFT | 53 | 138 | — | — |
@@ -115,8 +116,9 @@ meeting with the coordination office, in Spanish and with what each gap costs.
 5. **Half hours.** Four practices print 4,5 or 1,5 weekly hours and are stored that way. What is
    left to confirm is whether the halves are real or a slip of the document; the arithmetic says
    real, since keeping them is what makes Psicología add up to its own printed 174.
-6. **Prerequisites between electives** are drawn in Matemáticas and Psicología and cannot be stored
-   (see above).
+6. **Prerequisites between electives** are drawn in Matemáticas and Psicología and are stored
+   (see above). `V011` adds them to a database that already ran `V006`, only where the item still has
+   no prerequisites.
 7. **Matemáticas.** The coded grid (2019-2) and the brochure disagree on Práctica Profesional (24 vs 22
    hours) and on Enseñanza de las Matemáticas (2 vs 3 credits, where the brochure contradicts its own
    semester total). The grid is loaded; the brochure is the newer document.

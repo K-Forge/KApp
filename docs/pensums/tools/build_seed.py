@@ -12,8 +12,8 @@ What it decides, so the transcriptions do not have to:
     Whole hours stay whole in the JSON - 4, never 4.0 - so only those four carry a decimal.
   * A missing credit or hour value is stored as 0. The pensum keeps the total the document
     prints, so the gap stays visible instead of being papered over.
-  * A course is an elective slot when its name says so. Prerequisites name fixed courses, so
-    one whose source is a slot cannot be stored and is reported.
+  * A course is an elective slot when its name says so. A prerequisite may name any item,
+    a slot included: the plan prints the order between slots, and a slot counts as passed when its course is.
   * Every item is addressed by its pensumItemCode: the printed code, or one generated from the
     plan's prefix. sinuCode is the printed code, the one a client shows, unless the plan's
     sinuCodes in catalog.yaml says SINU carries another; a brochure that prints no codes has none.
@@ -144,7 +144,6 @@ def build(entry, problems):
         code_of_name[str(r["name"])] = item_code
         code_of_name[name] = item_code
 
-    fixed = {c["pensumItemCode"] for c in courses if not c["isElectiveSlot"]}
     items = {c["pensumItemCode"]: c for c in courses}
     for target, sources in (src.get("prerequisites") or {}).items():
         t = items.get(str(target)) or items.get(code_of_name.get(str(target), ""))
@@ -155,8 +154,8 @@ def build(entry, problems):
             code = str(s) if str(s) in items else code_of_name.get(str(s))
             if code is None:
                 problems.append(f"{entry['file']}: prerequisite {s} of {target} is not a course")
-            elif code not in fixed:
-                problems.append(f"note {entry['pensumCode']}: {items[code]['name']} -> {t['name']} dropped, the source is an elective slot")
+            elif code == t["pensumItemCode"]:
+                problems.append(f"{entry['file']}: {t['name']} requires itself")
             else:
                 t["prerequisites"].append(code)
 

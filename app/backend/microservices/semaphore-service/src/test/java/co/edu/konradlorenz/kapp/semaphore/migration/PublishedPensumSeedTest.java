@@ -189,6 +189,25 @@ class PublishedPensumSeedTest {
     }
 
     @Test
+    @DisplayName("the links the plans draw between elective slots are kept: Énfasis I-II-III and Área profesional I-II-Práctica")
+    void prerequisitesBetweenSlotsAreKept() {
+        Pensum mathematics = pensum("1017");
+        assertThat(mathematics.findByPensumItemCode("22344").orElseThrow().prerequisites()).containsExactly("22144");
+        assertThat(mathematics.findByPensumItemCode("22544").orElseThrow().prerequisites()).containsExactly("22344");
+        assertThat(mathematics.findByPensumItemCode("22344").orElseThrow().electiveSlot()).isTrue();
+
+        Pensum psychology = pensum("PSI-2020");
+        assertThat(psychology.findByPensumItemCode("P5806").orElseThrow().prerequisites()).containsExactly("P5706");
+        assertThat(psychology.findByPensumItemCode("P5905").orElseThrow().prerequisites()).containsExactly("P5806");
+        assertThat(count(mathematics)).isEqualTo(17);
+        assertThat(count(psychology)).isEqualTo(23);
+    }
+
+    private static long count(Pensum pensum) {
+        return pensum.courses().stream().mapToLong(c -> c.prerequisites().size()).sum();
+    }
+
+    @Test
     @DisplayName("1015 keeps the drawn prerequisites and its six elective slots")
     void sistemasPrerequisitesAndElectives() {
         Pensum pensum = pensum("1015");
