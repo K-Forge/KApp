@@ -88,7 +88,7 @@
 - **notification-service (#60).** Contract (#327), inbox and internal endpoint (#330), preferences and devices
   (#331) are in `develop`; the user-service outbox (role and permission changes) is #333. This PR puts the push
   behind the `PushSender` port: a new notification is pushed to the person's phones when the topic's preference
-  allows it, a rejected token removes its device, and a failing sender never fails the call. The only adapter is
+  allows it, a rejected token removes its device, and a failing sender never fails the call. The push runs in its own small executor (2 threads, queue of 200): when it is full the push is dropped with a log line that names only the notice, and the call still answers. The only adapter is
   `NoopPushSender` (no Firebase yet), so nothing is sent. Service needs `MONGO_NOTIFICATION_URI` (profile
   `notification`; no Atlas account exists yet). Nothing here touches the dev server.
 
