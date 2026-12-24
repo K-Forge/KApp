@@ -4,14 +4,18 @@ import Foundation
 ///
 /// A class is as tall as it is long, so a three-hour class looks three times a one-hour one and a
 /// gap is visible. The axis runs from the first class of the week to the last, rounded out to whole
-/// hours, not over 24 hours. Overlapping classes go side by side.
+/// hours, not over 24 hours.
+///
+/// Two classes never overlap: SINU does not enrol a student in clashing ones. The side-by-side layout
+/// is there for what can share a time with a class once it exists, a university event or a club
+/// meeting, and is tested with plain entries; no sample or preview draws crossing classes.
 struct TimeAxis: Equatable {
     /// First and last minute drawn, on the hour.
     let startMinute: Int
     let endMinute: Int
 
     /// A class placed on the axis. `top` and `height` are in minutes from `startMinute`: the screen
-    /// multiplies them by its own scale. `column` of `columns` is its place among the classes it overlaps.
+    /// multiplies them by its own scale. `column` of `columns` is its place among the entries it overlaps.
     struct Placement: Equatable {
         let occurrence: ClassOccurrence
         let top: Int
@@ -42,7 +46,7 @@ struct TimeAxis: Equatable {
         (startMinute...endMinute).contains(minute) ? minute - startMinute : nil
     }
 
-    /// Where each of `classes` goes. A class that overlaps another shares its row with it: they
+    /// Where each of `classes` goes. An entry that overlaps another shares its row with it: they
     /// split the width, each keeping its own time. Classes that cannot be read are left out.
     func placements(of classes: [ClassOccurrence]) -> [Placement] {
         let timed = classes
