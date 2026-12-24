@@ -83,6 +83,11 @@
   (`DirectionsTest`) and on fixtures (`DirectionsFixtureTest`).
 - **Search order (#317):** ties break by building, floor and code, so a result never shows on two pages.
 
+- **#285:** the portal's Usuarios page reads `GET /auth/sign-in-options` and shows "Temporary password" and "Create an
+  account" only when `localSignIn` is true. It hides both while the answer is pending and when it could not be read,
+  the opposite of the login page, because a button that can only fail is worse than none. The bulk actions have no
+  password action, so they are unchanged. PR on `bugfix/portal-password-actions`.
+
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
@@ -170,4 +175,3 @@
 3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
 4. **#256:** an outline on every EC floor, traced with `scripts/plan-tracing` like #221, never by eye. The overlays go
    to Core before the PR.
-5. **#285:** hide "Contraseña temporal" in the portal when local sign-in is off.
