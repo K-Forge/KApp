@@ -166,7 +166,7 @@ final class AppModelTests: XCTestCase {
         let saved = Session(Self.token(["ROLE_STUDENT"]), issuedAt: Date(), profileRoles: ["ROLE_STUDENT"])
         let app = AppModel(
             environment: .mock,
-            services: Services(auth: auth, profile: profile),
+            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap()),
             microsoft: MockMicrosoftSignIn(),
             sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
             defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!

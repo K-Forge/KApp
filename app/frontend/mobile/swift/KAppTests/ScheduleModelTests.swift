@@ -49,6 +49,76 @@ final class ScheduleModelTests: XCTestCase {
         XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-21"])
     }
 
+    func testPullToRefreshReadsTheWholeTimetableAgain() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.reload()
+        XCTAssertEqual(service.wholeCalls, 2)
+    }
+
+    func testARefreshThatFailsKeepsTheMarksAlreadyDrawn() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        let marks = schedule.monthMarks
+        XCTAssertFalse(marks.isEmpty)
+        service.whole = .failure(.offline)
+        await schedule.reload()
+        XCTAssertEqual(schedule.monthMarks, marks)
+        XCTAssertEqual(service.wholeCalls, 2)
+    }
+
+    func testTodayMovesWithTheCalendarWhenThePersonWasFollowingIt() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.refreshToday(calendar.date("2026-09-28")!)
+        XCTAssertEqual(calendar.text(schedule.today), "2026-09-28")
+        XCTAssertEqual(calendar.text(schedule.weekStart), "2026-09-28")
+        XCTAssertEqual(schedule.selectedDay, 0)
+        XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-28"])
+    }
+
+    func testTodayMovesWithinTheSameWeekWithoutReadingAgain() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.refreshToday(calendar.date("2026-09-24")!)
+        XCTAssertEqual(schedule.selectedDay, 3)
+        XCTAssertEqual(service.weekCalls, ["2026-09-21"])
+    }
+
+    func testAWeekThePersonChoseIsNotLeftWhenTheDayChanges() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.next()
+        await schedule.refreshToday(calendar.date("2026-09-24")!)
+        XCTAssertEqual(calendar.text(schedule.today), "2026-09-24")
+        XCTAssertEqual(calendar.text(schedule.weekStart), "2026-09-28")
+        XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-28"])
+    }
+
+    func testADayThePersonPickedInTodaysWeekIsKept() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        schedule.select(day: 4)
+        await schedule.refreshToday(calendar.date("2026-09-24")!)
+        XCTAssertEqual(schedule.selectedDay, 4)
+        XCTAssertEqual(calendar.text(schedule.today), "2026-09-24")
+    }
+
+    func testTheSameDayChangesNothing() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        await schedule.refreshToday(calendar.date("2026-09-23")!.addingTimeInterval(3600))
+        XCTAssertEqual(service.weekCalls, ["2026-09-21"])
+        XCTAssertEqual(schedule.selectedDay, 2)
+    }
+
     func testNoTimetableIsAStateNotAnError() async {
         let schedule = model(StubSchedule())
         await schedule.load()

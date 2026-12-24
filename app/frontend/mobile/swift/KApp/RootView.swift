@@ -27,8 +27,17 @@ struct RootView: View {
 private struct SignedInView: View {
     @Bindable var workspace: Workspace
     let onSignOut: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        content
+            // "Today" is the calendar's, not the day the app was opened.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await workspace.schedule.refreshToday() } }
+            }
+    }
+
+    private var content: some View {
         MainShell(destinations: workspace.destinations, selection: $workspace.selectedTab) { destination in
             switch destination {
             case .home: HomeView(workspace: workspace)

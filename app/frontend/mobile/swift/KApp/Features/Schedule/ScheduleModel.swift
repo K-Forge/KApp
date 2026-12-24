@@ -58,7 +58,8 @@ final class ScheduleModel {
     private(set) var selectedDay: Int
     /// The first day of the month the Mes view shows. Starts on today's.
     private(set) var month: Date
-    let today: Date
+    /// The calendar's today. It moves with `refreshToday` when the app returns on another day.
+    private(set) var today: Date
 
     private(set) var openClass: ClassOccurrence?
     private(set) var room: RoomState = .noRoom
@@ -97,15 +98,39 @@ final class ScheduleModel {
         _ = await (whole, current)
     }
 
-    /// Forgets what was read and reads it again: pull to refresh.
+    /// Forgets what was read and reads it again, the whole timetable too so the month is as fresh
+    /// as the week: pull to refresh.
     func reload() async {
         weeks.removeAll()
-        await load()
+        async let whole: Void = loadSchedule(again: true)
+        async let current: Void = loadWeek()
+        _ = await (whole, current)
     }
 
-    private func loadSchedule() async {
-        if case .loaded = schedule { return }
-        schedule = await read { try await self.service.mySchedule() }
+    /// `again` reads even when the timetable is already here. If that read fails, what is drawn
+    /// stays: a bad connection on a refresh must not wipe the month's marks.
+    private func loadSchedule(again: Bool = false) async {
+        if case .loaded = schedule, !again { return }
+        let result = await read { try await self.service.mySchedule() }
+        if again, case .loaded = schedule, case .failed = result { return }
+        schedule = result
+    }
+
+    /// Called when the app comes back to the foreground. If the calendar's day is no longer the
+    /// one marked as today, the mark moves. What the person is looking at moves with it only when
+    /// they had not gone anywhere else: on today's week with today selected, they follow today;
+    /// on a week or a day they chose, they stay, and only the mark changes.
+    func refreshToday(_ now: Date = Date()) async {
+        let new = calendar.calendar.startOfDay(for: now)
+        let old = today
+        guard new != old else { return }
+        today = new
+        let following = calendar.startOfWeek(anchor) == calendar.startOfWeek(old) && selectedDay == calendar.weekdayIndex(old)
+        if month == calendar.startOfMonth(old) { month = calendar.startOfMonth(new) }
+        guard following else { return }
+        anchor = new
+        selectedDay = calendar.weekdayIndex(new)
+        await loadWeek()
     }
 
     private func loadWeek() async {
