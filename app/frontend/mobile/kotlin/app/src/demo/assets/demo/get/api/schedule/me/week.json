@@ -50,9 +50,9 @@
                 "startTime": "07:00",
                 "endTime": "08:30",
                 "blocks": 2,
-                "sede": "Bienestar Institucional",
-                "buildingCode": "BI",
-                "room": "301",
+                "sede": "Casa Medio Universitario",
+                "buildingCode": "MU",
+                "room": "P2-SALA-COMPUTO-1",
                 "color": "#522567"
             }
         ],
