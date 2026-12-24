@@ -5,6 +5,7 @@ import co.edu.konradlorenz.kapp.notification.domain.StoredNotification;
 import co.edu.konradlorenz.kapp.notification.service.PreferenceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -26,10 +27,12 @@ public class PushDelivery {
     private final PreferenceService preferences;
     private final PushSender sender;
 
-    public PushDelivery(MongoTemplate mongo, PreferenceService preferences, PushSender sender) {
+    /** The provider's adapter when there is a {@link PushSender} bean, and the one that sends nothing if not. */
+    public PushDelivery(MongoTemplate mongo, PreferenceService preferences,
+                        ObjectProvider<PushSender> senders) {
         this.mongo = mongo;
         this.preferences = preferences;
-        this.sender = sender;
+        this.sender = senders.getIfAvailable(NoopPushSender::new);
     }
 
     public void deliver(StoredNotification notification) {
