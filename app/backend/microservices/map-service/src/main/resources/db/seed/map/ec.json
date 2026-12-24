@@ -392,7 +392,8 @@
               "y": 680
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-A"
         },
         {
           "code": "P1-13",
@@ -786,7 +787,8 @@
               "y": 880
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P1-ASC-CENTRAL",
@@ -814,7 +816,8 @@
               "y": 721
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P1-ASC-NORTE",
@@ -1638,7 +1641,8 @@
               "y": 1790
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P1-ESC-PRINCIPAL",
@@ -1664,7 +1668,8 @@
               "y": 721
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P1-PATIO",
@@ -1932,7 +1937,8 @@
               "y": 680
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-A"
         },
         {
           "code": "P2-15",
@@ -2307,7 +2313,8 @@
               "y": 1019
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P2-ASC-CENTRAL",
@@ -2335,7 +2342,8 @@
               "y": 721
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P2-AUD-NIVEL-2",
@@ -2611,7 +2619,8 @@
               "y": 1943
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P2-ESC-PRINCIPAL",
@@ -2637,7 +2646,8 @@
               "y": 721
             }
           ],
-          "doors": []
+          "doors": [],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P2-FOTOCOPIADORA",
@@ -2874,7 +2884,8 @@
               "x": 111,
               "y": 609
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-B"
         },
         {
           "code": "P3-13",
@@ -3026,7 +3037,8 @@
               "x": 2282,
               "y": 820
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-C"
         },
         {
           "code": "P3-20",
@@ -3539,7 +3551,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P3-ASC-CENTRAL",
@@ -3566,7 +3579,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P3-BANO-H",
@@ -3612,7 +3626,8 @@
               "x": 647,
               "y": 1943
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P3-ESC-PRINCIPAL",
@@ -3637,7 +3652,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P3-JARDIN-INTERNO",
@@ -3868,7 +3884,8 @@
               "x": 111,
               "y": 609
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-B"
         },
         {
           "code": "P4-08",
@@ -4076,7 +4093,8 @@
               "x": 2292,
               "y": 764
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-C"
         },
         {
           "code": "P4-15",
@@ -4597,7 +4615,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P4-ASC-CENTRAL",
@@ -4624,7 +4643,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P4-BANO-H",
@@ -4681,7 +4701,8 @@
               "x": 647,
               "y": 1943
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P4-ESC-PRINCIPAL",
@@ -4706,7 +4727,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P4-SALA-PROFESORES",
@@ -4909,7 +4931,8 @@
               "x": 111,
               "y": 609
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-B"
         },
         {
           "code": "P5-08",
@@ -5109,7 +5132,8 @@
               "x": 2294,
               "y": 764
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-C"
         },
         {
           "code": "P5-16",
@@ -5582,7 +5606,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P5-ASC-CENTRAL",
@@ -5609,7 +5634,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P5-BANO-H",
@@ -5709,7 +5735,8 @@
               "x": 647,
               "y": 1943
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P5-ESC-NORTE",
@@ -5742,7 +5769,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P5-INSTITUTO",
@@ -6107,7 +6135,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P6-ASC-CENTRAL",
@@ -6134,7 +6163,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P6-ASTRO-K",
@@ -6203,7 +6233,8 @@
               "x": 647,
               "y": 1943
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P6-ESC-PRINCIPAL",
@@ -6228,7 +6259,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P6-GESTION",
@@ -6911,7 +6943,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P7-ASC-CENTRAL",
@@ -6938,7 +6971,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P7-BANO-H",
@@ -6986,7 +7020,8 @@
               "x": 647,
               "y": 1943
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P7-ESC-PRINCIPAL",
@@ -7011,7 +7046,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P7-TERRAZA",
@@ -7265,7 +7301,8 @@
               "x": 911,
               "y": 1019
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-BANOS"
         },
         {
           "code": "P8-ASC-CENTRAL",
@@ -7292,7 +7329,8 @@
               "x": 929,
               "y": 721
             }
-          ]
+          ],
+          "verticalCode": "EC-ASC-CENTRAL"
         },
         {
           "code": "P8-ASESOR-RECTORIA",
@@ -7334,7 +7372,8 @@
           "wing": "C",
           "name": "Escalera de emergencia",
           "typeCode": "STAIRS",
-          "aliases": []
+          "aliases": [],
+          "verticalCode": "EC-ESC-EMERGENCIA"
         },
         {
           "code": "P8-ESC-PRINCIPAL",
@@ -7359,7 +7398,8 @@
               "x": 1081,
               "y": 816
             }
-          ]
+          ],
+          "verticalCode": "EC-ESC-PRINCIPAL"
         },
         {
           "code": "P8-PRESIDENCIA",

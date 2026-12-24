@@ -409,7 +409,8 @@
               "x": 199,
               "y": 158
             }
-          ]
+          ],
+          "verticalCode": "BI-ASC"
         },
         {
           "code": "P1-BANOS",
@@ -467,7 +468,8 @@
               "x": 300,
               "y": 194
             }
-          ]
+          ],
+          "verticalCode": "BI-ESC"
         },
         {
           "code": "P1-JUEGOS-MESA",
@@ -829,7 +831,8 @@
               "x": 188,
               "y": 246
             }
-          ]
+          ],
+          "verticalCode": "BI-ASC"
         },
         {
           "code": "P2-BILLAR",
@@ -868,7 +871,8 @@
               "x": 349,
               "y": 238
             }
-          ]
+          ],
+          "verticalCode": "BI-ESC"
         },
         {
           "code": "P2-FUTBOLIN",
@@ -1559,7 +1563,8 @@
               "x": 185,
               "y": 197
             }
-          ]
+          ],
+          "verticalCode": "BI-ASC"
         },
         {
           "code": "P3-ESC",
@@ -1584,7 +1589,8 @@
               "x": 349,
               "y": 238
             }
-          ]
+          ],
+          "verticalCode": "BI-ESC"
         },
         {
           "code": "P3-PING-PONG",
@@ -1725,7 +1731,8 @@
               "x": 185,
               "y": 199
             }
-          ]
+          ],
+          "verticalCode": "BI-ASC"
         },
         {
           "code": "P4-ESC",
@@ -1750,7 +1757,8 @@
               "x": 349,
               "y": 238
             }
-          ]
+          ],
+          "verticalCode": "BI-ESC"
         },
         {
           "code": "P4-GIMNASIO",
@@ -1886,7 +1894,8 @@
               "x": 211,
               "y": 194
             }
-          ]
+          ],
+          "verticalCode": "BI-ASC"
         },
         {
           "code": "P5-CAFE",
@@ -1920,7 +1929,8 @@
               "x": 349,
               "y": 246
             }
-          ]
+          ],
+          "verticalCode": "BI-ESC"
         },
         {
           "code": "P5-TERRAZA",

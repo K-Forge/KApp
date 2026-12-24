@@ -166,7 +166,8 @@
           "code": "P1-ASC",
           "name": "Ascensor",
           "typeCode": "ELEVATOR",
-          "aliases": []
+          "aliases": [],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P1-ENTRADA",
@@ -178,7 +179,8 @@
           "code": "P1-ESC",
           "name": "Escalera",
           "typeCode": "STAIRS",
-          "aliases": []
+          "aliases": [],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P1-RECEPCION",
@@ -777,7 +779,8 @@
               "x": 952,
               "y": 600
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P2-BANOS-1",
@@ -853,7 +856,8 @@
               "x": 727,
               "y": 588
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P2-LABORATORIO",
@@ -885,13 +889,15 @@
           "code": "P3-ASC",
           "name": "Ascensor",
           "typeCode": "ELEVATOR",
-          "aliases": []
+          "aliases": [],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P3-ESC",
           "name": "Escalera",
           "typeCode": "STAIRS",
-          "aliases": []
+          "aliases": [],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P3-ZONA-SOCIAL",
@@ -1237,7 +1243,8 @@
               "x": 951,
               "y": 600
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P4-BANOS-1",
@@ -1325,7 +1332,8 @@
               "x": 729,
               "y": 600
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P4-LABORATORIO",
@@ -1843,7 +1851,8 @@
               "x": 942,
               "y": 594
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P5-BANOS-1",
@@ -1919,7 +1928,8 @@
               "x": 720,
               "y": 596
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P5-LABORATORIO",
@@ -2584,7 +2594,8 @@
               "x": 938,
               "y": 602
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ASC"
         },
         {
           "code": "P6-BANOS-1",
@@ -2666,7 +2677,8 @@
               "x": 714,
               "y": 595
             }
-          ]
+          ],
+          "verticalCode": "JAAB-ESC"
         },
         {
           "code": "P6-OFICINAS",

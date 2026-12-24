@@ -680,7 +680,8 @@
               "x": 1542,
               "y": 349
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ASC"
         },
         {
           "code": "P1-BANO-ACCESIBLE",
@@ -1368,7 +1369,8 @@
               "x": 1531,
               "y": 354
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ASC"
         },
         {
           "code": "P2-BANO-HOMBRES",
@@ -1468,7 +1470,8 @@
               "x": 711,
               "y": 282
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-EMERGENCIA"
         },
         {
           "code": "P2-ESC-PRINCIPAL",
@@ -1492,7 +1495,8 @@
               "x": 1320,
               "y": 172
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-PRINCIPAL"
         },
         {
           "code": "P2-RECEPCION",
@@ -2055,7 +2059,8 @@
               "x": 1527,
               "y": 350
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ASC"
         },
         {
           "code": "P3-COFFEE-BREAK",
@@ -2093,7 +2098,8 @@
               "x": 709,
               "y": 286
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-EMERGENCIA"
         },
         {
           "code": "P3-ESC-PRINCIPAL",
@@ -2117,7 +2123,8 @@
               "x": 1320,
               "y": 172
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-PRINCIPAL"
         },
         {
           "code": "P3-SALA-JUNTAS",
@@ -2327,7 +2334,8 @@
               "x": 1521,
               "y": 364
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ASC"
         },
         {
           "code": "P4-BANO-HOMBRES",
@@ -2449,7 +2457,8 @@
               "x": 661,
               "y": 296
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-EMERGENCIA"
         },
         {
           "code": "P4-ESC-PRINCIPAL",
@@ -2473,7 +2482,8 @@
               "x": 1320,
               "y": 172
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-PRINCIPAL"
         },
         {
           "code": "P4-PRACTICAS-CPC",
@@ -2733,7 +2743,8 @@
               "x": 1528,
               "y": 354
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ASC"
         },
         {
           "code": "P5-CAFETERIA",
@@ -2811,7 +2822,8 @@
               "x": 708,
               "y": 286
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-EMERGENCIA"
         },
         {
           "code": "P5-ESC-PRINCIPAL",
@@ -2835,7 +2847,8 @@
               "x": 1320,
               "y": 172
             }
-          ]
+          ],
+          "verticalCode": "CPC1-ESC-PRINCIPAL"
         },
         {
           "code": "P5-SALA-PRACTICANTES",
