@@ -43,9 +43,14 @@ final class AppModel {
             self?.close(notice: expired ? APIError.unauthorized.userMessage : nil)
         }
         // A session kept from an earlier launch opens straight into its tabs; the profile is read
-        // again behind them.
+        // again behind them, now, not when Perfil happens to open. A read already under way is
+        // shared, so opening Perfil meanwhile does not ask twice.
         if let saved = sessions.session {
-            workspace = makeWorkspace(saved, profile: saved.isVisitor ? .none : .loading)
+            let opened = makeWorkspace(saved, profile: saved.isVisitor ? .none : .loading)
+            workspace = opened
+            if !saved.isVisitor {
+                Task { [weak opened] in await opened?.reloadProfile() }
+            }
         }
     }
 
@@ -120,9 +125,15 @@ final class AppModel {
     }
 
     private func makeWorkspace(_ session: Session, profile: Workspace.ProfileState) -> Workspace {
-        Workspace(session: session, profile: profile, services: services) { [weak self] roles in
+        // A read that outlives its workspace (sign-out, then another account) must not write its
+        // roles into the session that replaced it.
+        weak var made: Workspace?
+        let workspace = Workspace(session: session, profile: profile, services: services) { [weak self] roles in
+            guard let made, self?.workspace === made else { return }
             self?.sessions.setProfileRoles(roles)
         }
+        made = workspace
+        return workspace
     }
 }
 
@@ -172,8 +183,21 @@ final class Workspace {
 
     /// Reads the profile again. Its roles replace the session's, so a role an administrator gave
     /// since the sign-in shows up without signing in again.
+    ///
+    /// One read at a time: a call that arrives while one is under way waits for it instead of
+    /// asking the server again.
     func reloadProfile() async {
         guard !session.isVisitor else { return }
+        if let reading { return await reading.value }
+        let task = Task { await self.readProfile() }
+        reading = task
+        await task.value
+        if reading == task { reading = nil }
+    }
+
+    private var reading: Task<Void, Never>?
+
+    private func readProfile() async {
         do {
             let loaded = try await services.profile.myProfile()
             profile = .loaded(loaded)

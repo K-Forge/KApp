@@ -160,6 +160,25 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(app.workspace?.profile, .loaded(Self.profile(["ROLE_PROFESSOR"])))
     }
 
+    func testASavedSessionReadsItsProfileAtLaunchOnceEvenIfPerfilOpensMeanwhile() async {
+        let auth = StubAuth()
+        let profile = StubProfile(.success(Self.profile(["ROLE_PROFESSOR"])))
+        let saved = Session(Self.token(["ROLE_STUDENT"]), issuedAt: Date(), profileRoles: ["ROLE_STUDENT"])
+        let app = AppModel(
+            environment: .mock,
+            services: Services(auth: auth, profile: profile),
+            microsoft: MockMicrosoftSignIn(),
+            sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
+            defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
+        )
+        // Perfil's own `.task` asks while the launch read may still be open.
+        await app.workspace?.reloadProfile()
+        for _ in 0..<5 { await Task.yield() }
+        XCTAssertEqual(profile.calls, 1)
+        XCTAssertEqual(app.workspace?.profile, .loaded(Self.profile(["ROLE_PROFESSOR"])))
+        XCTAssertEqual(app.workspace?.destinations, [.profile, .home, .map, .schedule])
+    }
+
     func testClosingMicrosoftsPageIsNotAnError() async {
         struct Cancelling: MicrosoftSignIn {
             var isFake: Bool { false }

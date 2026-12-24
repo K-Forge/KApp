@@ -139,6 +139,54 @@ final class SessionManagerTests: XCTestCase {
         XCTAssertEqual(ended, [false])
     }
 
+    func testSigningOutDuringARenewalLeavesTheStoreEmpty() async {
+        let sessions = manager()
+        sessions.start(CountingAuth.token("access-1", refresh: "refresh-1"))
+        clock.now += 900
+        auth.holdRefresh = true
+        async let renewed = sessions.accessToken()
+        while auth.gate == nil { await Task.yield() }
+        await sessions.signOut()
+        auth.gate?.resume()
+        let token = await renewed
+        XCTAssertNil(token)
+        XCTAssertNil(sessions.session)
+        XCTAssertNil(store.session)
+        XCTAssertEqual(ended, [false])
+    }
+
+    func testARefusalDuringARenewalDoesNotEndAnotherAccountsSession() async {
+        let sessions = manager()
+        sessions.start(CountingAuth.token("access-1", refresh: "refresh-1"))
+        clock.now += 900
+        auth.holdRefresh = true
+        auth.refreshAnswer = .failure(.unauthorized)
+        async let renewed = sessions.accessToken()
+        while auth.gate == nil { await Task.yield() }
+        await sessions.signOut()
+        sessions.start(CountingAuth.token("other-access", refresh: "other-refresh"))
+        auth.gate?.resume()
+        _ = await renewed
+        XCTAssertEqual(sessions.session?.refreshToken, "other-refresh")
+        XCTAssertEqual(store.session?.refreshToken, "other-refresh")
+        XCTAssertEqual(ended, [false])
+    }
+
+    func testAnotherAccountSigningInDuringARenewalIsNotOverwritten() async {
+        let sessions = manager()
+        sessions.start(CountingAuth.token("access-1", refresh: "refresh-1"))
+        clock.now += 900
+        auth.holdRefresh = true
+        async let renewed = sessions.accessToken()
+        while auth.gate == nil { await Task.yield() }
+        sessions.start(CountingAuth.token("other-access", refresh: "other-refresh"))
+        auth.gate?.resume()
+        _ = await renewed
+        XCTAssertEqual(sessions.session?.accessToken, "other-access")
+        XCTAssertEqual(store.session?.refreshToken, "other-refresh")
+        XCTAssertEqual(ended, [])
+    }
+
     func testAnExpiredSavedSessionIsDroppedAtLaunch() {
         let old = Session(CountingAuth.token("access-1", refresh: "refresh-1"), issuedAt: clock.now - 3_000_000)
         store.save(old)
