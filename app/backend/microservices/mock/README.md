@@ -44,8 +44,9 @@ The routes are the gateway's:
 | `/api/semaphore/**`, `/api/catalog/**` | `semaphore.openapi.yaml` |
 | `/api/schedule/**` | `schedule.openapi.yaml` |
 | `/api/map/**` | `map.openapi.yaml` |
+| `/api/notifications/**` | `notification.openapi.yaml` |
 
-Each Prism also keeps its own port, 4010 to 4014 in that order, for a client that still points at
+Each Prism also keeps its own port, 4010 to 4015 in that order, for a client that still points at
 one service. New work should use 4000.
 
 ## Plain HTTP on Android
@@ -105,7 +106,7 @@ KAPP_MOCK_PORT=4100
 
 - **`502 Bad Gateway`:** that one mock is still starting or has stopped. Wait a few seconds, or
   look at it with `docker compose --profile mock logs mock-schedule`.
-- **`port is already allocated`:** something else listens on 4000 (or 4010 to 4014). Set
+- **`port is already allocated`:** something else listens on 4000 (or 4010 to 4015). Set
   `KAPP_MOCK_PORT`, or stop the other stack.
 - **A contract changed and the mock did not:** the contracts are mounted, not copied, so a restart
   is enough: `docker compose --profile mock restart`.
