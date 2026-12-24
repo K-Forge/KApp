@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { MicrosoftSignInService, type SignInOptions } from '../../../core/auth/microsoft-sign-in.service';
 import { TokenStore } from '../../../core/auth/token.store';
 import { AccountsService, type AccountRequest } from './accounts.service';
 import { UsersPage } from './users.page';
@@ -35,7 +36,11 @@ describe('UsersPage', () => {
   const setRoles = vi.fn((userId: string, request: { profileRole: string; permissions: string[] }) =>
     of({ userId, roles: [request.profileRole, ...request.permissions] }));
 
+  // What GET /auth/sign-in-options answers; a rejection is a server that could not be asked.
+  const options = vi.fn((): Promise<SignInOptions> => Promise.resolve({ microsoft: null, localSignIn: true }));
+
   beforeEach(async () => {
+    options.mockClear();
     await TestBed.configureTestingModule({
       imports: [UsersPage],
       providers: [
@@ -45,6 +50,7 @@ describe('UsersPage', () => {
           provide: TokenStore,
           useValue: { decoded: () => ({ claims: { sub: 'me' } }) },
         },
+        { provide: MicrosoftSignInService, useValue: { options } },
         { provide: AccountsService, useValue: { create, issueTemporaryPassword, delete: deleteAccount, setRoles } },
       ],
     }).compileComponents();
@@ -249,6 +255,42 @@ describe('UsersPage', () => {
       page.confirmYes();
       expect(deleteAccount.mock.calls.map((call) => (call as unknown[])[0])).toEqual(['s', 'r', 'n']);
       expect(page.bulkOutcome()).toEqual({ done: 3, skipped: 1, failed: 0 });
+    });
+  });
+  // #285: temporary passwords belong to local sign-in, which answers 404 wherever it is off.
+  describe('password actions follow GET /auth/sign-in-options', () => {
+    const shows = async (answer: () => Promise<SignInOptions>) => {
+      options.mockImplementation(answer);
+      const proto = HTMLDialogElement.prototype as { close?: () => void };
+      proto.close ??= () => undefined;
+      const fixture = TestBed.createComponent(UsersPage);
+      fixture.componentInstance.open.set(profile('someone-else'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      return { text, passwords: fixture.componentInstance.passwords() };
+    };
+
+    it('offers them when local sign-in is on', async () => {
+      const { text, passwords } = await shows(() => Promise.resolve({ microsoft: null, localSignIn: true }));
+      expect(passwords).toBe(true);
+      expect(text).toContain('Temporary password');
+      expect(text).toContain('Create an account');
+    });
+
+    it('hides them when local sign-in is off', async () => {
+      const { text, passwords } = await shows(() => Promise.resolve({ microsoft: { authority: 'https://a.example', clientId: 'c' }, localSignIn: false }));
+      expect(passwords).toBe(false);
+      expect(text).not.toContain('Temporary password');
+      expect(text).not.toContain('Create an account');
+      expect(text).toContain('Deactivate');
+    });
+
+    it('hides them when the answer could not be read', async () => {
+      const { text, passwords } = await shows(() => Promise.reject(new Error('down')));
+      expect(passwords).toBe(false);
+      expect(text).not.toContain('Temporary password');
+      expect(text).not.toContain('Create an account');
     });
   });
 });
