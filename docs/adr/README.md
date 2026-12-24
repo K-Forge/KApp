@@ -20,6 +20,7 @@ somewhere right.
 | [0008](0008-invitation-codes-are-temporary.md) | Invitation codes are temporary, and this is how they go away | Implemented: removed in #255 |
 | [0009](0009-atlas-is-the-only-development-database.md) | Atlas is the only development database | Implemented; amended by 0010 |
 | [0010](0010-a-local-database-for-evaluation.md) | A local database for evaluation, in its own Compose profile | Implemented; amended 2026-11-25 (#246) |
+| [0011](0011-directions-say-only-what-the-map-knows.md) | Directions are steps that say how precise they are, not a line on the plan | Accepted (#297) |
 
 ## Still to record
 
