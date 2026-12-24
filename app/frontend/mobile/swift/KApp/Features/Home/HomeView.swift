@@ -26,7 +26,17 @@ struct HomeView: View {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
                 TimelineView(.everyMinute) { context in
-                    DayView(model: workspace.home, now: context.date)
+                    DayView(
+                        model: workspace.home,
+                        now: context.date,
+                        onOpenClass: { workspace.schedule.open($0) },
+                        onOpenDay: { date in
+                            Task {
+                                await workspace.schedule.openDay(date)
+                                workspace.open(.schedule)
+                            }
+                        }
+                    )
                 }
             } else {
                 NoticeCard(
@@ -35,6 +45,13 @@ struct HomeView: View {
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
             }
+        }
+        .sheet(item: Binding(
+            get: { workspace.schedule.openClass },
+            set: { if $0 == nil { workspace.schedule.close() } }
+        )) { occurrence in
+            ClassSheet(model: workspace.schedule, occurrence: occurrence)
+                .presentationDetents([.medium, .large])
         }
     }
 
