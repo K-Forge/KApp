@@ -293,4 +293,48 @@ final class ScheduleModelTests: XCTestCase {
         defaults.set("holograma", forKey: ScheduleModel.viewKey)
         XCTAssertEqual(model(StubSchedule(), defaults: defaults).view, .day)
     }
+
+    func testInTwoDaysTheWeekendPairSwipesToMondayAndBackToFriday() async {
+        let service = servedWeeks()
+        let schedule = model(service, today: "2026-09-26")  // Saturday
+        await schedule.load()
+        schedule.show(.twoDays)
+        XCTAssertEqual(schedule.selectedDay, 5)
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDate, calendar.date("2026-09-28"), "Monday of the next week")
+        XCTAssertEqual(service.weekCalls, ["2026-09-21", "2026-09-28"])
+        await schedule.swipe(by: -1)
+        // From Monday, one day back is Sunday: the pair is the weekend again.
+        XCTAssertEqual(schedule.selectedDay, 6)
+        await schedule.swipe(by: -1)
+        XCTAssertEqual(schedule.selectedDate, calendar.date("2026-09-25"), "Friday")
+    }
+
+    func testInTwoDaysAWeekdayStillMovesOneDay() async {
+        let schedule = model(servedWeeks())
+        await schedule.load()
+        schedule.show(.twoDays)
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 3)
+    }
+
+    func testTheDayViewStillMovesOneDayFromTheWeekend() async {
+        let schedule = model(servedWeeks(), today: "2026-09-26")
+        await schedule.load()
+        await schedule.swipe(by: 1)
+        XCTAssertEqual(schedule.selectedDay, 6)
+    }
+
+    func testAnEmptyDayOfAWeekWithClassesIsSaidToBeEmpty() async {
+        let schedule = model(servedWeeks())  // classes on Monday only
+        await schedule.load()
+        XCTAssertEqual(schedule.emptyDays(among: [0, 1]), [1])
+        XCTAssertEqual(schedule.emptyDays(among: [2, 3]), [2, 3])
+        XCTAssertEqual(schedule.emptyDays(among: [0]), [])
+    }
+
+    func testNoDayIsCalledEmptyBeforeTheWeekIsRead() {
+        let schedule = model(servedWeeks())
+        XCTAssertEqual(schedule.emptyDays(among: [0, 1, 2]), [])
+    }
 }

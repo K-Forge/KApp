@@ -48,11 +48,11 @@ struct DayArea: View {
             DragGesture(minimumDistance: 24).onEnded { drag in
                 guard abs(drag.translation.width) > 70, abs(drag.translation.width) > abs(drag.translation.height) * 1.5
                 else { return }
-                Task { await model.shiftDay(by: drag.translation.width < 0 ? 1 : -1) }
+                Task { await model.swipe(by: drag.translation.width < 0 ? 1 : -1) }
             }
         )
-        .accessibilityAction(named: "Día siguiente") { Task { await model.shiftDay(by: 1) } }
-        .accessibilityAction(named: "Día anterior") { Task { await model.shiftDay(by: -1) } }
+        .accessibilityAction(named: "Día siguiente") { Task { await model.swipe(by: 1) } }
+        .accessibilityAction(named: "Día anterior") { Task { await model.swipe(by: -1) } }
     }
 
     private func dayNumber(_ day: Int) -> Int {
@@ -76,8 +76,10 @@ private struct AxisDays: View {
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
+    /// Against the clock that draws the line, not `model.today`, which only moves when the app returns
+    /// to the foreground: past midnight with the app open the line would otherwise jump to yesterday.
     private func isToday(_ day: Int) -> Bool {
-        model.calendar.isSameDay(model.calendar.adding(days: day, to: model.weekStart), model.today)
+        model.calendar.isSameDay(model.calendar.adding(days: day, to: model.weekStart), now)
     }
 
     /// Where the day opens: a little above the time now when today is open and inside the axis, else
@@ -142,6 +144,17 @@ private struct AxisDays: View {
     private var columns: some View {
         GeometryReader { proxy in
             let width = (proxy.size.width - gutter) / CGFloat(days.count)
+            // A day with no classes in a week that has some says so, on its own column.
+            ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                if model.emptyDays(among: [day]) == [day] {
+                    Text("Sin clases este día.")
+                        .font(KType.body)
+                        .foregroundStyle(KColor.textSoft)
+                        .multilineTextAlignment(.center)
+                        .frame(width: width - 8)
+                        .offset(x: gutter + CGFloat(index) * width + 4, y: 12)
+                }
+            }
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 ForEach(axis.placements(of: model.classes(onWeekday: day)), id: \.occurrence.id) { placement in
                     let slot = (width - 4) / CGFloat(placement.columns)

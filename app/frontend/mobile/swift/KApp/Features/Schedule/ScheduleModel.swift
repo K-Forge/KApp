@@ -186,6 +186,20 @@ final class ScheduleModel {
         await go(to: calendar.adding(days: step, to: selectedDate))
     }
 
+    /// A swipe in the day views. In 2 días the pair is Saturday and Sunday from either of them, so one
+    /// day more would show the same pair: forward goes straight to Monday and back to Friday.
+    func swipe(by step: Int) async {
+        guard view == .twoDays, selectedDay >= 5 else { return await shiftDay(by: step) }
+        await go(to: calendar.adding(days: step > 0 ? 7 : 4, to: weekStart))
+    }
+
+    /// Which of `days` (weekday indices) have no classes in the week on screen. A week that is not
+    /// read yet has none that are known to be empty.
+    func emptyDays(among days: [Int]) -> [Int] {
+        guard case .loaded = week else { return [] }
+        return days.filter { classes(onWeekday: $0).isEmpty }
+    }
+
     /// Any day, keeping the view that is open.
     func go(to date: Date) async {
         let day = calendar.calendar.startOfDay(for: date)
