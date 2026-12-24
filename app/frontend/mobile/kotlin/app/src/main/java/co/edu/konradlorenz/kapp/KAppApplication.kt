@@ -9,6 +9,7 @@ import co.edu.konradlorenz.kapp.data.cache.OfflineCache
 import co.edu.konradlorenz.kapp.data.crypto.AesGcmCipher
 import co.edu.konradlorenz.kapp.data.demo.DemoBackend
 import co.edu.konradlorenz.kapp.data.demo.DemoClock
+import co.edu.konradlorenz.kapp.data.map.CampusSearch
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
 import co.edu.konradlorenz.kapp.data.network.KAppApi
 import co.edu.konradlorenz.kapp.data.network.NetworkStatus
@@ -94,6 +95,9 @@ class AppContainer(context: Context) {
 
     /** The floors Mapa has read, by their ETag, for as long as the app runs. */
     val floors = FloorRepository(api.map)
+
+    /** Mapa's search over the whole campus (#302). Nothing in it belongs to a person, so there is nothing to forget. */
+    val campusSearch = CampusSearch(api.search, api.map)
 
     /** A student's or a professor's: staff have no timetable, and get 403. */
     val schedule = ScheduleRepository(api.schedule, api.map, offline)
