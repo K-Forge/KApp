@@ -197,6 +197,8 @@
     <!-- The action of a swipe to either side, read by TalkBack. -->
     <string name="schedule_next_day">Día siguiente</string>
     <string name="schedule_previous_day">Día anterior</string>
+    <!-- Semana: the days with no class in one line, e.g. "Sin clases el martes, jueves." -->
+    <string name="schedule_no_classes_on">Sin clases el %1$s.</string>
     <string name="schedule_no_classes_week">Sin clases esta semana.</string>
     <string name="schedule_today">Hoy</string>
     <string name="schedule_today_hint">Vuelve al día de hoy</string>

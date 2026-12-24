@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
@@ -81,6 +82,7 @@ import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.WeekDays
 import co.edu.konradlorenz.kapp.data.schedule.classesPerDay
+import co.edu.konradlorenz.kapp.data.schedule.emptyWeekdays
 import co.edu.konradlorenz.kapp.data.schedule.focusMinute
 import co.edu.konradlorenz.kapp.data.schedule.monthGrid
 import co.edu.konradlorenz.kapp.data.schedule.timeAxisOf
@@ -395,14 +397,33 @@ private fun Week(
             today = viewModel.today,
             onOpen = viewModel::openDay,
         )
-        ScheduleView.Week -> (0..6).forEach { day ->
-            Text(
-                text = label(day),
-                modifier = Modifier.padding(top = 18.dp),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
+        ScheduleView.Week -> {
+            val empty = emptyWeekdays(read = true) { classesOf(it).size }
+            // The days with classes get a heading; the others are one line, not seven headings that say nothing.
+            (0..6).filter { it !in empty }.forEach { day ->
+                Text(
+                    text = label(day),
+                    modifier = Modifier
+                        .padding(top = 18.dp)
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
+            }
+            if (empty.isNotEmpty()) {
+                val longNames = stringArrayResource(R.array.weekdays_long)
+                Text(
+                    text = if (empty.size == 7) {
+                        stringResource(R.string.schedule_no_classes_week)
+                    } else {
+                        stringResource(R.string.schedule_no_classes_on, empty.joinToString(", ") { longNames[it].lowercase() })
+                    },
+                    modifier = Modifier.padding(top = 18.dp),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

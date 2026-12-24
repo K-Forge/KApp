@@ -61,4 +61,11 @@ class ScheduleDaysTest {
         // Before the weekend it is one day, as in Dia.
         assertEquals(monday.plusDays(5), swipeTarget(twoDays = true, open = monday.plusDays(4), step = 1))
     }
+
+    @Test
+    fun `a week that was not read has no day known to be empty`() {
+        assertEquals(emptyList<Int>(), emptyWeekdays(read = false) { 0 })
+        assertEquals(listOf(1, 3, 5, 6), emptyWeekdays(read = true) { if (it == 0 || it == 2 || it == 4) 1 else 0 })
+        assertEquals((0..6).toList(), emptyWeekdays(read = true) { 0 })
+    }
 }

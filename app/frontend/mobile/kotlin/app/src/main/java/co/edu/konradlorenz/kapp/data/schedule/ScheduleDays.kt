@@ -34,3 +34,11 @@ fun swipeTarget(twoDays: Boolean, open: LocalDate, step: Int): LocalDate {
     val monday = weekStartOf(open)
     return if (step > 0) monday.plusDays(7) else monday.plusDays(4)
 }
+
+/**
+ * Which of the week's days (0 is Monday) have no class, for the one line Semana writes instead of
+ * seven headings that say nothing. Empty until the week is read: a week not read has no day that is
+ * known to be empty.
+ */
+fun emptyWeekdays(read: Boolean, classesOf: (Int) -> Int): List<Int> =
+    if (!read) emptyList() else (0..6).filter { classesOf(it) == 0 }
