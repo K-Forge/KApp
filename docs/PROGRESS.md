@@ -1,6 +1,6 @@
 # Implementation Status
 
-> Read this before proposing large changes. Last updated: 18 November 2026. What is in flight day to day is in
+> Read this before proposing large changes. Last updated: 24 December 2026. What is in flight day to day is in
 > [`state/`](state/README.md).
 
 Brian hands in the thesis proposal (_anteproyecto_) at the end of the 2026-2 term, and the product is presented in
@@ -25,16 +25,16 @@ folder.
 | Area | Status | Notes |
 |---|---|---|
 | Platform foundation | Complete | Boot 3.5, MongoDB Atlas, RS256/JWKS, Mongock, Testcontainers. No service registry (#64) |
-| API contracts | **The 2.0 set** | semaphore 2.0.1, schedule 2.0.1, auth 1.1, user 1.1, map 3.7 (`labelPoint`). Mocks on one port, 4000 (#40). History in [`api/CHANGELOG.md`](api/CHANGELOG.md) |
+| API contracts | **The 2.0 set** | semaphore 2.0.2, schedule 2.0.2, auth 1.3, user 1.2.1, map 3.9 (`verticalCode`). Mocks on one port, 4000 (#40). History in [`api/CHANGELOG.md`](api/CHANGELOG.md) |
 | Database isolation | Complete | One database and one account per service that stores data. Verified by `scripts/verify-db-isolation.sh` |
 | Academic data | **Read-only, from SINU** | Behind the test SINU adapter (#77–#80). semaphore keeps only the student's plans; schedule has no database |
-| Identity | Complete | Backend phase 3 (#56): Microsoft sign-in in the apps and the portal, rotating refresh tokens with reuse detection (#82), one profile role plus permissions, the permissions editor (#172). Password sign-in only when local sign-in is enabled (#83). `KAPP_FIRST_ADMINS` should only bootstrap ADMIN (#241) |
+| Identity | Complete | Backend phase 3 (#56): Microsoft sign-in in the apps and the portal, rotating refresh tokens with reuse detection (#82), one profile role plus permissions, the permissions editor (#172). Password sign-in only when local sign-in is enabled (#83). `KAPP_FIRST_ADMINS` only bootstraps ADMIN (#241). Invitation codes are gone (#255) |
 | User profiles | Merged | user 1.0 (#80): names, picture, roles, active. No identity document, phone or student code. A student's programme is read from SINU |
 | Campus map | Merged, growing | Buildings mapped to their SINU sedes, floors drawn as polygons from the evacuation plans, cacheable reads (#77), a label point per space (#212). EC floor 1 redrawn from its plans in #221; floor 2 is #220 |
 | Admin and developer portal | Merged | Angular, bilingual. CRUD, an API console driven by the specs, a role inspector, and the floor editor |
 | Visitor day pass | Merged | A one-day token that opens the map and nothing else. Identity documents deleted after 30 days by a TTL index |
 | Android (Kotlin) | **Works on the dev server** | Sign-in, Inicio, Semáforo with plans, Horario, Perfil, Invitación and the map (floors, type icons, selection), checked as the test student and professor (#230). Dark mode (#204). A demo build with no network for evaluators |
-| iOS (Swift) | Paused | Login, Home, Timetable and Semáforo on `feature/mobile-swift`, before the 2.0 contracts. Resumes when Android is finished |
+| iOS (Swift) | In progress | In `develop` since 2026-12-24: sign-in with a renewing session, tabs by profile role, Inicio's greeting, Perfil and Horario (#269, #283, #287, #290). Tested on the simulator, not yet end to end. Semáforo and Mapa are placeholders |
 | Dev server | Running | the-hive follows `develop`, with per-branch images on GHCR, through Tailscale only. Opening its API to the public is in #242 |
 | Running it anywhere | Merged | `scripts/run-locally.sh` (and `.ps1`): the whole stack with a local MongoDB and fake sign-in, for evaluators only (#244, ADR 0010) |
 | Kubernetes and production | To review | Backend phase 6 (#59), reviewed after the Tercera entrega (#242) |

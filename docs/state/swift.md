@@ -2,6 +2,9 @@
 
 > Owner: Swift. Refreshed by Core on 2026-12-18 from Swift's hand-over, `develop` at `126e0a7`. Every PR below was built and tested on
 > Brian's Mac with Xcode 27.3 (iPhone 17 Pro simulator). Nothing is merged yet.
+>
+> **2026-12-24, by Core:** the whole stack is in `develop` (#269, #283, #287, #290), so the table and the merge order
+> below are history. 80 unit tests pass on the simulator. Next: #294 (CI), then #131.
 
 ---
 
