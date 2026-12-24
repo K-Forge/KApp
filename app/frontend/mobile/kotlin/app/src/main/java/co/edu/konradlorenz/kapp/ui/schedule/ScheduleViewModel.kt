@@ -150,7 +150,7 @@ class ScheduleViewModel(
                 room = when (val found = repository.space(number, building)) {
                     is RoomLookup.Found -> RoomState.Ready(found.space)
                     RoomLookup.NotOnMap -> RoomState.NotOnMap
-                    RoomLookup.Failed -> RoomState.Failed
+                    RoomLookup.Offline, RoomLookup.Failed -> RoomState.Failed
                 }
             }
         }

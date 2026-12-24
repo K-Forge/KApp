@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.ui.home
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.konradlorenz.kapp.data.network.UserProfile
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
 
@@ -119,6 +120,8 @@ data class NextClass(
     val building: String,
     val color: Color,
     val startsInMinutes: Int?,
+    /** What the timetable says about the class: "Cómo llegar" opens its room from this (#298). */
+    val ref: ClassRef,
 )
 
 /** One of the later rows under "Resto del dia". */

@@ -32,7 +32,10 @@ sealed interface RoomLookup {
     /** `404`: the building is mapped but this room is not on it yet, as `BI 301`. */
     data object NotOnMap : RoomLookup
 
-    /** No network, a `5xx`, or anything else that kept the map from answering. */
+    /** No network: asking again when there is one may well work. */
+    data object Offline : RoomLookup
+
+    /** A `5xx`, or anything else that kept the map from answering. */
     data object Failed : RoomLookup
 }
 
@@ -107,10 +110,12 @@ class ScheduleRepository(
             throw e
         } catch (e: HttpException) {
             if (e.code() == 404) RoomLookup.NotOnMap else RoomLookup.Failed
+        } catch (_: IOException) {
+            RoomLookup.Offline
         } catch (_: Exception) {
             RoomLookup.Failed
         }
-        if (found != RoomLookup.Failed) rooms[key] = found
+        if (found is RoomLookup.Found || found == RoomLookup.NotOnMap) rooms[key] = found
         return found
     }
 

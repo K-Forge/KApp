@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.ui.home
 
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.ui.theme.Brand
 import co.edu.konradlorenz.kapp.ui.theme.Person
 import co.edu.konradlorenz.kapp.ui.theme.Subject
@@ -23,6 +24,7 @@ val SampleHomeUiState = HomeUiState(
             building = "Bloque B",
             color = Subject,
             startsInMinutes = 25,
+            ref = ClassRef("Bases de Datos", "8:00", "10:00", "Sede Principal", "EC", "401", "Docente", "1"),
         ),
         later = listOf(
             UpcomingClass(

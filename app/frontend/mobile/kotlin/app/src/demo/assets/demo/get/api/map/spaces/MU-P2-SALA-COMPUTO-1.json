@@ -1,0 +1,85 @@
+{
+    "code": "P2-SALA-COMPUTO-1",
+    "name": "Sala de cómputo 1",
+    "typeCode": "COMPUTER_LAB",
+    "aliases": [],
+    "shape": [
+        {
+            "x": 325,
+            "y": 5
+        },
+        {
+            "x": 662,
+            "y": 5
+        },
+        {
+            "x": 662,
+            "y": 160
+        },
+        {
+            "x": 628,
+            "y": 160
+        },
+        {
+            "x": 628,
+            "y": 240
+        },
+        {
+            "x": 325,
+            "y": 240
+        }
+    ],
+    "doors": [
+        {
+            "from": {
+                "x": 628,
+                "y": 168
+            },
+            "to": {
+                "x": 628,
+                "y": 238
+            }
+        }
+    ],
+    "capacity": 5,
+    "id": "demo-MU-P2-SALA-COMPUTO-1",
+    "typeName": "Sala de cómputo",
+    "category": "TEACHING",
+    "buildingId": "demo-MU",
+    "buildingCode": "MU",
+    "campus": "Sede Principal",
+    "floorCode": "P2",
+    "floorLevel": 2,
+    "effectiveAccessibility": "UNKNOWN",
+    "bounds": {
+        "x": 325,
+        "y": 5,
+        "width": 337,
+        "height": 235
+    },
+    "labelPoint": {
+        "x": 493,
+        "y": 122
+    },
+    "building": {
+        "code": "MU",
+        "name": "Casa Medio Universitario",
+        "campus": "Sede Principal",
+        "aliases": [],
+        "wings": [],
+        "id": "demo-MU"
+    },
+    "floor": {
+        "code": "P2",
+        "level": 2,
+        "name": "Piso 2",
+        "status": "DRAFT",
+        "accessibility": "UNKNOWN",
+        "width": 1830,
+        "height": 500,
+        "top": "EAST",
+        "outline": [],
+        "corridors": [],
+        "version": 0
+    }
+}
