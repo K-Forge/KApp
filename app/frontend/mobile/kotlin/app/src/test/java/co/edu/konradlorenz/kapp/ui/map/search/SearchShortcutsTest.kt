@@ -21,10 +21,10 @@ class SearchShortcutsTest {
     )
 
     @Test
-    fun `a shortcut is a type the style draws with an icon, in the catalogue's order, by the API's name`() {
+    fun `a shortcut is a type the style draws with an icon, by the API's name, what is needed on the way first`() {
         val shortcuts = shortcutsOf(catalogue, style) { true }
         assertEquals(
-            listOf("RESTROOM" to "Baño", "CAFETERIA" to "Cafetería", "LIBRARY" to "Biblioteca", "LACTATION_ROOM" to "Sala de lactancia"),
+            listOf("RESTROOM" to "Baño", "LACTATION_ROOM" to "Sala de lactancia", "CAFETERIA" to "Cafetería", "LIBRARY" to "Biblioteca"),
             shortcuts.map { it.typeCode to it.name },
         )
         assertEquals("wc", shortcuts.first().iconName)

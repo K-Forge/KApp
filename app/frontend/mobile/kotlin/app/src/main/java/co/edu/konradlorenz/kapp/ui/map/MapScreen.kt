@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.ui.map
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,10 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.map.Building
+import co.edu.konradlorenz.kapp.data.schedule.SpaceRef
 import co.edu.konradlorenz.kapp.ui.common.BandContentHeight
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
 import co.edu.konradlorenz.kapp.ui.common.ScreenPadding
-import co.edu.konradlorenz.kapp.ui.common.coverScrolled
+import co.edu.konradlorenz.kapp.ui.common.BandOverlap
+import co.edu.konradlorenz.kapp.ui.map.search.SearchHeader
+import co.edu.konradlorenz.kapp.ui.map.search.SearchState
+import co.edu.konradlorenz.kapp.ui.map.search.searchItems
 import co.edu.konradlorenz.kapp.ui.navigation.BarContentPadding
 import co.edu.konradlorenz.kapp.ui.theme.Brand
 import co.edu.konradlorenz.kapp.ui.theme.toned
@@ -66,6 +73,7 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
  */
 @Composable
 fun MapScreen(
+    onOpenSpace: (SpaceRef) -> Unit,
     onExit: (() -> Unit)? = null,
     visitorPassEndsAt: Long? = null,
     viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
@@ -82,42 +90,59 @@ fun MapScreen(
     }
     val list = rememberLazyListState()
     var confirmExit by rememberSaveable { mutableStateOf(false) }
+    val search = viewModel.search
+    val searching = search.state != SearchState.Idle
+    val focus = LocalFocusManager.current
+    // Back puts the search away before it leaves the map; scrolling the results puts the keyboard away.
+    BackHandler(enabled = searching || search.query.isNotEmpty()) { focus.clearFocus(); search.clear() }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
         BrandBand(title = stringResource(R.string.home_shortcut_map))
-        // The card climbs 24 dp back into the band, as the one on Inicio does.
-        LazyColumn(
-            state = list,
+        // The search card climbs 24 dp back into the band, as the cards on the other tabs do. It
+        // stays put: it is what the person is typing in, so only what is under it scrolls.
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(
-                start = ScreenPadding,
-                end = ScreenPadding,
-                top = BandContentHeight - 24.dp,
-                bottom = BarContentPadding,
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .navigationBarsPadding()
+                .padding(top = BandContentHeight - BandOverlap),
         ) {
-            item { ComingNext(visitorPassEndsAt) }
-            when (val state = viewModel.state) {
-                BuildingsState.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+            SearchHeader(search, modifier = Modifier.padding(horizontal = ScreenPadding))
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = ScreenPadding,
+                    end = ScreenPadding,
+                    top = 12.dp,
+                    bottom = BarContentPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (searching) {
+                    searchItems(search, viewModel.style) { onOpenSpace(SpaceRef(it.buildingCode, it.code)) }
+                } else {
+                    item { ComingNext(visitorPassEndsAt) }
+                    when (val state = viewModel.state) {
+                        BuildingsState.Loading -> item {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                        BuildingsState.Failed -> item {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.map_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.map_retry)) }
+                            }
+                        }
+                        is BuildingsState.Ready -> items(state.buildings, key = { it.code }) {
+                            BuildingRow(it, onClick = { viewModel.open(it) })
+                        }
                     }
-                }
-                BuildingsState.Failed -> item {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.map_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.map_retry)) }
-                    }
-                }
-                is BuildingsState.Ready -> items(state.buildings, key = { it.code }) {
-                    BuildingRow(it, onClick = { viewModel.open(it) })
                 }
             }
         }
@@ -125,10 +150,8 @@ fun MapScreen(
         BrandBand(
             title = stringResource(R.string.home_shortcut_map),
             cover = true,
-            // Past the first item the whole overlap is used up.
-            scrolled = coverScrolled {
-                if (list.firstVisibleItemIndex > 0) Int.MAX_VALUE else list.firstVisibleItemScrollOffset
-            },
+            // Nothing scrolls under the band: the search card is fixed beneath it.
+            scrolled = 0.dp,
             trailing = onExit?.let {
                 {
                     TextButton(onClick = { confirmExit = true }) {

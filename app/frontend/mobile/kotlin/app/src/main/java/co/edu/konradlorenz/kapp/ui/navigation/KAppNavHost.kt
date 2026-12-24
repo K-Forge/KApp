@@ -128,6 +128,7 @@ fun KAppNavHost(container: AppContainer) {
                         KAppDestination.Semaphore -> SemaphoreScreen()
                         KAppDestination.Schedule -> ScheduleScreen(onDirections = { navController.navigate(it) })
                         KAppDestination.Map -> MapScreen(
+                            onOpenSpace = { navController.navigate(it) },
                             onExit = if (session?.profileRole == ProfileRole.Guest) {
                                 { scope.launch { container.session.signOut() } }
                             } else {

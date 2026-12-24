@@ -78,9 +78,13 @@ class CampusSearchController(
         run(wait = true)
     }
 
-    /** Turns the shortcut [typeCode] on, or off when it was on. */
+    /**
+     * Turns the shortcut [typeCode] on, or off when it was on. Turning one on means "show me all of
+     * these", so what was typed is cleared; typing afterwards narrows within the type.
+     */
     fun toggle(typeCode: String) {
         type = if (type == typeCode) null else typeCode
+        if (type != null) query = ""
         run(wait = false)
     }
 

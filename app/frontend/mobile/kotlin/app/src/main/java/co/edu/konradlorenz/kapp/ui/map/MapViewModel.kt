@@ -10,10 +10,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.map.Building
+import co.edu.konradlorenz.kapp.data.map.CampusSearch
 import co.edu.konradlorenz.kapp.data.map.FloorPlan
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
 import co.edu.konradlorenz.kapp.data.schedule.MapApi
+import co.edu.konradlorenz.kapp.ui.map.floor.FloorIcons
 import co.edu.konradlorenz.kapp.ui.map.floor.MapStyle
+import co.edu.konradlorenz.kapp.ui.map.search.CampusSearchController
+import co.edu.konradlorenz.kapp.ui.map.search.shortcutsOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -25,8 +29,14 @@ import kotlinx.coroutines.launch
 class MapViewModel(
     private val map: MapApi,
     private val floors: FloorRepository,
+    campusSearch: CampusSearch,
     val style: MapStyle,
 ) : ViewModel() {
+
+    /** The search over the whole campus (#302): it lives as long as Mapa does, so it is where it was left on coming back. */
+    val search = CampusSearchController(viewModelScope, campusSearch).also { controller ->
+        controller.loadShortcuts { shortcutsOf(it, style) { icon -> FloorIcons.drawable(icon) != null } }
+    }
 
     var state by mutableStateOf<BuildingsState>(BuildingsState.Loading)
         private set
@@ -90,7 +100,7 @@ class MapViewModel(
             initializer {
                 val app = this[APPLICATION_KEY] as KAppApplication
                 val style = app.assets.open(MapStyle.ASSET).bufferedReader().use { MapStyle.parse(it.readText()) }
-                MapViewModel(app.container.api.map, app.container.floors, style)
+                MapViewModel(app.container.api.map, app.container.floors, app.container.campusSearch, style)
             }
         }
     }

@@ -100,9 +100,13 @@ class CampusSearchControllerTest {
     }
 
     @Test
-    fun `a shortcut and some words ask together`() = runBlocking {
-        controller.toggle("RESTROOM")
+    fun `a shortcut clears what was typed, and typing after it narrows within the type`() = runBlocking {
+        controller.onQuery("aula 405")
         results()
+        controller.toggle("RESTROOM")
+        assertEquals("", controller.query)
+        results()
+        assertEquals(null to "RESTROOM", api.asked.last().first to api.asked.last().second)
         controller.onQuery("norte")
         results()
         assertEquals("norte" to "RESTROOM", api.asked.last().first to api.asked.last().second)
