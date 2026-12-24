@@ -100,7 +100,7 @@ describe('FloorEditorPage', () => {
 
   function open(floor: FloorDetail): void {
     fixture.detectChanges();
-    http.expectOne((r) => r.url.endsWith('/api/map/buildings/B')).flush(BUILDING);
+    http.expectOne((r) => r.url.endsWith('/api/map/buildings/B')).flush({ ...BUILDING, wings: [{ code: 'N', name: 'Norte' }] });
     http.expectOne((r) => r.url.endsWith('/api/map/buildings/B/floors/P1')).flush(floor);
     http.expectOne((r) => r.url.endsWith('/api/map/space-types')).flush(TYPES);
     http.expectOne((r) => r.url.endsWith('/api/map/spaces/search')).flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
@@ -237,5 +237,143 @@ describe('FloorEditorPage', () => {
     );
 
     expect(page.saveError()?.details?.[0].field).toBe('102 · doorCode');
+  });
+
+  describe('placing rooms', () => {
+    const BOX_SHAPE = [
+      { x: 200, y: 40 },
+      { x: 280, y: 40 },
+      { x: 280, y: 100 },
+      { x: 200, y: 100 },
+    ];
+    const BOX_DOORS = [{ from: { x: 220, y: 100 }, to: { x: 260, y: 100 } }];
+
+    /** 101 is placed, 405 is inventoried with no place, and P1-01 is a drawn space nobody identified. */
+    function floorToPlace(version = 3): FloorDetail {
+      const floor = detail(version);
+      const base = floor.spaces[0];
+      floor.spaces.push(
+        { ...base, id: 's-405', code: '405', doorCode: '405', name: 'Aula 405', aliases: ['Cuatrocientos cinco'], wing: 'N', shape: null, doors: [] },
+        { ...base, id: 's-box', code: 'P1-01', doorCode: null, name: 'Sin identificar', typeCode: 'OTHER', shape: BOX_SHAPE, doors: BOX_DOORS },
+      );
+      return floor;
+    }
+
+    function pickAndTap(roomKey: string, spaceKey: string): void {
+      page.startMatching();
+      page.pickRoom(roomKey);
+      page.onSpaceTap(spaceKey);
+      fixture.detectChanges();
+    }
+
+    it('gives the room the unidentified space\'s place in one save, keeping what the room was, and sends the version it loaded', () => {
+      open(floorToPlace(3));
+
+      pickAndTap('c:405', 'c:P1-01');
+
+      expect(page.unplaced()).toEqual([]);
+      expect(page.takeableKeys().size).toBe(0);
+      expect(page.dirty()).toBe(true);
+
+      page.save();
+      const request = expectSave();
+      const body = request.request.body as FloorLayoutRequest;
+      expect(body.version).toBe(3);
+      // The unidentified space is not in the request, which is what deletes it: one atomic save.
+      expect(body.spaces.map((s) => s.code)).toEqual(['101', '405']);
+      expect(body.spaces.find((s) => s.code === '405')).toMatchObject({
+        doorCode: '405',
+        name: 'Aula 405',
+        typeCode: 'CLASSROOM',
+        wing: 'N',
+        aliases: ['Cuatrocientos cinco'],
+        shape: BOX_SHAPE,
+        doors: BOX_DOORS,
+      });
+
+      const saved = floorToPlace(4);
+      saved.spaces = saved.spaces.filter((s) => s.code !== 'P1-01').map((s) => (s.code === '405' ? { ...s, shape: BOX_SHAPE, doors: BOX_DOORS } : s));
+      request.flush(saved);
+      fixture.detectChanges();
+
+      expect(page.dirty()).toBe(false);
+      expect(page.detail()?.version).toBe(4);
+      expect(page.matching()).toBe(true);
+    });
+
+    it('undoes a match: the room goes back to the list and the space back on the plan', () => {
+      open(floorToPlace());
+      pickAndTap('c:405', 'c:P1-01');
+      expect(page.unplaced()).toHaveLength(0);
+
+      page.undo();
+      fixture.detectChanges();
+
+      expect(page.unplaced().map((s) => s.code)).toEqual(['405']);
+      expect(page.takeableKeys()).toEqual(new Set(['c:P1-01']));
+      expect(page.dirty()).toBe(false);
+    });
+
+    it('does not take a space somebody named, nor move a room that already has a place', () => {
+      open(floorToPlace());
+      page.startMatching();
+
+      // Nothing picked yet: a tap only says so.
+      page.onSpaceTap('c:P1-01');
+      expect(page.dirty()).toBe(false);
+      expect(page.notice()).toContain('Pick a room');
+
+      // 101 is named and placed: it cannot be taken, and nothing changes.
+      page.pickRoom('c:405');
+      page.onSpaceTap('c:101');
+      expect(page.draft()?.spaces.find((s) => s.code === '101')?.shape).toEqual(floorToPlace().spaces[0].shape);
+      expect(page.dirty()).toBe(false);
+      expect(page.placingRoom()).toBe('c:405');
+      expect(page.notice()).toContain('nobody has identified');
+
+      // A room with a place is never offered, and tapping its space with another picked does nothing to it.
+      pickAndTap('c:405', 'c:P1-01');
+      page.pickRoom('c:101');
+      page.onSpaceTap('c:405');
+      expect(page.draft()?.spaces.find((s) => s.code === '405')?.shape).toEqual(BOX_SHAPE);
+    });
+
+    it('keeps the match on the device and calls a stale version a conflict', () => {
+      open(floorToPlace(3));
+      pickAndTap('c:405', 'c:P1-01');
+      expect(loadDraft('B', 'P1')?.draft.spaces.map((s) => s.code)).toEqual(['101', '405']);
+
+      page.save();
+      expectSave().flush(
+        {
+          timestamp: '2026-09-23T15:00:00Z',
+          status: 409,
+          error: 'Conflict',
+          message: 'Floor P1 of building B was saved by someone else since you opened it.',
+          path: '/api/map/buildings/B/floors/P1/layout',
+          details: [{ field: 'version', issue: 'you sent 3, the floor is at 4' }],
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      expect(page.conflict()).toBe(true);
+      expect(page.dirty()).toBe(true);
+      expect(loadDraft('B', 'P1')).not.toBeNull();
+    });
+
+    it('lists the rooms left, narrows them by what is typed, and offers nothing when none is left', () => {
+      open(floorToPlace());
+      page.startMatching();
+      fixture.detectChanges();
+
+      const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text()).toContain('Aula 405');
+      expect(text()).toContain('Rooms left to place: 1');
+
+      pickAndTap('c:405', 'c:P1-01');
+      expect(text()).toContain('Rooms left to place: 0');
+      expect(text()).toContain('Every room of this floor has a place.');
+    });
   });
 });
