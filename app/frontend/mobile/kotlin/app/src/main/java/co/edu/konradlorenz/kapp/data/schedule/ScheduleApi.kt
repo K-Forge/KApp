@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.data.schedule
 
 import co.edu.konradlorenz.kapp.data.map.Building
 import co.edu.konradlorenz.kapp.data.map.FloorPlan
+import co.edu.konradlorenz.kapp.data.map.MapPoint
 import kotlinx.serialization.Serializable
 import retrofit2.Response
 import retrofit2.http.GET
@@ -62,6 +63,10 @@ interface MapApi {
 @Serializable
 data class SpaceDetail(
     val code: String,
+    /** Exactly as printed on the door; the only code shown to a person. */
+    val doorCode: String? = null,
+    /** Code of one of [SpaceBuilding.wings]. Absent when the space is not in a named wing. */
+    val wing: String? = null,
     val name: String? = null,
     val typeName: String? = null,
     val capacity: Int? = null,
@@ -69,12 +74,29 @@ data class SpaceDetail(
     val effectiveAccessibility: String? = null,
     /** How to get there, when it is not obvious: "Solo por la escalera norte". */
     val note: String? = null,
+    /**
+     * The room's walls on its floor's drawing. Empty while the space is inventoried but not drawn:
+     * the room is known, its exact place is not.
+     */
+    val shape: List<MapPoint> = emptyList(),
     val floor: SpaceFloor,
     val building: SpaceBuilding,
-)
+) {
+    /** Whether the plan draws this room, which is what lets the app point at it. */
+    val placed: Boolean get() = shape.size >= 3
+}
 
 @Serializable
 data class SpaceFloor(val code: String, val name: String, val level: Double)
 
 @Serializable
-data class SpaceBuilding(val code: String, val name: String, val campus: String? = null)
+data class SpaceBuilding(
+    val code: String,
+    val name: String,
+    val campus: String? = null,
+    val wings: List<SpaceWing> = emptyList(),
+)
+
+/** One arm of a building, as that building names it ("Ala norte"). */
+@Serializable
+data class SpaceWing(val code: String, val name: String)

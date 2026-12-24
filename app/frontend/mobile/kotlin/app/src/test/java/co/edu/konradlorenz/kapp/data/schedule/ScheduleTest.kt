@@ -130,7 +130,7 @@ class ScheduleTest {
     @Test
     fun `a room the map cannot be asked for is a failure, not a crash`() = runBlocking {
         val offline = FakeSchedule().apply { error = IOException("offline") }
-        assertEquals(RoomLookup.Failed, ScheduleRepository(offline, offline).space("301", "BI"))
+        assertEquals(RoomLookup.Offline, ScheduleRepository(offline, offline).space("301", "BI"))
 
         val broken = FakeSchedule().apply { error = HttpException(Response.error<Any>(503, "".toResponseBody())) }
         assertEquals(RoomLookup.Failed, ScheduleRepository(broken, broken).space("301", "BI"))
@@ -159,7 +159,7 @@ class ScheduleTest {
         assertEquals(RoomLookup.NotOnMap, repository.space("612", "EC"))
 
         api.error = IOException("offline")
-        assertEquals(RoomLookup.Failed, repository.space("405", "EC"))
+        assertEquals(RoomLookup.Offline, repository.space("405", "EC"))
         api.error = null
         assertTrue(repository.space("405", "EC") is RoomLookup.Found)
 
