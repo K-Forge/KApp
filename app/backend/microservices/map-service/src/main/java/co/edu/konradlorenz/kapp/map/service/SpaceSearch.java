@@ -38,9 +38,10 @@ import java.util.stream.Collectors;
  *
  * <h2>Ranking</h2>
  * The index weights {@code doorCode} 5, {@code name} 3 and {@code aliases} 2, and results are
- * sorted by {@code $meta: "textScore"} descending, then by {@code code} ascending so that
- * equal scores come back in a stable order rather than in whatever order the storage engine
- * felt like. The weights are what make a search for "708" return room 708 itself ahead of
+ * sorted by {@code $meta: "textScore"} descending, then by building, floor level and {@code code}
+ * so that equal scores come back in a stable order rather than in whatever order the storage engine
+ * felt like. {@code code} alone is not enough: the same code ("P1-ESC") exists in several
+ * buildings, and a tie on it let one space appear on two pages. The weights are what make a search for "708" return room 708 itself ahead of
  * a room that merely mentions 708 in an alias.
  *
  * <h2>Consequence worth telling the mobile team</h2>
@@ -110,7 +111,7 @@ public class SpaceSearch {
         long total = mongo.count(query, SpaceDocument.class);
 
         query.sortByScore();
-        query.with(Sort.by(Sort.Direction.ASC, "code"));
+        query.with(Sort.by(Sort.Direction.ASC, "buildingCode", "floorLevel", "code"));
         query.skip((long) page * size).limit(size);
 
         return new Result(mongo.find(query, SpaceDocument.class), total);

@@ -4,6 +4,8 @@ import co.edu.konradlorenz.kapp.map.domain.BuildingDocument;
 import co.edu.konradlorenz.kapp.map.domain.BuildingRepository;
 import co.edu.konradlorenz.kapp.map.domain.SpaceDocument;
 import co.edu.konradlorenz.kapp.map.domain.SpaceRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,8 +21,10 @@ import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -142,5 +146,37 @@ class SpaceSearchTest {
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.totalElements").value(0))
                 .andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @Test
+    @DisplayName("equal scores break ties by building, floor and code: walking every page repeats no space")
+    void pagesNeverRepeatASpace() throws Exception {
+        // Same code and same name in two buildings, so the score and the code tie.
+        for (String code : List.of("DUPA", "DUPB")) {
+            BuildingDocument building = buildings.save(MapFixtures.building(code));
+            for (String space : List.of("P1-ESC", "P1-ASC")) {
+                SpaceDocument fixture = MapFixtures.space(building, space, "P1", 40, 40);
+                spaces.save(renamed(fixture, "Zona repetida"));
+            }
+        }
+
+        List<String> seen = new ArrayList<>();
+        int total = 0;
+        for (int page = 0; page < 10; page++) {
+            String body = mockMvc.perform(get("/api/map/spaces/search")
+                            .param("q", "repetida").param("size", "1").param("page", String.valueOf(page))
+                            .with(guest()))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            JsonNode json = new ObjectMapper().readTree(body);
+            total = json.get("totalElements").asInt();
+            for (JsonNode item : json.get("content")) {
+                seen.add(item.get("buildingCode").asText() + "/" + item.get("code").asText());
+            }
+        }
+
+        assertThat(total).isEqualTo(4);
+        assertThat(seen)
+                .containsExactly("DUPA/P1-ASC", "DUPA/P1-ESC", "DUPB/P1-ASC", "DUPB/P1-ESC");
     }
 }
