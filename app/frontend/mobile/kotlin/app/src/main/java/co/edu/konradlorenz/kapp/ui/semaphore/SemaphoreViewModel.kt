@@ -29,6 +29,9 @@ sealed interface PlanSelection {
     data class Plan(val id: String) : PlanSelection
 }
 
+/** How the semáforo is shown: the canvas, or the list of every semester. */
+enum class SemaphoreView { Canvas, List }
+
 /** The elective bank, read when a slot's sheet asks for it. */
 sealed interface ElectiveBank {
     data object NotAsked : ElectiveBank
@@ -64,6 +67,17 @@ class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewMode
     var saveFailed by mutableStateOf(false)
         private set
 
+    /** The view the student chose, or `null` while the screen picks one for them. */
+    var view by mutableStateOf<SemaphoreView?>(null)
+        private set
+
+    var colouring by mutableStateOf(CanvasColouring.Semester)
+        private set
+
+    /** The course tapped on the canvas, by `pensumItemCode`: its chain is lit. */
+    var selected by mutableStateOf<String?>(null)
+        private set
+
     var bank by mutableStateOf<ElectiveBank>(ElectiveBank.NotAsked)
         private set
 
@@ -80,6 +94,18 @@ class SemaphoreViewModel(private val repository: SemaphoreRepository) : ViewMode
         PlanSelection.Default -> data.plans.firstOrNull { it.primary } ?: data.plans.firstOrNull()
         PlanSelection.Original -> null
         is PlanSelection.Plan -> data.plans.firstOrNull { it.id == chosen.id }
+    }
+
+    fun show(view: SemaphoreView) {
+        this.view = view
+    }
+
+    fun toggleColouring() {
+        colouring = if (colouring == CanvasColouring.Semester) CanvasColouring.Status else CanvasColouring.Semester
+    }
+
+    fun select(code: String?) {
+        selected = code
     }
 
     fun showOriginal() {

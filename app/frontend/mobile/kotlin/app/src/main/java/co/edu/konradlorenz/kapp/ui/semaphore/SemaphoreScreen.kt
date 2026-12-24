@@ -61,6 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.semaphore.AcademicPlan
 import co.edu.konradlorenz.kapp.data.semaphore.CourseStatus
@@ -112,12 +116,25 @@ fun SemaphoreScreen(viewModel: SemaphoreViewModel = viewModel(factory = Semaphor
     val state by viewModel.state.collectAsState()
 
     val scroll = rememberScrollState()
+    val context = LocalContext.current
+    val largeText = LocalDensity.current.fontScale >= LargeTextScale
+    val screenReader = remember(context) {
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    }
+    // The canvas is for a finger. A screen reader or large text get the list, which they read best.
+    val view = viewModel.view ?: if (screenReader || largeText) SemaphoreView.List else SemaphoreView.Canvas
+    val ready = state as? SemaphoreState.Ready
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
         BrandBand(title = stringResource(R.string.home_shortcut_semaphore))
+
+        if (ready != null && view == SemaphoreView.Canvas) {
+            CanvasMode(ready.data, viewModel)
+            return@Box
+        }
 
         Column(
             modifier = Modifier
@@ -166,6 +183,7 @@ private fun Ready(data: SemaphoreData, viewModel: SemaphoreViewModel) {
 
     Summary(data)
     if (data.semaphore.source == "TEST") TestNotice()
+    Box(Modifier.padding(top = 12.dp)) { ViewSwitch(view = SemaphoreView.List, viewModel = viewModel, colouring = false) }
     PlanBar(data, plan, viewModel)
     if (viewModel.saveFailed && viewModel.openItem == null) SaveFailed()
     Legend()
@@ -188,6 +206,79 @@ private fun Ready(data: SemaphoreData, viewModel: SemaphoreViewModel) {
     }
     if (viewModel.naming) {
         NamePlanDialog(onCreate = viewModel::createPlan, onDismiss = viewModel::stopNaming)
+    }
+}
+
+/** Below this, text is large enough that the list reads better than the canvas. */
+private const val LargeTextScale = 1.3f
+
+/** The canvas: it does not scroll, since moving over it is what the finger does. */
+@Composable
+private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
+    val plan = viewModel.planOf(data)
+    val levels = remember(data, plan) { buildSemaphore(data.pensum, data.semaphore, data.eligible, plan) }
+    val items = remember(levels) { levels.flatMap { it.items } }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(top = BandContentHeight + 4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ViewChips(view = SemaphoreView.Canvas, viewModel = viewModel, colouring = true)
+            PlanChips(data, plan, viewModel)
+        }
+        SemaphoreCanvas(
+            data = data,
+            items = items,
+            selected = viewModel.selected,
+            colouring = viewModel.colouring,
+            onSelect = viewModel::select,
+            onOpen = viewModel::open,
+            modifier = Modifier.weight(1f).padding(top = 4.dp),
+            bottomInset = BarContentPadding,
+        )
+    }
+    items.firstOrNull { it.course.pensumItemCode == viewModel.openItem }?.let {
+        ItemSheet(item = it, data = data, plan = plan, viewModel = viewModel)
+    }
+    if (viewModel.naming) NamePlanDialog(onCreate = viewModel::createPlan, onDismiss = viewModel::stopNaming)
+}
+
+/** Canvas or list, and on the canvas, what colours the boxes. */
+@Composable
+private fun ViewSwitch(view: SemaphoreView, viewModel: SemaphoreViewModel, colouring: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) { ViewChips(view, viewModel, colouring) }
+}
+
+@Composable
+private fun ViewChips(view: SemaphoreView, viewModel: SemaphoreViewModel, colouring: Boolean) {
+    run {
+        FilterChip(
+            selected = view == SemaphoreView.Canvas,
+            onClick = { viewModel.show(SemaphoreView.Canvas) },
+            label = { Text(stringResource(R.string.semaphore_view_canvas)) },
+        )
+        FilterChip(
+            selected = view == SemaphoreView.List,
+            onClick = { viewModel.show(SemaphoreView.List) },
+            label = { Text(stringResource(R.string.semaphore_view_list)) },
+        )
+        if (colouring) {
+            val bySemester = viewModel.colouring == CanvasColouring.Semester
+            AssistChip(
+                onClick = viewModel::toggleColouring,
+                label = {
+                    Text(stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status))
+                },
+            )
+        }
     }
 }
 
@@ -277,7 +368,14 @@ private fun PlanBar(data: SemaphoreData, plan: AcademicPlan?, viewModel: Semapho
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    ) { PlanChips(data, plan, viewModel) }
+    PlanNote(plan, viewModel)
+}
+
+/** Pensum, the plans and "+ Nuevo plan": the chips, to put in a row. */
+@Composable
+private fun PlanChips(data: SemaphoreData, plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
+    run {
         FilterChip(
             selected = plan == null,
             onClick = viewModel::showOriginal,
@@ -302,6 +400,10 @@ private fun PlanBar(data: SemaphoreData, plan: AcademicPlan?, viewModel: Semapho
             ),
         )
     }
+}
+
+@Composable
+private fun PlanNote(plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
     if (plan != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -947,7 +1049,7 @@ private fun Swatch(status: CourseStatus, modifier: Modifier) {
  * grey ones follow the theme, so a dark grid has no light islands (6.5:1 and more in dark).
  */
 @Composable
-private fun coloursOf(status: CourseStatus): Pair<Color, Color> {
+internal fun coloursOf(status: CourseStatus): Pair<Color, Color> {
     val scheme = MaterialTheme.colorScheme
     val dark = tones.dark
     return when (status) {
