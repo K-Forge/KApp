@@ -21,6 +21,7 @@ const BUILDING: Building = {
 
 const TYPES: SpaceType[] = [
   { code: 'CLASSROOM', name: 'Aula', category: 'TEACHING' },
+  { code: 'STAIRS', name: 'Escalera', category: 'CIRCULATION' },
   { code: 'OTHER', name: 'Sin identificar', category: 'OTHER' },
 ];
 
@@ -172,6 +173,56 @@ describe('FloorEditorPage', () => {
     expect(page.saveError()).toBeNull();
     expect(page.dirty()).toBe(true);
     expect(loadDraft('B', 'P1')).not.toBeNull();
+  });
+
+  describe('a stair tied to the others', () => {
+    function withStair(version: number): FloorDetail {
+      const base = detail(version);
+      return {
+        ...base,
+        spaces: [
+          ...base.spaces,
+          {
+            ...base.spaces[0], id: 's-esc', code: 'P1-ESC', doorCode: null, name: 'Escalera principal', typeCode: 'STAIRS',
+            shape: undefined, doors: [], verticalCode: 'B-ESC-PRINCIPAL',
+          },
+        ],
+      };
+    }
+
+    it('keeps its code through a save that only touched another room', () => {
+      open(withStair(2));
+      page.addOne({ doorCode: '102', name: 'Aula 102', typeCode: 'CLASSROOM', wing: null });
+      fixture.detectChanges();
+
+      page.save();
+      const request = expectSave();
+      const sent = (request.request.body as FloorLayoutRequest).spaces;
+      request.flush(withStair(3));
+
+      expect(sent.find((s) => s.code === 'P1-ESC')?.verticalCode).toBe('B-ESC-PRINCIPAL');
+      expect(sent.find((s) => s.code === '102')?.verticalCode ?? null).toBeNull();
+    });
+
+    it('keeps its code when changes kept before the field existed are restored', () => {
+      const server = withStair(2);
+      const old = fromDetail(server);
+      const kept = {
+        ...updateSpace(old, 'c:101', { name: 'Biblioteca' }),
+        spaces: updateSpace(old, 'c:101', { name: 'Biblioteca' }).spaces.map(({ verticalCode: _gone, ...rest }) => rest),
+      };
+      storeDraft('B', 'P1', 2, kept, fingerprint(old));
+
+      open(server);
+      page.restorePending();
+      fixture.detectChanges();
+      page.save();
+      const request = expectSave();
+      const sent = (request.request.body as FloorLayoutRequest).spaces;
+      request.flush(withStair(3));
+
+      expect(sent.find((s) => s.code === 'P1-ESC')?.verticalCode).toBe('B-ESC-PRINCIPAL');
+    });
   });
 
   it('sends the version it loaded, and forgets the device copy once the floor is saved', () => {

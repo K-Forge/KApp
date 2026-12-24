@@ -92,6 +92,8 @@ export interface Space {
   effectiveAccessibility: Accessibility;
   note?: string | null;
   capacity?: number;
+  /** The stair, lift or ramp this is on every floor it reaches. Only on a CIRCULATION type. */
+  verticalCode?: string | null;
 }
 
 /** Mirrors SpaceRequest - the create/update payload. */
@@ -110,6 +112,8 @@ export interface SpaceRequest {
   accessibility?: Accessibility | null;
   note?: string | null;
   capacity?: number;
+  /** Absent or empty unties it; a save that leaves it out takes it away. */
+  verticalCode?: string | null;
 }
 
 export interface SpaceSearchFilters {

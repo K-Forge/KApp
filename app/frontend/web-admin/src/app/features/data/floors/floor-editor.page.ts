@@ -51,6 +51,7 @@ import {
   split,
   sameFloor,
   toRequest,
+  withServerVerticalCodes,
   toggleCorridorPoint,
   turn,
   turnUp,
@@ -1225,7 +1226,8 @@ export class FloorEditorPage {
     const pending = this.pendingDraft();
     if (!pending) return;
     this.pendingDraft.set(null);
-    this.apply(pending.draft);
+    const server = this.serverDraft();
+    this.apply(server ? withServerVerticalCodes(pending.draft, server) : pending.draft);
     this.notice.set(t('Your changes are back. Save when they are ready.'));
   }
 
@@ -1662,6 +1664,7 @@ export class FloorEditorPage {
       accessibility: null,
       note: null,
       capacity: null,
+      verticalCode: null,
     };
     this.apply(addSpaces(draft, [space]));
     this.notice.set(t('{value} added to the inventory.', { value: label(space) }));

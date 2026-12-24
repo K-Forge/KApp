@@ -41,6 +41,12 @@ export interface LayoutSpace {
   accessibility?: Accessibility | null;
   note?: string | null;
   capacity?: number | null;
+  /**
+   * The stair, lift or ramp this space is on every floor it reaches. A layout save replaces the
+   * whole floor, so a space that does not send it loses it. Optional only so that a draft kept on
+   * a device before the field existed still reads.
+   */
+  verticalCode?: string | null;
 }
 
 /** Mirrors FloorLayoutRequest: the whole floor at once, refused with 409 if `version` is stale. */

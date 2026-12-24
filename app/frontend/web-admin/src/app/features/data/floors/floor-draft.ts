@@ -43,6 +43,7 @@ export const UNIDENTIFIED_TYPE = 'OTHER';
 export const UNIDENTIFIED_NAME = 'Sin identificar';
 
 const CODE = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
+export const MAX_VERTICAL_CODE = 40;
 const COLOR = /^#[0-9A-Fa-f]{6}$/;
 export const MAX_SPACES = 500;
 export const MAX_SIZE = 20000;
@@ -86,6 +87,7 @@ export function fromDetail(detail: FloorDetail): FloorDraft {
       accessibility: s.accessibility ?? null,
       note: s.note ?? null,
       capacity: s.capacity ?? null,
+      verticalCode: s.verticalCode ?? null,
     })),
   };
 }
@@ -117,6 +119,7 @@ export function toRequest(draft: FloorDraft, version: number): FloorLayoutReques
         accessibility: s.accessibility ?? null,
         note: blankToNull(s.note),
         capacity: s.capacity ?? null,
+        verticalCode: blankToNull(s.verticalCode),
       };
     }),
   };
@@ -134,6 +137,22 @@ export function fingerprint(draft: FloorDraft): string {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * A draft kept on a device before `verticalCode` existed has no value for it on any space, which
+ * a save would send as "untie it". This takes the server's value for every space whose draft says
+ * nothing at all; a space the editor untied on purpose says `null`, and stays untied.
+ */
+export function withServerVerticalCodes(draft: FloorDraft, server: FloorDraft): FloorDraft {
+  const known = new Map(server.spaces.map((s) => [s.code, s.verticalCode ?? null]));
+  if (!draft.spaces.some((s) => s.verticalCode === undefined && known.get(s.code))) return draft;
+  return {
+    ...draft,
+    spaces: draft.spaces.map((s) =>
+      s.verticalCode === undefined && known.get(s.code) ? { ...s, verticalCode: known.get(s.code) } : s,
+    ),
+  };
 }
 
 /** True when the two drafts would save the same floor. */
@@ -620,6 +639,7 @@ export function newBox(draft: FloorDraft, floorCode: string, shape: Point[] | nu
     accessibility: null,
     note: null,
     capacity: null,
+    verticalCode: null,
   };
 }
 
@@ -660,6 +680,7 @@ export function rangeSpaces(draft: FloorDraft, request: RangeRequest): DraftSpac
       accessibility: null,
       note: null,
       capacity: null,
+      verticalCode: null,
     });
   }
   return created;
@@ -707,6 +728,7 @@ export function problems(draft: FloorDraft, context: ProblemContext): Problem[] 
   const codeCount = countBy(draft.spaces, (s) => s.code.trim().toUpperCase());
   const doorCount = countBy(draft.spaces.filter((s) => s.doorCode?.trim()), (s) => (s.doorCode as string).trim().toUpperCase());
   const byCode = new Map(draft.spaces.map((s) => [s.code.trim(), s]));
+  const verticalCount = countBy(draft.spaces.filter((s) => s.verticalCode?.trim()), (s) => (s.verticalCode as string).trim().toUpperCase());
 
   if (draft.spaces.length > MAX_SPACES) {
     found.push({ text: t('A floor holds at most {MAX_SPACES} spaces; this one has {spaces}.', { MAX_SPACES, spaces: draft.spaces.length }) });
@@ -754,6 +776,16 @@ export function problems(draft: FloorDraft, context: ProblemContext): Problem[] 
       }
     } else if (space.doors.length) {
       found.push({ key: space.key, text: t('{name}: has doors but is not drawn.', { name }) });
+    }
+    const vertical = space.verticalCode?.trim();
+    if (vertical) {
+      if (context.categories.get(space.typeCode) !== 'CIRCULATION') {
+        found.push({ key: space.key, text: t('{name}: only a lift, stairs or ramp can carry a vertical code.', { name }) });
+      } else if (vertical.length > MAX_VERTICAL_CODE || !CODE.test(vertical)) {
+        found.push({ key: space.key, text: t('{name}: the vertical code must be letters, digits and dashes, up to 40.', { name }) });
+      } else if ((verticalCount.get(vertical.toUpperCase()) ?? 0) > 1) {
+        found.push({ key: space.key, text: t('{name}: the vertical code {vertical} is used twice on this floor.', { name, vertical }) });
+      }
     }
     const via = space.accessVia?.trim();
     if (via) {
