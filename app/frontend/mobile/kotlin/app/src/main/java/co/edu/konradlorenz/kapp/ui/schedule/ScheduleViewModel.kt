@@ -93,6 +93,12 @@ class ScheduleViewModel(
     /** Whether Hoy has nothing to do. It is shown only when it has. */
     val onToday: Boolean get() = isOnToday(view == ScheduleView.Month, selectedDate, month, today)
 
+    /** The building the map names for a room, by `buildingCode/room`. A room it cannot place is absent. */
+    var buildings by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    private val buildingsAsked = mutableSetOf<String>()
+
     var openClass by mutableStateOf<ClassOccurrence?>(null)
         private set
 
@@ -107,6 +113,7 @@ class ScheduleViewModel(
     }
 
     fun retry() {
+        buildingsAsked.clear()
         viewModelScope.launch { repository.loadSchedule() }
         loadWeek()
     }
@@ -144,6 +151,21 @@ class ScheduleViewModel(
             loadWeek()
         } else {
             anchor = date
+        }
+    }
+
+    /**
+     * Asks the map for the building of each of [classes] once, for the rows: the building says where
+     * to walk, the sede does not (#293). What the map cannot place gets no building and no sede.
+     */
+    fun resolveBuildings(classes: List<ClassOccurrence>) {
+        classes.forEach { occurrence ->
+            val key = roomKey(occurrence) ?: return@forEach
+            if (!buildingsAsked.add(key)) return@forEach
+            viewModelScope.launch {
+                val name = repository.buildingOf(occurrence) ?: return@launch
+                buildings = buildings + (key to name)
+            }
         }
     }
 
@@ -226,4 +248,11 @@ class ScheduleViewModel(
             }
         }
     }
+}
+
+/** What identifies a class's room across buildings, since room numbers repeat; `null` with no room or building. */
+fun roomKey(occurrence: ClassOccurrence): String? {
+    val room = occurrence.room ?: return null
+    val building = occurrence.buildingCode ?: return null
+    return "$building/$room"
 }
