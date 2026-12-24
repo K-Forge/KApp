@@ -152,6 +152,7 @@ class CampusSearchControllerTest {
         assertEquals(20, first.items.size)
         assertTrue(first.hasMore)
 
+        api.slow["aula"] = 300 // keeps the first loadMore in flight when the second comes
         controller.loadMore()
         controller.loadMore() // while the first is in flight: ignored
         withTimeout(5_000) { while ((controller.state as SearchState.Results).items.size < 40) delay(5) }
