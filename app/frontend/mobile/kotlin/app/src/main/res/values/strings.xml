@@ -194,6 +194,9 @@
     <!-- "21 sep – 27 sep". -->
     <string name="schedule_week_range">%1$d %2$s – %3$d %4$s</string>
     <string name="schedule_no_classes">Sin clases</string>
+    <!-- The action of a swipe to either side, read by TalkBack. -->
+    <string name="schedule_next_day">Día siguiente</string>
+    <string name="schedule_previous_day">Día anterior</string>
     <string name="schedule_no_classes_week">Sin clases esta semana.</string>
     <string name="schedule_today">Hoy</string>
     <string name="schedule_today_hint">Vuelve al día de hoy</string>

@@ -14,6 +14,7 @@ import co.edu.konradlorenz.kapp.data.schedule.RoomLookup
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewKey
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewStore
+import co.edu.konradlorenz.kapp.data.schedule.swipeTarget
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
@@ -183,6 +184,12 @@ class ScheduleViewModel(
     fun show(view: ScheduleView) {
         this.view = view
         viewStore?.view = ScheduleViewKey.valueOf(view.name)
+    }
+
+    /** A swipe in Día or 2 días, or its action for TalkBack: [step] days, across the week's edge. */
+    fun swipe(step: Int) {
+        if (view != ScheduleView.Day && view != ScheduleView.TwoDays) return
+        goTo(swipeTarget(view == ScheduleView.TwoDays, selectedDate, step))
     }
 
     fun select(day: Int) {

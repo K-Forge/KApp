@@ -177,13 +177,15 @@ fun ScheduleScreen(
                     focus = focus,
                     focusKey = viewModel.selectedDate to viewModel.view,
                     onOpen = viewModel::open,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).daySwipe(viewModel::swipe),
                     header = { if (testSource) TestNotice() },
                 )
             } else {
+                val daysView = viewModel.view == ScheduleView.Day || viewModel.view == ScheduleView.TwoDays
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .then(if (daysView) Modifier.daySwipe(viewModel::swipe) else Modifier)
                         .verticalScroll(scroll)
                         .padding(bottom = BarContentPadding)
                         .navigationBarsPadding(),
