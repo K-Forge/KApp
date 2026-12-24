@@ -184,6 +184,25 @@
     <string name="schedule_room_not_on_map">Este salón todavía no está en el mapa.</string>
     <string name="schedule_room_failed">No pudimos buscar el salón en el mapa.</string>
 
+    <!-- Cómo llegar: where a class's room is (#298). Only what the map knows is said. -->
+    <string name="directions_title">Cómo llegar</string>
+    <string name="directions_back">Volver</string>
+    <string name="directions_unplaced">Aún no sabemos en qué parte del piso está.</string>
+    <string name="directions_floor_failed">No pudimos cargar el plano de este piso.</string>
+    <string name="directions_wing">Ala</string>
+    <string name="directions_address">Dirección</string>
+    <string name="directions_not_on_map_title">Este salón todavía no está en el mapa</string>
+    <string name="directions_not_on_map_body">Esto es lo que tiene su horario.</string>
+    <string name="directions_no_room_title">Esta clase no tiene salón asignado</string>
+    <string name="directions_no_room_body">SINU todavía no tiene un salón para esta clase en estas fechas. Esto es lo que tiene su horario.</string>
+    <string name="directions_no_building_title">No sabemos en qué edificio queda el salón</string>
+    <string name="directions_no_building_body">Los números de salón se repiten entre edificios, así que no podemos buscarlo en el mapa. Esto es lo que tiene su horario.</string>
+    <string name="directions_offline_title">Se necesita conexión</string>
+    <string name="directions_offline_body">Conéctese a internet para ver dónde queda el salón.</string>
+    <string name="directions_failed_title">No pudimos consultar el mapa</string>
+    <string name="directions_failed_body">Intente de nuevo en un momento.</string>
+    <string name="directions_class_sheet_button">Cómo llegar</string>
+
     <string name="map_next_title">El mapa del campus, piso por piso</string>
     <string name="map_next_body">Toca un edificio para ver sus pisos. El código es el que ves junto al salón en tu horario.</string>
     <plurals name="map_levels">

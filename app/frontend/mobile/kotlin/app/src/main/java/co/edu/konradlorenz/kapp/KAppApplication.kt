@@ -16,6 +16,7 @@ import co.edu.konradlorenz.kapp.data.profile.LocalAvatar
 import co.edu.konradlorenz.kapp.data.profile.MockProfilePreference
 import co.edu.konradlorenz.kapp.data.profile.ProfileRepository
 import co.edu.konradlorenz.kapp.data.profile.decodePicture
+import co.edu.konradlorenz.kapp.data.schedule.RoomDirectionsLoader
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreRepository
 import co.edu.konradlorenz.kapp.data.session.KeystoreSessionStore
@@ -96,6 +97,9 @@ class AppContainer(context: Context) {
 
     /** A student's or a professor's: staff have no timetable, and get 403. */
     val schedule = ScheduleRepository(api.schedule, api.map, offline)
+
+    /** Where a class's room is, out of the answers the map already gives (#298). */
+    val roomDirections = RoomDirectionsLoader(schedule, api.map, floors)
 
     init {
         // The profile follows the session: read when somebody is signed in - including a session

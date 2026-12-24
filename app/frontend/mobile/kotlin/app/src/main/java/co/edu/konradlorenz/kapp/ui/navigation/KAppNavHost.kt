@@ -10,8 +10,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import co.edu.konradlorenz.kapp.AppContainer
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
+import co.edu.konradlorenz.kapp.ui.directions.RoomDirectionsScreen
 import co.edu.konradlorenz.kapp.ui.home.HomeScreen
 import co.edu.konradlorenz.kapp.ui.invitation.InvitationScreen
 import co.edu.konradlorenz.kapp.ui.login.LoginScreen
@@ -93,6 +96,12 @@ fun KAppNavHost(container: AppContainer) {
             )
         }
 
+        // "Cómo llegar" (#298): where a class's room is. Outside the bar, like the login, and
+        // pushed onto the tab it was opened from, so Back returns to that tab as it was left.
+        composable<ClassRef> { entry ->
+            RoomDirectionsScreen(ref = entry.toRoute<ClassRef>(), onBack = { navController.popBackStack() })
+        }
+
         // The tabs, each inside the shell that draws the bar over it.
         KAppDestination.entries.forEach { destination ->
             composable(destination.route) {
@@ -106,10 +115,11 @@ fun KAppNavHost(container: AppContainer) {
                             destinations = destinations,
                             noRole = session?.profileRole == ProfileRole.Unassigned,
                             onOpen = { navController.openTab(it) },
+                            onDirections = { navController.navigate(it) },
                         )
                         KAppDestination.Profile -> ProfileScreen()
                         KAppDestination.Semaphore -> SemaphoreScreen()
-                        KAppDestination.Schedule -> ScheduleScreen()
+                        KAppDestination.Schedule -> ScheduleScreen(onDirections = { navController.navigate(it) })
                         KAppDestination.Map -> MapScreen(
                             onExit = if (session?.profileRole == ProfileRole.Guest) {
                                 { scope.launch { container.session.signOut() } }

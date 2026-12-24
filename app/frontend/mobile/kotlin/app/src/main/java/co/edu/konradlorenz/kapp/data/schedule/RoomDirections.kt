@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.data.schedule
 
 import co.edu.konradlorenz.kapp.data.map.FloorPlan
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
@@ -9,8 +10,9 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * What the timetable says about one class, which is all "Cómo llegar" has to show when the map
  * cannot say where its room is. It travels between screens as plain text, so a class opens the
- * same directions from Inicio and from Horario.
+ * same directions from Inicio and from Horario: it is also the navigation route that opens them.
  */
+@Serializable
 data class ClassRef(
     val courseName: String,
     val startTime: String,

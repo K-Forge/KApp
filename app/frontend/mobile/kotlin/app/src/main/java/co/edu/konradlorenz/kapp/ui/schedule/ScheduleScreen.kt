@@ -31,6 +31,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
+import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
@@ -87,7 +90,10 @@ private val ClassShape = RoundedCornerShape(14.dp)
  * leaving the place blank. Tapping a class shows its room from the map.
  */
 @Composable
-fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel(factory = ScheduleViewModel.Factory)) {
+fun ScheduleScreen(
+    onDirections: (ClassRef) -> Unit = {},
+    viewModel: ScheduleViewModel = viewModel(factory = ScheduleViewModel.Factory),
+) {
     val schedule by viewModel.schedule.collectAsState()
 
     val scroll = rememberScrollState()
@@ -133,7 +139,18 @@ fun ScheduleScreen(viewModel: ScheduleViewModel = viewModel(factory = ScheduleVi
             }
         }
 
-        viewModel.openClass?.let { ClassSheet(it, viewModel.room, onDismiss = viewModel::close) }
+        viewModel.openClass?.let {
+            ClassSheet(
+                it,
+                viewModel.room,
+                onDismiss = viewModel::close,
+                onDirections = {
+                    // The sheet is left behind: Back from the directions returns to the timetable, not to it.
+                    viewModel.close()
+                    onDirections(it.ref())
+                },
+            )
+        }
         // Over the content, so what scrolls up goes under the title (BrandBand).
         BrandBand(
             title = stringResource(R.string.home_shortcut_schedule),
@@ -464,7 +481,7 @@ private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean) {
 /** A class in full, and where it is: the map's answer for its room, or why there is none. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClassSheet(occurrence: ClassOccurrence, room: RoomState, onDismiss: () -> Unit) {
+private fun ClassSheet(occurrence: ClassOccurrence, room: RoomState, onDismiss: () -> Unit, onDirections: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -520,6 +537,13 @@ private fun ClassSheet(occurrence: ClassOccurrence, room: RoomState, onDismiss: 
                     Note(R.string.schedule_room_failed)
                 }
                 is RoomState.Ready -> Space(room.space)
+            }
+            // Every class with a room opens the same "Cómo llegar" as Inicio's card (#298), whatever
+            // the map knows: that screen says what it does not.
+            if (occurrence.room != null) {
+                Button(onClick = onDirections, modifier = Modifier.padding(top = 16.dp)) {
+                    Text(stringResource(R.string.directions_class_sheet_button))
+                }
             }
         }
     }

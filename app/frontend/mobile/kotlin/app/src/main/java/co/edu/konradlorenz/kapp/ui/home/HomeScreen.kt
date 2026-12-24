@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.ui.home
 
+import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import androidx.annotation.DrawableRes
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.Image
@@ -101,6 +102,7 @@ fun HomeScreen(
     destinations: List<KAppDestination>,
     noRole: Boolean = false,
     onOpen: (KAppDestination) -> Unit,
+    onDirections: (ClassRef) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
@@ -109,6 +111,7 @@ fun HomeScreen(
         destinations = destinations,
         noRole = noRole,
         onOpen = onOpen,
+        onDirections = onDirections,
         onRetryDay = viewModel::retryDay,
         modifier = modifier,
     )
@@ -119,6 +122,7 @@ private fun HomeContent(
     state: HomeUiState,
     onOpen: (KAppDestination) -> Unit,
     modifier: Modifier = Modifier,
+    onDirections: (ClassRef) -> Unit = {},
     onRetryDay: () -> Unit = {},
     destinations: List<KAppDestination> = KAppDestination.entries,
     noRole: Boolean = false,
@@ -162,7 +166,7 @@ private fun HomeContent(
                     // A card like the others, not bare text: this slot starts inside the band, and
                     // a line of grey text there landed on the purple.
                     DayState.Unavailable -> DayUnavailableCard(onRetryDay)
-                    is DayState.Classes -> NextClassCard(state.day.next, onOpen)
+                    is DayState.Classes -> NextClassCard(state.day.next, onDirections)
                 }
                 Spacer(Modifier.height(16.dp))
             } else if (headline == Headline.NoRole) {
@@ -286,7 +290,7 @@ private fun HomeBand(
  * come back pink, pink stops meaning "you can touch this" and the button below loses its meaning.
  */
 @Composable
-private fun NextClassCard(next: NextClass, onOpen: (KAppDestination) -> Unit) {
+private fun NextClassCard(next: NextClass, onDirections: (ClassRef) -> Unit) {
     RailCard(rail = next.color, railWidth = 6.dp, shape = CardShape, elevation = 10.dp) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(
@@ -337,7 +341,7 @@ private fun NextClassCard(next: NextClass, onOpen: (KAppDestination) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            DirectionsButton(onClick = { onOpen(KAppDestination.Map) })
+            DirectionsButton(onClick = { onDirections(next.ref) })
         }
     }
 }

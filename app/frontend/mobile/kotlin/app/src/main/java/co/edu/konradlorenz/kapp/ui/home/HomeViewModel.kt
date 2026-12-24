@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.ui.home
 
+import co.edu.konradlorenz.kapp.data.schedule.ref
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -158,6 +159,7 @@ internal fun dayOf(result: ScheduleResult<List<ClassOccurrence>>, now: LocalTime
                     // The badge is for the class about to start. "Empieza en 154 min" is a sum to
                     // do, and the start time is printed right under it anyway.
                     startsInMinutes = minutesUntil(next, now)?.takeIf { it <= 60 },
+                    ref = next.ref(),
                 ),
                 later = later.map {
                     UpcomingClass(
