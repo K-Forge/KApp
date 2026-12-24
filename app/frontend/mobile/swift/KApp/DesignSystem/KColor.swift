@@ -7,12 +7,27 @@ import SwiftUI
 /// `ui/theme/Color.kt` in the Android client, so the two can be read side by side.
 enum KColor {
 
-    /// Pink. Actions, and nothing else: buttons, links, the active tab.
-    static let action = Color(hex: 0xD51A65)
+    /// A colour that has a light and a dark value, chosen by the appearance of the screen it is drawn on.
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+
+    /// Pink, as text, an icon or a line: links, the arrows, the active tab. Lighter in dark so that it
+    /// still reads on the dark surface (4.5:1).
+    static let action = dynamic(light: 0xD51A65, dark: 0xFF5C9A)
+    /// Pink as the fill of a button, which carries white text in both appearances.
+    static let actionFill = Color(hex: 0xD51A65)
     static let onAction = Color.white
 
-    /// Pink over blue. The brand: the login band and the band on every screen behind the bar.
+    /// Pink over blue. The brand: the login band and the band on every screen behind the bar. It is
+    /// the same in both appearances: a purple band is dark enough on either.
     static let brand = Color(hex: 0x522567)
+    /// The brand purple as text, an icon or a line over a surface: lightened in dark.
+    static let brandText = dynamic(light: 0x522567, dark: 0xC9A6DD)
+    /// The fill of what is selected (a view, a day): the brand purple, with white text on it.
+    static let selectedFill = dynamic(light: 0x522567, dark: 0x6B3A85)
 
     /// Green. A course currently being taken. Never put white on it - 1.5:1.
     static let inProgress = Color(hex: 0xC9D329)
@@ -23,35 +38,47 @@ enum KColor {
     /// Green over blue. A course already passed.
     static let passed = Color(hex: 0x3E823E)
 
-    /// Pink over green. Errors, and a failed course.
-    static let error = Color(hex: 0xB62325)
+    /// Pink over green. Errors, and a failed course. Lighter in dark, where it is drawn as text.
+    static let error = dynamic(light: 0xB62325, dark: 0xFF7B7D)
 
     /// All three at once. The person: the profile shortcut and the profile tab.
-    static let person = Color(hex: 0x592E2A)
+    static let person = dynamic(light: 0x592E2A, dark: 0xD9A39B)
 
-    static let background = Color(hex: 0xF7F4F8)
-    static let surface = Color.white
-    static let text = Color(hex: 0x1C1420)
-    static let textSoft = Color(hex: 0x6B6472)
-    static let border = Color(hex: 0xE7E2EA)
+    static let background = dynamic(light: 0xF7F4F8, dark: 0x141018)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x1F1A26)
+    static let text = dynamic(light: 0x1C1420, dark: 0xF3EEF5)
+    static let textSoft = dynamic(light: 0x6B6472, dark: 0xB4ABBA)
+    static let border = dynamic(light: 0xE7E2EA, dark: 0x3A3342)
 
     /// A line too quiet to be a border: the edge of the floating bar, the paler skeleton bars.
-    static let borderSoft = Color(hex: 0xEFEBF1)
+    static let borderSoft = dynamic(light: 0xEFEBF1, dark: 0x2B2533)
 
     /// A course not taken yet. Same value as `border`; the two roles are named apart on purpose.
-    static let pending = Color(hex: 0xE7E2EA)
+    static let pending = dynamic(light: 0xE7E2EA, dark: 0x3A3342)
 
-    /// Hint text inside an empty field, and quiet secondary text.
-    static let placeholder = Color(hex: 0xA29BA9)
+    /// Hint text inside an empty field, and quiet secondary text. Darker than before in light: the
+    /// old value was 2.7:1 on white, below the 4.5:1 text needs.
+    static let placeholder = dynamic(light: 0x706879, dark: 0x8B8294)
 
     /// The fixed "@konradlorenz.edu.co" printed after what the student types.
-    static let domainSuffix = Color(hex: 0xC4BDCA)
+    static let domainSuffix = dynamic(light: 0xC4BDCA, dark: 0x6E6677)
 
     /// White at 74%, for text sitting on the purple band.
     static let onBrandSoft = Color.white.opacity(0.74)
 
     /// The grey of an inactive tab icon.
-    static let iconIdle = Color(hex: 0x8E8794)
+    static let iconIdle = dynamic(light: 0x8E8794, dark: 0x9A93A0)
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
 }
 
 extension Color {

@@ -129,7 +129,7 @@ private struct FocusCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(eyebrow)
                     .font(KType.rowTitle)
-                    .foregroundStyle(KColor.brand)
+                    .foregroundStyle(KColor.brandText)
                 Text(occurrence.courseName)
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)

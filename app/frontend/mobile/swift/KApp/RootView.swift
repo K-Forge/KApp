@@ -77,6 +77,7 @@ struct MainShell<Screen: View>: View {
 
 /// The floating bar: Perfil, Semáforo, Inicio, Mapa, Horario, or the part of them a role sees.
 struct KTabBar: View {
+    @Environment(\.colorScheme) private var scheme
     let destinations: [KAppDestination]
     let selection: KAppDestination
     let onSelect: (KAppDestination) -> Void
@@ -111,6 +112,6 @@ struct KTabBar: View {
             RoundedRectangle(cornerRadius: KMetrics.tabBarRadius, style: .continuous)
                 .stroke(KColor.borderSoft, lineWidth: 1)
         )
-        .shadow(color: KColor.brand.opacity(0.20), radius: 13, x: 0, y: 8)
+        .shadow(color: KColor.brand.opacity(scheme == .dark ? 0 : 0.20), radius: 13, x: 0, y: 8)
     }
 }
