@@ -632,7 +632,9 @@
       "weeklyHours": 4,
       "area": "PROFESIONAL",
       "isElectiveSlot": true,
-      "prerequisites": [],
+      "prerequisites": [
+        "P5706"
+      ],
       "sinuCode": "P5806"
     },
     {
@@ -665,7 +667,9 @@
       "weeklyHours": 4.5,
       "area": "PROFESIONAL",
       "isElectiveSlot": false,
-      "prerequisites": [],
+      "prerequisites": [
+        "P5806"
+      ],
       "sinuCode": "P5905"
     },
     {

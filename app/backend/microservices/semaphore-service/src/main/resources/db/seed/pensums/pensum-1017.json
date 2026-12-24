@@ -326,7 +326,9 @@
       "weeklyHours": 4,
       "area": "ELECTIVA",
       "isElectiveSlot": true,
-      "prerequisites": [],
+      "prerequisites": [
+        "22144"
+      ],
       "sinuCode": "22344"
     },
     {
@@ -396,7 +398,9 @@
       "weeklyHours": 4,
       "area": "ELECTIVA",
       "isElectiveSlot": true,
-      "prerequisites": [],
+      "prerequisites": [
+        "22344"
+      ],
       "sinuCode": "22544"
     },
     {
