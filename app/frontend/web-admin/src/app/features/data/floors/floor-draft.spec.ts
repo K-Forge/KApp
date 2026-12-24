@@ -499,6 +499,22 @@ describe('floor draft', () => {
       expect(withServerVerticalCodes(untied, server).spaces[0].verticalCode).toBeNull();
     });
 
+    it('stays with the stair when it is drawn, moved, placed on a box or split, and is never copied to the new part', () => {
+      const stair = space('ESC', { typeCode: 'STAIRS', verticalCode: 'EC-ESC-PRINCIPAL', shape: box(0, 0, 80, 40) });
+      const pending = space('ESC-2', { typeCode: 'STAIRS', verticalCode: 'EC-ESC-NORTE' });
+      const empty = newBox(floor([]), 'P2', box(100, 0, 40, 40));
+
+      const matched = assignBox(floor([stair, pending, empty]), empty.key, pending.key);
+      expect(matched.spaces.find((s) => s.code === 'ESC-2')?.verticalCode).toBe('EC-ESC-NORTE');
+
+      const moved = move(floor([stair]), stair.key, 20, 10);
+      expect(moved.spaces[0].verticalCode).toBe('EC-ESC-PRINCIPAL');
+
+      const cut = split(floor([stair]), stair.key, { x: 40, y: 20 }, 'P2');
+      expect(cut?.draft.spaces.find((s) => s.code === 'ESC')?.verticalCode).toBe('EC-ESC-PRINCIPAL');
+      expect(cut?.created.verticalCode ?? null).toBeNull();
+    });
+
     it('is a problem on a type outside CIRCULATION, and when two spaces of the floor carry the same one', () => {
       const draft = floor([
         space('A', { typeCode: 'CLASSROOM', verticalCode: 'EC-ESC-PRINCIPAL' }),
