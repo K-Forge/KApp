@@ -48,13 +48,44 @@ Both need Docker, which Brian starts. Agents never open Docker Desktop.
 
 One purpose at a time, in this order:
 
-1. **#329, dark mode** (this PR): every `KColor` role has a light and a dark value, checked for contrast.
-2. **#131, the semáforo as a canvas.** The prototype is `docs/design/mobile/Semaforo-lienzo.html` and Kotlin's issue
-   #311. Pan and zoom, chains drawn, colour by semester, plan by painting. Kotlin's functions of #319 are the
-   reference. Add `semaphore.openapi.yaml` to the `ios` filter of `ci.yml` when it starts.
-3. **#197:** draw any floor from the map API with `docs/design/map-style.json`, following Kotlin's renderer (#196,
+1. **#131, the semáforo as a canvas**, in six PRs of 100–400 lines each, in this order (Core approved the plan):
+   1. Models and `SemaphoreService` for semaphore 2.0.2, with contract-decoding and request-shape tests. Done in
+      this PR (`SemaphoreModels.swift`, `RemoteSemaphoreService`, `SemaphoreContractTests`); `semaphore` joins the
+      `ios` filter of `ci.yml`.
+   2. Pure functions, no UI: prerequisite graph and chains, lanes (rows), semester taken. Port of Kotlin #319 with
+      the **same test cases** as `SemaphoreChainsTest`, `SemaphoreLanesTest` and `SemesterTakenTest`, so both
+      clients agree.
+   3. Viewport (pan, zoom, "Todo", fling) and semester colours, pure and tested.
+   4. The SwiftUI canvas: fixed semester columns, lines, boxes by zoom level, and a Lista for VoiceOver and large
+      text. Dark values for the semáforo states are chosen here.
+   5. Tap a card, light its chain, "Abre N materias".
+   6. Planear: palette, painting, undo, warning on a prerequisite, one `PUT .../placements/{item}` per tap.
+
+   Read before PR 2 (Kotlin, `data/semaphore/`):
+   - `PrerequisiteGraph` reads only the pensum's own `prerequisites`. It drops codes that are not in the pensum and
+     self-references, de-duplicates, and survives a cycle (breadth-first `reach` with a `seen` set, never recursion).
+     `chain(code)` is upstream + downstream + itself; `opens(code)` is the size of downstream ("Abre N materias").
+     Since #338 an **elective slot can be a prerequisite**, named by its `pensumItemCode`: it is a normal node.
+   - Lines come only from the API's prerequisites, one kind, continuous. Nothing is drawn from a course name or code.
+   - `layoutLanes`: a chain starts at each unseen course and follows the first direct dependent (in pensum order)
+     that is unseen and at a higher `level`. Bands, in order: fixed chains, elective slots, then the pensum's last
+     area on its own. Inside a band a chain takes the first lane whose spans do not overlap, else a new lane. Rows
+     are floats: half a row of air between bands. Deterministic. Columns are the pensum's `level`, never a plan's.
+   - `semesterTaken` counts the student's own semesters from the distinct `period`s SINU gives, sorted. Passed or
+     in-progress: the position of its period. Ahead: current semester + (drawn level − current level); a failed
+     course is drawn in the next period, so it gets that number. A course left behind and unplanned, or past with no
+     period, gets **no entry** and is drawn neutral, without a number. `currentSemesterNumber` is nil when a course
+     is in progress with no period: nothing ahead is counted by guessing.
+   - Kotlin's `SemaphoreItem`, `buildSemaphore` and `StudentPeriod` (join of pensum, semáforo and plan, the plan
+     moving `level`) live next to these; PR 2 needs their iOS equivalents.
+   - `status` stays a `String` and is read with `CourseStatus(rawStatus:)`; an unknown one is `.unknown`, counts as
+     not passed and shows `sinuStatus`. `weeklyHours` is `Double`. A shown code is `sinuCode`, or the name when it
+     is null; `pensumItemCode` is never shown. `source == "TEST"` must say the data is not real.
+   - Writes: only plans and placements exist. No route writes a status or a grade.
+2. **#197:** draw any floor from the map API with `docs/design/map-style.json`, following Kotlin's renderer (#196,
    #200, #206, #217, #219). Inicio gets "Cómo llegar" once Mapa exists.
-4. Keep this file current after each merge.
+3. Keep this file current after each merge.
 
 Done since the stack: CI for iOS (#294, #320), Inicio with the whole day and Horario on a time axis (#315, #328,
-#334), type that follows Dynamic Type. Two classes never overlap, so no sample or capture draws them.
+#334), type that follows Dynamic Type, dark mode (#329, #341). Two classes never overlap, so no sample or capture
+draws them.
