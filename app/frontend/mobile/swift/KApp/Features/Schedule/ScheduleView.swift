@@ -186,7 +186,7 @@ private struct DayColumn: View {
         VStack(alignment: .leading, spacing: 8) {
             if classes.isEmpty {
                 Text("Sin clases")
-                    .font(.system(size: 14))
+                    .font(KType.body)
                     .foregroundStyle(KColor.textSoft)
             }
             ForEach(classes) { occurrence in

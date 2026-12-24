@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A screen that is not built yet, with the contract that will fill it printed on it.
+/// A screen that is not built yet. It says so in plain words: no endpoint, no technical name.
 ///
 /// It borrows the band and the card of Inicio rather than inventing a look. Same as the Android
 /// placeholder.
@@ -26,11 +26,11 @@ struct PendingScreenCard: View {
                 .background(destination.colour.opacity(0.14))
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            Text("Esta pantalla todavía no existe")
+            Text("Muy pronto")
                 .font(KType.section)
                 .foregroundStyle(KColor.text)
-            Text(contract)
-                .font(.system(size: 14))
+            Text("Estamos preparándola. Cuando esté lista la verás aquí.")
+                .font(KType.body)
                 .foregroundStyle(KColor.textSoft)
                 .multilineTextAlignment(.center)
         }
@@ -38,15 +38,5 @@ struct PendingScreenCard: View {
         .padding(.vertical, 28)
         .frame(maxWidth: .infinity)
         .kCard(elevated: true)
-    }
-
-    private var contract: String {
-        switch destination {
-        case .profile: "Se alimentará de GET /api/users/me."
-        case .map: "Se alimentará de GET /api/map/buildings."
-        case .semaphore: "Se alimentará de GET /api/semaphore/me."
-        case .schedule: "Se alimentará de GET /api/schedule/me/week."
-        case .home: "Se alimentará de GET /api/schedule/me/day."
-        }
     }
 }
