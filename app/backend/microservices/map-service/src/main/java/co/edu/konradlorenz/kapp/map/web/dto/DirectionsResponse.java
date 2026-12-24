@@ -32,7 +32,8 @@ public record DirectionsResponse(
     /** The floor fields are absent with {@link Precision#BUILDING}. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Destination(String spaceCode, String doorCode, String name, String buildingCode,
-                              String buildingName, String floorCode, Double floorLevel, String wing) {
+                              String buildingName, String buildingAddress, String floorCode, String floorName,
+                              Double floorLevel, String wing) {
     }
 
     public record Walk(int metres, int minutes) {
@@ -41,29 +42,38 @@ public record DirectionsResponse(
     /** Only the fields of its {@code kind} are set. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Step(Kind kind, String fromBuildingCode, String buildingCode, String address, String floorCode,
-                       List<String> entranceSpaceCodes, String fromFloorCode, String toFloorCode,
-                       List<Option> options, String spaceCode, String wing) {
+                       String floorName, List<Entrance> entrances, String fromFloorCode, String fromFloorName,
+                       String toFloorCode, String toFloorName, List<Option> options, String spaceCode,
+                       String wing) {
 
         public static Step walkToBuilding(String fromBuildingCode, String buildingCode, String address) {
             return new Step(Kind.WALK_TO_BUILDING, fromBuildingCode, buildingCode, address, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null, null, null);
         }
 
-        public static Step enter(String buildingCode, String floorCode, List<String> entranceSpaceCodes) {
-            return new Step(Kind.ENTER, null, buildingCode, null, floorCode, entranceSpaceCodes, null, null, null,
-                    null, null);
+        public static Step enter(String buildingCode, String floorCode, String floorName, List<Entrance> entrances) {
+            return new Step(Kind.ENTER, null, buildingCode, null, floorCode, floorName, entrances, null, null, null,
+                    null, null, null, null);
         }
 
-        public static Step takeVertical(String fromFloorCode, String toFloorCode, List<Option> options) {
-            return new Step(Kind.TAKE_VERTICAL, null, null, null, null, null, fromFloorCode, toFloorCode, options,
-                    null, null);
+        public static Step takeVertical(String fromFloorCode, String fromFloorName, String toFloorCode,
+                                        String toFloorName, List<Option> options) {
+            return new Step(Kind.TAKE_VERTICAL, null, null, null, null, null, null, fromFloorCode, fromFloorName,
+                    toFloorCode, toFloorName, options, null, null);
         }
 
         public static Step findSpace(String spaceCode, String floorCode, String wing) {
-            return new Step(Kind.FIND_SPACE, null, null, null, floorCode, null, null, null, null, spaceCode, wing);
+            return new Step(Kind.FIND_SPACE, null, null, null, floorCode, null, null, null, null, null, null, null,
+                    spaceCode, wing);
         }
     }
 
-    public record Option(String verticalCode, String typeCode, String fromSpaceCode, String toSpaceCode) {
+    /** An entrance: its code for the next call, its name for the screen. */
+    public record Entrance(String spaceCode, String name) {
+    }
+
+    /** {@code name} is the one of the space on the floor the trip starts from. */
+    public record Option(String verticalCode, String typeCode, String name, String fromSpaceCode,
+                         String toSpaceCode) {
     }
 }

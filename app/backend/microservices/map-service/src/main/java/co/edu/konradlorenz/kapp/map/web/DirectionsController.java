@@ -35,7 +35,8 @@ public class DirectionsController {
             @RequestParam @NotBlank @Size(max = 20) String to,
             @RequestParam @NotBlank @Size(max = 10) String toBuilding,
             @RequestParam(required = false) @Size(min = 1, max = 10) String fromBuilding,
+            @RequestParam(required = false) @Size(min = 1, max = 20) String from,
             @RequestParam(defaultValue = "false") boolean stepFree) {
-        return directions.directions(to, toBuilding, fromBuilding, stepFree);
+        return directions.directions(to, toBuilding, fromBuilding, from, stepFree);
     }
 }
