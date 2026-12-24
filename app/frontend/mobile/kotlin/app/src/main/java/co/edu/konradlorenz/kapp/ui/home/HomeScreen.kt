@@ -123,7 +123,7 @@ private fun HomeContent(
     destinations: List<KAppDestination> = KAppDestination.entries,
     noRole: Boolean = false,
 ) {
-    val hasSchedule = KAppDestination.Schedule in destinations
+    val headline = headlineFor(destinations, noRole)
     val hasSemaphore = KAppDestination.Semaphore in destinations
 
     val scroll = rememberScrollState()
@@ -153,7 +153,7 @@ private fun HomeContent(
                 )
                 .navigationBarsPadding(),
         ) {
-            if (hasSchedule) {
+            if (headline == Headline.Day) {
                 when (state.day) {
                     DayState.Loading -> HeadlineSkeleton()
                     DayState.NoSchedule -> NoScheduleCard(onOpen)
@@ -165,7 +165,7 @@ private fun HomeContent(
                     is DayState.Classes -> NextClassCard(state.day.next, onOpen)
                 }
                 Spacer(Modifier.height(16.dp))
-            } else if (noRole) {
+            } else if (headline == Headline.NoRole) {
                 NoRoleCard()
                 Spacer(Modifier.height(16.dp))
             } else {
@@ -203,7 +203,7 @@ private fun HomeContent(
 
             // "Resto del dia" is the classes after the one on the card. With none of them there is
             // no heading either: an empty list under a title reads as something having failed.
-            val later = if (hasSchedule) (state.day as? DayState.Classes)?.later.orEmpty() else emptyList()
+            val later = if (headline == Headline.Day) (state.day as? DayState.Classes)?.later.orEmpty() else emptyList()
             if (later.isNotEmpty()) {
                 SectionHeading(
                     title = stringResource(R.string.home_rest_title),

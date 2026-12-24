@@ -2,6 +2,8 @@ package co.edu.konradlorenz.kapp.ui.home
 
 import co.edu.konradlorenz.kapp.data.network.AcademicInfo
 import co.edu.konradlorenz.kapp.data.network.UserProfile
+import co.edu.konradlorenz.kapp.data.session.ProfileRole
+import co.edu.konradlorenz.kapp.ui.navigation.destinationsFor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -104,5 +106,33 @@ class HomeUiStateTest {
         )
         assertEquals(0f, semester.passedFraction, 0f)
         assertEquals(0f, semester.inProgressFraction, 0f)
+    }
+
+    @Test
+    fun `an account with no role gets the card saying to contact TI, and reads nothing`() {
+        val role = ProfileRole.Unassigned
+        assertEquals(Headline.NoRole, headlineFor(destinationsFor(role), noRole = true))
+        assertEquals(HomeReads(day = false, semester = false), homeReadsFor(role))
+    }
+
+    @Test
+    fun `staff and an unknown role get no headline card, and read nothing`() {
+        assertEquals(Headline.None, headlineFor(destinationsFor(ProfileRole.Staff), noRole = false))
+        assertEquals(Headline.None, headlineFor(destinationsFor(null), noRole = false))
+        assertEquals(HomeReads(day = false, semester = false), homeReadsFor(ProfileRole.Staff))
+        assertEquals(HomeReads(day = false, semester = false), homeReadsFor(null))
+    }
+
+    @Test
+    fun `a visitor reads none of Inicio's cards, whose calls would be refused`() {
+        assertEquals(HomeReads(day = false, semester = false), homeReadsFor(ProfileRole.Guest))
+    }
+
+    @Test
+    fun `a student reads the day and the semester, a professor only the day`() {
+        assertEquals(Headline.Day, headlineFor(destinationsFor(ProfileRole.Student), noRole = false))
+        assertEquals(HomeReads(day = true, semester = true), homeReadsFor(ProfileRole.Student))
+        assertEquals(Headline.Day, headlineFor(destinationsFor(ProfileRole.Professor), noRole = false))
+        assertEquals(HomeReads(day = true, semester = false), homeReadsFor(ProfileRole.Professor))
     }
 }

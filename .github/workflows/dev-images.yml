@@ -16,6 +16,7 @@ on:
       - 'app/backend/microservices/**'
       - 'app/frontend/web-admin/**'
       - 'docs/api/**'
+      - 'docs/design/map-style.json'
       - '.github/workflows/dev-images.yml'
   workflow_dispatch:
 
@@ -78,7 +79,7 @@ jobs:
             # A manual run builds everything.
             if [[ "$GITHUB_EVENT_NAME" != push ]]; then build+=("$s"); continue; fi
             if [[ "$s" == web-admin ]]; then
-              pattern='^(app/frontend/web-admin/|docs/api/)'
+              pattern='^(app/frontend/web-admin/|docs/api/|docs/design/map-style\.json)'
             else
               # The reactor root is every JVM service's build context: its pom, wrapper and common
               # module change them all.
