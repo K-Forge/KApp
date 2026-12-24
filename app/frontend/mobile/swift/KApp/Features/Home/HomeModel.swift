@@ -6,9 +6,6 @@ import Observation
 struct HomeWeeks: Equatable {
     let today: WeekAgenda
     let following: WeekAgenda?
-    /// The next week was needed and could not be read. Then "nothing coming up" is not known, and
-    /// Inicio must not say it.
-    let followingFailed: Bool
     let readAt: Date
 }
 
@@ -26,6 +23,11 @@ extension HomeWeeks {
         guard let agenda = [today, following].compactMap({ $0 }).first(where: { calendar.date($0.weekStart) == start })
         else { return nil }
         return agenda.classes(onWeekday: calendar.weekdayIndex(day))
+    }
+
+    /// Whether the week after `day`'s was read, so that "nothing next week" is something known.
+    func knowsNextWeek(after day: Date, calendar: ScheduleCalendar) -> Bool {
+        classes(on: calendar.adding(weeks: 1, to: day), calendar: calendar) != nil
     }
 
     /// The first day after `day` with classes, looking as far as the two weeks read.
@@ -63,21 +65,26 @@ final class HomeModel {
         do {
             let current = try await service.week(containing: calendar.text(today))
             var following: WeekAgenda?
-            var followingFailed = false
-            let draft = HomeWeeks(today: current, following: nil, followingFailed: false, readAt: now)
+            let draft = HomeWeeks(today: current, following: nil, readAt: now)
             if draft.upcoming(after: today, calendar: calendar) == nil {
                 let nextMonday = calendar.adding(weeks: 1, to: calendar.startOfWeek(today))
                 do {
                     following = try await service.week(containing: calendar.text(nextMonday))
                 } catch APIError.notFound {
-                    // No timetable: nothing is coming up, and that is known.
+                    // SINU has no timetable: a week with nothing in it, and that is known.
+                    let monday = calendar.adding(weeks: 1, to: calendar.startOfWeek(today))
+                    following = WeekAgenda(
+                        weekStart: calendar.text(monday),
+                        weekEnd: calendar.text(calendar.adding(days: 6, to: monday)),
+                        days: Dictionary(uniqueKeysWithValues: WeekAgenda.dayKeys.map { ($0, [ClassOccurrence]()) })
+                    )
                 } catch {
-                    followingFailed = true
+                    // Not read: what comes next is unknown, and Inicio does not say otherwise.
                 }
             }
             // Leaving the tab cancels this task. A cancelled read is not a failed one: change nothing.
             if Task.isCancelled { return }
-            weeks = .loaded(HomeWeeks(today: current, following: following, followingFailed: followingFailed, readAt: now))
+            weeks = .loaded(HomeWeeks(today: current, following: following, readAt: now))
             isStale = false
         } catch APIError.notFound {
             if Task.isCancelled { return }

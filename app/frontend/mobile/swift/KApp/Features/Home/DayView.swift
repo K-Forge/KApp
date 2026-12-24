@@ -67,8 +67,9 @@ struct DayView: View {
                 }
                 .padding(.top, 8)
             }
-            // If the next week could not be read, what comes next is unknown: no card, not a wrong one.
-            if !weeks.followingFailed {
+            // Only what is known: a day with classes, or a next week that was read and is empty.
+            // Never "nothing coming up" because a week was not read.
+            if weeks.upcoming(after: today, calendar: calendar) != nil || weeks.knowsNextWeek(after: today, calendar: calendar) {
                 UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar)
                     .padding(.top, 22)
             }

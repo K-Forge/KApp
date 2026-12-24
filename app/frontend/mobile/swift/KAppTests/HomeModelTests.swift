@@ -91,7 +91,7 @@ final class HomeModelTests: XCTestCase {
         let model = HomeModel(service: service, calendar: calendar)
         await model.load(now: at("2026-09-21"))
         guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
-        XCTAssertTrue(weeks.followingFailed)
+        XCTAssertFalse(weeks.knowsNextWeek(after: at("2026-09-21"), calendar: calendar))
         XCTAssertNil(weeks.upcoming(after: at("2026-09-21"), calendar: calendar))
     }
 
@@ -102,7 +102,8 @@ final class HomeModelTests: XCTestCase {
         let model = HomeModel(service: service, calendar: calendar)
         await model.load(now: at("2026-09-21"))
         guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
-        XCTAssertFalse(weeks.followingFailed)
+        XCTAssertTrue(weeks.knowsNextWeek(after: at("2026-09-21"), calendar: calendar))
+        XCTAssertNil(weeks.upcoming(after: at("2026-09-21"), calendar: calendar))
     }
 
     /// Leaving the tab cancels the read, and APIClient reports a cancelled request as `offline`.
@@ -128,6 +129,31 @@ final class HomeModelTests: XCTestCase {
         await task.value
         XCTAssertFalse(model.isStale)
         guard case .loaded = model.weeks else { return XCTFail("the reading must stay") }
+    }
+}
+
+    /// Monday has a class on Friday, so the next week is never read; on Friday, offline, the card cannot claim it is empty.
+    func testNothingIsClaimedAboutNextWeekWhenItWasNeverRead() async {
+        let service = StubSchedule()
+        var days = Dictionary(uniqueKeysWithValues: WeekAgenda.dayKeys.map { ($0, [ClassOccurrence]()) })
+        days["FRIDAY"] = [ScheduleFixtures.occurrence()]
+        service.weeks["2026-09-21"] = .success(WeekAgenda(weekStart: "2026-09-21", weekEnd: "2026-09-27", days: days))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
+        XCTAssertEqual(service.weekCalls, ["2026-09-21"])
+        // Friday: nothing after it is known, and next week was not read.
+        XCTAssertNil(weeks.upcoming(after: at("2026-09-25"), calendar: calendar))
+        XCTAssertFalse(weeks.knowsNextWeek(after: at("2026-09-25"), calendar: calendar))
+    }
+
+    func testNoTimetableForNextWeekIsKnownToBeEmpty() async {
+        let service = StubSchedule()
+        service.weeks["2026-09-21"] = .success(ScheduleFixtures.week(start: "2026-09-21", end: "2026-09-27"))
+        let model = HomeModel(service: service, calendar: calendar)
+        await model.load(now: at("2026-09-21"))
+        guard case .loaded(let weeks) = model.weeks else { return XCTFail("\(model.weeks)") }
+        XCTAssertTrue(weeks.knowsNextWeek(after: at("2026-09-21"), calendar: calendar))
     }
 }
 
