@@ -26,7 +26,7 @@ It complements, and does not replace:
 | [`core.md`](core.md) | Core | The sessions and their roles, open pull requests, decisions waiting on Brian, housekeeping, and what exists only on Brian's Mac |
 | [`backend.md`](backend.md) | Backend | Services and contract versions, infrastructure, the backend phases, debt, next steps |
 | [`kotlin.md`](kotlin.md) | Kotlin | Screens and what each was tested against, build variants, debt, next steps |
-| [`swift.md`](swift.md) | Swift | The iOS client being ported onto the current contracts, and its next steps |
+| [`swift.md`](swift.md) | Swift | The iOS client as built on the current contracts, and its next steps |
 
 Each file starts with the date and the `develop` commit it was written against. Anything older than about a week
 should be checked against GitHub before acting on it.

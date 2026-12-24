@@ -120,7 +120,7 @@ KApp/
 │   ├── dependabot.yml               # Weekly, grouped dependency updates into develop
 │   ├── pull_request_template.md     # Purpose, commits, testing, risks; replaces the organization's
 │   └── workflows/
-│       ├── ci.yml                   # Backend, contracts, portal, Android and the pensum seed, by path
+│       ├── ci.yml                   # Backend, contracts, portal, Android, iOS and the pensum seed, by path
 │       ├── conventions.yml          # Branch, title, commits and area label of every pull request
 │       ├── dev-images.yml           # Per-branch images for the dev server, on GHCR
 │       └── restack.yml              # After a squash merge, rebases the pull requests stacked on it
