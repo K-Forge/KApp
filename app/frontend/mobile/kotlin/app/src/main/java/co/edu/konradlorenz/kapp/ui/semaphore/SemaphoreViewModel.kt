@@ -69,18 +69,19 @@ sealed interface ElectiveBank {
     data object Failed : ElectiveBank
 }
 
-/**
- * The Semáforo tab (issue #44): the student's semáforo, read-only, and the one thing they write -
- * their plans. There is no action anywhere here that changes a status or a grade, because the
- * contract has none: those are SINU's.
- */
 /** The scope the screen's work runs in; closed with the view model. */
 private class MainScope : Closeable, CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Main.immediate
     override fun close() = coroutineContext.cancel()
 }
 
-/** [scope] is the main one on a phone; a test hands in its own, which never touches the main thread. */
+/**
+ * The Semáforo tab (issue #44): the student's semáforo, read-only, and the one thing they write -
+ * their plans. There is no action anywhere here that changes a status or a grade, because the
+ * contract has none: those are SINU's.
+ *
+ * [scope] is the main one on a phone; a test hands in its own, which never touches the main thread.
+ */
 class SemaphoreViewModel(
     private val repository: SemaphoreRepository,
     scope: CoroutineScope = MainScope(),
