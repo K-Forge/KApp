@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `e52afde`.
+> Owner: Core. As of 2026-12-24, `develop` at `b8a8996`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -40,9 +40,18 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #311 Planear, the last part of the canvas (#319, #321 and #322 are in) | #312 Inicio shows the whole day; #313 Horario on a time axis (settles #293 and the Kotlin half of #251); #301 directions screen; #314 small fixes; #296 profile photo |
-| Swift | #315 Inicio and Horario | #131 the canvas; #197 the map from the API |
-| Backend | #60 notifications, contract first | #323 prerequisites between elective slots; #285 temporary password in the portal; #292 "Sin rol" example; #256 floor outlines; #61 community |
+| Kotlin | #313 Horario on a time axis: Día and 2 días (#336, in review) | the rest of #313 (Semana, swipe, remembered view); #301 directions screen; #314 small fixes; #296 profile photo |
+| Swift | #329 dark mode; Inicio (#328) and Horario (#334) of #315 are in | #131 the canvas; #197 the map from the API |
+| Backend | #323 prerequisites between elective slots | #285 temporary password in the portal; #292 "Sin rol" example; #256 floor outlines; #61 community |
+
+#311 is complete in `develop` and stays open until Brian tries Planear on a real phone.
+
+**Notifications (#60)** are built and off. In `develop`: the contract (#327), the inbox (#330), preferences and
+devices (#331), the push port (#335) and the user-service outbox (#333). Nothing is sent and the dev server does not
+run the service. It waits for the Firebase project, an Atlas account and Brian's word on the server.
+
+**Two classes never overlap** (Brian, 2026-12-24): SINU does not allow it. Only a university event or a club meeting
+could coincide with a class, so Horario's side-by-side columns are for those. No crossing classes in sample data.
 
 Waiting for something outside the code: #58, #220 and #248 (sketches and measures), #59 (production server), #135 and
 #137 (an end-to-end try with Docker).
@@ -50,11 +59,16 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 ## Merged on 2026-12-24
 
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
-#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309 and #316 to #322 (iOS CI is #320). Issues
-closed: #133, #143, #157, #213, #255, #270, #294, #298, #299, #300, #302, and #303, absorbed by #311.
+#287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309, #316 to #322 (iOS CI is #320),
+#324, #326 (Planear), #327, #328 (iOS Inicio), #330 to #333 (#332 is Kotlin's Inicio), #334
+(iOS Horario) and #335. Issues closed: #133,
+#143, #157, #213, #255, #270, #294, #298, #299, #300, #302, #312, and #303, absorbed by #311.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
+- **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
+  check. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
+  the result on the pull request before merging (#328, #334).
 - #135 and #137 stay open until the iOS sign-in is tried end to end with the fake OIDC users, which needs Docker.
 
 ## Waiting on Brian
