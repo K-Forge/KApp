@@ -52,6 +52,9 @@ val LocalGoHome = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** How far the first card of a screen climbs back into the band. */
 val BandOverlap = 24.dp
 
+/** The band of a screen that is all content, like the semáforo's canvas: just the row, no card to climb into it. */
+val CompactBandHeight = 52.dp
+
 /**
  * The purple band at the top of every screen behind the bottom bar.
  *
@@ -70,6 +73,7 @@ fun BrandBand(
     title: String,
     cover: Boolean = false,
     scrolled: Dp = 0.dp,
+    compact: Boolean = false,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
@@ -78,7 +82,13 @@ fun BrandBand(
             .fillMaxWidth()
             .background(Brand)
             .statusBarsPadding()
-            .height(if (cover) BandContentHeight - (BandOverlap - scrolled).coerceAtLeast(0.dp) else BandContentHeight)
+            .height(
+                when {
+                    compact -> CompactBandHeight
+                    cover -> BandContentHeight - (BandOverlap - scrolled).coerceAtLeast(0.dp)
+                    else -> BandContentHeight
+                },
+            )
             .padding(horizontal = ScreenPadding),
     ) {
         Row(
