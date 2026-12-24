@@ -1,5 +1,7 @@
 package co.edu.konradlorenz.kapp.data.schedule
 
+import co.edu.konradlorenz.kapp.ui.home.UpcomingState
+import co.edu.konradlorenz.kapp.ui.home.upcomingStateOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -159,5 +161,25 @@ class DayPlanTest {
         val thisWeek = week("2026-12-21")
         assertNull(upcomingDay(LocalDate.of(2026, 12, 21), thisWeek, week("2026-12-28")))
         assertNull(upcomingDay(LocalDate.of(2026, 12, 21), thisWeek, null))
+    }
+
+    @Test
+    fun `Inicio's next day is Mañana when it is the day after today, with its first class and count`() {
+        val thisWeek = week("2026-12-21", "TUESDAY" to day)
+        val state = upcomingStateOf(LocalDate.of(2026, 12, 21), thisWeek, null, known = true) as UpcomingState.Day
+        assertTrue(state.tomorrow)
+        assertEquals("07:00", state.firstStart)
+        assertEquals(3, state.count)
+
+        val later = upcomingStateOf(LocalDate.of(2026, 12, 21), week("2026-12-21", "THURSDAY" to day), null, known = true)
+        assertTrue(!(later as UpcomingState.Day).tomorrow)
+    }
+
+    @Test
+    fun `an unread next week is not the same as having no classes`() {
+        val thisWeek = week("2026-12-21")
+        val date = LocalDate.of(2026, 12, 21)
+        assertEquals(UpcomingState.Unknown, upcomingStateOf(date, thisWeek, null, known = false))
+        assertEquals(UpcomingState.None, upcomingStateOf(date, thisWeek, week("2026-12-28"), known = true))
     }
 }

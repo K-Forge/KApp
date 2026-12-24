@@ -4,7 +4,6 @@ import co.edu.konradlorenz.kapp.data.map.Building
 import co.edu.konradlorenz.kapp.data.map.FloorPlan
 import co.edu.konradlorenz.kapp.ui.home.DayState
 import co.edu.konradlorenz.kapp.ui.home.dayOf
-import co.edu.konradlorenz.kapp.ui.home.withBuilding
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -48,42 +47,28 @@ class ScheduleTest {
     )
 
     @Test
-    fun `the next class is the first one not over yet`() {
-        val (next, later) = nextClass(day, LocalTime.of(9, 30))!!
-        assertEquals("10:00", next.startTime)
-        assertEquals(listOf("18:15"), later.map { it.startTime })
-    }
-
-    @Test
-    fun `a class under way is still the next one, with no countdown`() {
-        val (next, _) = nextClass(day, LocalTime.of(11, 0))!!
-        assertEquals("10:00", next.startTime)
-        assertNull(minutesUntil(next, LocalTime.of(11, 0)))
-    }
-
-    @Test
-    fun `minutes until a class that has not started`() {
-        assertEquals(25, minutesUntil(occurrence("18:15", "20:30"), LocalTime.of(17, 50)))
-    }
-
-    @Test
-    fun `after the last class there is no next one`() {
-        assertNull(nextClass(day, LocalTime.of(21, 0)))
-    }
-
-    @Test
     fun `Inicio keeps a class with no room, and says so rather than hiding it`() {
-        val state = dayOf(ScheduleResult.Ready(day), LocalTime.of(9, 30)) as DayState.Classes
-        assertNull(state.next.room)
-        assertEquals("Sede Principal", state.next.building)
+        val state = dayOf(day, LocalTime.of(9, 30)) as DayState.Classes
+        val next = (state.plan.focus as DayFocus.Upcoming).occurrence
+        assertNull(next.room)
+        assertNull(state.building)
     }
 
     @Test
-    fun `Inicio's day for each answer of the contract`() {
-        assertEquals(DayState.NoClassesToday, dayOf(ScheduleResult.Ready(emptyList()), LocalTime.NOON))
-        assertEquals(DayState.DoneForToday, dayOf(ScheduleResult.Ready(day), LocalTime.of(22, 0)))
-        assertEquals(DayState.NoSchedule, dayOf(ScheduleResult.NoSchedule, LocalTime.NOON))
-        assertEquals(DayState.Unavailable, dayOf(ScheduleResult.Failed, LocalTime.NOON))
+    fun `Inicio's day says no classes only for a read that came back empty`() {
+        assertEquals(DayState.NoClassesToday, dayOf(emptyList(), LocalTime.NOON))
+        val done = dayOf(day, LocalTime.of(22, 0)) as DayState.Classes
+        assertEquals(DayFocus.AllDone, done.plan.focus)
+    }
+
+    @Test
+    fun `a class takes the pensum's name when the SINU code matches, and is never re-cased`() {
+        val tic = occurrence("07:00", "09:15").copy(courseName = "TIC PARA LA GESTIÓN")
+        val named = dayOf(listOf(tic), LocalTime.of(6, 0), mapOf("59035" to "TIC para la gestión")) as DayState.Classes
+        assertEquals("TIC para la gestión", (named.plan.focus as DayFocus.Upcoming).occurrence.courseName)
+
+        val unmatched = dayOf(listOf(tic), LocalTime.of(6, 0), mapOf("1" to "Otra")) as DayState.Classes
+        assertEquals("TIC PARA LA GESTIÓN", (unmatched.plan.focus as DayFocus.Upcoming).occurrence.courseName)
     }
 
     @Test
@@ -203,23 +188,14 @@ class ScheduleTest {
     }
 
     @Test
-    fun `Inicio's card shows the building in place of the sede once the room resolves`() {
+    fun `Inicio's card shows the building once the room resolves, for that class only`() {
         val next = occurrence("18:15", "20:30")
-        val state = dayOf(ScheduleResult.Ready(listOf(next)), LocalTime.of(17, 0))
+        val shown = dayOf(listOf(next), LocalTime.of(17, 0), building = next to "Edificio Central") as DayState.Classes
+        assertEquals("Edificio Central", shown.building)
 
-        val withBuilding = state.withBuilding(next, "Edificio Central") as DayState.Classes
-
-        assertEquals("Sede Principal", (state as DayState.Classes).next.building)
-        assertEquals("Edificio Central", withBuilding.next.building)
-        assertEquals("405", withBuilding.next.room)
-    }
-
-    @Test
-    fun `a building for a class no longer on the card changes nothing`() {
-        val state = dayOf(ScheduleResult.Ready(day), LocalTime.of(17, 0))
-
-        assertEquals(state, state.withBuilding(occurrence("07:00", "09:15"), "Edificio Central"))
-        assertEquals(DayState.DoneForToday, DayState.DoneForToday.withBuilding(day.first(), "Edificio Central"))
+        // The building of a class that is no longer the one on the card is not shown.
+        val other = dayOf(day, LocalTime.of(17, 0), building = occurrence("07:00", "09:15") to "Edificio Central")
+        assertNull((other as DayState.Classes).building)
     }
 
     @Test

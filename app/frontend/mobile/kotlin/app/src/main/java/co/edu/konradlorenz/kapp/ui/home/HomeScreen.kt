@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,7 +70,19 @@ import co.edu.konradlorenz.kapp.ui.theme.Passed
 import co.edu.konradlorenz.kapp.ui.theme.Subject
 import co.edu.konradlorenz.kapp.ui.theme.toned
 import co.edu.konradlorenz.kapp.ui.theme.tones
+import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
+import co.edu.konradlorenz.kapp.data.schedule.ClassStatus
+import co.edu.konradlorenz.kapp.data.schedule.DayFocus
+import co.edu.konradlorenz.kapp.data.schedule.DayItem
+import co.edu.konradlorenz.kapp.data.schedule.durationWords
+import co.edu.konradlorenz.kapp.data.schedule.ref
+import co.edu.konradlorenz.kapp.ui.common.hexColor
+import co.edu.konradlorenz.kapp.ui.theme.Subject
+import androidx.compose.ui.draw.alpha
 import java.time.Instant
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -162,11 +175,20 @@ private fun HomeContent(
                     DayState.Loading -> HeadlineSkeleton()
                     DayState.NoSchedule -> NoScheduleCard(onOpen)
                     DayState.NoClassesToday -> FreeDayCard(onOpen)
-                    DayState.DoneForToday -> FreeDayCard(onOpen, done = true)
                     // A card like the others, not bare text: this slot starts inside the band, and
                     // a line of grey text there landed on the purple.
                     DayState.Unavailable -> DayUnavailableCard(onRetryDay)
-                    is DayState.Classes -> NextClassCard(state.day.next, onDirections)
+                    is DayState.Classes -> when (val focus = state.day.plan.focus) {
+                        is DayFocus.Current -> FocusCard(focus.occurrence, state.day.building, Focus.Now, onDirections)
+                        is DayFocus.Upcoming -> FocusCard(
+                            focus.occurrence,
+                            state.day.building,
+                            Focus.In(focus.startsInMinutes),
+                            onDirections,
+                        )
+                        // Every class is over: there is nothing to walk to, but the day stays below.
+                        DayFocus.AllDone, DayFocus.NoClasses -> FreeDayCard(onOpen, done = true)
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
             } else if (headline == Headline.NoRole) {
@@ -184,7 +206,9 @@ private fun HomeContent(
                 Spacer(Modifier.height(12.dp))
             }
 
-            Shortcuts(destinations, onOpen)
+            if (headline == Headline.Day) {
+                DaySection(state, onOpen)
+            }
 
             if (hasSemaphore) {
                 SectionHeading(
@@ -202,20 +226,6 @@ private fun HomeContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     is SemesterState.Ready -> SemesterCard(state.semester)
-                }
-            }
-
-            // "Resto del dia" is the classes after the one on the card. With none of them there is
-            // no heading either: an empty list under a title reads as something having failed.
-            val later = if (headline == Headline.Day) (state.day as? DayState.Classes)?.later.orEmpty() else emptyList()
-            if (later.isNotEmpty()) {
-                SectionHeading(
-                    title = stringResource(R.string.home_rest_title),
-                    link = stringResource(R.string.home_rest_link),
-                    onLink = { onOpen(KAppDestination.Schedule) },
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    later.forEach { UpcomingRow(it) }
                 }
             }
         }
@@ -282,48 +292,47 @@ private fun HomeBand(
     }
 }
 
+/** What the card at the top says about its class: how long until it, or that it is under way. */
+private sealed interface Focus {
+    data class In(val minutes: Int) : Focus
+    data object Now : Focus
+}
+
 /**
  * The card at the top of the screen, on its subject's colour.
  *
  * The rail colour is `ClassOccurrence.color`, which the API sends and the client only paints - see
  * the second note under "Pendientes de backend" in docs/design/mobile/README.md: if a subject can
  * come back pink, pink stops meaning "you can touch this" and the button below loses its meaning.
+ * The name is what the pensum calls the course when the SINU code matches, and what SINU sent
+ * otherwise; it is drawn as it is, never re-cased.
  */
 @Composable
-private fun NextClassCard(next: NextClass, onDirections: (ClassRef) -> Unit) {
-    RailCard(rail = next.color, railWidth = 6.dp, shape = CardShape, elevation = 10.dp) {
+private fun FocusCard(
+    occurrence: ClassOccurrence,
+    building: String?,
+    focus: Focus,
+    onDirections: (ClassRef) -> Unit,
+) {
+    RailCard(rail = hexColor(occurrence.color, Subject), railWidth = 6.dp, shape = CardShape, elevation = 10.dp) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(
+            // Purple on green, never white: the lime is 1.5:1 against it.
+            Text(
+                text = when (focus) {
+                    is Focus.In -> stringResource(R.string.home_focus_in, durationWords(focus.minutes))
+                    Focus.Now -> stringResource(R.string.home_focus_now, occurrence.endTime)
+                },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_next_class),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (next.startsInMinutes != null) {
-                    // Purple on green, never white: the lime is 1.5:1 against it.
-                    Text(
-                        text = stringResource(R.string.home_next_starts_in, next.startsInMinutes),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(InProgress.copy(alpha = 0.32f))
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tones.onLime,
-                    )
-                }
-            }
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(InProgress.copy(alpha = 0.32f))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = tones.onLime,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = next.courseName,
+                text = occurrence.courseName,
                 style = MaterialTheme.typography.titleLarge.copy(lineHeight = 28.sp),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -331,17 +340,17 @@ private fun NextClassCard(next: NextClass, onDirections: (ClassRef) -> Unit) {
             Text(
                 text = stringResource(
                     R.string.home_next_when_where,
-                    next.startTime,
-                    next.endTime,
-                    roomLabel(next.room),
-                    next.building,
+                    occurrence.startTime,
+                    occurrence.endTime,
+                    roomLabel(occurrence.room),
+                    building ?: occurrence.sede,
                 ),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            DirectionsButton(onClick = { onDirections(next.ref) })
+            DirectionsButton(onClick = { onDirections(occurrence.ref()) })
         }
     }
 }
@@ -356,12 +365,13 @@ private fun NextClassCard(next: NextClass, onDirections: (ClassRef) -> Unit) {
 private fun DirectionsButton(onClick: () -> Unit) {
     Row(
         modifier = Modifier
+            .fillMaxWidth()
             .height(44.dp)
             .clip(RowShape)
             .clickable(onClick = onClick)
             .background(MaterialTheme.colorScheme.primary)
             .padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -514,72 +524,6 @@ private fun HeadlineSkeleton() {
             SkeletonBar(width = 236.dp, height = 13.dp, color = tones.borderSoft, radius = 6.dp)
             SkeletonBar(width = 142.dp, height = 44.dp, color = tones.borderSoft, radius = 14.dp)
         }
-    }
-}
-
-/**
- * Semaforo, Horario, Mapa and Perfil: the same four destinations the bar has, in the order this
- * card draws them, each on its own colour of the K.
- *
- * The blue is at 0.14 rather than 0.12 because it is the lightest of the four and needs the extra
- * step to weigh the same as the others.
- */
-@Composable
-private fun Shortcuts(destinations: List<KAppDestination>, onOpen: (KAppDestination) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ShortcutOrder.filter { (destination, _) -> destination in destinations }
-            .forEach { (destination, alpha) -> Shortcut(destination, alpha, onOpen) }
-    }
-}
-
-/** The order the card draws the shortcuts in, which is not the bar's, and each one's tint. */
-private val ShortcutOrder = listOf(
-    KAppDestination.Semaphore to 0.12f,
-    KAppDestination.Schedule to 0.14f,
-    KAppDestination.Map to 0.12f,
-    KAppDestination.Profile to 0.12f,
-)
-
-@Composable
-private fun RowScope.Shortcut(
-    destination: KAppDestination,
-    alpha: Float,
-    onOpen: (KAppDestination) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(TileShape)
-            .clickable { onOpen(destination) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(TileShape)
-                .background(destination.colour.toned().copy(alpha = alpha)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(destination.icon),
-                // The label below says the same thing.
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = destination.colour.toned(),
-            )
-        }
-        Text(
-            text = stringResource(destination.label),
-            fontSize = 12.sp,
-            lineHeight = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
 
@@ -807,45 +751,100 @@ private fun SemesterSkeleton() {
 private fun roomLabel(room: String?): String =
     if (room == null) stringResource(R.string.room_none) else stringResource(R.string.room_number, room)
 
-/** One of the later classes of the day. */
+/**
+ * "Tu día" and what follows it: today's classes in order, the finished ones muted, the free time
+ * between them, and then the next day with classes. Only what the timetable says.
+ */
 @Composable
-private fun UpcomingRow(upcoming: UpcomingClass) {
-    RailCard(rail = upcoming.color, railWidth = 4.dp, shape = RowShape, elevation = 2.dp) {
+private fun DaySection(state: HomeUiState, onOpen: (KAppDestination) -> Unit) {
+    val classes = state.day as? DayState.Classes
+    if (classes != null) {
+        SectionHeading(
+            title = stringResource(R.string.home_day_title),
+            link = stringResource(R.string.home_rest_link),
+            onLink = { onOpen(KAppDestination.Schedule) },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            classes.plan.items.forEach { item ->
+                when (item) {
+                    is DayItem.Gap -> GapRow(item.minutes)
+                    is DayItem.Lesson -> LessonRow(item.occurrence, item.status)
+                }
+            }
+        }
+    }
+    // Said once the timetable is known: not while it loads, and never for a read that failed.
+    if (state.day is DayState.Classes || state.day == DayState.NoClassesToday) {
+        UpcomingCard(state.upcoming)
+    }
+}
+
+@Composable
+private fun GapRow(minutes: Int) {
+    Text(
+        text = stringResource(R.string.home_day_gap, durationWords(minutes)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp),
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+        color = tones.placeholder,
+    )
+}
+
+/** One class of today. A finished one is muted and says when it ended. */
+@Composable
+private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus) {
+    val muted = status == ClassStatus.Finished
+    RailCard(
+        rail = hexColor(occurrence.color, Subject).let { if (muted) it.copy(alpha = 0.4f) else it },
+        railWidth = 4.dp,
+        shape = RowShape,
+        elevation = if (muted) 0.dp else 2.dp,
+    ) {
         Row(
             modifier = Modifier
-                .height(58.dp)
-                .padding(horizontal = 14.dp),
+                .heightIn(min = 58.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .alpha(if (muted) 0.6f else 1f),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.width(42.dp)) {
+            // Wide enough for "10:30" at any text size: it grows with the font, never wraps.
+            Column(modifier = Modifier.widthIn(min = 42.dp)) {
                 Text(
-                    text = upcoming.startTime,
+                    text = occurrence.startTime,
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
+                    softWrap = false,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = upcoming.endTime,
+                    text = occurrence.endTime,
                     fontSize = 12.sp,
                     lineHeight = 15.sp,
+                    softWrap = false,
                     color = tones.placeholder,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = upcoming.courseName,
+                    text = occurrence.courseName,
                     style = MaterialTheme.typography.labelLarge.copy(lineHeight = 18.sp),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.home_class_where,
-                        roomLabel(upcoming.room),
-                        upcoming.building,
-                    ),
+                    text = when (status) {
+                        ClassStatus.Finished -> stringResource(R.string.home_day_finished, occurrence.endTime)
+                        ClassStatus.Current -> stringResource(
+                            R.string.home_day_current,
+                            occurrence.endTime,
+                            roomLabel(occurrence.room),
+                        )
+                        ClassStatus.Upcoming -> roomLabel(occurrence.room)
+                    },
                     fontSize = 12.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -854,6 +853,55 @@ private fun UpcomingRow(upcoming: UpcomingClass) {
             }
         }
     }
+}
+
+/**
+ * "Mañana", or the next day with classes: when the first one starts and how many there are. With
+ * [UpcomingState.Unknown] nothing is drawn: a day that may be wrong is worse than none.
+ */
+@Composable
+private fun UpcomingCard(upcoming: UpcomingState) {
+    if (upcoming == UpcomingState.Unknown) return
+    Spacer(Modifier.height(16.dp))
+    Panel(elevation = 2.dp, shape = RowShape) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            when (upcoming) {
+                is UpcomingState.Day -> {
+                    Text(
+                        text = upcomingTitle(upcoming),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (upcoming.count > 1) {
+                            stringResource(R.string.home_upcoming_first_count, upcoming.firstStart, upcoming.count)
+                        } else {
+                            stringResource(R.string.home_upcoming_first, upcoming.firstStart)
+                        },
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                else -> Text(
+                    text = stringResource(R.string.home_upcoming_none),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** "Mañana", or "Martes 22" for any later day. */
+@Composable
+private fun upcomingTitle(upcoming: UpcomingState.Day): String {
+    if (upcoming.tomorrow) return stringResource(R.string.home_upcoming_tomorrow)
+    val date = upcoming.date
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale("es", "CO"))
+        .replaceFirstChar { it.uppercase() }
+    return stringResource(R.string.home_upcoming_day, weekday, date.dayOfMonth)
 }
 
 // ---------------------------------------------------------------------------------------------
