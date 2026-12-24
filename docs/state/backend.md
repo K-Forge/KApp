@@ -10,7 +10,7 @@
 | Service | Contract | What it does | Latest migration |
 |---|---|---|---|
 | auth-service | auth 1.2.0 | Microsoft sign-in through `POST /auth/microsoft`, checked by `MicrosoftIdTokenVerifier` (RS256, iss, aud, exp; #102, #104). The PORTAL client requires a permission. Rotating refresh tokens with family revocation on reuse (#82). `GET /auth/sign-in-options` (#141). Password sign-in only behind `KAPP_LOCAL_SIGN_IN`, and 404 when it is off (#83). One profile role (STUDENT, PROFESSOR, STAFF, or UNASSIGNED when the directory says nothing, #252) plus permissions (ADMIN, RECEPTION, MAINTENANCE, MODERATION, WELLBEING). `KAPP_FIRST_ADMINS` grants the first ADMIN. `PUT /auth/admin/accounts/{id}/roles`, synced to user-service (#103). Admin endpoints for accounts, temporary passwords (#116), invitation codes (hidden in the portal, #257; removed in #255) and visitor passes | V005 |
-| user-service | user 1.2.0 | Profiles without identity document or phone. `academic` is read-only from the test SINU (#76–#80). `PUT /internal/users/{id}/roles` | V003 |
+| user-service | user 1.2.2 | Profiles without identity document or phone. `academic` is read-only from the test SINU (#76–#80). `PUT /internal/users/{id}/roles` | V003 |
 | semaphore-service | semaphore 2.0.2 | SINU course statuses, read-only through `SinuRecordPort` and `FakeSinuRecordAdapter` (#79). Editable plans at `/me/plans` (`plannedLevel` 1 to 12; a pending course not before the current level, a failed one only in the next period, #253). The catalogue of the 23 pensums; a prerequisite may name an elective slot (#323; the plans print Énfasis I-II-III and Área profesional I-II-Práctica) | V011 |
 | schedule-service | schedule 2.0.2 | Current classes only: `/me`, `/me/day`, `/me/week`, `/me/periods`, from the test SINU (`SinuTimetablePort`, #78). No database | none |
 | map-service | map 3.10.0 (#252, #213, #300) | Buildings, floors, layouts, spaces, types, campuses, ground, structures and survey. ETag. `sinuSedes` (#77). `labelPoint` on every drawn space. `verticalCode` and `GET /api/map/buildings/{code}/vertical-cores` (#213). `GET /api/map/directions` (#300): steps with a `kind` and a `precision`, never sentences (ADR 0011) | V018 (`verticalCode` on 78 stairs, lifts and ramps, #309) |
@@ -83,6 +83,10 @@
   (`DirectionsTest`) and on fixtures (`DirectionsFixtureTest`).
 - **Search order (#317):** ties break by building, floor and code, so a result never shows on two pages.
 
+- **#292:** user 1.2.2 adds an `unassigned` example (`ROLE_UNASSIGNED`, invented person) to `GET /api/users/me`, so the
+  Android demo can show "Sin rol". Additive. The Android demo itself is not touched. PR on
+  `feature/user-no-role-example`.
+
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
@@ -118,8 +122,6 @@
 - **#284's contract:** the `verticalCode` pattern forbids `""`, but its text says "send empty to untie". The service
   accepts `^$|^[A-Za-z0-9][A-Za-z0-9-]*$`. Fix the pattern in #284 before it merges.
 - Testcontainers integration tests run only in CI while Docker Desktop is quit on the Mac.
-- `user.openapi.yaml` has no `unassigned` example, so the Kotlin demo cannot show "Sin rol". A contract change, if
-  wanted.
 
 ## Map direction (Brian, 2026-11-04)
 
