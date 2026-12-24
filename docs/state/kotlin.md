@@ -1,22 +1,23 @@
 # Kotlin State
 
-> Owner: Kotlin. Refreshed by Core on 2026-12-18 from Kotlin's hand-over, `develop` at `126e0a7`. The screens table
-> was checked against the code on 2026-11-05 and on the dev server on 2026-11-17 (#230); the fixes from testing
-> (#232) on 2026-11-19. Start with "In flight" and "Next" below.
+> Owner: Kotlin. Refreshed on 2026-12-23 against `develop` at `1d2c99e` plus `chore/compile-sdk-37-1` (#270). The
+> screens table was checked against the dev server on 2026-11-17 (#230); what merged since (#267, #274, #286) is
+> marked with its number. On 2026-12-23 the demo build was walked on the emulator with #270's dependencies: visitor
+> pass, map and floor, Inicio, Semáforo, Horario and Perfil.
 
 ---
 
 ## Built and working in `develop`
 
-The last feature merged was #200 (2026-11-05), the first part of the floor renderer.
+The last features merged were #267, #274 and #286.
 
 | Screen | What it does | Tested against |
 |---|---|---|
 | Sign-in | MSAL. FakeSignIn or DevOidc in debug. In the demo build, a "Modo demostración" menu (#180) | Test tenant and the dev server |
-| Visitor | Redeems a visitor pass with a 4-field visual check (#173). The pass's map-only token is a visitor session (`ROLE_GUEST`): Mapa alone, no bar, "Salir" on the band, and back to the login when it expires 24 hours later (#232) | Demo build |
-| Home | Greeting with the photo picked in Perfil, or the initials without one (#231), next class (from `GET /api/schedule/me/day`, in `HomeViewModel`), semester progress, shortcuts by role. With no network it shows the last profile, semáforo and day it saved (`OfflineCache`, `filesDir/offline/`), with "Sin conexión · datos de las HH:MM"; cleared on sign-out (#232) | Dev server, student and professor (#230) |
+| Visitor | Redeems a visitor pass with a 4-field visual check (#173). The pass's map-only token is a visitor session (`ROLE_GUEST`): Mapa alone, no bar, "Salir" on the band, and back to the login when it expires 24 hours later (#232). The map says until when the pass is good, "Salir" asks first because the code works once, and "Done" on the keyboard sends the form (#286) | Demo build |
+| Home | Greeting with the photo picked in Perfil, or the initials without one (#231), next class (from `GET /api/schedule/me/day`, in `HomeViewModel`), semester progress, shortcuts by role. With no network it shows the last profile, semáforo and day it saved (`OfflineCache`, `filesDir/offline/`), with "Sin conexión · datos de las HH:MM"; cleared on sign-out (#232). The offline copies are sealed with a Keystore key (#267). The next class's card names the room's building once the map resolves it (#274) | Dev server, student and professor (#230) |
 | Semáforo | The pensum with each course's status. Plans: create, switch, and move courses, even past the last semester (#186). The demo has the real 1015 pensum (#187) | Dev server, including creating a plan and moving a course in it (#230) |
-| Timetable | Day, two days, week and month views (#184). Tapping a class opens its room from `GET /api/map/spaces/{room}`; a `404` says the room is not on the map yet, and only a network or server failure says the search failed (#231) | Dev server, student and professor (#230). Switching between them on one phone showed the previous person's week until `bugfix/forget-tabs-on-sign-out` |
+| Timetable | Day, two days, week and month views (#184). Tapping a class opens its room from `GET /api/map/spaces/{room}`; a `404` says the room is not on the map yet, and only a network or server failure says the search failed (#231). The class sheet shows the building in place of the sede when the room resolves (#274); the week rows still show the sede (#293) | Dev server, student and professor (#230). Switching between them on one phone showed the previous person's week until `bugfix/forget-tabs-on-sign-out` |
 | Profile | Microsoft and SINU data, a profile photo (add, crop, remove; #185), and sign-out | Dev server. The photo stays on the phone, because user 1.x has no upload endpoint |
 | Map | A list of the buildings with code, address and levels (#174). Tapping one opens its floors, one chip per level, drawn by the generic floor renderer with the shared style (#196, first part, #200): spaces by category, corridors, doors, labels, pinch, double-tap and +/- zoom, and the system theme on that screen. Floors read again by their `ETag`, the spaces not drawn yet listed under the levels, no label on unidentified spaces or at the screen edge (#206). An icon per `typeCode` at `labelPoint` with the label below, and demo floors with `labelPoint` (#217, merged 2026-11-17). Tapping a space selects it: outlined in the selection colour, with a card for its name, type and door code; Back or a tap on nothing clears it (#219, rebased for #228) | Dev server: the buildings and the floors of BI, CPC1, EA and EC (#230) |
 
@@ -29,11 +30,11 @@ The last feature merged was #200 (2026-11-05), the first part of the floor rende
     resolve);
   - `release`.
 - **Stack:**
-  - Kotlin 2.4.21, JDK 25, minSdk 26, targetSdk 37;
-  - since #189: AGP 9.5.0, Gradle 9.8.2, okhttp 5.5.1, kotlinx-serialization 1.12.0, MSAL 8.6.0;
+  - Kotlin 2.5.0, JDK 25, minSdk 26, compileSdk 37.1, targetSdk 37;
+  - AGP 9.5.3, Gradle 9.9.4, Compose BOM 2026.12.00, okhttp 5.5.1, kotlinx-serialization 1.13.0, MSAL 8.7.1 (#270);
   - MVVM with Compose (Material 3), Retrofit 3 and OkHttp 5;
   - the session is kept with AES-GCM in the Android Keystore;
-  - 186 unit tests on `bugfix/delivery-review-232`.
+  - 226 unit tests on `chore/compile-sdk-37-1`.
 - **CI:** the Android job runs `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:assembleDemo
   :app:lintDemo` (`.github/workflows/ci.yml`). The demo variant is built and linted since #191.
 
@@ -69,14 +70,19 @@ Tests: 186 on `develop`; 200 with #267, 193 with #274, 205 with #286, each count
 
 ## Next
 
-1. Once Brian installs Android 37.1, #270 on a new branch from `develop`: compileSdk 37.1 (check AGP 9.5's syntax
-   for a minor API level against its docs first), then the Compose BOM from #279, and the rest of #279's group if it
-   passes. Run the CI set and the demo on the emulator; then close #279 and #264 in favour of it.
-2. **#132:** tick its boxes. "A class opens its room on the map" is in the code and was checked on the dev server.
-3. **#196:** close it, since #219 is merged.
+The Tercera entrega (#234) was on 2026-11-20. Open issues for this area:
+
+- **#270:** compileSdk 37.1 and the Compose BOM. Done on `chore/compile-sdk-37-1`; replaces Dependabot's #291.
+  Everyone who builds the app needs the Android 37.1 platform.
+- **#251 and #293:** the building of a class's room. Inicio and the class sheet have it (#274); the week rows do not.
 
 ---
 
 ## Small debt, no issue yet
 
-- The demo timetable has a single sample week.
+- The demo timetable has a single sample week, and it has no rooms (`week.json`): Horario reads "Sin salón
+  asignado" for the class Inicio shows in Salón 405 (`day.json`).
+- Changing the profile photo fails with "No pudimos cambiar la foto" on the `Pixel_6` emulator run without a window,
+  with and without #270's dependencies (2026-12-23). Not tried with a window or on a phone.
+- Compose BOM 2026.12.00 deprecates `VisualTransformation` (the visitor code field) and the `Slider` overload used
+  to crop the photo: 8 compiler warnings per variant, no change in behaviour.

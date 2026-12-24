@@ -1,0 +1,122 @@
+import SwiftUI
+
+/// The sign-in: one button, because the address and the password are typed into Microsoft's page.
+///
+/// Laid out after `docs/design/mobile/Main.dc.html`: the purple band with the crest, and the white
+/// sheet over it with the tricolour edge.
+struct LoginView: View {
+    @Bindable var app: AppModel
+    let model: LoginViewModel
+
+    var body: some View {
+        GeometryReader { proxy in
+            let top = proxy.safeAreaInsets.top
+            let sheetTop = top + 290
+
+            ScrollView {
+                ZStack(alignment: .top) {
+                    KColor.brand.frame(height: sheetTop + 32)
+
+                    brandMark
+                        .padding(.top, top + 34)
+
+                    sheet
+                        .frame(minHeight: proxy.size.height + top - sheetTop, alignment: .top)
+                        .padding(.top, sheetTop)
+                }
+            }
+            .ignoresSafeArea(edges: .top)
+            .background(KColor.surface)
+        }
+    }
+
+    private var brandMark: some View {
+        VStack(spacing: 16) {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(KColor.surface)
+                .frame(width: 84, height: 84)
+                .overlay(
+                    Image("KonradLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 60, height: 60)
+                )
+                .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 8)
+                .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+
+            VStack(spacing: 4) {
+                Text("KApp")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("Fundación Universitaria Konrad Lorenz")
+                    .font(KType.body)
+                    .foregroundStyle(KColor.onBrandSoft)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var sheet: some View {
+        VStack(spacing: 0) {
+            KTricolorEdge()
+
+            VStack(alignment: .leading, spacing: 20) {
+                if let notice = app.signedOutNotice {
+                    InlineMessage(kind: .info, text: notice, onDismiss: app.clearSignedOutNotice)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Ingresa con tu cuenta institucional")
+                        .font(KType.section)
+                        .foregroundStyle(KColor.text)
+                    Text("La misma cuenta de Microsoft de tu correo @konradlorenz.edu.co. La contraseña se escribe en la página de Microsoft, nunca en KApp.")
+                        .font(KType.body)
+                        .foregroundStyle(KColor.textSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let error = model.error {
+                    InlineMessage(kind: .error, text: error.message)
+                }
+
+                PrimaryButton(
+                    title: model.signingIn ? "Ingresando…" : "Ingresar con Microsoft",
+                    isLoading: model.signingIn,
+                    height: KMetrics.fieldHeight
+                ) {
+                    Task { await model.signIn() }
+                }
+                .disabled(model.signingIn)
+
+                if model.offersMockProfiles {
+                    mockProfilePicker
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 32)
+
+            Spacer(minLength: 32)
+
+            Text("© 2026 Fundación Universitaria Konrad Lorenz")
+                .font(.system(size: 11))
+                .foregroundStyle(KColor.placeholder)
+                .padding(.bottom, 24)
+        }
+        .background(KColor.surface)
+    }
+
+    /// Which example the mocks answer `GET /api/users/me` with, and so which tabs open.
+    private var mockProfilePicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Perfil de prueba en los mocks")
+                .font(KType.fieldLabel)
+                .foregroundStyle(KColor.textSoft)
+            Picker("Perfil de prueba en los mocks", selection: $app.mockProfile) {
+                ForEach(MockProfile.allCases) { profile in
+                    Text(profile.label).tag(profile)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+}

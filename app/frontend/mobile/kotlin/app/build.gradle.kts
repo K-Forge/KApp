@@ -8,8 +8,12 @@ plugins {
 
 android {
     namespace = "co.edu.konradlorenz.kapp"
-    // 37 because current Compose, Coil and OkHttp releases refuse to build against anything older.
-    compileSdk = 37
+    // 37.1 because the current Compose releases refuse to build against anything older.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "co.edu.konradlorenz.kapp"
