@@ -7,6 +7,26 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: map 3.10.0 (additive, #300)
+
+- **`GET /api/map/directions?to=&toBuilding=`**, optionally `fromBuilding` and `stepFree`: how to get to a
+  space, as steps with a `kind` (`WALK_TO_BUILDING`, `ENTER`, `TAKE_VERTICAL`, `FIND_SPACE`) and the data
+  for it. **No sentences and no line on the plan**: each client writes its own text (ADR 0011).
+- **`precision`**: `ROOM`, `WING`, `FLOOR` or `BUILDING`, how exactly the space is known. A client shows
+  it, and draws only a `ROOM`.
+- **A stair or lift is named only when its `verticalCode` stands on both floors.** Several that serve
+  come in a fixed order (lifts, then ramps, then stairs, then by `verticalCode`) that is not a
+  recommendation. With none, the step is left out.
+- **`stepFree`**: `YES`, `NO` or `UNKNOWN`. Every floor is `UNKNOWN` today, so the answer is too.
+- **`walk`**, between two buildings that have a footprint: `metres` and `minutes`, both estimates (the
+  straight line between the footprints times 1.3, at 1.2 m/s).
+- `toBuilding` is required: the same room code exists in more than one building.
+
+The service follows in its own pull request; until it merges the mocks answer with the examples.
+
+**Migrating a client:** nothing breaks. A client that shows directions builds its sentences from the
+steps and says the `precision`; it never draws a path.
+
 ## December 2026: map 3.9.0 (additive, #213)
 
 - **`verticalCode`** on `Space`, `SpaceRequest` and `LayoutSpace`: the same value on every floor for

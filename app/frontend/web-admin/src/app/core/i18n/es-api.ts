@@ -1330,4 +1330,63 @@ export const ES_API: Record<string, string> = {
     'Las horas semanales que declara el plan impreso, como en `Pensum`.',
   'How many items the pensum carries, without sending them.':
     'Cuántos ítems tiene el pensum, sin enviarlos.',
+  // map.openapi.yaml, directions (3.10.0)
+  'How to get to a space, in steps, with how precise they are':
+    'Cómo llegar a un espacio, en pasos, con qué tan preciso es cada uno',
+  'Steps from the entrance of the space\'s building, or from another building, to the space.\nThey say only what the map knows: the building, the entrance floor, the stair or lift\nbetween floors, and the floor, wing or room. **No sentence and no line on the plan**: see\n"Version 3.10".\n\n**The person\'s starting point.**\n\n- Without `fromBuilding`: at the destination building\'s entrance. Steps are `ENTER`, then\n  `TAKE_VERTICAL` if the floors differ and a core serves both, then `FIND_SPACE`.\n- With another building: `WALK_TO_BUILDING` comes first, and `walk` is set when both\n  buildings have a footprint.\n- With the **same** building: the person is already inside, so there is neither\n  `WALK_TO_BUILDING` nor `ENTER`, and they are taken to be on the building\'s entrance floor.\n\n**The entrance floor** is the floor of the building\'s lowest `ENTRANCE` space, and then the\nlowest floor from level 0 up, when no space is an entrance.\n\n**Steps, in this order, each left out when it does not apply:**\n\n| `kind` | When | Fields |\n| --- | --- | --- |\n| `WALK_TO_BUILDING` | `fromBuilding` is another building | `fromBuildingCode`, `buildingCode`, `address` when known |\n| `ENTER` | not the same building | `buildingCode`, `floorCode` (where the entrance is), `entranceSpaceCodes` (every `ENTRANCE` space of that floor, by code; empty when none is recorded) |\n| `TAKE_VERTICAL` | `precision` is not `BUILDING`, the floors differ and at least one core serves both | `fromFloorCode`, `toFloorCode`, `options` |\n| `FIND_SPACE` | always | `spaceCode`, and `floorCode` and `wing` unless `precision` is `BUILDING`; `wing` only when the space has one |\n\n**`options` of `TAKE_VERTICAL`.** Each is a `verticalCode` whose space stands on **both**\nfloors (`fromSpaceCode`, `toSpaceCode`), compared ignoring case. A core that does not reach\nboth floors is never named, and cores are never chained: two stairs, each reaching one floor\nof the trip, give no option. The order is **fixed and is not a recommendation**:\n\n1. by type: `ELEVATOR`, then `RAMP`, then `STAIRS`, then any other type, by `typeCode`;\n2. then by `verticalCode`, ascending.\n\nWith `stepFree=true`, only `ELEVATOR` and `RAMP` are listed. If none serves both floors, the\nstep is left out and `stepFree` says why (below).\n\n**`stepFree`** answers whether the destination can be reached without stairs by the cores\nlisted, whatever `stepFree` the request sent:\n\n- `NO` when the entrance floor or the destination is `STAIRS_ONLY`;\n- `YES` when both are `STEP_FREE` and either they are the same floor or an `ELEVATOR` or\n  `RAMP` serves both;\n- `UNKNOWN` otherwise. Nothing here assumes: a floor nobody has checked is `UNKNOWN`, and so is\n  a trip whose only known cores are stairs, because a lift may exist that is not tied yet.\n\n`to` is the space\'s `code` or its `doorCode`, looked up in `toBuilding`: the same code exists in\nmore than one building, so the building is required.\n\nAllowed roles: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_STAFF`, `ROLE_UNASSIGNED`, `ROLE_ADMIN`.':
+    'Pasos desde la entrada del edificio del espacio, o desde otro edificio, hasta el espacio. Dicen solo lo que el mapa sabe: el edificio, el piso de la entrada, la escalera o el ascensor entre pisos, y el piso, el ala o el salón. **Ninguna frase y ninguna línea sobre el plano**: vea "Version 3.10".\n\n**El punto de partida de la persona.**\n\n- Sin `fromBuilding`: en la entrada del edificio de destino. Los pasos son `ENTER`, luego `TAKE_VERTICAL` si los pisos difieren y algún núcleo sirve a los dos, y luego `FIND_SPACE`.\n- Con otro edificio: primero `WALK_TO_BUILDING`, y `walk` se llena cuando ambos edificios tienen huella.\n- Con el **mismo** edificio: la persona ya está adentro, así que no hay `WALK_TO_BUILDING` ni `ENTER`, y se la toma en el piso de entrada del edificio.\n\n**El piso de entrada** es el piso del espacio `ENTRANCE` más bajo del edificio y, si ningún espacio es entrada, el piso más bajo desde el nivel 0.\n\n**Pasos, en este orden, cada uno omitido cuando no aplica:**\n\n| `kind` | Cuándo | Campos |\n| --- | --- | --- |\n| `WALK_TO_BUILDING` | `fromBuilding` es otro edificio | `fromBuildingCode`, `buildingCode`, `address` si se conoce |\n| `ENTER` | no es el mismo edificio | `buildingCode`, `floorCode` (donde está la entrada), `entranceSpaceCodes` (todos los espacios `ENTRANCE` de ese piso, por código; vacío si no hay ninguno registrado) |\n| `TAKE_VERTICAL` | `precision` no es `BUILDING`, los pisos difieren y al menos un núcleo sirve a los dos | `fromFloorCode`, `toFloorCode`, `options` |\n| `FIND_SPACE` | siempre | `spaceCode`, y `floorCode` y `wing` salvo que `precision` sea `BUILDING`; `wing` solo si el espacio tiene una |\n\n**`options` de `TAKE_VERTICAL`.** Cada una es un `verticalCode` cuyo espacio está en **los dos** pisos (`fromSpaceCode`, `toSpaceCode`), comparado sin distinguir mayúsculas. Un núcleo que no llega a los dos pisos nunca se nombra, y los núcleos nunca se encadenan: dos escaleras que llegan cada una a un piso del trayecto no dan ninguna opción. El orden es **fijo y no es una recomendación**:\n\n1. por tipo: `ELEVATOR`, luego `RAMP`, luego `STAIRS`, luego cualquier otro tipo, por `typeCode`;\n2. luego por `verticalCode`, ascendente.\n\nCon `stepFree=true` solo se listan `ELEVATOR` y `RAMP`. Si ninguno sirve a los dos pisos, el paso se omite y `stepFree` dice por qué (abajo).\n\n**`stepFree`** responde si se puede llegar al destino sin escaleras por los núcleos listados, sin importar el `stepFree` de la solicitud:\n\n- `NO` cuando el piso de entrada o el destino es `STAIRS_ONLY`;\n- `YES` cuando ambos son `STEP_FREE` y o son el mismo piso o un `ELEVATOR` o `RAMP` sirve a los dos;\n- `UNKNOWN` en los demás casos. Aquí nada se supone: un piso que nadie ha revisado es `UNKNOWN`, y también un trayecto cuyos únicos núcleos conocidos son escaleras, porque puede existir un ascensor que aún no está unido.\n\n`to` es el `code` del espacio o su `doorCode`, buscado en `toBuilding`: el mismo código existe en más de un edificio, por eso el edificio es obligatorio.\n\nRoles permitidos: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_STAFF`, `ROLE_UNASSIGNED`, `ROLE_ADMIN`.',
+  'The space\'s `code` or `doorCode`.':
+    'El `code` o el `doorCode` del espacio.',
+  'The building of the space.':
+    'El edificio del espacio.',
+  'The building the person leaves. Without it, directions start at the destination\'s entrance.':
+    'El edificio que la persona deja. Sin él, las indicaciones empiezan en la entrada del destino.',
+  '`true` leaves stairs out of `options`.':
+    '`true` deja las escaleras fuera de `options`.',
+  'How to get to a space, in steps. No sentences: the client writes them. See "Version 3.10" and\nthe operation for what each step means and when it is left out.':
+    'Cómo llegar a un espacio, en pasos. Sin frases: el cliente las escribe. Vea "Version 3.10" y la operación para saber qué significa cada paso y cuándo se omite.',
+  'The space asked for. Display `doorCode`, or `name` without one; never `spaceCode`.':
+    'El espacio pedido. Muestre `doorCode`, o `name` si no tiene, nunca `spaceCode`.',
+  'Absent when `precision` is `BUILDING`.':
+    'Ausente cuando `precision` es `BUILDING`.',
+  'Absent with `floorCode`.':
+    'Ausente junto con `floorCode`.',
+  'The space\'s wing, when it has one and `precision` is not `BUILDING`.':
+    'El ala del espacio, cuando tiene una y `precision` no es `BUILDING`.',
+  'How exactly the space is known. `ROOM` is placed on its floor; `WING` and `FLOOR` are inventoried; `BUILDING` is the building alone.':
+    'Qué tan exactamente se conoce el espacio. `ROOM` está ubicado en su piso; `WING` y `FLOOR` están solo inventariados; `BUILDING` es solo el edificio.',
+  'Only between two different buildings that both have a footprint. Both numbers are estimates.':
+    'Solo entre dos edificios distintos que tienen huella. Ambos números son estimaciones.',
+  'The straight line between the nearest corners of the footprints, times 1.3.':
+    'La línea recta entre las esquinas más cercanas de las huellas, por 1,3.',
+  '`metres` at 1.2 m/s, rounded up.':
+    '`metres` a 1,2 m/s, redondeado hacia arriba.',
+  'In order. Never empty; the last is always `FIND_SPACE`.':
+    'En orden. Nunca vacía; el último es siempre `FIND_SPACE`.',
+  'One step. Only the fields of its `kind` are present.':
+    'Un paso. Solo están los campos de su `kind`.',
+  '`WALK_TO_BUILDING`.':
+    '`WALK_TO_BUILDING`.',
+  '`WALK_TO_BUILDING` (the destination) and `ENTER`.':
+    '`WALK_TO_BUILDING` (el destino) y `ENTER`.',
+  '`WALK_TO_BUILDING`, when the destination building has one.':
+    '`WALK_TO_BUILDING`, cuando el edificio de destino tiene una.',
+  '`ENTER` (the floor of the entrance) and `FIND_SPACE`.':
+    '`ENTER` (el piso de la entrada) y `FIND_SPACE`.',
+  '`ENTER`. Every `ENTRANCE` space of that floor, by code; empty when none is recorded.':
+    '`ENTER`. Todos los espacios `ENTRANCE` de ese piso, por código; vacío si no hay ninguno registrado.',
+  '`TAKE_VERTICAL`.':
+    '`TAKE_VERTICAL`.',
+  '`TAKE_VERTICAL`. At least one; in the fixed order the operation describes, which is not a recommendation.':
+    '`TAKE_VERTICAL`. Al menos una, en el orden fijo que describe la operación, que no es una recomendación.',
+  'The space that is this core on `fromFloorCode`.':
+    'El espacio que es este núcleo en `fromFloorCode`.',
+  'The space that is this core on `toFloorCode`.':
+    'El espacio que es este núcleo en `toFloorCode`.',
+  '`FIND_SPACE`.':
+    '`FIND_SPACE`.',
+  '`FIND_SPACE`, when the space has a wing.':
+    '`FIND_SPACE`, cuando el espacio tiene un ala.',
+  'Whether the space can be reached without stairs by the cores in `steps`. `UNKNOWN` is the answer until somebody has checked the floors.':
+    'Si se puede llegar al espacio sin escaleras por los núcleos de `steps`. `UNKNOWN` es la respuesta hasta que alguien revise los pisos.',
 };

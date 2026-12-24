@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Map API
-  version: 3.9.0
+  version: 3.10.0
   summary: Schematic campus map and space search for Fundacion Universitaria Konrad Lorenz.
   description: |
     Digital campus map for Fundacion Universitaria Konrad Lorenz (Bogota, Colombia).
@@ -135,6 +135,27 @@ info:
       each with the floors it reaches, lowest first. A stair that reaches only some floors lists
       only those: the north stair up to the P6 terrace is one core that the others do not share.
 
+    ## Version 3.10: directions to a space
+
+    Additive, like every 3.x. **`GET /api/map/directions`** says how to get to a space, from what the
+    map knows and no more (ADR 0011):
+
+    - **Steps, never sentences.** The answer is a list of steps, each with a `kind` from a closed list
+      and the data for it. The clients write the sentence in their own language.
+    - **No line on the plan.** Nothing here is a path inside a floor: the plans have no doors or
+      walkways to draw one from. A client shows steps, and the floor and wing the room is on.
+    - **`precision`** says how exactly the room is known: `ROOM` when it is placed on its floor, `WING`
+      when it is only inventoried but its wing is known, `FLOOR` when only its floor is, `BUILDING`
+      when not even that can be trusted (a space of the invented placeholder campus). A client shows
+      it, and never draws a room that is not `ROOM`.
+    - **A stair or a lift is named only when the same `verticalCode` stands on both floors.** With
+      none, the step is left out and the client says only the floor.
+    - **`stepFree`** is `YES`, `NO` or `UNKNOWN`. It is `UNKNOWN` until somebody has checked the
+      floors, and every floor is `UNKNOWN` today.
+    - **`walk`**, between two buildings that both have a footprint: `metres` and `minutes`, both
+      **estimates**. `metres` is the straight line between the nearest corners of the two footprints
+      times 1.3, and `minutes` is that at 1.2 m/s, rounded up.
+
     ## Coordinate model
 
     A floor is a **drawing in its own units**, `width` by `height`, with the origin at the top-left
@@ -219,6 +240,8 @@ tags:
     description: Campus buildings, their wings and floors, and saving a floor at once.
   - name: Spaces
     description: Rooms, labs, offices and other locatable spaces, plus the campus-wide search.
+  - name: Directions
+    description: How to get to a space, in steps, with how precisely each is known.
   - name: Space types
     description: The catalogue of kinds of space, each in a fixed category.
   - name: Campuses
@@ -466,6 +489,159 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/map/directions:
+
+    get:
+      x-roles: [ROLE_GUEST, ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_UNASSIGNED, ROLE_ADMIN]
+      operationId: getDirections
+      summary: How to get to a space, in steps, with how precise they are
+      description: |
+        Steps from the entrance of the space's building, or from another building, to the space.
+        They say only what the map knows: the building, the entrance floor, the stair or lift
+        between floors, and the floor, wing or room. **No sentence and no line on the plan**: see
+        "Version 3.10".
+
+        **The person's starting point.**
+
+        - Without `fromBuilding`: at the destination building's entrance. Steps are `ENTER`, then
+          `TAKE_VERTICAL` if the floors differ and a core serves both, then `FIND_SPACE`.
+        - With another building: `WALK_TO_BUILDING` comes first, and `walk` is set when both
+          buildings have a footprint.
+        - With the **same** building: the person is already inside, so there is neither
+          `WALK_TO_BUILDING` nor `ENTER`, and they are taken to be on the building's entrance floor.
+
+        **The entrance floor** is the floor of the building's lowest `ENTRANCE` space, and then the
+        lowest floor from level 0 up, when no space is an entrance.
+
+        **Steps, in this order, each left out when it does not apply:**
+
+        | `kind` | When | Fields |
+        | --- | --- | --- |
+        | `WALK_TO_BUILDING` | `fromBuilding` is another building | `fromBuildingCode`, `buildingCode`, `address` when known |
+        | `ENTER` | not the same building | `buildingCode`, `floorCode` (where the entrance is), `entranceSpaceCodes` (every `ENTRANCE` space of that floor, by code; empty when none is recorded) |
+        | `TAKE_VERTICAL` | `precision` is not `BUILDING`, the floors differ and at least one core serves both | `fromFloorCode`, `toFloorCode`, `options` |
+        | `FIND_SPACE` | always | `spaceCode`, and `floorCode` and `wing` unless `precision` is `BUILDING`; `wing` only when the space has one |
+
+        **`options` of `TAKE_VERTICAL`.** Each is a `verticalCode` whose space stands on **both**
+        floors (`fromSpaceCode`, `toSpaceCode`), compared ignoring case. A core that does not reach
+        both floors is never named, and cores are never chained: two stairs, each reaching one floor
+        of the trip, give no option. The order is **fixed and is not a recommendation**:
+
+        1. by type: `ELEVATOR`, then `RAMP`, then `STAIRS`, then any other type, by `typeCode`;
+        2. then by `verticalCode`, ascending.
+
+        With `stepFree=true`, only `ELEVATOR` and `RAMP` are listed. If none serves both floors, the
+        step is left out and `stepFree` says why (below).
+
+        **`stepFree`** answers whether the destination can be reached without stairs by the cores
+        listed, whatever `stepFree` the request sent:
+
+        - `NO` when the entrance floor or the destination is `STAIRS_ONLY`;
+        - `YES` when both are `STEP_FREE` and either they are the same floor or an `ELEVATOR` or
+          `RAMP` serves both;
+        - `UNKNOWN` otherwise. Nothing here assumes: a floor nobody has checked is `UNKNOWN`, and so is
+          a trip whose only known cores are stairs, because a lift may exist that is not tied yet.
+
+        `to` is the space's `code` or its `doorCode`, looked up in `toBuilding`: the same code exists in
+        more than one building, so the building is required.
+
+        Allowed roles: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_STAFF`, `ROLE_UNASSIGNED`, `ROLE_ADMIN`.
+      tags: [Directions]
+      parameters:
+        - name: to
+          in: query
+          required: true
+          description: The space's `code` or `doorCode`.
+          schema: { type: string, minLength: 1, maxLength: 20 }
+          example: '405'
+        - name: toBuilding
+          in: query
+          required: true
+          description: The building of the space.
+          schema: { type: string, minLength: 1, maxLength: 10 }
+          example: EC
+        - name: fromBuilding
+          in: query
+          required: false
+          description: The building the person leaves. Without it, directions start at the destination's entrance.
+          schema: { type: string, minLength: 1, maxLength: 10 }
+          example: BI
+        - name: stepFree
+          in: query
+          required: false
+          description: "`true` leaves stairs out of `options`."
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: The steps to the space.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Directions' }
+              examples:
+                room:
+                  summary: ROOM. MU's Sala de cómputo 1 is drawn, from outside
+                  value:
+                    destination: { spaceCode: P2-SALA-COMPUTO-1, name: Sala de cómputo 1, buildingCode: MU, buildingName: Casa Medio Universitario, floorCode: P2, floorLevel: 2 }
+                    precision: ROOM
+                    steps:
+                      - { kind: ENTER, buildingCode: MU, floorCode: P0, entranceSpaceCodes: [P0-ENTRADA] }
+                      - kind: TAKE_VERTICAL
+                        fromFloorCode: P0
+                        toFloorCode: P2
+                        options:
+                          - { verticalCode: MU-ESC, typeCode: STAIRS, fromSpaceCode: P0-ESC, toSpaceCode: P2-ESC }
+                      - { kind: FIND_SPACE, spaceCode: P2-SALA-COMPUTO-1, floorCode: P2 }
+                    stepFree: UNKNOWN
+                wing:
+                  summary: WING. An EC room that is inventoried, from another building
+                  value:
+                    destination: { spaceCode: '405', doorCode: '405', name: Aula 405, buildingCode: EC, buildingName: Edificio Central, floorCode: P4, floorLevel: 4, wing: C }
+                    precision: WING
+                    walk: { metres: 190, minutes: 3 }
+                    steps:
+                      - { kind: WALK_TO_BUILDING, fromBuildingCode: BI, buildingCode: EC, address: 'Cra. 9 Bis # 62-43' }
+                      - { kind: ENTER, buildingCode: EC, floorCode: P1, entranceSpaceCodes: [P1-ENTRADA-NORTE, P1-ENTRADA-SUR] }
+                      - kind: TAKE_VERTICAL
+                        fromFloorCode: P1
+                        toFloorCode: P4
+                        options:
+                          - { verticalCode: EC-ASC-BANOS, typeCode: ELEVATOR, fromSpaceCode: P1-ASC-BANOS, toSpaceCode: P4-ASC-BANOS }
+                          - { verticalCode: EC-ASC-CENTRAL, typeCode: ELEVATOR, fromSpaceCode: P1-ASC-CENTRAL, toSpaceCode: P4-ASC-CENTRAL }
+                          - { verticalCode: EC-ESC-EMERGENCIA, typeCode: STAIRS, fromSpaceCode: P1-ESC-EMERGENCIA, toSpaceCode: P4-ESC-EMERGENCIA }
+                          - { verticalCode: EC-ESC-PRINCIPAL, typeCode: STAIRS, fromSpaceCode: P1-ESC-PRINCIPAL, toSpaceCode: P4-ESC-PRINCIPAL }
+                      - { kind: FIND_SPACE, spaceCode: '405', floorCode: P4, wing: C }
+                    stepFree: UNKNOWN
+                floor:
+                  summary: FLOOR. Inventoried, with no wing, and no core serves both floors
+                  value:
+                    destination: { spaceCode: P3-12, name: Sala de profesores, buildingCode: EC, buildingName: Edificio Central, floorCode: P3, floorLevel: 3 }
+                    precision: FLOOR
+                    steps:
+                      - { kind: ENTER, buildingCode: EC, floorCode: P1, entranceSpaceCodes: [P1-ENTRADA-NORTE, P1-ENTRADA-SUR] }
+                      - { kind: FIND_SPACE, spaceCode: P3-12, floorCode: P3 }
+                    stepFree: UNKNOWN
+                building:
+                  summary: BUILDING. A space of the invented placeholder campus
+                  value:
+                    destination: { spaceCode: '302', doorCode: '302', name: Laboratorio de Sistemas, buildingCode: A, buildingName: Bloque A }
+                    precision: BUILDING
+                    steps:
+                      - { kind: ENTER, buildingCode: A, floorCode: P1, entranceSpaceCodes: [] }
+                      - { kind: FIND_SPACE, spaceCode: '302' }
+                    stepFree: UNKNOWN
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No such space in `toBuilding`, or no such building.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
 
   /api/map/buildings/{code}/floors/{floorCode}/layout:
 
@@ -1649,6 +1825,78 @@ components:
                 description: The `code` of the space on that floor, for `GET /api/map/spaces/{code}`.
                 example: P2-ESC-PRINCIPAL
               name: { type: string, example: Escalera principal }
+
+    Directions:
+      type: object
+      description: |
+        How to get to a space, in steps. No sentences: the client writes them. See "Version 3.10" and
+        the operation for what each step means and when it is left out.
+      required: [destination, precision, steps, stepFree]
+      properties:
+        destination:
+          type: object
+          description: The space asked for. Display `doorCode`, or `name` without one; never `spaceCode`.
+          required: [spaceCode, name, buildingCode, buildingName]
+          properties:
+            spaceCode: { type: string }
+            doorCode: { type: string }
+            name: { type: string }
+            buildingCode: { type: string }
+            buildingName: { type: string }
+            floorCode: { type: string, description: Absent when `precision` is `BUILDING`. }
+            floorLevel: { type: number, description: Absent with `floorCode`. }
+            wing: { type: string, description: "The space's wing, when it has one and `precision` is not `BUILDING`." }
+        precision:
+          type: string
+          enum: [ROOM, WING, FLOOR, BUILDING]
+          description: How exactly the space is known. `ROOM` is placed on its floor; `WING` and `FLOOR` are inventoried; `BUILDING` is the building alone.
+        walk:
+          type: object
+          description: Only between two different buildings that both have a footprint. Both numbers are estimates.
+          required: [metres, minutes]
+          properties:
+            metres: { type: integer, minimum: 0, description: 'The straight line between the nearest corners of the footprints, times 1.3.' }
+            minutes: { type: integer, minimum: 1, description: "`metres` at 1.2 m/s, rounded up." }
+        steps:
+          type: array
+          description: In order. Never empty; the last is always `FIND_SPACE`.
+          items: { $ref: '#/components/schemas/DirectionsStep' }
+        stepFree:
+          type: string
+          enum: [YES, NO, UNKNOWN]
+          description: Whether the space can be reached without stairs by the cores in `steps`. `UNKNOWN` is the answer until somebody has checked the floors.
+
+    DirectionsStep:
+      type: object
+      description: One step. Only the fields of its `kind` are present.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [WALK_TO_BUILDING, ENTER, TAKE_VERTICAL, FIND_SPACE]
+        fromBuildingCode: { type: string, description: "`WALK_TO_BUILDING`." }
+        buildingCode: { type: string, description: "`WALK_TO_BUILDING` (the destination) and `ENTER`." }
+        address: { type: string, description: "`WALK_TO_BUILDING`, when the destination building has one." }
+        floorCode: { type: string, description: "`ENTER` (the floor of the entrance) and `FIND_SPACE`." }
+        entranceSpaceCodes:
+          type: array
+          items: { type: string }
+          description: "`ENTER`. Every `ENTRANCE` space of that floor, by code; empty when none is recorded."
+        fromFloorCode: { type: string, description: "`TAKE_VERTICAL`." }
+        toFloorCode: { type: string, description: "`TAKE_VERTICAL`." }
+        options:
+          type: array
+          description: "`TAKE_VERTICAL`. At least one; in the fixed order the operation describes, which is not a recommendation."
+          items:
+            type: object
+            required: [verticalCode, typeCode, fromSpaceCode, toSpaceCode]
+            properties:
+              verticalCode: { type: string, example: EC-ESC-PRINCIPAL }
+              typeCode: { type: string, example: STAIRS }
+              fromSpaceCode: { type: string, description: The space that is this core on `fromFloorCode`. }
+              toSpaceCode: { type: string, description: The space that is this core on `toFloorCode`. }
+        spaceCode: { type: string, description: "`FIND_SPACE`." }
+        wing: { type: string, description: "`FIND_SPACE`, when the space has a wing." }
 
     SpaceDetail:
       description: A space, its floor and a summary of its building, in one round trip.
