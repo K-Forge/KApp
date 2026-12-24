@@ -1,5 +1,7 @@
 package co.edu.konradlorenz.kapp.map.web;
 
+import co.edu.konradlorenz.kapp.map.web.dto.VerticalCoreResponse;
+
 import co.edu.konradlorenz.kapp.map.service.BuildingService;
 import co.edu.konradlorenz.kapp.map.service.FloorLayoutService;
 import co.edu.konradlorenz.kapp.map.web.dto.BuildingRequest;
@@ -106,6 +108,16 @@ public class BuildingController {
     public FloorDetailResponse floor(@PathVariable @Size(min = 1, max = 10) String code,
                                      @PathVariable @Pattern(regexp = "^[A-Z0-9]{1,8}$") String floorCode) {
         return buildings.getFloor(code, floorCode);
+    }
+
+    @GetMapping("/{code}/vertical-cores")
+    @Operation(summary = "List a building's stairs, lifts and ramps, with the floors each reaches",
+            description = "Every verticalCode among the building's spaces, ordered by code, each with "
+                    + "the space that stands for it on every floor it reaches, lowest first. "
+                    + "Allowed roles: ROLE_GUEST, ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, "
+                    + "ROLE_UNASSIGNED, ROLE_ADMIN.")
+    public List<VerticalCoreResponse> verticalCores(@PathVariable @Size(min = 1, max = 10) String code) {
+        return buildings.verticalCores(code);
     }
 
     @PutMapping("/{code}/floors/{floorCode}/layout")

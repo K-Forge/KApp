@@ -92,7 +92,7 @@ def building_file(building, floors):
             f["corridors"] = [pick(c, ["code", "name", "color", "path"]) for c in floor["corridors"]]
         f["spaces"] = [
             pick(s, ["code", "doorCode", "wing", "name", "typeCode", "aliases", "shape", "doors",
-                     "accessVia", "accessibility", "note", "capacity"],
+                     "accessVia", "accessibility", "note", "capacity", "verticalCode"],
                  always=["aliases"])
             for s in sorted(floor.get("spaces", []), key=lambda s: s["code"])
         ]

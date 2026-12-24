@@ -1,6 +1,7 @@
 package co.edu.konradlorenz.kapp.map.domain;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceCreator;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
@@ -55,6 +56,8 @@ import java.util.List;
  * @param shape         the room's outline on its floor, corners in order, or null while it is only
  *                      inventoried; see {@link Shape}
  * @param doors         its ways in, each on its outline; empty until somebody marks them
+ * @param verticalCode  the stair, lift or ramp this space is on every floor it reaches, the same
+ *                      value on each of them (#213); null until it is tied to the others
  */
 @Document(collection = "spaces")
 public record SpaceDocument(
@@ -79,13 +82,26 @@ public record SpaceDocument(
         Integer capacity,
         boolean placeholder,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String verticalCode
 ) {
 
+    @PersistenceCreator
     public SpaceDocument {
         aliases = aliases == null ? List.of() : List.copyOf(aliases);
         shape = shape == null || shape.isEmpty() ? null : List.copyOf(shape);
         doors = doors == null ? List.of() : List.copyOf(doors);
+    }
+
+    /** A space tied to no other floor: every one written before #213, and the seeds' own. */
+    public SpaceDocument(String id, String code, String doorCode, String baseCode, String wing, String name,
+                         String typeCode, String buildingId, String buildingCode, String campus, String floorCode,
+                         double floorLevel, List<String> aliases, List<Point> shape, List<Door> doors,
+                         String accessVia, Accessibility accessibility, String note, Integer capacity,
+                         boolean placeholder, Instant createdAt, Instant updatedAt) {
+        this(id, code, doorCode, baseCode, wing, name, typeCode, buildingId, buildingCode, campus, floorCode,
+                floorLevel, aliases, shape, doors, accessVia, accessibility, note, capacity, placeholder,
+                createdAt, updatedAt, null);
     }
 
     /**

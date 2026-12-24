@@ -47,6 +47,7 @@ public record SpaceResponse(
         Accessibility accessibility,
         Accessibility effectiveAccessibility,
         String note,
-        Integer capacity
+        Integer capacity,
+        String verticalCode
 ) {
 }

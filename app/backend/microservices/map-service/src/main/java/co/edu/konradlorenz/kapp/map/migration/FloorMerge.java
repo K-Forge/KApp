@@ -25,7 +25,7 @@ import java.util.Objects;
  *   <li>A box given to an inventoried space. The floor editor moves the box's outline, unchanged,
  *       onto the space and drops the box; the space now takes the box's new outline.</li>
  *   <li>What was typed into a space - its name, type, door number, wing, other names, access, note,
- *       capacity - stays, field by field.</li>
+ *       capacity, vertical code - stays, field by field.</li>
  *   <li>A space somebody redrew keeps their outline; one they took off the plan stays off it; one
  *       they added stays; one they removed stays removed.</li>
  *   <li>The floor's own status, accessibility, note and direction, its corridors and its outline
@@ -143,7 +143,7 @@ final class FloorMerge {
     static LayoutSpaceDto layout(SpaceDocument space) {
         return new LayoutSpaceDto(space.code(), space.doorCode(), space.wing(), space.name(), space.typeCode(),
                 space.aliases(), MapMapper.toPointDtos(space.shape()), MapMapper.toDoorDtos(space.doors()),
-                space.accessVia(), space.accessibility(), space.note(), space.capacity());
+                space.accessVia(), space.accessibility(), space.note(), space.capacity(), space.verticalCode());
     }
 
     /** Each field somebody changed from the base, on top of `into`. */
@@ -158,7 +158,8 @@ final class FloorMerge {
                 pick(into.accessViaOrNull(), base.accessViaOrNull(), mine.accessViaOrNull()),
                 pick(into.accessibility(), base.accessibility(), mine.accessibility()),
                 pick(blankToNull(into.note()), blankToNull(base.note()), blankToNull(mine.note())),
-                pick(into.capacity(), base.capacity(), mine.capacity()));
+                pick(into.capacity(), base.capacity(), mine.capacity()),
+                pick(into.verticalCodeOrNull(), base.verticalCodeOrNull(), mine.verticalCodeOrNull()));
     }
 
     private static boolean sameDescription(LayoutSpaceDto a, LayoutSpaceDto b) {
@@ -168,7 +169,8 @@ final class FloorMerge {
                 && Objects.equals(a.accessViaOrNull(), b.accessViaOrNull())
                 && Objects.equals(a.accessibility(), b.accessibility())
                 && Objects.equals(blankToNull(a.note()), blankToNull(b.note()))
-                && Objects.equals(a.capacity(), b.capacity());
+                && Objects.equals(a.capacity(), b.capacity())
+                && Objects.equals(a.verticalCodeOrNull(), b.verticalCodeOrNull());
     }
 
     /** Somebody's value where they changed it from the base; the new drawing's otherwise. */
@@ -179,7 +181,7 @@ final class FloorMerge {
     private static LayoutSpaceDto withGeometry(LayoutSpaceDto space, List<PointDto> shape, List<DoorDto> doors) {
         return new LayoutSpaceDto(space.code(), space.doorCode(), space.wing(), space.name(), space.typeCode(),
                 space.aliases(), shape, shape == null ? List.of() : doors, space.accessVia(), space.accessibility(),
-                space.note(), space.capacity());
+                space.note(), space.capacity(), space.verticalCode());
     }
 
     /** Every placed space inside the drawing, none folded over itself, and no two sharing floor. */
