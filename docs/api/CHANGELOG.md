@@ -87,6 +87,37 @@ error. `500` is still a fault.
   permission and no administrator has set its roles. Before, it got `ROLE_ADMIN` back at every
   sign-in, so taking it away in the portal did not stick. Prose only; no shape changes.
 
+## December 2026: notification 1.0.0 (new contract, #60)
+
+- **New contract, `notification.openapi.yaml`**, for `notification-service`. Everything a client
+  reads or writes is under `/api/notifications/me`: no route takes a person's id, so nobody reads
+  another inbox, administrators included.
+  - `GET /api/notifications/me`: the inbox, newest first, paged by **opaque cursor**
+    (`limit` 1 to 50, `unreadOnly`), with `nextCursor` and `unreadCount` on every page. The order
+    is `createdAt` then `id`, descending, and does not depend on whether a notice is read, so a
+    notice that arrives while the reader pages never lands in the middle: nothing is skipped or
+    repeated, and it shows when the first page is read again. A cursor is bound to its filter.
+  - `GET /api/notifications/me/unread-count`, for the bell's badge.
+  - `PUT /api/notifications/me/items/{notificationId}/read` and `POST /api/notifications/me/read-all`
+    (optionally `upTo`, so a notice the person has not seen stays unread). Both idempotent.
+  - `GET /api/notifications/me/preferences` and `PUT .../preferences/{topic}`: push on or off by
+    topic. The inbox always keeps every notice. `ACCOUNT` (role and permission changes) is `locked`.
+  - `POST /api/notifications/me/devices` and `DELETE .../devices/{deviceId}`: register a phone's
+    push token (idempotent by token; a token belongs to one account at a time; at most 10 per
+    person) and remove it at sign-out. The token is never returned.
+  - A notification is a `type`, a short Spanish `title` and `body` with nothing sensitive (they
+    are the push), a `target` (`kind` and `id`) so each client opens its own screen, and
+    `expiresAt`, 90 days after `createdAt`.
+- **Internal, no gateway route:** `POST /internal/notifications`, with `X-Internal-Token`, idempotent
+  by `idempotencyKey`, closed with `401` while the service has no token configured. Documented so
+  the producers build against one description; no client calls it.
+- The Prism mock is `mock-notification` (port 4015, route `/api/notifications/` on the mock
+  gateway), and the portal's API console lists the contract, with its Spanish in `es-api.ts`.
+
+**Migrating a client:** nothing yet; the service follows in the next pull requests. Build the
+inbox, the settings and the device registration against the mock. Treat an unknown `type`,
+`topic` or `target.kind` as data to show, not as an error.
+
 ## November 2026: semaphore 2.0.2 (#250)
 
 - **Two rules on `PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}`**, for a plan
