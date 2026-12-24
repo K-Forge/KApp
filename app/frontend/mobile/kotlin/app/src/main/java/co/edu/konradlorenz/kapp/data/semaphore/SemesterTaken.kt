@@ -15,16 +15,9 @@ package co.edu.konradlorenz.kapp.data.semaphore
  * [items] are the drawn items of [buildSemaphore], whose `level` already carries the plan.
  */
 fun semesterTaken(items: List<SemaphoreItem>, period: StudentPeriod): Map<String, Int> {
-    val periods = items.mapNotNull { it.entry?.period }.distinct().sorted()
+    val periods = studentPeriods(items)
     fun position(p: String): Int = periods.indexOf(p) + 1
-
-    val inProgress = items.filter { it.status == CourseStatus.InProgress }
-    // Where "now" falls: the semester of the current courses, or the next one when none is current.
-    val now: Int? = if (inProgress.isEmpty()) {
-        periods.size + 1
-    } else {
-        inProgress.mapNotNull { it.entry?.period }.maxOrNull()?.let(::position)
-    }
+    val now = currentSemesterNumber(items)
 
     val result = HashMap<String, Int>()
     for (item in items) {
@@ -38,4 +31,25 @@ fun semesterTaken(items: List<SemaphoreItem>, period: StudentPeriod): Map<String
         }
     }
     return result
+}
+
+private fun studentPeriods(items: List<SemaphoreItem>): List<String> =
+    items.mapNotNull { it.entry?.period }.distinct().sorted()
+
+/**
+ * Where "now" falls in the student's own count of semesters: the semester of the courses in
+ * progress, or the next one when none is. `null` when a course is in progress but SINU gives it no
+ * period, since then nothing ahead can be counted without guessing.
+ */
+fun currentSemesterNumber(items: List<SemaphoreItem>): Int? {
+    val periods = studentPeriods(items)
+    val inProgress = items.filter { it.status == CourseStatus.InProgress }
+    if (inProgress.isEmpty()) return periods.size + 1
+    return inProgress.mapNotNull { it.entry?.period }.maxOrNull()?.let { periods.indexOf(it) + 1 }
+}
+
+/** The number of the semester that is pensum [level] for a student at [period], or `null` if unknown. */
+fun semesterOfLevel(items: List<SemaphoreItem>, period: StudentPeriod, level: Int): Int? {
+    if (level < period.current) return null
+    return currentSemesterNumber(items)?.let { it + (level - period.current) }
 }
