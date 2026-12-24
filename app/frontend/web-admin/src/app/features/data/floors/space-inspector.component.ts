@@ -12,6 +12,12 @@ export interface CirculationOption {
   floorCode: string;
 }
 
+/** A code a stair, lift or ramp is already tied under, and the other floors it reaches. */
+export interface VerticalOption {
+  code: string;
+  floors: string[];
+}
+
 /**
  * Everything about the selected space, edited in place. Each field applies when it is left, not
  * on every keystroke, so one undo takes back one edit rather than one letter.
@@ -146,6 +152,31 @@ export interface CirculationOption {
         </div>
       </div>
 
+      @if (circulationType()) {
+        <div class="field">
+          <label for="i-vertical">{{ 'Same stair, lift or ramp on other floors' | t }}</label>
+          <input
+            id="i-vertical"
+            type="text"
+            list="i-vertical-codes"
+            maxlength="40"
+            autocomplete="off"
+            autocapitalize="characters"
+            placeholder="EC-ESC-PRINCIPAL"
+            [value]="s.verticalCode ?? ''"
+            (change)="vertical($event)"
+          />
+          <datalist id="i-vertical-codes">
+            @for (option of verticalOptions(); track option.code) {
+              <option [value]="option.code">{{ reaches(option) }}</option>
+            }
+          </datalist>
+          <span class="hint">
+            {{ matched() ? ('Joined with the same one on {floors}.' | t: { floors: matched()?.floors?.join(', ') || ('no other floor yet' | t) }) : ('Type the same code on each floor it reaches. Leave it empty to untie it.' | t) }}
+          </span>
+        </div>
+      }
+
       <div class="field">
         <label for="i-note">{{ 'How to get there' | t }}</label>
         <input id="i-note" type="text" [value]="s.note ?? ''" [placeholder]="'Solo por la escalera norte, desde el P5' | t" (change)="text('note', $event)" />
@@ -245,6 +276,7 @@ export class SpaceInspectorComponent {
   readonly types = input<SpaceType[]>([]);
   readonly wings = input<Wing[]>([]);
   readonly circulation = input<CirculationOption[]>([]);
+  readonly verticalOptions = input<VerticalOption[]>([]);
   readonly unplaced = input<DraftSpace[]>([]);
   readonly floorAccessibility = input<Accessibility>('UNKNOWN');
   readonly issues = input<string[]>([]);
@@ -278,6 +310,17 @@ export class SpaceInspectorComponent {
   });
   readonly floorAccessibilityLabel = computed(() => t(ACCESSIBILITY_LABELS[this.floorAccessibility()]).toLowerCase());
 
+  /** Only a lift, stairs or ramp can be tied to the same one on other floors. */
+  readonly circulationType = computed(
+    () => this.types().find((type) => type.code === this.space().typeCode)?.category === 'CIRCULATION',
+  );
+
+  /** The code typed here, when the building already has it tied somewhere. */
+  readonly matched = computed(() => {
+    const code = this.space().verticalCode?.trim();
+    return code ? this.verticalOptions().find((o) => o.code.toUpperCase() === code.toUpperCase()) ?? null : null;
+  });
+
   readonly typeGroups = computed(() =>
     SPACE_CATEGORIES.map((category) => ({
       category,
@@ -296,6 +339,15 @@ export class SpaceInspectorComponent {
       : options;
   });
 
+  reaches(option: VerticalOption): string {
+    return option.floors.length ? t('also on {floors}', { floors: option.floors.join(', ') }) : t('no other floor yet');
+  }
+
+  vertical(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    this.patch.emit({ verticalCode: value || null });
+  }
+
   doorLength(door: Door): number {
     return Math.round(Math.hypot(door.to.x - door.from.x, door.to.y - door.from.y));
   }
@@ -312,7 +364,14 @@ export class SpaceInspectorComponent {
 
   select(field: 'typeCode' | 'wing' | 'accessVia' | 'accessibility', event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    this.patch.emit({ [field]: field === 'typeCode' ? value : value || null } as Partial<LayoutSpace>);
+    const patch: Partial<LayoutSpace> = { [field]: field === 'typeCode' ? value : value || null };
+    // A type outside CIRCULATION cannot carry a vertical code, and its field is gone with the type.
+    if (field === 'typeCode' && this.space().verticalCode && !this.isCirculation(value)) patch.verticalCode = null;
+    this.patch.emit(patch);
+  }
+
+  private isCirculation(typeCode: string): boolean {
+    return this.types().find((type) => type.code === typeCode)?.category === 'CIRCULATION';
   }
 
   aliases(event: Event): void {

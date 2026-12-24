@@ -26,6 +26,14 @@ export interface FloorDetail {
   spaces: Space[];
 }
 
+/** Mirrors VerticalCore: one stair, lift or ramp of a building and the floors it reaches, lowest first. */
+export interface VerticalCore {
+  verticalCode: string;
+  typeCode: string;
+  typeName?: string;
+  floors: { floorCode: string; floorLevel: number; spaceCode: string; name?: string }[];
+}
+
 /** Mirrors LayoutSpace: a SpaceRequest minus the building and the floor, which the path names. */
 export interface LayoutSpace {
   code: string;
