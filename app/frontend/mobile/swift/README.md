@@ -8,15 +8,15 @@ Android client is what it should do.
 
 Built: the Xcode project, the design system, the API client, the sign-in against the fake OIDC
 server with a renewing session, the tabs each profile
-role sees, Inicio's greeting and Perfil. Semáforo, Horario and Mapa are placeholders that name
-their contract. The screens arrive one contract at a time, in this order:
+role sees, Inicio's greeting and Perfil, and Horario, the read-only timetable (#133). Semáforo and
+Mapa are placeholders that name their contract. The screens arrive one contract at a time, in this order:
 
 | Issue | Contract | What it brings |
 |---|---|---|
 | #137 | user 1.2.0 | Profile roles and the tabs each one sees, Inicio and Perfil from `GET /api/users/me` |
 | #135 | auth 1.2.0 | Microsoft sign-in, and renewing the session with rotating refresh tokens |
 | #131 | semaphore 2.0.2 | The read-only semáforo from SINU, and plans |
-| #133 | schedule 2.0.2 | The read-only timetable from SINU |
+| #133 | schedule 2.0.2 | The read-only timetable from SINU: Día, 2 días, Semana and Mes, and a class's room from the map |
 | #197 | map 3.8.0 | Any floor from the map API, with `docs/design/map-style.json` |
 
 ## Profile roles
@@ -33,6 +33,14 @@ The tabs follow the profile role in `GET /api/users/me`, as on Android:
 | none it knows | Perfil, Inicio, Mapa |
 
 Permissions such as `ROLE_ADMIN` change nothing in the app.
+
+## Horario
+
+Read-only, from `GET /api/schedule/me/week` (one week at a time, kept while paging) and
+`GET /api/schedule/me` (the whole timetable, for the dots of Mes). Tapping a class opens its room
+through `GET /api/map/spaces/{room}?buildingCode=`: a `404` means "not on the map yet", and once the
+room resolves the map's building name replaces the sede ("Sede Principal") on that building's
+classes. A class with no room, or whose sede is not mapped, never asks the map and says so.
 
 ## Layout
 

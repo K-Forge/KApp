@@ -18,6 +18,7 @@ The work is a stack of three PRs, each based on the one before it:
 | #269 | (foundation) | `feature/ios-client-foundation` | `develop` | Approved by Core, CI green, waiting for Brian to merge it |
 | #283 | #137 user 1.2.0 | `feature/ios-profile-roles` | `feature/ios-client-foundation` | Ready, CI green |
 | #287 | #135 auth 1.2.0 | `feature/ios-microsoft-sign-in` | `feature/ios-profile-roles` | Ready, CI green, opened 2026-12-18 |
+| #290 | #133 schedule 2.0.2 | `feature/ios-timetable` | `feature/ios-microsoft-sign-in` | Ready, reviewed by Core, fixes pushed 2026-12-23 |
 
 - **#269:** the Xcode project (file-system synchronized groups, bundle `co.edu.konradlorenz.kapp`), the design
   system, `APIClient` (mocks on `:4000`, `-KAppAPI local` for `:8080`, `-KAppBaseURL`), and the tab shell.
@@ -29,6 +30,12 @@ The work is a stack of three PRs, each based on the one before it:
   early, one renewal at a time, and a `401` is renewed once and retried. A refused refresh token sends the user to
   the login with "Tu sesión expiró". A visitor's pass never renews, and sign-out calls `POST /auth/logout`. 46 unit
   tests. About 870 lines, above the 100–400 guideline, because session, sign-in and app wiring only work together.
+- **#290:** Horario, read-only, from `GET /api/schedule/me` and `/week`, as Kotlin's Timetable: day, two days, week and
+  month, and a class's room from `GET /api/map/spaces/{room}` (`404` is "not on the map yet"). Pull to refresh reads
+  the whole timetable again and keeps the month's marks if that read fails. "Today" follows the calendar when the app
+  returns to the foreground, without moving the person off a week they chose. Tested with unit tests and by decoding
+  the Prism mocks (no Docker). The sede in the week rows changes to the map's building name once a class is opened:
+  one decision with Kotlin, #293.
 - **Not tried on a running app yet:**
   - #283 as professor and staff against the mocks (only the student was tried, 2026-11-25);
   - #287 end to end against `scripts/run-locally.sh` with the fake OIDC users `estudiante`, `profesor`,
@@ -45,7 +52,7 @@ The work is a stack of three PRs, each based on the one before it:
    redirect `msauth.co.edu.konradlorenz.kapp://auth`. Until then the fake OIDC server stands in. Once registered,
    one PR swaps `OIDCSignIn` for MSAL behind the same `MicrosoftSignIn` protocol (`KApp/SignIn/`). The tenant and
    client ids go in launch arguments or an untracked config, never in the repo.
-2. **Merge #269, then #283, then #287**, in that order.
+2. **Merge #269, then #283, then #287, then #290**, in that order.
 3. **Start Docker** when the end-to-end runs above can happen.
 
 ---

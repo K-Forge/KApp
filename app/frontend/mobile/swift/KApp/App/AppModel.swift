@@ -65,7 +65,9 @@ final class AppModel {
             profile: RemoteProfileService(client: client, mockExample: {
                 guard let model, model.environment.isMock else { return nil }
                 return model.mockProfile.rawValue
-            })
+            }),
+            schedule: RemoteScheduleService(client: client),
+            map: RemoteMapService(client: client)
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
@@ -151,6 +153,8 @@ final class Workspace {
     private(set) var session: Session
     private(set) var profile: ProfileState
     var selectedTab: KAppDestination
+    /// Horario's state. Born with the workspace, so a second account never sees the first one's.
+    let schedule: ScheduleModel
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -164,6 +168,7 @@ final class Workspace {
         self.session = session
         self.services = services
         self.profile = profile
+        schedule = ScheduleModel(service: services.schedule, map: services.map)
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
