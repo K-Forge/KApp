@@ -156,6 +156,16 @@ describe('SpaceFormComponent', () => {
       expect(emitted[0].verticalCode).toBe('A-ESC-PRINCIPAL');
     });
 
+    it('goes back even when the type catalogue has not loaded, as long as the type is the same', () => {
+      fixture.componentRef.setInput('types', []);
+      edit(STAIR);
+      circulationRequest().flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+
+      form.submit();
+
+      expect(emitted[0].verticalCode).toBe('A-ESC-PRINCIPAL');
+    });
+
     it('is let go when the space stops being a stair, or moves to another building', () => {
       edit(STAIR);
       circulationRequest().flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });

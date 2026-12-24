@@ -238,7 +238,11 @@ export class SpaceFormComponent {
   private keepsVerticalCode(): boolean {
     const space = this.initial();
     if (!space?.verticalCode || this.buildingCode() !== space.buildingCode) return false;
-    return this.types().find((t) => t.code === this.form.controls.typeCode.value)?.category === 'CIRCULATION';
+    const typeCode = this.form.controls.typeCode.value;
+    // The catalogue is only asked about a type that changed: if it has not loaded, or failed, an
+    // untouched stair must still keep its tie.
+    if (typeCode === space.typeCode) return true;
+    return this.types().find((t) => t.code === typeCode)?.category === 'CIRCULATION';
   }
 
   readonly doorCount = computed(() => this.initial()?.doors?.length ?? 0);
