@@ -95,3 +95,16 @@ describe('reshaping a room on the floor plan', () => {
     expect(reshaped).toEqual([]);
   });
 });
+
+describe('marking the spaces a room can take', () => {
+  it('marks only the keys it is given', () => {
+    const fixture = plan();
+    const polygon = () => (fixture.nativeElement as HTMLElement).querySelector('polygon.room');
+    expect(polygon()?.classList.contains('takeable')).toBe(false);
+
+    fixture.componentRef.setInput('takeable', new Set([ROOM.key]));
+    fixture.detectChanges();
+
+    expect(polygon()?.classList.contains('takeable')).toBe(true);
+  });
+});

@@ -6,6 +6,7 @@ import {
   doorOnOutline,
   fromDetail,
   isPlaced,
+  matchRoom,
   labelPoint,
   move,
   newBox,
@@ -15,6 +16,7 @@ import {
   problems,
   rangeSpaces,
   rectangle,
+  refuseMatch,
   refusePlacement,
   sameFloor,
   simple,
@@ -22,6 +24,7 @@ import {
   split,
   toRequest,
   toggleCorridorPoint,
+  unidentifiedSpaces,
   fingerprint,
   northAngle,
   turn,
@@ -252,6 +255,54 @@ describe('floor draft', () => {
     expect(assigned.spaces).toHaveLength(2);
     expect(isPlaced(assigned.spaces.find((s) => s.code === 'BANO-P4')!)).toBe(false);
     expect(assigned.spaces.find((s) => s.code === '404')?.shape).toEqual(box(0, 0, 40, 40));
+  });
+
+  describe('matching a room to an unidentified space', () => {
+    const doors = [{ from: { x: 0, y: 150 }, to: { x: 0, y: 180 } }];
+    const drawn = { ...newBox(floor([]), 'P4', L_SHAPE), doors };
+    const room = () => space('405', { wing: 'N', aliases: ['Aula 405'], note: 'Proyector', capacity: 30 });
+
+    it('gives the room the outline and doors, keeps everything it was, and takes the unidentified space off the floor', () => {
+      const matched = matchRoom(floor([drawn, room()]), 'k-405', drawn.key);
+
+      expect(matched.spaces).toHaveLength(1);
+      expect(matched.spaces[0]).toEqual({ ...room(), shape: L_SHAPE, doors });
+      // The saved floor lacks the unidentified space, which is how one save deletes it.
+      expect(toRequest(matched, 3).spaces.map((s) => s.code)).toEqual(['405']);
+    });
+
+    it('does not share its points with the space it took them from', () => {
+      const matched = matchRoom(floor([drawn, room()]), 'k-405', drawn.key);
+
+      expect(matched.spaces[0].shape).not.toBe(drawn.shape);
+      expect(matched.spaces[0].doors).not.toBe(drawn.doors);
+    });
+
+    it('lists only the drawn spaces nobody identified', () => {
+      const named = space('BANO-P4', { doorCode: null, name: 'Baño', typeCode: 'OTHER', shape: box(0, 0, 40, 40) });
+      const draft = floor([drawn, named, space('401', { shape: box(50, 0, 40, 40) }), room()]);
+
+      expect(unidentifiedSpaces(draft).map((s) => s.key)).toEqual([drawn.key]);
+    });
+
+    it('leaves a room that already has a place where it is', () => {
+      const placed = space('405', { shape: box(300, 0, 40, 40) });
+      const draft = floor([drawn, placed]);
+
+      expect(refuseMatch(draft, 'k-405', drawn.key)).toBe('placed');
+      expect(matchRoom(draft, 'k-405', drawn.key)).toBe(draft);
+    });
+
+    it('refuses a space somebody named, a room that is not there, and a room matched to itself', () => {
+      const named = space('BANO-P4', { doorCode: null, name: 'Baño', typeCode: 'OTHER', shape: box(0, 0, 40, 40) });
+      const draft = floor([drawn, named, room()]);
+
+      expect(refuseMatch(draft, 'k-405', named.key)).toBe('box');
+      expect(refuseMatch(draft, 'k-405', 'k-nobody')).toBe('box');
+      expect(refuseMatch(draft, 'k-nobody', drawn.key)).toBe('room');
+      expect(refuseMatch(draft, 'k-405', 'k-405')).toBe('room');
+      expect(matchRoom(draft, 'k-405', named.key)).toBe(draft);
+    });
   });
 
   it('turns a plaque range into inventoried spaces, skipping the numbers already on the floor', () => {

@@ -35,6 +35,7 @@ import {
   fromDetail,
   isPlaced,
   label,
+  matchRoom,
   move,
   newBox,
   newKey,
@@ -43,6 +44,7 @@ import {
   problems,
   rangeSpaces,
   rectangle,
+  refuseMatch,
   refusePlacement,
   removeDoor,
   removeSpace,
@@ -52,6 +54,7 @@ import {
   toggleCorridorPoint,
   turn,
   turnUp,
+  unidentifiedSpaces,
   unplace,
   updateSpace,
   withoutVertex,
@@ -71,6 +74,7 @@ import { FloorPlanComponent, type EditorMode } from './floor-plan.component';
 import type { FloorDetail } from './floor.model';
 import { FloorsService } from './floors.service';
 import { InventoryTrayComponent, type OneSpace } from './inventory-tray.component';
+import { PlaceRoomsPanelComponent } from './place-rooms-panel.component';
 import { SpaceInspectorComponent, type CirculationOption } from './space-inspector.component';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { t } from '../../../core/i18n/i18n.service';
@@ -102,6 +106,7 @@ const MAX_ZOOM = 8;
     FloorPlanComponent,
     SpaceInspectorComponent,
     InventoryTrayComponent,
+    PlaceRoomsPanelComponent,
     CorridorsPanelComponent,
     FloorLegendComponent,
   ],
@@ -222,6 +227,9 @@ const MAX_ZOOM = 8;
                   {{ 'Corridor' | t }}
                 </button>
               </div>
+              <button type="button" class="btn place-rooms" [class.btn-primary]="matching()" [attr.aria-pressed]="matching()" [disabled]="!!pendingDraft()" (click)="toggleMatching()">
+                {{ 'Place rooms' | t }}
+              </button>
               <!-- Turning the plan; zooming it is a pinch, or Ctrl/⌘ and the wheel, on the plan itself. -->
               <div class="controls">
               <div class="group">
@@ -330,6 +338,7 @@ const MAX_ZOOM = 8;
                 [categories]="categories()"
                 [selectedKey]="selectedKey()"
                 [problemKeys]="problemKeys()"
+                [takeable]="takeableKeys()"
                 [activeCorridor]="activeCorridor()"
                 [mode]="canvasMode()"
                 [disabled]="!!pendingDraft() || saving()"
@@ -351,12 +360,28 @@ const MAX_ZOOM = 8;
                 (vertexRemoved)="onVertexRemoved($event.key, $event.index)"
               />
             </div>
-            <app-floor-legend [spaces]="d.spaces" [categories]="categories()" [groundSource]="around() ? groundData()?.source ?? null : null"
+            @if (!matching()) {
+              <app-floor-legend [spaces]="d.spaces" [categories]="categories()" [groundSource]="around() ? groundData()?.source ?? null : null"
                               [cadastre]="!!around()?.footprint?.length" [marginWings]="marginWings()"
                               [neighbours]="neighbours().length > 0" />
+            }
           </section>
 
           <aside class="card side" [class.locked]="!!pendingDraft()">
+            @if (matching()) {
+              <app-place-rooms-panel
+                [rooms]="unplaced()"
+                [pickedKey]="placingRoom()"
+                [takeable]="takeableKeys().size"
+                [canUndo]="canUndo()"
+                [canSave]="canSave()"
+                [saving]="saving()"
+                (pick)="pickRoom($event)"
+                (undo)="undo()"
+                (save)="save()"
+                (done)="stopMatching()"
+              />
+            } @else {
             <div class="tabs" role="tablist">
               <button type="button" role="tab" [attr.aria-selected]="tab() === 'space'" [class.on]="tab() === 'space'" (click)="tab.set('space')">
                 {{ 'Space' | t }}
@@ -479,6 +504,7 @@ const MAX_ZOOM = 8;
                 }
               }
             </div>
+            }
           </aside>
         </div>
       } @else if (loading()) {
@@ -680,6 +706,9 @@ const MAX_ZOOM = 8;
         grid-column: 1 / -1;
       }
     }
+    .place-rooms {
+      min-height: 2.75rem;
+    }
     .layer.on {
       background: var(--primary-bg);
       color: var(--primary);
@@ -836,6 +865,10 @@ export class FloorEditorPage {
   readonly tab = signal<Tab>('inventory');
   readonly selectedKey = signal<string | null>(null);
   readonly placingKey = signal<string | null>(null);
+  /** "Place rooms": the rooms with no place are matched to the spaces nobody identified. */
+  readonly matching = signal(false);
+  /** The room picked in that mode, waiting for its place on the plan. */
+  readonly placingRoom = signal<string | null>(null);
   readonly activeCorridor = signal<number | null>(null);
   readonly notice = signal('');
   readonly zoomSteps = signal(0);
@@ -987,6 +1020,12 @@ export class FloorEditorPage {
     });
   });
 
+  /** The unidentified spaces a room can still take, marked on the plan while rooms are being placed. */
+  readonly takeableKeys = computed<ReadonlySet<string>>(() => {
+    const draft = this.draft();
+    return this.matching() && draft ? new Set(unidentifiedSpaces(draft).map((s) => s.key)) : new Set();
+  });
+
   readonly problemKeys = computed(() => new Set(this.issues().flatMap((p) => (p.key ? [p.key] : []))));
 
   readonly selected = computed(() => this.draft()?.spaces.find((s) => s.key === this.selectedKey()) ?? null);
@@ -1030,6 +1069,12 @@ export class FloorEditorPage {
   readonly hint = computed(() => {
     if (this.pendingDraft()) return t('Decide first what to do with the changes kept on this device.');
     if (!this.showRooms()) return t('The rooms are hidden. Show them again with Rooms to edit the floor.');
+    if (this.matching()) {
+      const room = this.draft()?.spaces.find((s) => s.key === this.placingRoom());
+      return room
+        ? t('Placing {value}: tap its place on the plan, marked with a dashed line.', { value: label(room) })
+        : t('Pick a room from the list, then tap its place on the plan.');
+    }
     const placing = this.placingKey();
     const space = placing ? this.draft()?.spaces.find((s) => s.key === placing) : null;
     if (space) return t('Drag the outline of {value} on the plan, or tap where it is for a small square to reshape.', { value: label(space) });
@@ -1120,6 +1165,8 @@ export class FloorEditorPage {
     this.detail.set(null);
     this.selectedKey.set(null);
     this.placingKey.set(null);
+    this.matching.set(false);
+    this.placingRoom.set(null);
     this.activeCorridor.set(null);
     this.mode.set('select');
     this.notice.set('');
@@ -1290,8 +1337,67 @@ export class FloorEditorPage {
   }
 
   onSpaceTap(key: string): void {
+    if (this.matching()) {
+      this.matchTap(key);
+      return;
+    }
     this.placingKey.set(null);
     this.selectSpace(key);
+  }
+
+  // ── Place rooms ────────────────────────────────────────────────────────────────────────
+
+  toggleMatching(): void {
+    if (this.matching()) this.stopMatching();
+    else this.startMatching();
+  }
+
+  startMatching(): void {
+    this.matching.set(true);
+    this.placingRoom.set(null);
+    this.placingKey.set(null);
+    this.selectedKey.set(null);
+    this.mode.set('select');
+    this.activeCorridor.set(null);
+    this.notice.set('');
+  }
+
+  stopMatching(): void {
+    this.matching.set(false);
+    this.placingRoom.set(null);
+    this.notice.set('');
+  }
+
+  /** Picks a room to place, or lets go of it when it was already the one picked. */
+  pickRoom(key: string): void {
+    const same = this.placingRoom() === key;
+    this.placingRoom.set(same ? null : key);
+    this.notice.set('');
+    // On a phone the plan is above the list: bring it into view for the second tap.
+    if (!same) this.scroller()?.nativeElement.scrollIntoView?.({ block: 'center' });
+  }
+
+  /** A tap on the plan while a room is picked: that unidentified space becomes the room's place. */
+  private matchTap(spaceKey: string): void {
+    const draft = this.draft();
+    const roomKey = this.placingRoom();
+    const space = draft?.spaces.find((s) => s.key === spaceKey);
+    if (!draft || !space) return;
+    if (!roomKey) {
+      this.notice.set(t('Pick a room from the list first.'));
+      return;
+    }
+    const room = draft.spaces.find((s) => s.key === roomKey);
+    if (!room) return;
+    const refusal = refuseMatch(draft, roomKey, spaceKey);
+    if (refusal === 'box') {
+      this.notice.set(t('Only a space nobody has identified can be taken; this one is {value}.', { value: label(space) }));
+      return;
+    }
+    if (refusal) return;
+    this.apply(matchRoom(draft, roomKey, spaceKey));
+    this.placingRoom.set(null);
+    this.notice.set(t('{value} is placed. Undo brings the space back.', { value: label(room) }));
   }
 
   /** A room outlined on the plan: the inventoried space being drawn, or a new box to name. */

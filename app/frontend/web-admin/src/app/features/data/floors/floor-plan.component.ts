@@ -183,6 +183,7 @@ let uid = 0;
             [attr.data-key]="room.space.key"
             [class.selected]="room.space.key === selectedKey()"
             [class.unidentified]="room.unidentified"
+            [class.takeable]="takeable().has(room.space.key)"
             [class.problem]="problemKeys().has(room.space.key)"
             [class.refused]="room.refused"
             [attr.points]="points(room.shape)"
@@ -402,6 +403,12 @@ let uid = 0;
       stroke-dasharray: 5 3;
       stroke-width: 1.5;
     }
+    /* A space a room can still take: the match mode marks them so the eye finds them in a corridor. */
+    .room.takeable {
+      stroke: var(--primary);
+      stroke-width: 3;
+      stroke-dasharray: 8 4;
+    }
     .room.problem {
       stroke: var(--danger);
       stroke-width: 2;
@@ -486,6 +493,8 @@ export class FloorPlanComponent {
   readonly categories = input<ReadonlyMap<string, SpaceCategory>>(new Map());
   readonly selectedKey = input<string | null>(null);
   readonly problemKeys = input<ReadonlySet<string>>(new Set());
+  /** The rooms drawn but unidentified that a room may still take, marked while rooms are being placed. */
+  readonly takeable = input<ReadonlySet<string>>(new Set());
   readonly activeCorridor = input<number | null>(null);
   readonly mode = input<EditorMode>('select');
   readonly disabled = input(false);
