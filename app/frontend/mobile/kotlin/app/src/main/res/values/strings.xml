@@ -291,6 +291,8 @@
 
     <string name="band_go_home">Ir a Inicio</string>
     <string name="home_no_role">Tu cuenta aún no tiene un rol asignado. Comunícate con TI.</string>
+    <string name="home_staff_title">Tu cuenta no tiene horario de clases</string>
+    <string name="home_staff_body">Lo que necesites de la universidad lo encuentras en las otras pestañas.</string>
     <string name="home_open_profile">Abrir Perfil</string>
     <string name="invitation_band">Visitante</string>
     <string name="invitation_title">Código de visitante</string>

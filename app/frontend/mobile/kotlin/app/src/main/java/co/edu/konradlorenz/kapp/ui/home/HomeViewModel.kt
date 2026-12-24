@@ -15,7 +15,6 @@ import co.edu.konradlorenz.kapp.data.profile.ProfileRepository
 import co.edu.konradlorenz.kapp.data.profile.ProfileState
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
-import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.DayFocus
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.dayPlan
@@ -26,12 +25,10 @@ import co.edu.konradlorenz.kapp.data.session.SessionManager
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -64,30 +61,16 @@ class HomeViewModel(
         uiState = uiState.copy(offlineSince = offlineSince.values.minOrNull())
     }
 
-    /** Today's classes as read, `null` until they are: the plan is drawn from these every minute. */
-    private var dayClasses: List<ClassOccurrence>? = null
-
-    /** `sinuCode` to the pensum's name for the course, once the semáforo is read. */
-    private var pensumNames: Map<String, String> = emptyMap()
-
-    /** The map's building name, and for which class it was resolved. */
-    private var resolvedBuilding: Pair<ClassOccurrence, String>? = null
-
-    /** Draws the day again from what was read, at the time it is now. */
-    private fun render() {
-        val classes = dayClasses ?: return
-        uiState = uiState.copy(day = dayOf(classes, now(), pensumNames, resolvedBuilding))
+    private val home: HomeDay = HomeDay(schedule, today, now, viewModelScope) {
+        uiState = uiState.copy(day = home.day, upcoming = home.upcoming)
+        offline("day", home.offlineSince)
     }
 
+    /** Draws the day at the time it is now, and reads it again if the date changed (on resume). */
+    fun refresh() = home.refresh()
+
     init {
-        viewModelScope.launch {
-            // The time on screen follows the clock: "En 40 minutos" is 39 a minute later.
-            while (isActive) {
-                val t = now()
-                delay(60_000L - (t.second * 1000L + t.nano / 1_000_000L))
-                render()
-            }
-        }
+        home.startClock()
         viewModelScope.launch {
             profile.state.collect { state ->
                 // A profile that failed to load leaves the greeting without a name rather than
@@ -102,14 +85,13 @@ class HomeViewModel(
             session.session.map { it?.profileRole }.distinctUntilChanged().collect { role ->
                 val reads = homeReadsFor(role)
                 if (reads.semester) launch { semaphore.load() }
-                if (reads.day) launch { loadDay() }
+                if (reads.day) home.load()
             }
         }
         viewModelScope.launch {
             semaphore.state.collect { state ->
                 uiState = uiState.copy(semester = semesterOf(state))
-                pensumNames = pensumNamesOf(state)
-                render()
+                home.setPensumNames(pensumNamesOf(state))
                 offline("semester", (state as? SemaphoreState.Ready)?.offlineSince)
             }
         }
@@ -126,72 +108,7 @@ class HomeViewModel(
     }
 
     /** Asks for the day again after it could not be read. The card shows the skeleton meanwhile. */
-    fun retryDay() {
-        dayClasses = null
-        uiState = uiState.copy(day = DayState.Loading, upcoming = UpcomingState.Unknown)
-        viewModelScope.launch { loadDay() }
-    }
-
-    private suspend fun loadDay() {
-        // Read first, then copy: copying the state around the call would write back whatever it
-        // held when the call began, undoing a greeting that arrived in the meantime.
-        val date = today()
-        val result = schedule.day(date)
-        offline("day", (result as? ScheduleResult.Ready)?.offlineSince)
-        resolvedBuilding = null
-        when (result) {
-            is ScheduleResult.Ready -> {
-                dayClasses = result.value
-                render()
-            }
-            ScheduleResult.NoSchedule -> {
-                dayClasses = null
-                uiState = uiState.copy(day = DayState.NoSchedule)
-                return
-            }
-            ScheduleResult.Failed -> {
-                dayClasses = null
-                uiState = uiState.copy(day = DayState.Unavailable)
-                return
-            }
-        }
-
-        // The building, from the map (#251): the card shows the sede until, and unless, the room
-        // resolves. The map's answer is kept per room, so this asks once a session.
-        val focus = (uiState.day as? DayState.Classes)?.plan?.focus
-        val occurrence = when (focus) {
-            is DayFocus.Current -> focus.occurrence
-            is DayFocus.Upcoming -> focus.occurrence
-            else -> null
-        }
-        if (occurrence != null) {
-            schedule.buildingOf(occurrence)?.let {
-                resolvedBuilding = occurrence to it
-                render()
-            }
-        }
-
-        loadUpcoming(date)
-    }
-
-    /**
-     * The next day with classes: this week's, and next week's only when this one has no later day.
-     * When a week cannot be read nothing is said, which is better than a day that may be wrong.
-     */
-    private suspend fun loadUpcoming(date: LocalDate) {
-        val thisWeek = (schedule.week(date) as? ScheduleResult.Ready)?.value
-        if (thisWeek == null) {
-            uiState = uiState.copy(upcoming = UpcomingState.Unknown)
-            return
-        }
-        var nextWeek: WeekAgenda? = null
-        var known = true
-        if (upcomingDay(date, thisWeek, null) == null) {
-            nextWeek = (schedule.week(date.plusDays(7)) as? ScheduleResult.Ready)?.value
-            known = nextWeek != null
-        }
-        uiState = uiState.copy(upcoming = upcomingStateOf(date, thisWeek, nextWeek, known))
-    }
+    fun retryDay() = home.load()
 
     companion object {
         val Factory = viewModelFactory {

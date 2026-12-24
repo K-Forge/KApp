@@ -173,7 +173,7 @@ enum class Headline {
     /** An account the directory has not classified (#249): a card saying to contact TI. */
     NoRole,
 
-    /** Staff, or a role this build does not know: no card, the shortcuts go first. */
+    /** Staff, or a role not known yet: no day. Staff get a card that says so. */
     None,
 }
 

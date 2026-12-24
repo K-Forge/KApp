@@ -79,6 +79,7 @@ import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.ui.common.hexColor
 import co.edu.konradlorenz.kapp.ui.theme.Subject
 import androidx.compose.ui.draw.alpha
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -98,7 +99,7 @@ private val TileShape = RoundedCornerShape(16.dp)
 /**
  * Inicio.
  *
- * Everything that names another screen opens it through [onOpen]: the four shortcuts, the two
+ * Everything that names another screen opens it through [onOpen]: the two
  * section links, "Como llegar", and the button on each of the empty states.
  *
  * The bar itself is not here: it belongs to every tab, so it lives in MainShell and this screen
@@ -114,15 +115,22 @@ private val TileShape = RoundedCornerShape(16.dp)
 fun HomeScreen(
     destinations: List<KAppDestination>,
     noRole: Boolean = false,
+    staff: Boolean = false,
     onOpen: (KAppDestination) -> Unit,
     onDirections: (ClassRef) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
+    // A timer does not run while the phone sleeps: coming back, the time and the date are checked.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
     HomeContent(
         state = viewModel.uiState,
         destinations = destinations,
         noRole = noRole,
+        staff = staff,
         onOpen = onOpen,
         onDirections = onDirections,
         onRetryDay = viewModel::retryDay,
@@ -139,6 +147,7 @@ private fun HomeContent(
     onRetryDay: () -> Unit = {},
     destinations: List<KAppDestination> = KAppDestination.entries,
     noRole: Boolean = false,
+    staff: Boolean = false,
 ) {
     val headline = headlineFor(destinations, noRole)
     val hasSemaphore = KAppDestination.Semaphore in destinations
@@ -194,10 +203,13 @@ private fun HomeContent(
             } else if (headline == Headline.NoRole) {
                 NoRoleCard()
                 Spacer(Modifier.height(16.dp))
+            } else if (staff) {
+                StaffCard()
+                Spacer(Modifier.height(16.dp))
             } else {
-                // The column starts inside the band, where the headline card overlaps it. Without
-                // the card the shortcuts would land on purple, so they start below the band's edge,
-                // as far from it as they sit from the card when there is one.
+                // The column starts inside the band, where the headline card overlaps it. With no
+                // card (the role is not known yet) the content starts below the band's edge, as far
+                // from it as it sits from the card when there is one.
                 Spacer(Modifier.height(CardOverlap + 16.dp))
             }
 
@@ -392,7 +404,7 @@ private fun DirectionsButton(onClick: () -> Unit) {
 /**
  * A day with a schedule and nothing on it - or, with [done], nothing left on it.
  *
- * Same height as the card it replaces, so the four shortcuts under it do not move between one
+ * Same height as the card it replaces, so what is under it does not jump between one
  * student's screen and another's.
  */
 @Composable
@@ -432,6 +444,29 @@ private fun NoRoleCard() {
             text = stringResource(R.string.home_no_role),
             style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Staff have no timetable: Inicio says so and where the rest is, as iOS does. */
+@Composable
+private fun StaffCard() {
+    CenteredCard(height = HeadlineCardHeight) {
+        IconBubble(R.drawable.ic_person, colour = Brand.toned(), alpha = 0.16f)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.home_staff_title),
+            style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.home_staff_body),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
