@@ -7,7 +7,7 @@ import io.mongock.api.annotations.Execution;
 import io.mongock.api.annotations.RollbackExecution;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
-/** The two lists Reception reads: claims by state in time order, objects by state newest first. Append-only: never edit. */
+/** The queue Reception reads: claims by state in time order. (Objects by state already have ix_items_storage, V003.) Append-only: never edit. */
 @ChangeUnit(id = "lost-and-found-reception-indexes-v005", order = "005", author = "kapp")
 public class V005_ReceptionIndexes {
 
@@ -15,13 +15,10 @@ public class V005_ReceptionIndexes {
     public void execute(MongoTemplate mongo) {
         mongo.getCollection("claims").createIndex(Indexes.compoundIndex(Indexes.ascending("status"),
                 Indexes.ascending("createdAt"), Indexes.ascending("_id")), new IndexOptions().name("ix_claims_status_created"));
-        mongo.getCollection("items").createIndex(Indexes.compoundIndex(Indexes.ascending("status"),
-                Indexes.descending("handedInAt"), Indexes.descending("_id")), new IndexOptions().name("ix_items_status_handedin"));
     }
 
     @RollbackExecution
     public void rollback(MongoTemplate mongo) {
         mongo.getCollection("claims").dropIndex("ix_claims_status_created");
-        mongo.getCollection("items").dropIndex("ix_items_status_handedin");
     }
 }

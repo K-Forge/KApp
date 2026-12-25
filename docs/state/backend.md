@@ -149,7 +149,7 @@
   with `pendingClaims`) and `GET /reception/claims` (`PENDING` by default, oldest first; any other state newest first),
   with the descriptions, e-mails and, on a claim, `rejectionReason` (a new field of the stored claim, written by step 5b).
   Only `ReceptionListService` builds these views, only `ReceptionListsController` serves them, and their DTOs hide the
-  text from `toString`. Cursors are tied to list and filter; V005 adds the two indexes. Next: confirm, reject and
+  text from `toString`. Cursors are tied to list and filter; V005 adds the claims index (objects already have V003's). Next: confirm, reject and
   release (5b).
 
 ### lost-and-found-service: the plan, in small pull requests
