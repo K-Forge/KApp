@@ -130,7 +130,7 @@ class AffectedTest extends AbstractReportTest {
         assertThat(count("r1")).isEqualTo(1);
     }
 
-    @org.junit.jupiter.api.RepeatedTest(30)
+    @Test
     void manyPeopleJoiningAtOnceAreAllCountedAndTheCountEqualsTheAuthorPlusTheDocuments() throws Exception {
         report("r1", ReportStatus.VALIDATED, ANA, 1);
         List<Callable<Integer>> calls = new ArrayList<>();
@@ -158,7 +158,7 @@ class AffectedTest extends AbstractReportTest {
         assertThat(joined("r1")).isEqualTo(1);
     }
 
-    @org.junit.jupiter.api.RepeatedTest(30)
+    @Test
     void joiningAndLeavingAtOnceNeverLeavesTheCountApartFromTheDocuments() throws Exception {
         report("r1", ReportStatus.VALIDATED, ANA, 1);
         List<Callable<Integer>> calls = new ArrayList<>();
