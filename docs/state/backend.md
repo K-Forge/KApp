@@ -232,8 +232,14 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
 2. **Create is done (PR 2a):** `POST /reports` with the place checked against map-service (`503` when it is down), the
    open cap kept by a conditional increment of a per-account `reportQuota` document, "one open per category and
    place" by the partial unique index on `openKey`, and 5 new in 24 h counted inside the same transaction. Closing a
-   report must `$unset` its `openKey` and decrement the quota in the same transaction. Next, the public list with the place
-   filters, the author's own list. `description` is returned only to the author and maintenance until validated.
+   report must `$unset` its `openKey` and decrement the quota in the same transaction. `description` is returned only to
+   the author until validated.
+   **The lists are done (PR 2b):** `GET /reports` (open states by default, `status` only a public one, place filters at
+   or below the place and each needs the level above, newest first), `GET /me/reports` and `GET /reports/{id}`. What is
+   public is decided in the query: a `DISMISSED` or `WITHDRAWN` report of another is never fetched (`400` by `status`,
+   `404` by id). The cursor carries a fingerprint of the filters and of the list (public or own), and a cursor of
+   another filter or list is `400`. `affectedByMe` is only the author's own until "also affects me" lands, and
+   `dismissalReason` is `null` until maintenance can dismiss.
 3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those
    documents, never a read-modify-write. Closed reports are frozen.
 4. Maintenance: the state machine in one class with a conditional update on `status`; nobody validates or
