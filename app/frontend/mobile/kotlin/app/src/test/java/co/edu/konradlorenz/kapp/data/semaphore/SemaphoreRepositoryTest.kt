@@ -1,5 +1,7 @@
 package co.edu.konradlorenz.kapp.data.semaphore
 
+import co.edu.konradlorenz.kapp.data.cache.OfflineCache
+import co.edu.konradlorenz.kapp.data.crypto.testCipher
 import co.edu.konradlorenz.kapp.ui.home.SemesterState
 import co.edu.konradlorenz.kapp.ui.home.semesterOf
 import kotlinx.coroutines.CompletableDeferred
@@ -12,6 +14,7 @@ import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
+import java.nio.file.Files
 
 /**
  * How the semáforo is read, and how plan writes land - against a fake that behaves like the mocks:
@@ -77,6 +80,38 @@ class SemaphoreRepositoryTest {
 
         repository.load()
 
+        assertTrue(data().plansRead)
+        assertEquals(1, data().plans.size)
+    }
+
+    @Test
+    fun `plans that were not read do not replace the plans the offline copy holds`() = runBlocking {
+        val dir = Files.createTempDirectory("semaphore").toFile()
+        val cache = OfflineCache(dir, testCipher(), now = { 1_700_000_000_000 })
+        SemaphoreRepository(api, cache).load()
+
+        api.plansError = IOException("timeout")
+        val partial = SemaphoreRepository(api, cache)
+        assertFalse((partial.load() as SemaphoreState.Ready).data.plansRead)
+
+        api.semaphoreError = IOException("offline")
+        val offline = SemaphoreRepository(api, cache).load() as SemaphoreState.Ready
+        assertEquals(1, offline.data.plans.size)
+        assertTrue(offline.offlineSince != null)
+        dir.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun `rereading only the plans keeps the semaforo and fills them in`() = runBlocking {
+        api.plansError = IOException("timeout")
+        repository.load()
+
+        assertFalse(repository.rereadPlans())
+        assertTrue(repository.state.value is SemaphoreState.Ready)
+
+        api.plansError = null
+        assertTrue(repository.rereadPlans())
         assertTrue(data().plansRead)
         assertEquals(1, data().plans.size)
     }
