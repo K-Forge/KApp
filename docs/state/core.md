@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `b8a8996`.
+> Owner: Core. As of 2026-12-24, `develop` at `e7c0134`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -24,7 +24,7 @@ says how, and why the app never points at a guessed door.
 | 3 | #213 `verticalCode`: the portal keeps it, and its data | Backend | Done (#307, #309) |
 | 4 | #302 search the campus | Kotlin | Done (#308) |
 | 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Done (#317, #318) |
-| 6 | #301 directions screen, with when to leave | Kotlin | Ready to start |
+| 6 | #301 directions screen, with when to leave | Kotlin | In progress: the phrases are in (#344); the screen and when to leave follow |
 
 ## Comfortable screens (#310)
 
@@ -40,9 +40,12 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #313 Horario on a time axis: Día and 2 días (#336, in review) | the rest of #313 (Semana, swipe, remembered view); #301 directions screen; #314 small fixes; #296 profile photo |
-| Swift | #329 dark mode; Inicio (#328) and Horario (#334) of #315 are in | #131 the canvas; #197 the map from the API |
-| Backend | #323 prerequisites between elective slots | #285 temporary password in the portal; #292 "Sin rol" example; #256 floor outlines; #61 community |
+| Kotlin | #301 directions: the screen, then when to leave in Inicio and Horario | #314 small fixes; #296 profile photo |
+| Swift | #131 the semáforo canvas, six pull requests: models (#343) and pure functions (#346) are in | #197 the map from the API |
+| Backend | #61 lost-and-found: the contract (#345) is in, the service follows the plan in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
+
+**Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
+comments is decided when damage reports start. Photos wait for the file storage.
 
 #311 is complete in `develop` and stays open until Brian tries Planear on a real phone.
 
@@ -61,8 +64,9 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
 #287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309, #316 to #322 (iOS CI is #320),
 #324, #326 (Planear), #327, #328 (iOS Inicio), #330 to #333 (#332 is Kotlin's Inicio), #334
-(iOS Horario) and #335. Issues closed: #133,
-#143, #157, #213, #255, #270, #294, #298, #299, #300, #302, #312, and #303, absorbed by #311.
+(iOS Horario), #335, #336 and #342 (Horario on Android), #338 to #341, and #343 to #346. Issues closed: #133,
+#143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
+absorbed by #311.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
@@ -85,6 +89,8 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 - **The iOS app in the test tenant**, for MSAL on iOS (#135): Entra → App registrations → KApp → Authentication →
   iOS / macOS, bundle id `co.edu.konradlorenz.kapp`. Swift uses the fake sign-in until then.
 - **The 9A measures** (84 to 94 in the survey sheet), for the provisional Carrera 9A exit of EC P1 (#221, #248).
+- **The photos of the plans**: `levantamiento edificios/` is almost entirely in iCloud only. Brian downloads the folder
+  from Finder, and then #256 resumes.
 - **Sketches for EC floors 2 to 8**, in `Sketchs/` (phase 5, #58).
 - **Outside the repository:**
   - with Gabriel Cruz Parra (IT): access to the real SINU, the institutional Entra ID tenant, and the production
