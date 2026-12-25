@@ -93,9 +93,28 @@ class SemaphoreViewModelTest {
     fun `a plan that cannot be deleted says so on the canvas too`() {
         api.writesFail = true
 
-        model.deletePlan(data().plans.single())
+        model.askDelete(data().plans.single())
+        model.confirmDelete()
 
         assertEquals(PlanNotice.NotSaved(WriteResult.Failed), model.notice)
+    }
+
+    @Test
+    fun `asking to delete a plan deletes nothing until it is confirmed`() {
+        val plan = data().plans.single()
+
+        model.askDelete(plan)
+        assertEquals(plan, model.deleting)
+        assertEquals(1, data().plans.size)
+
+        model.cancelDelete()
+        assertEquals(null, model.deleting)
+        assertEquals(1, data().plans.size)
+
+        model.askDelete(plan)
+        model.confirmDelete()
+        assertEquals(null, model.deleting)
+        assertTrue(data().plans.isEmpty())
     }
 
     @Test

@@ -152,6 +152,9 @@
     <string name="semaphore_plan_default_name">Mi plan</string>
     <string name="semaphore_create">Crear</string>
     <string name="semaphore_cancel">Cancelar</string>
+    <string name="semaphore_delete_plan_title">¿Eliminar «%1$s»?</string>
+    <string name="semaphore_delete_plan_body">Se borra el plan con todo lo que moviste en él. Tu pensum y tu semáforo no cambian.</string>
+    <string name="semaphore_delete_confirm">Eliminar</string>
     <string name="semaphore_delete_plan">Eliminar este plan</string>
     <string name="semaphore_plans_hint">Un plan es tu propio orden de las materias que te faltan. Tu pensum y tu semáforo no cambian.</string>
     <string name="semaphore_notice_plans_not_read">No pudimos leer tus planes, así que por ahora no se puede planear. Tu semáforo sí está al día; vuelve a abrirlo en un momento.</string>
