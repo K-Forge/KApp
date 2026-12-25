@@ -405,6 +405,8 @@ services:
       # fails loudly.
       MONGODB_URI: ${MONGO_LOST_AND_FOUND_URI:-mongodb://set-MONGO_LOST_AND_FOUND_URI-in-dot-env.invalid/kapp_lost_and_found}
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      # The key one-time codes are hashed under (32 characters or more). Left empty, the service does not start.
+      KAPP_LOST_AND_FOUND_CODE_SECRET: ${KAPP_LOST_AND_FOUND_CODE_SECRET:-}
       KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
     mem_limit: 512m
     healthcheck:
