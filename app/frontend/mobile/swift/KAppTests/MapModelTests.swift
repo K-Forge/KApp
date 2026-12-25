@@ -30,6 +30,7 @@ final class MapModelTests: XCTestCase {
         func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
         func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
         func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
+    func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
     }
 
     private func plan(_ code: String, spaces: [FloorSpace] = []) -> FloorPlan {

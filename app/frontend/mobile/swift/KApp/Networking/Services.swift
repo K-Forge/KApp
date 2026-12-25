@@ -44,6 +44,8 @@ protocol MapService {
     func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage
     /// `GET /api/map/space-types`: the catalogue, which the portal adds to.
     func spaceTypes() async throws -> [SpaceType]
+    /// `GET /api/map/directions` from the destination building's entrance. `404` is a space or building the map does not have.
+    func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions
 }
 
 protocol SemaphoreService {
@@ -151,6 +153,16 @@ extension RemoteMapService {
 
     func spaceTypes() async throws -> [SpaceType] {
         try await client.request(.get, "api/map/space-types")
+    }
+
+    func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions {
+        try await client.request(
+            .get, "api/map/directions",
+            query: [
+                URLQueryItem(name: "to", value: room), URLQueryItem(name: "toBuilding", value: building),
+                URLQueryItem(name: "stepFree", value: stepFree ? "true" : "false"),
+            ]
+        )
     }
 
     func buildings() async throws -> [Building] {
