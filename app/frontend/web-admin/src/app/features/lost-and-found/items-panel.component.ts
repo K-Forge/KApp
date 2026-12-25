@@ -242,11 +242,20 @@ export class ItemsPanelComponent {
     this.fetch(null, true);
   }
 
-  /** Read the first page again, with the same filters, keeping what is on the screen until it arrives. */
+  /**
+   * Read the first page again, with the same filters, keeping what is on the screen until it
+   * arrives. Asked while a read is out (a decision on a claim can land then), it runs right after,
+   * so what changed is never missed.
+   */
   refresh(): void {
-    if (this.loading()) return;
+    if (this.loading()) {
+      this.refreshAgain = true;
+      return;
+    }
     this.fetch(null, true);
   }
+
+  private refreshAgain = false;
 
   more(): void {
     if (this.loading()) return;
@@ -277,6 +286,11 @@ export class ItemsPanelComponent {
           this.items.update((items) => (replace ? page.items : [...items, ...page.items]));
           this.nextCursor.set(page.nextCursor);
           this.loading.set(false);
+          if (replace) this.rereadHistories();
+          if (this.refreshAgain) {
+            this.refreshAgain = false;
+            this.fetch(null, true);
+          }
         },
         error: (err: unknown) => {
           if (generation !== this.generation) return;
@@ -284,8 +298,25 @@ export class ItemsPanelComponent {
           const problem = deskProblem(err instanceof AppHttpError ? err.apiError : null);
           if (this.items().length === 0) this.problem.set(problem);
           else this.inlineProblem.set(problem);
+          this.refreshAgain = false;
         },
       });
+  }
+
+  /**
+   * An open history can contradict the list that just arrived (a claim was confirmed meanwhile),
+   * so each open one is read again. The old one stays until the new one is in.
+   */
+  private rereadHistories(): void {
+    for (const id of Object.keys(this.histories())) {
+      this.service.history(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (history) => this.histories.update((all) => (id in all ? { ...all, [id]: { state: 'ready', value: history } } : all)),
+        error: (err: unknown) =>
+          this.histories.update((all) =>
+            id in all ? { ...all, [id]: { state: 'problem', problem: deskProblem(err instanceof AppHttpError ? err.apiError : null) } } : all,
+          ),
+      });
+    }
   }
 
   historyLabel(item: ReceptionItem): string {
