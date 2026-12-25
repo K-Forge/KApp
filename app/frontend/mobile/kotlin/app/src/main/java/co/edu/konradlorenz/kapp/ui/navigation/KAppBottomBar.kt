@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +45,7 @@ private val BarHeight = 62.dp
 private val BarBottomInset = 24.dp
 private val BarShape = RoundedCornerShape(22.dp)
 private val TabShape = RoundedCornerShape(16.dp)
+private const val LabelFontScaleCap = 1.2f
 
 /**
  * What a screen has to leave free at its bottom so the bar does not cover its last row.
@@ -104,7 +108,7 @@ private fun KAppBottomBar(
             .navigationBarsPadding()
             .padding(start = ScreenPadding, end = ScreenPadding, bottom = BarBottomInset)
             .fillMaxWidth()
-            .height(BarHeight)
+            .heightIn(min = BarHeight)
             .shadow(12.dp, BarShape, ambientColor = Brand, spotColor = Brand)
             .clip(BarShape)
             .background(MaterialTheme.colorScheme.surface)
@@ -169,13 +173,18 @@ private fun RowScope.Tab(
                 tint = colour,
             )
         }
-        Text(
-            text = stringResource(destination.label),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = colour,
-            maxLines = 1,
-        )
+        // Five labels share the width: past 1.2x "Semáforo" loses its last letter. The label grows with the
+        // text up to that, and the bar grows with it (heightIn), so nothing is cut at the bottom either.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, LabelFontScaleCap))) {
+            Text(
+                text = stringResource(destination.label),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = colour,
+                maxLines = 1,
+            )
+        }
     }
 }
