@@ -49,21 +49,33 @@ struct SemaphoreView: View {
     @ViewBuilder
     private func loaded(_ data: SemaphoreData, bottomInset: CGFloat) -> some View {
         let mode = SemaphoreMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver)
-        switch mode {
-        case .canvas:
-            VStack(spacing: 0) {
-                controls(data, mode)
+        let reserve = model.planning ? paletteReserve : 0
+        Group {
+            switch mode {
+            case .canvas:
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        controls(data, mode)
+                        PlanBar(model: model)
+                    }
                     .padding(.horizontal, KMetrics.screenPadding)
                     .padding(.vertical, 8)
                     .fixedSize(horizontal: false, vertical: true)
-                SemaphoreCanvasView(
-                    data: data, colouring: model.colouring,
-                    bottomInset: bottomInset, memory: $model.memory,
-                    selected: model.selected, onSelect: { model.select($0) }
-                )
-            }
-        case .list:
-            SemaphoreListView(data: data, onSelect: { model.select($0) }) { controls(data, mode) }
+                    SemaphoreCanvasView(
+                        data: data, colouring: model.colouring,
+                        bottomInset: bottomInset + reserve, memory: $model.memory,
+                        selected: model.selected, onSelect: { tapped($0, data) }, warnings: data.warnings
+                    )
+                }
+            case .list:
+                SemaphoreListView(
+                    data: data, onSelect: { tapped($0, data) },
+                    hint: model.planning ? "Pone esta materia en el semestre elegido" : "Muestra lo que exige y lo que abre",
+                    bottomExtra: reserve
+                ) {
+                    controls(data, mode)
+                    PlanBar(model: model)
+                }
                 .sheet(item: Binding(
                     get: { model.selected.flatMap(data.item) },
                     set: { if $0 == nil { model.select(nil) } }
@@ -75,10 +87,33 @@ struct SemaphoreView: View {
                             .padding(.vertical, 20)
                     }
                     .dynamicTypeSize(typeSize)
-                        .presentationDetents([.fraction(0.4), .large])
-                        .presentationBackground(KColor.surface)
+                    .presentationDetents([.fraction(0.4), .large])
+                    .presentationBackground(KColor.surface)
                 }
+            }
         }
+        .overlay(alignment: .bottom) {
+            if model.planning, let pen = pen(data) {
+                PlanPalette(entries: data.palette, pen: pen) { model.choosePen($0) }
+                    .padding(.horizontal, KMetrics.screenPadding)
+                    .padding(.bottom, bottomInset + 4)
+            }
+        }
+    }
+
+    /// What the palette and the hint take above the floating bar.
+    private let paletteReserve: CGFloat = 120
+
+    /// The semester being painted: the one chosen, else the first the palette offers.
+    private func pen(_ data: SemaphoreData) -> Int? {
+        data.palette.first { $0.level == model.pen }?.level ?? data.palette.first?.level
+    }
+
+    /// A tap on the canvas or a row of the Lista: with Planear on it paints the course, otherwise it selects it.
+    private func tapped(_ code: String?, _ data: SemaphoreData) {
+        guard model.planning else { model.select(code); return }
+        guard let code, let level = pen(data) else { return }
+        Task { await model.paint(code, level: level) }
     }
 
     /// The test notice, the choice between canvas and list, and, for the canvas, what colours it.
@@ -94,7 +129,7 @@ struct SemaphoreView: View {
                 ForEach(SemaphoreMode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            if mode == .canvas {
+            if mode == .canvas && !model.planning {
                 Picker("Colorear por", selection: $model.colouring) {
                     ForEach(CanvasColouring.allCases) { Text("Color: \($0.title.lowercased())").tag($0) }
                 }

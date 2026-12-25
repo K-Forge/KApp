@@ -8,6 +8,10 @@ import SwiftUI
 struct SemaphoreListView<Header: View>: View {
     let data: SemaphoreData
     let onSelect: (String) -> Void
+    /// What a row does when pressed, read by VoiceOver: it shows the card, or in Planear it moves the course.
+    var hint = "Muestra lo que exige y lo que abre"
+    /// Room at the bottom for what floats over the list, like Planear's palette.
+    var bottomExtra: CGFloat = 0
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -27,14 +31,14 @@ struct SemaphoreListView<Header: View>: View {
                                 Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityHint("Muestra lo que exige y lo que abre")
+                            .accessibilityHint(hint)
                         }
                     }
                 }
             }
             .padding(.horizontal, KMetrics.screenPadding)
             .padding(.top, 4)
-            .padding(.bottom, KMetrics.barContentPadding)
+            .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
         }
     }
 

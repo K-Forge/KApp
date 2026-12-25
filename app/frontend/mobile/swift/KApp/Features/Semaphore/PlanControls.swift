@@ -9,30 +9,18 @@ struct PlanBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                menu
-                if model.planning {
-                    Button("Deshacer") { Task { await model.undoLast() } }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(KColor.action)
-                        .frame(minHeight: 44)
-                        .disabled(model.undoSteps.isEmpty)
-                }
-                Spacer(minLength: 0)
-                if model.planning {
-                    Button("Listo") { model.stopPlanning() }
-                        .buttonStyle(.borderedProminent).tint(KColor.actionFill)
-                        .frame(minHeight: 44)
-                } else {
-                    Button("Planear") { Task { await model.startPlanning(defaultName: "Mi plan") } }
-                        .buttonStyle(.borderedProminent).tint(KColor.actionFill)
-                        .frame(minHeight: 44)
-                }
+            // At large text the three do not fit in a row: they stack instead of being cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { row }
+                VStack(alignment: .leading, spacing: 8) { row }
             }
-            .fixedSize(horizontal: false, vertical: true)
             if let notice = model.notice {
-                InlineMessage(kind: .info, text: notice.text) { model.dismissNotice() }
+                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text) { model.dismissNotice() }
             }
+        }
+        // What the last tap came to is said aloud when it arrives, not only when it is found.
+        .onChange(of: model.notice) { _, notice in
+            if let notice { UIAccessibility.post(notification: .announcement, argument: notice.text) }
         }
         .alert("Nuevo plan", isPresented: $naming) {
             TextField("Nombre del plan", text: $name)
@@ -40,6 +28,28 @@ struct PlanBar: View {
             Button("Crear") { let given = name; Task { await model.createPlan(name: given) } }
         } message: {
             Text("Un plan es tu propio orden de las materias que te faltan. Tu pensum y tu semáforo no cambian.")
+        }
+    }
+
+    @ViewBuilder
+    private var row: some View {
+        menu
+        if model.planning {
+            Button("Deshacer") { Task { await model.undoLast() } }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(KColor.action)
+                .frame(minHeight: 44)
+                .disabled(model.undoSteps.isEmpty)
+        }
+        Spacer(minLength: 0)
+        if model.planning {
+            Button("Listo") { model.stopPlanning() }
+                .buttonStyle(.borderedProminent).tint(KColor.actionFill)
+                .frame(minHeight: 44)
+        } else {
+            Button("Planear") { Task { await model.startPlanning(defaultName: "Mi plan") } }
+                .buttonStyle(.borderedProminent).tint(KColor.actionFill)
+                .frame(minHeight: 44)
         }
     }
 
@@ -60,7 +70,7 @@ struct PlanBar: View {
             }
         } label: {
             Text((model.shownPlan.map { "Plan: \($0.name)" } ?? "Pensum") + " ▾")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(KColor.brandText)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
@@ -79,14 +89,22 @@ struct PlanPalette: View {
     let pen: Int
     let onPick: (Int) -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private static let hint = "Elige un semestre y toca las materias para ponerlas ahí."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Elige un semestre y toca las materias para ponerlas ahí.")
-                .font(.system(size: 13))
-                .foregroundStyle(KColor.textSoft)
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(KColor.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            // It floats over the screen, so it stops growing at a large size, like a bar; at an
+            // accessibility size the sentence would cover the list, so VoiceOver says it from the
+            // palette instead.
+            if !typeSize.isAccessibilitySize {
+                Text(Self.hint)
+                    .font(.footnote)
+                    .foregroundStyle(KColor.textSoft)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(KColor.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(entries) { entry in
@@ -95,8 +113,8 @@ struct PlanPalette: View {
                         let name = entry.semester.map(romanSemester) ?? "–"
                         Button { onPick(entry.level) } label: {
                             VStack(spacing: 0) {
-                                Text(name).font(.system(size: 16, weight: .bold))
-                                Text("\(entry.credits) cr").font(.system(size: 12))
+                                Text(name).font(.headline.weight(.bold))
+                                Text("\(entry.credits) cr").font(.caption)
                             }
                             .foregroundStyle(Color(rgb: colour.onFill))
                             .frame(minWidth: 64, minHeight: 56)
@@ -113,6 +131,10 @@ struct PlanPalette: View {
                 }
                 .padding(.horizontal, 2).padding(.vertical, 4)
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Semestres para planear")
+            .accessibilityHint(Self.hint)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
