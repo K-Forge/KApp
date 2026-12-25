@@ -44,7 +44,7 @@ final class SemaphoreScreenshots: XCTestCase {
         // The line that turns red is far from where the canvas opens: look at it.
         if let planned, let a = data.boxes.first(where: { $0.code == planned.code }),
            let b = data.boxes.first(where: { $0.code == planned.dependent }) {
-            model.memory = CanvasMemory(zoom: 0.7, centreX: (a.left + b.left + b.width) / 2, centreY: (a.top + b.top + b.height) / 2)
+            model.memory = CanvasMemory(zoom: 0.7, centreX: (a.left + b.left + b.width) / 2, centreY: (a.top + b.top + b.height) / 2 + 120)
         }
         model.colouring = colouring
         model.preferredMode = mode
