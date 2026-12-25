@@ -7,9 +7,11 @@ import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreState
 import co.edu.konradlorenz.kapp.data.semaphore.WriteResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.io.IOException
 import org.junit.Test
 
 class SemaphoreViewModelTest {
@@ -18,6 +20,53 @@ class SemaphoreViewModelTest {
     private val model by lazy { SemaphoreViewModel(repository, CoroutineScope(Dispatchers.Unconfined)) }
 
     private fun data(): SemaphoreData = model.let { _ -> (repository.state.value as SemaphoreState.Ready).data }
+
+    @Test
+    fun `Planear with the plans unread reads them again and goes on when they arrive`() {
+        api.plansError = IOException("timeout")
+        runBlocking { repository.load() }
+        api.plansError = null
+
+        model.startPlanning(data(), "Mi plan")
+
+        assertTrue(model.planning)
+        assertTrue(data().plansRead)
+        assertEquals(null, model.notice)
+    }
+
+    @Test
+    fun `Planear with the plans still unread says so and creates nothing`() {
+        api.plansError = IOException("timeout")
+        runBlocking { repository.load() }
+
+        model.startPlanning(data(), "Mi plan")
+
+        assertFalse(model.planning)
+        assertEquals(PlanNotice.PlansNotRead, model.notice)
+        assertTrue(data().plans.isEmpty())
+    }
+
+    @Test
+    fun `a new plan with the plans unread reads them again first`() {
+        api.plansError = IOException("timeout")
+        runBlocking { repository.load() }
+        api.plansError = null
+
+        model.startNaming()
+
+        assertTrue(model.naming)
+    }
+
+    @Test
+    fun `a new plan with the plans still unread says so and asks for no name`() {
+        api.plansError = IOException("timeout")
+        runBlocking { repository.load() }
+
+        model.startNaming()
+
+        assertFalse(model.naming)
+        assertEquals(PlanNotice.PlansNotRead, model.notice)
+    }
 
     @Test
     fun `the first use of Planear with no plan and no network leaves Planear and says why`() {

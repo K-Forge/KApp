@@ -59,6 +59,9 @@ sealed interface PlanNotice {
     data class Order(val notice: OrderNotice) : PlanNotice
     data class NotSaved(val result: WriteResult) : PlanNotice
     data class PlanCreated(val name: String) : PlanNotice
+
+    /** The plans could not be read, so none is created: it could duplicate or hide the ones that exist. */
+    data object PlansNotRead : PlanNotice
 }
 
 /** The elective bank, read when a slot's sheet asks for it. */
@@ -185,9 +188,17 @@ class SemaphoreViewModel(
      * the student is not left in Planear: the screen says why.
      */
     fun startPlanning(data: SemaphoreData, defaultName: String) {
-        planning = true
         selected = null
         notice = null
+        if (!data.plansRead) {
+            // Planear is the way out: read the plans again, and go on if they arrive.
+            viewModelScope.launch {
+                val ready = if (repository.rereadPlans()) (state.value as? SemaphoreState.Ready)?.data else null
+                if (ready != null) startPlanning(ready, defaultName) else notice = PlanNotice.PlansNotRead
+            }
+            return
+        }
+        planning = true
         planOf(data)?.let { painter.begin(it.id); undo = painter.steps; return }
         val existing = data.plans.firstOrNull { it.primary } ?: data.plans.firstOrNull()
         if (existing != null) {
@@ -248,6 +259,12 @@ class SemaphoreViewModel(
     }
 
     fun startNaming() {
+        if ((state.value as? SemaphoreState.Ready)?.data?.plansRead == false) {
+            viewModelScope.launch {
+                if (repository.rereadPlans()) naming = true else notice = PlanNotice.PlansNotRead
+            }
+            return
+        }
         naming = true
     }
 

@@ -409,6 +409,7 @@ private fun noticeText(notice: PlanNotice): String = when (notice) {
         is OrderNotice.GoesFirst -> stringResource(R.string.semaphore_notice_goes_first, n.first.displayName)
         is OrderNotice.TooEarly -> stringResource(R.string.semaphore_notice_too_early, n.dependent.displayName)
     }
+    PlanNotice.PlansNotRead -> stringResource(R.string.semaphore_notice_plans_not_read)
     is PlanNotice.PlanCreated -> stringResource(R.string.semaphore_notice_plan_created, notice.name)
     is PlanNotice.NotSaved -> when (notice.result) {
         WriteResult.Refused -> stringResource(R.string.semaphore_notice_refused)
