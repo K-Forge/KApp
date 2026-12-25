@@ -285,7 +285,25 @@ class SemaphoreViewModel(
         created != null
     }
 
-    fun deletePlan(plan: AcademicPlan) = write {
+    /** The plan the student asked to delete and has not yet confirmed: a plan is theirs, so it is never lost on one tap. */
+    var deleting by mutableStateOf<AcademicPlan?>(null)
+        private set
+
+    fun askDelete(plan: AcademicPlan) {
+        deleting = plan
+    }
+
+    fun cancelDelete() {
+        deleting = null
+    }
+
+    fun confirmDelete() {
+        val plan = deleting ?: return
+        deleting = null
+        deletePlan(plan)
+    }
+
+    private fun deletePlan(plan: AcademicPlan) = write {
         repository.deletePlan(plan.id).also {
             if (it) {
                 selection = PlanSelection.Default

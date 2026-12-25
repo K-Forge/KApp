@@ -226,6 +226,7 @@ private fun Ready(data: SemaphoreData, viewModel: SemaphoreViewModel) {
     if (viewModel.naming) {
         NamePlanDialog(onCreate = viewModel::createPlan, onDismiss = viewModel::stopNaming)
     }
+    DeletePlanDialog(viewModel)
 }
 
 /** Below this, text is large enough that the list reads better than the canvas. */
@@ -341,6 +342,7 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
         ItemSheet(item = it, data = data, plan = plan, viewModel = viewModel)
     }
     if (viewModel.naming) NamePlanDialog(onCreate = viewModel::createPlan, onDismiss = viewModel::stopNaming)
+    DeletePlanDialog(viewModel)
 }
 
 /** A semester the palette offers: its pensum level, the number it is for the student, its credits. */
@@ -476,7 +478,7 @@ private fun PlanMenu(data: SemaphoreData, plan: AcademicPlan?, viewModel: Semaph
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.semaphore_delete_plan)) },
                     enabled = !viewModel.saving,
-                    onClick = { open = false; viewModel.deletePlan(plan) },
+                    onClick = { open = false; viewModel.askDelete(plan) },
                 )
             }
         }
@@ -614,7 +616,7 @@ private fun PlanNote(plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { viewModel.deletePlan(plan) }, enabled = !viewModel.saving) {
+            TextButton(onClick = { viewModel.askDelete(plan) }, enabled = !viewModel.saving) {
                 Text(stringResource(R.string.semaphore_delete_plan))
             }
         }
@@ -1278,3 +1280,26 @@ private fun labelOf(status: CourseStatus): Int = when (status) {
 
 /** The area's `#RRGGBB`, or the brand purple if the API sent something else. */
 private fun areaColour(item: SemaphoreItem): Color = hexColor(item.areaColor, Brand)
+
+/** Asks before a plan goes: it names the plan, says what is lost and what is not, and Cancelar is the way out. */
+@Composable
+private fun DeletePlanDialog(viewModel: SemaphoreViewModel) {
+    val plan = viewModel.deleting ?: return
+    AlertDialog(
+        onDismissRequest = viewModel::cancelDelete,
+        title = { Text(stringResource(R.string.semaphore_delete_plan_title, plan.name)) },
+        text = {
+            Text(
+                text = stringResource(R.string.semaphore_delete_plan_body),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = viewModel::confirmDelete) { Text(stringResource(R.string.semaphore_delete_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::cancelDelete) { Text(stringResource(R.string.semaphore_cancel)) }
+        },
+    )
+}
