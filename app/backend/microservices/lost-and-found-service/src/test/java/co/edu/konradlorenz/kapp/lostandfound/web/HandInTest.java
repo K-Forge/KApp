@@ -110,7 +110,7 @@ class HandInTest extends AbstractLostAndFoundTest {
         String place = "{\"buildingCode\":\"EC\"}";
         List<String> bad = List.of(
                 form(code, "NOT_A_CATEGORY", DESCRIPTION, place, fine),
-                form(code, "KEYS", "corta", place, fine),
+                form(code, "KEYS", "cuat", place, fine),
                 form(code, "KEYS", DESCRIPTION, place, Instant.now().plus(1, ChronoUnit.HOURS)),
                 form(code, "KEYS", DESCRIPTION, place, Instant.now().minus(31, ChronoUnit.DAYS)),
                 form(code, "KEYS", DESCRIPTION, "{\"buildingCode\":\"EC\",\"spaceCode\":\"P2-101\"}", fine),
