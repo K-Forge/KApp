@@ -122,6 +122,7 @@ fun HomeScreen(
     onOpen: (KAppDestination) -> Unit,
     onDirections: (ClassRef) -> Unit,
     modifier: Modifier = Modifier,
+    onLostAndFound: (() -> Unit)? = null,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     // A timer does not run while the phone sleeps: coming back, the time and the date are checked.
@@ -137,6 +138,7 @@ fun HomeScreen(
         onOpen = onOpen,
         onDirections = onDirections,
         onRetryDay = viewModel::retryDay,
+        onLostAndFound = onLostAndFound,
         modifier = modifier,
     )
 }
@@ -148,6 +150,7 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
     onDirections: (ClassRef) -> Unit = {},
     onRetryDay: () -> Unit = {},
+    onLostAndFound: (() -> Unit)? = null,
     destinations: List<KAppDestination> = KAppDestination.entries,
     noRole: Boolean = false,
     staff: Boolean = false,
@@ -244,6 +247,19 @@ private fun HomeContent(
                     )
                     is SemesterState.Ready -> SemesterCard(state.semester)
                 }
+            }
+
+            // Not a tab: something done now and then. It does not depend on the timetable or the
+            // semester having been read, and it is not offered to a role the service refuses.
+            if (onLostAndFound != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.lostfound_more_heading),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(10.dp))
+                LostFoundEntry(onLostAndFound)
             }
         }
         // Over the content, so what scrolls up goes under the greeting (BrandBand).
@@ -955,6 +971,50 @@ private fun upcomingTitle(upcoming: UpcomingState.Day): String {
 // ---------------------------------------------------------------------------------------------
 // Shapes the screen repeats.
 // ---------------------------------------------------------------------------------------------
+
+/** The way into lost and found (#379): a row at the end of Inicio that opens a screen with a way back. */
+@Composable
+private fun LostFoundEntry(onClick: () -> Unit) {
+    Panel(elevation = 4.dp, shape = RowShape) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Brand.toned().copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_lost_object),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = Brand.toned(),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.lostfound_entry_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.lostfound_entry_body),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
 /** A white card with the shadow the mockup gives it. */
 @Composable
