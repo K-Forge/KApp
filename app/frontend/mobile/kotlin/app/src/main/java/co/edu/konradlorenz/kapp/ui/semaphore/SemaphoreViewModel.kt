@@ -191,8 +191,11 @@ class SemaphoreViewModel(
         selected = null
         notice = null
         if (!data.plansRead) {
-            planning = false
-            notice = PlanNotice.PlansNotRead
+            // Planear is the way out: read the plans again, and go on if they arrive.
+            viewModelScope.launch {
+                val ready = if (repository.rereadPlans()) (state.value as? SemaphoreState.Ready)?.data else null
+                if (ready != null) startPlanning(ready, defaultName) else notice = PlanNotice.PlansNotRead
+            }
             return
         }
         planning = true
@@ -257,7 +260,9 @@ class SemaphoreViewModel(
 
     fun startNaming() {
         if ((state.value as? SemaphoreState.Ready)?.data?.plansRead == false) {
-            notice = PlanNotice.PlansNotRead
+            viewModelScope.launch {
+                if (repository.rereadPlans()) naming = true else notice = PlanNotice.PlansNotRead
+            }
             return
         }
         naming = true
