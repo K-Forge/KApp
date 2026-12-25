@@ -428,14 +428,14 @@
     <string name="lostfound_title">Objetos perdidos</string>
     <string name="lostfound_back">Volver</string>
     <string name="lostfound_entry_title">Objetos perdidos</string>
-    <string name="lostfound_entry_body">Busca lo que perdiste o entrega lo que encontraste</string>
+    <string name="lostfound_entry_body">Busca lo que perdiste</string>
     <string name="lostfound_more_heading">Más</string>
-    <string name="lostfound_intro">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.</string>
+    <string name="lostfound_intro">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción.</string>
     <string name="lostfound_filter_category">Categoría</string>
     <string name="lostfound_filter_building">Edificio</string>
     <string name="lostfound_filter_category_all">Todas</string>
     <string name="lostfound_filter_building_all">Todos</string>
-    <string name="lostfound_filter_description">%1$s: %2$s. Toca para cambiarla.</string>
+    <string name="lostfound_filter_description">%1$s: %2$s</string>
     <string name="lostfound_filter_options_loading">Leyendo las opciones…</string>
     <string name="lostfound_filter_options_failed">No pudimos leer las opciones.</string>
     <string name="lostfound_found_on">Encontrado el %1$s</string>
