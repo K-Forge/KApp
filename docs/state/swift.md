@@ -183,7 +183,15 @@ One purpose at a time, in this order:
       tap) and `Building.startFloor`. Same cases as `MapStyleTest`, `FloorIconsTest`, `FloorLabelsTest` and
       `FloorViewportTest`. Type names that SwiftUI also has (`StrokeStyle`) are `MapStroke` here. A read asked with
       `If-None-Match` ignores the system's disk cache, so a copy the system saved never passes for freshly read.
-   3. The floor canvas with zoom and drag, light and dark.
+   3. **The floor canvas. Done in this PR**, in `Features/Map/`: `FloorPainter` (draws only from the API, in the order of
+      the style's `layers`; a layer it does not know is skipped; icons and labels placed together), `FloorPalette`
+      and `FloorCanvasView` (SwiftUI `Canvas`: drag, pinch, double tap, + and - of 44 points, a tap hands the space
+      under it to `onSelect`, `focus` opens on a space). Labels follow Dynamic Type up to 1.6x; past that the Lista
+      (PR 4) is the way to read. The canvas is one VoiceOver element ("Plano de ..."). **A drag can no longer lose the
+      floor** (`FloorViewport.kept`: the middle of the view stays over what is drawn, so every corner can be reached). Android's `panned` has no limit:
+      proposed to Core for both. Captures of EC P1 (traced outline), EC P3 (none) and MU P1, light and dark, fitted
+      and zoomed, in `docs/screenshots/mapa/`; `MapScreenshots` also checks the pixels (category fills, no box on
+      a background when there is no outline). Not connected to the Mapa tab: that waits for the Lista.
    4. The Lista for VoiceOver and large text.
    5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
    Search and "Como llegar" are for another session.
