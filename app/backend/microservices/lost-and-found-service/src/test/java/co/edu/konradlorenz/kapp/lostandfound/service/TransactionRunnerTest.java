@@ -35,6 +35,20 @@ class TransactionRunnerTest extends AbstractLostAndFoundTest {
     }
 
     @Test
+    void aDuplicateKeyFromARequestThatRacedRunsAgainToo() {
+        AtomicInteger runs = new AtomicInteger();
+        String result = runner.run(() -> {
+            if (runs.incrementAndGet() < 2) {
+                throw new org.springframework.dao.DuplicateKeyException("dup",
+                        new com.mongodb.MongoException(11000, "E11000 duplicate key"));
+            }
+            return "done";
+        });
+        assertThat(result).isEqualTo("done");
+        assertThat(runs).hasValue(2);
+    }
+
+    @Test
     void aConflictThatNeverClearsIsBusyNotAWrongCode() {
         AtomicInteger runs = new AtomicInteger();
         assertThatThrownBy(() -> runner.run(() -> {
