@@ -69,10 +69,14 @@ enum FloorListing {
     private static func rows(_ spaces: [FloorSpace]) -> [Row] {
         spaces.map { space in
             let title = FloorLabels.text(space) ?? space.name
+            let name = space.doorCode != nil && !space.name.isEmpty && space.name != title ? space.name : nil
+            // A type that only repeats the title or the name ("Recepción / Recepción") is not said twice.
+            let kind = space.typeName.flatMap { $0.isEmpty ? nil : $0 }.flatMap { kind in
+                [title, name].compactMap { $0 }.contains { fold($0) == fold(kind) } ? nil : kind
+            }
             return Row(
                 id: space.code, title: title.isEmpty ? unidentifiedTitle : title,
-                kind: space.typeName.flatMap { $0.isEmpty ? nil : $0 }, drawn: space.shape.count >= 3,
-                name: space.doorCode != nil && !space.name.isEmpty && space.name != title ? space.name : nil
+                kind: kind, drawn: space.shape.count >= 3, name: name
             )
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

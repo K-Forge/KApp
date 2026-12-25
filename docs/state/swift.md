@@ -198,7 +198,7 @@ One purpose at a time, in this order:
       apart and counted; search by door code, name, type or alias, ignoring case and accents) and `FloorListView`
       (rows wrap and never cut, 44 points at least, one VoiceOver element per row: "name, type, en Piso 1, todavia
       no esta dibujado en el plano"; a space not on the plan says only that). `FloorSpace.aliases` is read now.
-      Captures in `docs/screenshots/mapa/` (`piso-lista-*`, light, dark and large text). Not on the tab yet.
+      The search field is fixed under the title (it never floats over a row); a type that repeats the title or name is not said twice. Captures in `docs/screenshots/mapa/` (`piso-lista-*`, light, dark, large text and a typed search). Not on the tab yet.
       **Owed in the next PR, before the tab is wired:** the drag and the pinch are saved apart in `moved`, so one
       that ends before the other can apply the pan before the zoom; compose them in one pure function of
       `FloorViewport`, in drawing order, and test the three orders of ending (Core's review of #395).

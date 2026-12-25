@@ -83,6 +83,18 @@ final class FloorListingTests: XCTestCase {
         XCTAssertEqual(FloorListing.sections(plan(space("a", "Algo", type: "Aula")))[0].rows[0].kind, "Aula")
     }
 
+    func testATypeThatRepeatsTheTitleOrTheNameIsNotSaidTwice() {
+        let floor = plan(
+            space("a", "Recepción", type: "recepcion"), space("b", "Ventanilla", door: "101", type: "VENTANILLA"),
+            space("c", "Aula 3", type: "Aula")
+        )
+        let rows = FloorListing.sections(floor).flatMap(\.rows)
+        func kind(_ title: String) -> String? { rows.first { $0.title == title }?.kind }
+        XCTAssertNil(kind("Recepción"))
+        XCTAssertNil(kind("101"), "same as the name, ignoring case")
+        XCTAssertEqual(kind("Aula 3"), "Aula")
+    }
+
     func testAFloorWithNoSpacesHasNoSections() {
         XCTAssertTrue(FloorListing.sections(plan()).isEmpty)
     }

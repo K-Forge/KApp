@@ -10,14 +10,26 @@ struct FloorListView: View {
     var bottomInset: CGFloat = 0
     var onSelect: (FloorSpace) -> Void = { _ in }
 
-    @State private var query = ""
+    @State private var query: String
     @State private var showUnidentified = false
 
+    init(plan: FloorPlan, selected: String? = nil, bottomInset: CGFloat = 0, query: String = "",
+         onSelect: @escaping (FloorSpace) -> Void = { _ in }) {
+        self.plan = plan
+        self.selected = selected
+        self.bottomInset = bottomInset
+        self.onSelect = onSelect
+        _query = State(initialValue: query)
+    }
+
+    /// What was typed without the spaces around it: a blank search is no search.
+    private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        let sections = FloorListing.sections(plan, query: query)
+        let sections = FloorListing.sections(plan, query: typed)
         List {
             if sections.isEmpty {
-                Text(plan.spaces.isEmpty ? "Este piso todavía no tiene espacios." : "No encontramos ningún espacio con «\(query)».")
+                Text(plan.spaces.isEmpty ? "Este piso todavía no tiene espacios." : "No encontramos ningún espacio con «\(typed)».")
                     .font(KType.body)
                     .foregroundStyle(.secondary)
                     .listRowBackground(Color.clear)
@@ -28,7 +40,8 @@ struct FloorListView: View {
             Color.clear.frame(height: bottomInset).listRowBackground(Color.clear).accessibilityHidden(true)
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, prompt: "Buscar por nombre, número o tipo")
+        // Fixed under the title, so with large text it never floats over a row.
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar por nombre, número o tipo")
     }
 
     @ViewBuilder
@@ -46,7 +59,7 @@ struct FloorListView: View {
 
     /// Open while searching, so a match among the unidentified is not hidden; closed otherwise.
     private var expanded: Binding<Bool> {
-        Binding(get: { showUnidentified || !query.isEmpty }, set: { showUnidentified = $0 })
+        Binding(get: { showUnidentified || !typed.isEmpty }, set: { showUnidentified = $0 })
     }
 
     private func rows(_ section: FloorListing.Section) -> some View {

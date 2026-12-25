@@ -10,7 +10,7 @@ final class FloorListScreenshots: XCTestCase {
     private func capture(_ plan: FloorPlan, dark: Bool, typeSize: DynamicTypeSize, query: String = "") throws -> UIImage {
         let size = CGSize(width: 393, height: 852)
         let screen = NavigationStack {
-            FloorListView(plan: plan, bottomInset: 90).navigationTitle(plan.name).navigationBarTitleDisplayMode(.inline)
+            FloorListView(plan: plan, bottomInset: 90, query: query).navigationTitle(plan.name).navigationBarTitleDisplayMode(.inline)
         }
         .dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: screen)
@@ -37,5 +37,7 @@ final class FloorListScreenshots: XCTestCase {
             let image = try capture(plan, dark: dark, typeSize: type)
             try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
+        let typed = try capture(plan, dark: false, typeSize: .accessibility3, query: "aten")
+        try XCTUnwrap(typed.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("piso-lista-busqueda-texto-grande-claro.png"))
     }
 }
