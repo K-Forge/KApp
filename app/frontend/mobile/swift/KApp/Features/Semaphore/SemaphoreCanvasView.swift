@@ -1,0 +1,264 @@
+import SwiftUI
+
+/// The semáforo as a canvas (#311): the whole pensum laid out once, in points at zoom 1, and moved
+/// and zoomed as one layer, so nothing is measured again on a frame. The semester headings are not
+/// part of it: they stay at the top while the canvas moves under them, each over its own column.
+/// Lines are only the pensum's prerequisites, one kind, continuous. Drag to move, pinch to zoom,
+/// double tap to go in and, close enough, back to the whole of it.
+struct SemaphoreCanvasView: View {
+    let data: SemaphoreData
+    let colouring: CanvasColouring
+    /// What the floating tab bar takes at the bottom.
+    let bottomInset: CGFloat
+    @Binding var memory: CanvasMemory?
+
+    private let geometry = CanvasGeometry()
+    private let headingHeight: CGFloat = 56
+
+    @State private var viewport = CanvasViewport(zoom: 1, offsetX: 0, offsetY: 0)
+    @State private var placedIn: CanvasViewport.Frame?
+    @State private var tracker = FlingTracker()
+    @State private var lastTranslation = CGSize.zero
+    @State private var lastMagnification = 1.0
+    @State private var pinching = false
+    @State private var fling: Task<Void, Never>?
+    @Environment(\.colorScheme) private var scheme
+
+    private var contentWidth: Double { geometry.width(levels: data.pensum.levels) }
+    private var contentHeight: Double { geometry.height(data.layout) }
+
+    private func makeFrame(_ size: CGSize) -> CanvasViewport.Frame {
+        CanvasViewport.Frame(
+            viewWidth: size.width, viewHeight: size.height,
+            contentWidth: contentWidth, contentHeight: contentHeight, density: 1,
+            topInset: headingHeight + 8, bottomInset: bottomInset + 56
+        )
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = makeFrame(proxy.size)
+            ZStack(alignment: .topLeading) {
+                // The canvas is far larger than the view; what the stack measures is the view.
+                canvas.frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                Headings(data: data, geometry: geometry, viewport: viewport, frame: frame, far: viewport.isFar)
+                    .frame(height: headingHeight + 16)
+                    .accessibilityHidden(true)
+                ZoomBar(
+                    onIn: { viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                    onOut: { viewport = viewport.zoomed(frame, factor: 1 / CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                    onAll: { viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(.trailing, 12)
+                .padding(.bottom, bottomInset + 8)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .clipped()
+            .contentShape(Rectangle())
+            .gesture(drag(frame).simultaneously(with: magnify(frame)))
+            .gesture(SpatialTapGesture(count: 2).onEnded { tap in
+                viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
+            })
+            .onChange(of: proxy.size, initial: true) { place(makeFrame(proxy.size)) }
+            .onDisappear { if let placedIn { memory = viewport.memory(placedIn) } }
+        }
+    }
+
+    // MARK: The canvas
+
+    private var canvas: some View {
+        let itemOf = Dictionary(data.items.map { ($0.course.pensumItemCode, $0) }, uniquingKeysWith: { first, _ in first })
+        let semesters = data.semesters
+        return ZStack(alignment: .topLeading) {
+            Links(data: data, geometry: geometry, dark: scheme == .dark)
+            ForEach(data.boxes, id: \.code) { box in
+                if let item = itemOf[box.code] {
+                    CourseBoxView(
+                        item: item, semester: semesters[box.code], colouring: colouring,
+                        far: viewport.isFar, size: CGSize(width: box.width, height: box.height)
+                    )
+                    .offset(x: box.left, y: box.top)
+                }
+            }
+        }
+        .frame(width: contentWidth, height: contentHeight, alignment: .topLeading)
+        .scaleEffect(viewport.zoom, anchor: .topLeading)
+        .offset(x: viewport.offsetX, y: viewport.offsetY)
+    }
+
+    // MARK: Where it opens
+
+    /// On the student's own semester, at a size where names read, under the headings.
+    private func opening(_ frame: CanvasViewport.Frame) -> CanvasViewport {
+        let level = min(max(data.period.current, 1), data.pensum.levels)
+        return CanvasViewport.opening(frame, columnLeft: geometry.left(level: level), columnWidth: geometry.boxWidth)
+    }
+
+    /// The first size, or a new one (the phone turned): the point that was at the centre stays there.
+    private func place(_ new: CanvasViewport.Frame) {
+        guard new.viewWidth > 0, new.viewHeight > 0 else { return }
+        if let old = placedIn, old.viewWidth > 0 {
+            viewport = CanvasViewport.restore(new, memory: viewport.memory(old))
+        } else if let memory {
+            viewport = CanvasViewport.restore(new, memory: memory)
+        } else {
+            viewport = opening(new)
+        }
+        placedIn = new
+    }
+
+    // MARK: Gestures
+
+    private func milliseconds(_ date: Date) -> Int { Int(date.timeIntervalSinceReferenceDate * 1000) }
+
+    private func drag(_ frame: CanvasViewport.Frame) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                fling?.cancel()
+                viewport = viewport.panned(
+                    frame, dx: value.translation.width - lastTranslation.width,
+                    dy: value.translation.height - lastTranslation.height
+                )
+                lastTranslation = value.translation
+                // A pinch is fed as two fingers, so a pinch letting go does not throw the canvas.
+                let at: (x: Double, y: Double) = (Double(value.location.x), Double(value.location.y))
+                tracker.add(timeMs: milliseconds(value.time), positions: pinching ? [at, at] : [at])
+            }
+            .onEnded { value in
+                lastTranslation = .zero
+                guard let speed = tracker.finish(timeMs: milliseconds(value.time)), !pinching else { return }
+                startFling(speed, frame)
+            }
+    }
+
+    private func magnify(_ frame: CanvasViewport.Frame) -> some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                fling?.cancel()
+                pinching = true
+                let factor = value.magnification / lastMagnification
+                lastMagnification = value.magnification
+                viewport = viewport.zoomed(frame, factor: factor, px: value.startLocation.x, py: value.startLocation.y)
+            }
+            .onEnded { _ in
+                lastMagnification = 1
+                pinching = false
+            }
+    }
+
+    /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
+    /// reaches an edge.
+    private func startFling(_ speed: (x: Double, y: Double), _ frame: CanvasViewport.Frame) {
+        fling?.cancel()
+        fling = Task { @MainActor in
+            var vx = speed.x
+            var vy = speed.y
+            while !Task.isCancelled, hypot(vx, vy) > 30 {
+                try? await Task.sleep(for: .milliseconds(16))
+                viewport = viewport.panned(frame, dx: vx * 0.016, dy: vy * 0.016)
+                vx *= 0.94
+                vy *= 0.94
+            }
+        }
+    }
+}
+
+/// One line per prerequisite, from the right edge of the course that is asked for to the left edge
+/// of the one that asks, turning in the gap before it. Always continuous and always the same kind.
+private struct Links: View {
+    let data: SemaphoreData
+    let geometry: CanvasGeometry
+    let dark: Bool
+
+    var body: some View {
+        let levels = Dictionary(data.pensum.courses.map { ($0.pensumItemCode, $0.level) }, uniquingKeysWith: { first, _ in first })
+        Canvas { context, _ in
+            let colour = dark ? Color.white : Color(hex: 0x3B3142)
+            for link in data.links {
+                guard let from = levels[link.from], let to = levels[link.to],
+                      let fromRow = data.layout.rows[link.from], let toRow = data.layout.rows[link.to] else { continue }
+                let points = geometry.elbow(fromLevel: from, fromRow: fromRow, toLevel: to, toRow: toRow)
+                var path = Path()
+                path.move(to: CGPoint(x: points[0].x, y: points[0].y))
+                for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.x, y: point.y)) }
+                context.stroke(
+                    path, with: .color(colour.opacity(0.85)),
+                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
+        .frame(width: geometry.width(levels: data.pensum.levels), height: geometry.height(data.layout))
+        .allowsHitTesting(false)
+    }
+}
+
+/// The semesters' names and credits, fixed at the top while the canvas moves under them, each
+/// centred over its column wherever the canvas is.
+private struct Headings: View {
+    let data: SemaphoreData
+    let geometry: CanvasGeometry
+    let viewport: CanvasViewport
+    let frame: CanvasViewport.Frame
+    let far: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(
+                stops: [.init(color: KColor.background, location: 0), .init(color: KColor.background, location: 0.7),
+                        .init(color: KColor.background.opacity(0), location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+            ForEach(1...max(data.pensum.levels, 1), id: \.self) { level in
+                let colour = SemesterColors.of(level, dark: scheme == .dark)
+                VStack(spacing: 2) {
+                    Text(romanSemester(level))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color(rgb: colour.onFill))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 2)
+                        .background(Color(rgb: colour.fill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    if !far {
+                        Text("\(data.credits(level: level)) créditos")
+                            .font(.system(size: 11))
+                            .foregroundStyle(KColor.textSoft)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .position(x: viewport.screenX(frame, geometry.left(level: level) + geometry.boxWidth / 2), y: 8 + 22)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Closer, farther and the whole of it. Buttons are actions, so they are the one place pink is used here.
+private struct ZoomBar: View {
+    let onIn: () -> Void
+    let onOut: () -> Void
+    let onAll: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            button("minus", "Alejar", onOut)
+            button("plus", "Acercar", onIn)
+            button("arrow.up.left.and.arrow.down.right", "Ver todo el semáforo", onAll)
+        }
+        .background(KColor.surface, in: Capsule())
+        .overlay(Capsule().stroke(KColor.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+    }
+
+    private func button(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(KColor.action)
+                .frame(width: 48, height: 48)
+        }
+        .accessibilityLabel(label)
+    }
+}
