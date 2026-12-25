@@ -122,4 +122,23 @@ class ClaimControllerTest {
         c.send(text)
         c.await { it == ClaimFormState.Unsure }
     }
+
+    @Test
+    fun `a 409 with an open claim of mine on the object says so`() {
+        reads = mutableListOf(ok(), ok(claim("c2")))
+        send = { LostFoundResult.Failed(LostFoundProblem.Conflict) }
+        val c = controller()
+        c.send(text)
+        c.await { it == ClaimFormState.AlreadyClaimed }
+    }
+
+    @Test
+    fun `a 409 with no claim of mine on the object stays a plain refusal`() {
+        reads = mutableListOf(ok(claim("c1", item = "other")))
+        send = { LostFoundResult.Failed(LostFoundProblem.Conflict) }
+        val c = controller()
+        c.send(text)
+        c.await { it is ClaimFormState.Editing }
+        assertEquals(ClaimFormState.Editing(problem = LostFoundProblem.Conflict), c.state)
+    }
 }

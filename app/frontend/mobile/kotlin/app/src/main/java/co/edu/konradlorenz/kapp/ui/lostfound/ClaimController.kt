@@ -32,6 +32,9 @@ sealed interface ClaimFormState {
     /** The list was read and the claim is not in it: only now may the person try again. */
     data object NotSent : ClaimFormState
 
+    /** A second send met a `409` and the list shows an open claim of the caller on this object. */
+    data object AlreadyClaimed : ClaimFormState
+
     /** The list could not be read either: nothing is affirmed and nothing is offered to repeat. */
     data object Unsure : ClaimFormState
 }
@@ -82,6 +85,14 @@ class ClaimController(
                             Arrival.Arrived -> ClaimFormState.Sent
                             Arrival.NotSeen -> ClaimFormState.NotSent
                             Arrival.Unknown -> ClaimFormState.Unsure
+                        }
+                    } else if (result.problem == LostFoundProblem.Conflict) {
+                        // A send that arrived late can make the retry a 409: say so, not a bare refusal.
+                        val mine = (firstPage() as? LostFoundResult.Ok)?.value?.items
+                        if (mine?.any { it.item.id == itemId && it.state.open } == true) {
+                            ClaimFormState.AlreadyClaimed
+                        } else {
+                            ClaimFormState.Editing(problem = result.problem)
                         }
                     } else {
                         ClaimFormState.Editing(problem = result.problem)
