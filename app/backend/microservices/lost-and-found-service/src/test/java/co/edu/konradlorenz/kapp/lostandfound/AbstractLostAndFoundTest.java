@@ -54,6 +54,13 @@ public abstract class AbstractLostAndFoundTest {
     @Autowired
     protected ObjectMapper objectMapper;
 
+    /** Empties what a test wrote, keeping the collections and their indexes. */
+    protected void cleanData() {
+        for (String name : List.of("items", "itemEvents", "codes", "codeAttempts")) {
+            mongoTemplate.getCollection(name).deleteMany(new org.bson.Document());
+        }
+    }
+
     protected static RequestPostProcessor caller(String userId, String... roles) {
         return jwt()
                 .jwt(b -> b.subject(userId)

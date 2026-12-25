@@ -110,7 +110,14 @@
   code, so a burst of guesses stops at the limit; `CodeGate` spends the code and does the authorised work in one
   transaction. `POST /reception/handin-codes` issues them. Wrong, expired and used are one `InvalidCodeException`
   (403); past the limit is a `429` with `Retry-After`. Tests: two simultaneous spends, a burst of 40 guesses.
-  Step 2b (`POST /items`, the lists and the `HANDED_IN` event) follows.
+  A transaction that MongoDB aborts for a write conflict runs again (`TransactionRunner`, up to 6 times, then `503`
+  with `Retry-After`); the work inside can therefore run more than once, so it writes only to MongoDB and its ids are
+  drawn before. The attempt stays counted only for an invalid code.
+- **#61, step 2b (hand-in):** `POST /api/lost-and-found/items` (lost-and-found 1.0.1 adds its `503`). The form is
+  validated whole before `CodeGate` is called, so a `400` neither spends the code nor counts; the object, its
+  `HANDED_IN` event and the spent code are one transaction. Repositories extend the bare `Repository` and a test
+  (`NothingIsEverDeletedTest`) fails if one can delete or if main code calls a removal. Place names are null until step 3
+  checks the places against map-service. Next: the lists (`GET /items`, `GET /me/handed-in`), then places.
 
 ### lost-and-found-service: the plan, in small pull requests
 

@@ -7,6 +7,14 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: lost-and-found 1.0.1 (additive, #61)
+
+- **`503` with `Retry-After`** on the two operations that spend a code, `POST /items` and
+  `POST /reception/deliveries`: requests that collide on one code are settled in turn, and if they keep
+  colliding the answer is `503`, never a `403`, and the code is not spent.
+
+**Migrating a client:** nothing breaks. A client treats a `503` there as "try again".
+
 ## December 2026: map 3.10.0 (additive, #300)
 
 - **`GET /api/map/directions?to=&toBuilding=`**, optionally `fromBuilding` and `stepFree`: how to get to a
