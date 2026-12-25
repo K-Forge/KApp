@@ -49,6 +49,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -58,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.network.AcademicInfo
 import co.edu.konradlorenz.kapp.data.network.UserProfile
+import co.edu.konradlorenz.kapp.data.profile.PictureProblem
 import co.edu.konradlorenz.kapp.data.profile.ProfileState
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.common.BandContentHeight
@@ -100,7 +104,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel(factory = ProfileViewM
     ProfileContent(
         state = state,
         localPhoto = viewModel.localPhoto,
-        avatarError = viewModel.avatarError || viewModel.pickFailed,
+        avatarMessage = avatarMessage(viewModel.avatarError, viewModel.pickProblem),
         signingOut = viewModel.signingOut,
         onRetry = viewModel::retry,
         onEditAvatar = { editing = true },
@@ -136,7 +140,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel(factory = ProfileViewM
 private fun ProfileContent(
     state: ProfileState,
     localPhoto: ImageBitmap?,
-    avatarError: Boolean,
+    @StringRes avatarMessage: Int?,
     signingOut: Boolean,
     onRetry: () -> Unit,
     onEditAvatar: () -> Unit,
@@ -177,7 +181,7 @@ private fun ProfileContent(
                     is ProfileState.Ready -> ProfileCard(
                         profile = state.profile,
                         localPhoto = localPhoto,
-                        avatarError = avatarError,
+                        avatarMessage = avatarMessage,
                         onEditAvatar = onEditAvatar,
                     )
                 }
@@ -230,7 +234,7 @@ private fun ProfileContent(
 private fun ProfileCard(
     profile: UserProfile,
     localPhoto: ImageBitmap?,
-    avatarError: Boolean,
+    @StringRes avatarMessage: Int?,
     onEditAvatar: () -> Unit,
 ) {
     Box {
@@ -288,10 +292,11 @@ private fun ProfileCard(
         AcademicRows(academic)
     }
 
-    if (avatarError) {
+    if (avatarMessage != null) {
         Spacer(Modifier.height(12.dp))
         Text(
-            text = stringResource(R.string.profile_avatar_failed),
+            text = stringResource(avatarMessage),
+            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
@@ -481,7 +486,7 @@ private fun ProfilePreview(state: ProfileState) {
             ProfileContent(
                 state = state,
                 localPhoto = null,
-                avatarError = false,
+                avatarMessage = null,
                 signingOut = false,
                 onRetry = {},
                 onEditAvatar = {},
@@ -501,4 +506,13 @@ private fun ProfileStudentPreview() {
 @Composable
 private fun ProfileFailedPreview() {
     ProfilePreview(ProfileState.Failed)
+}
+
+/** What Perfil says about the photo when it went wrong: what is wrong with the file, when that is known. */
+@StringRes
+fun avatarMessage(removalFailed: Boolean, pick: PictureProblem?): Int? = when {
+    pick == PictureProblem.Damaged -> R.string.profile_avatar_damaged
+    pick == PictureProblem.TooSmall -> R.string.profile_avatar_too_small
+    pick != null || removalFailed -> R.string.profile_avatar_failed
+    else -> null
 }
