@@ -60,6 +60,7 @@ cluster; see [ADR 0009](adr/0009-atlas-is-the-only-development-database.md) and
 | `full`     | everything                         | ~4 GB   | End-to-end checks before a merge                  |
 | `dev`      | the admin portal                   | ~50 MB  | Any time you want the web console                 |
 | `notification` | notification-service alone     | ~0.5 GB | Working on the inbox (#60); pair it with `core`. Needs `MONGO_NOTIFICATION_URI` and the same `KAPP_INTERNAL_TOKEN` as its callers |
+| `lost-and-found` | lost-and-found-service alone | ~0.5 GB | Working on lost and found (#61); pair it with `core`. Needs `MONGO_LOST_AND_FOUND_URI` |
 
 Profiles combine. The portal on its own is not much use, so pair it with a backend:
 
@@ -229,7 +230,7 @@ before starting the gateway, or the gateway refuses the iPad's requests. Setting
 replaces the default list, so keep `http://localhost:4300` in it too. What the editor keeps on
 the device and how it handles two people saving one floor is explained on the screen itself.
 
-**Ports 8081 to 8086 are deliberately unreachable.** The services are only addressable through the
+**Ports 8081 to 8087 are deliberately unreachable.** The services are only addressable through the
 gateway; being able to bypass it was security finding S1. If you need to reach one directly for
 debugging, go through the container:
 

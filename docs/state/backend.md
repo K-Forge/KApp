@@ -98,6 +98,12 @@
   a `400` does not spend the code; Reception can release a confirmed claim; nobody decides on their own claim or
   hand-in; Reception sees institutional e-mails (never members, never a notice).
 
+- **#61, lost-and-found-service, step 1 (skeleton):** module on port 8087 with its own database
+  (`MONGO_LOST_AND_FOUND_URI`, no Atlas account yet), `@EnableMongock`, Compose profile `lost-and-found`, gateway route
+  `/api/lost-and-found/**` (default URL, so no running service needs a new variable) and `GET /categories`. Built and
+  off: the dev server does not run it and the image is not in `dev-images`. Access is `ROLE_STUDENT`, `ROLE_PROFESSOR`,
+  `ROLE_STAFF` or `ROLE_RECEPTION`; `ROLE_ADMIN` is not Reception.
+
 ### lost-and-found-service: the plan, in small pull requests
 
 For whoever builds it. Model it on `notification-service` (same layers, same security, same tests); the contract is
