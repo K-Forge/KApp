@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.lostandfound;
 import io.mongock.runner.springboot.EnableMongock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
  * Lost and found: objects found on campus, handed in at Reception and claimed by their owners.
@@ -14,6 +15,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  */
 @SpringBootApplication
 @EnableMongock
+@EnableFeignClients
 public class LostAndFoundServiceApplication {
 
     public static void main(String[] args) {

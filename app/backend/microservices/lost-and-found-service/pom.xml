@@ -46,6 +46,12 @@
         </dependency>
 
 
+        <!-- Reads the buildings, floors and spaces from map-service: see place/MapClient. -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
