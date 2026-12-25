@@ -91,6 +91,12 @@
   Android demo can show "Sin rol". Additive. The Android demo itself is not touched. PR on
   `feature/user-no-role-example`.
 
+- **#61, lost-and-found contract 1.0.0:** `docs/api/lost-and-found.openapi.yaml`, with its Prism mock (port 4016), the
+  portal's API console entry and the Spanish for it. No service yet. Choices the issue left open: 2 claims per object and
+  3 open per person, `ROLE_UNASSIGNED` and visitors refused, only `ROLE_RECEPTION` reads descriptions (not
+  `ROLE_ADMIN`), 8-character codes, 5 wrong hand-in codes per 15 minutes and 10 wrong delivery codes per 10 minutes.
+  PR on `feature/lost-and-found-contract`.
+
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
