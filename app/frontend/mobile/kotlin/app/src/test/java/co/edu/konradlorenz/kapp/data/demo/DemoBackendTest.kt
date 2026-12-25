@@ -29,6 +29,7 @@ class DemoBackendTest {
     fun `the profile comes from the Prefer header, and a student when there is none`() {
         assertEquals(asset("get/api/users/me.professor.json"), answer("GET", "/api/users/me", prefer = "example=professor"))
         assertEquals(asset("get/api/users/me.staffAdmin.json"), answer("GET", "/api/users/me", prefer = "example=staffAdmin"))
+        assertEquals(asset("get/api/users/me.unassigned.json"), answer("GET", "/api/users/me", prefer = "example=unassigned"))
         assertEquals(asset("get/api/users/me.student.json"), answer("GET", "/api/users/me"))
         assertEquals(asset("get/api/users/me.student.json"), answer("GET", "/api/users/me", prefer = "return=minimal"))
         assertEquals(asset("get/api/users/me.student.json"), answer("PATCH", "/api/users/me"))

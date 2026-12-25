@@ -52,6 +52,7 @@ enum class MockProfile(val example: String) {
     Student("student"),
     Professor("professor"),
     StaffAdmin("staffAdmin"),
+    Unassigned("unassigned"),
 }
 
 /**
