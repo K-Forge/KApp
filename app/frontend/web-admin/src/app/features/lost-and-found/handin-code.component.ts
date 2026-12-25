@@ -1,5 +1,6 @@
 import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ClockService } from '../../core/clock/clock.service';
 import { AppHttpError } from '../../core/http/api-http-error';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
@@ -33,7 +34,7 @@ import { LostAndFoundService } from './lost-and-found.service';
       </p>
 
       <div class="actions">
-        <button #issue type="button" class="btn btn-primary big" [disabled]="busy()" (click)="issueCode()">
+        <button #issue type="button" class="btn btn-primary big" [attr.aria-disabled]="busy()" (click)="issueCode()">
           {{ busy() ? ('Generating…' | t) : ('Generate a code' | t) }}
         </button>
         @if (issued()) {
@@ -70,6 +71,11 @@ import { LostAndFoundService } from './lost-and-found.service';
       flex-wrap: wrap;
       gap: 0.5rem;
     }
+    /* Not [disabled]: that would take the focus off the button, and the next finder is one more Enter. */
+    button[aria-disabled='true'] {
+      opacity: 0.7;
+      cursor: progress;
+    }
     .big {
       font-size: 1.1rem;
       padding: 0.75rem 1.5rem;
@@ -102,6 +108,7 @@ import { LostAndFoundService } from './lost-and-found.service';
 export class HandInCodeComponent {
   private readonly service = inject(LostAndFoundService);
   private readonly clock = inject(ClockService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly button = viewChild<ElementRef<HTMLButtonElement>>('issue');
 
   readonly issued = signal<HandInCode | null>(null);
@@ -145,21 +152,23 @@ export class HandInCodeComponent {
         this.lapsed.set(true);
       }
     });
-    inject(DestroyRef).onDestroy(() => this.issued.set(null));
+    this.destroyRef.onDestroy(() => this.issued.set(null));
   }
 
   issueCode(): void {
+    // A second Enter while the first is still out must not make a second code.
+    if (this.busy()) return;
     this.busy.set(true);
     this.problem.set(null);
     this.lapsed.set(false);
-    this.service.issueHandInCode().subscribe({
+    this.service.issueHandInCode().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (code) => {
         this.busy.set(false);
         this.issued.set(code);
       },
       error: (err: unknown) => {
+        // The code on the screen is still good: the contract does not say a new one replaces it.
         this.busy.set(false);
-        this.issued.set(null);
         this.problem.set(deskProblem(err instanceof AppHttpError ? err.apiError : null));
       },
     });

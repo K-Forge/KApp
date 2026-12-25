@@ -93,4 +93,39 @@ describe('HandInCodeComponent', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain('This account may not do that.');
     expect(el.querySelector('.code-group')).toBeNull();
   });
+  it('does not disable the button that has the focus, and a second Enter while one is out makes no second code', () => {
+    const { fixture, el, issue } = open();
+    const button = el.querySelector<HTMLButtonElement>('button.btn-primary')!;
+    const first = issue();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    first.flush({ code: CODE, expiresAt: '2026-12-22T19:55:00Z' });
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('keeps the code on the screen when asking for another one fails, and shows the error beside it', () => {
+    const { fixture, el, issue } = open();
+    issue().flush({ code: CODE, expiresAt: '2026-12-22T19:55:00Z' });
+    fixture.detectChanges();
+    issue().flush(
+      { timestamp: 't', status: 502, error: 'Bad Gateway', message: 'x', path: '/p' },
+      { status: 502, statusText: 'Bad Gateway' },
+    );
+    fixture.detectChanges();
+    expect(el.textContent?.replace(/\s/g, '')).toContain(CODE.slice(0, 4) + CODE.slice(4));
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('not an empty list');
+  });
+
+  it('does not keep an answer that arrives after the page closed', () => {
+    const { fixture, issue } = open();
+    const request = issue();
+    const component = fixture.componentInstance;
+    fixture.destroy();
+    // The request is cancelled with the page, so a late answer has nowhere to be kept.
+    expect(request.cancelled).toBe(true);
+    expect(component.issued()).toBeNull();
+  });
 });
