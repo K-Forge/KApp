@@ -390,6 +390,7 @@ describe('ClaimsPanelComponent', () => {
     filter.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(el.querySelector('#claims-email-filter')).not.toBeNull();
+    expect(el.querySelector('label[for=claims-email-filter]')?.textContent).not.toContain('{{');
   });
 
   it('keeps the filter a decision was taken in: a late answer after switching lists does not drop a claim from the other list', () => {

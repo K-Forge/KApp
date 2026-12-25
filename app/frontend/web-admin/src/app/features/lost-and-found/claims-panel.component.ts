@@ -62,7 +62,7 @@ const UNKNOWN_LOCK_SECONDS = 60;
 
       @if (filter() === 'CONFIRMED') {
         <div class="field">
-          <label for="claims-email-filter">{{ 'Find by the claimant\'s e-mail' | t }}</label>
+          <label for="claims-email-filter">{{ 'Find by the e-mail of who claims' | t }}</label>
           <input #emailBox id="claims-email-filter" type="search" autocomplete="off" spellcheck="false" [value]="emailFilter()" (input)="onEmailFilter($event)" />
         </div>
       }

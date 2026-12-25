@@ -1459,7 +1459,7 @@ export const ES: Record<string, string> = {
   // features/lost-and-found/claims-panel.component.ts (deliveries)
   'Deliver': 'Entregar',
   'Deliver an object': 'Entregar un objeto',
-  'Find by the claimant\'s e-mail': 'Buscar por el correo de quien reclama',
+  'Find by the e-mail of who claims': 'Buscar por el correo de quien reclama',
   'No claim read so far matches that e-mail.': 'Ningún reclamo leído hasta ahora coincide con ese correo.',
   'Delivery confirmed': 'Entrega confirmada',
   'Delivery confirmed: {claim}.': 'Entrega confirmada: {claim}.',
