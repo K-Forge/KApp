@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.lostandfound.architecture;
 
+import co.edu.konradlorenz.kapp.lostandfound.repository.ClaimRepository;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemEventRepository;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemRepository;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class NothingIsEverDeletedTest {
 
-    private static final List<Class<?>> REPOSITORIES = List.of(ItemRepository.class, ItemEventRepository.class);
+    private static final List<Class<?>> REPOSITORIES = List.of(ItemRepository.class, ItemEventRepository.class, ClaimRepository.class);
 
     private static final Pattern REMOVAL = Pattern.compile(
             "\\.(remove|delete\\w*|findAndRemove|findAllAndRemove|dropCollection|drop)\\s*\\(");

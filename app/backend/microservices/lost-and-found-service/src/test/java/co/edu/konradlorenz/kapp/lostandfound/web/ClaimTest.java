@@ -190,6 +190,7 @@ class ClaimTest extends AbstractLostAndFoundTest {
     void aBadDescriptionIs400AndWritesNothing() throws Exception {
         item("it-1", ItemStatus.IN_STORAGE);
         for (String body : List.of("{\"description\":\"corto\"}", "{\"description\":\"   \"}", "{}",
+                "{\"description\":\"          a\"}", "{\"description\":\"  corto  \"}",
                 "{\"description\":\"" + "x".repeat(501) + "\"}")) {
             assertThat(claim("it-1", body, student(ANA)).getResponse().getStatus()).as(body).isEqualTo(400);
         }

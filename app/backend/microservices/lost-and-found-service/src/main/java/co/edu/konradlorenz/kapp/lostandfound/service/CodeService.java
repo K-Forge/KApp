@@ -80,4 +80,14 @@ public class CodeService {
                 new Update().set("usedAt", now).set("usedBy", spentBy),
                 FindAndModifyOptions.options().returnNew(true), StoredCode.class));
     }
+
+    /**
+     * Makes every live delivery code of a claim stop working (the claim was withdrawn or released). They are marked
+     * used, not removed. Inside a transaction it is undone with it.
+     */
+    public void voidDeliveryCodes(String claimId) {
+        Instant now = clock.instant();
+        mongo.updateMulti(new Query(where("kind").is(CodeKind.DELIVERY).and("subject").is(claimId).and("usedAt").is(null)),
+                new Update().set("usedAt", now).set("usedBy", "voided"), StoredCode.class);
+    }
 }
