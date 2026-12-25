@@ -43,6 +43,16 @@ class SemaphoreRepositoryTest {
     }
 
     @Test
+    fun `a 404 from the pensum is a failure to retry, not a missing program`() = runBlocking {
+        api.pensumError = HttpException(Response.error<Any>(404, "".toResponseBody()))
+
+        assertEquals(SemaphoreState.Failed, repository.load())
+
+        api.pensumError = null
+        assertTrue(repository.load() is SemaphoreState.Ready)
+    }
+
+    @Test
     fun `anything else is a failure, and loading again retries`() = runBlocking {
         api.semaphoreError = IOException("offline")
         assertEquals(SemaphoreState.Failed, repository.load())
@@ -206,6 +216,7 @@ class SemaphoreRepositoryTest {
     internal class FakeSemaphore : SemaphoreApi {
         var semaphoreError: Exception? = null
         var plansError: Exception? = null
+        var pensumError: Exception? = null
         var placeError: Exception? = null
         var writesFail = false
         var noPlans = false
@@ -251,6 +262,7 @@ class SemaphoreRepositoryTest {
 
         override suspend fun pensum(pensumCode: String): Pensum {
             pensumsAsked += pensumCode
+            pensumError?.let { throw it }
             return Pensum(
                 pensumCode = pensumCode,
                 programCode = "506",

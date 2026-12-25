@@ -45,6 +45,9 @@ sealed interface SemaphoreState {
     data object Failed : SemaphoreState
 }
 
+/** `GET /me` of the semáforo answered 404: SINU has no program for this person. */
+private class NoProgramException : Exception()
+
 /** How a plan write went. */
 sealed interface WriteResult {
     data object Ok : WriteResult
@@ -85,8 +88,11 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
             SemaphoreState.Ready(read().also { save(it) })
         } catch (e: CancellationException) {
             throw e
-        } catch (e: HttpException) {
-            if (e.code() == 404) SemaphoreState.NoProgram else SemaphoreState.Failed
+        } catch (_: NoProgramException) {
+            SemaphoreState.NoProgram
+        } catch (_: HttpException) {
+            // Only the semáforo's own 404 means "no program": a 404 from the pensum or eligible is a failure to retry.
+            SemaphoreState.Failed
         } catch (_: IOException) {
             offline?.read(CACHE, SemaphoreData.serializer())
                 ?.let { SemaphoreState.Ready(it.value, offlineSince = it.savedAt) }
@@ -124,7 +130,11 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
 
     /** The pensum code comes from the semáforo, so that one goes first and the rest together. */
     private suspend fun read(): SemaphoreData = coroutineScope {
-        val semaphore = api.mySemaphore()
+        val semaphore = try {
+            api.mySemaphore()
+        } catch (e: HttpException) {
+            if (e.code() == 404) throw NoProgramException() else throw e
+        }
         val summary = async { api.mySummary() }
         val pensum = async { api.pensum(semaphore.pensumCode) }
         val eligible = async { api.myEligible() }
