@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiError } from '../../core/http/api-error.model';
-import { deskMessage, deskProblem, waitText } from './desk-problem';
+import { deskMessage, deskProblem, outcomeUnknown, waitText } from './desk-problem';
 
 const error = (status: number, extra: Partial<ApiError> = {}): ApiError => ({
   timestamp: 't',
@@ -67,5 +67,24 @@ describe('deskMessage', () => {
     expect(waitText(45)).toBe('45 s');
     expect(waitText(60)).toBe('1 min');
     expect(waitText(200)).toBe('3 min 20 s');
+  });
+  it('never says "not an empty list" about a write, and says it can be tried again', () => {
+    for (const kind of ['unavailable', 'failed'] as const) {
+      const text = deskMessage({ kind }, 'write');
+      expect(text).not.toContain('empty list');
+      expect(text).toMatch(/could not be done/);
+    }
+  });
+
+  it('says nothing was spent only where a code was involved', () => {
+    expect(deskMessage({ kind: 'busy', seconds: null }, 'write')).not.toContain('spent');
+    expect(deskMessage({ kind: 'busy', seconds: null }, 'delivery')).toContain('spent');
+  });
+
+  it('does not know whether a write was applied when its answer never came', () => {
+    for (const kind of ['offline', 'failed', 'unavailable'] as const) expect(outcomeUnknown({ kind })).toBe(true);
+    expect(outcomeUnknown({ kind: 'busy', seconds: 1 })).toBe(true);
+    expect(outcomeUnknown({ kind: 'conflict' })).toBe(false);
+    expect(outcomeUnknown({ kind: 'forbidden' })).toBe(false);
   });
 });

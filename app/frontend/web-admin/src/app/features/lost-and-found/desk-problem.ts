@@ -81,9 +81,13 @@ export function waitText(seconds: number): string {
 export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'delivery' = 'write'): string {
   switch (problem.kind) {
     case 'unavailable':
-      return t('The service is off, so nobody can tell what is in storage. This is not an empty list.');
+      return doing === 'read'
+        ? t('The service is off, so nobody can tell what is in storage. This is not an empty list.')
+        : t('That could not be done: lost and found is not available right now. Try again in a moment.');
     case 'failed':
-      return t('We could not complete that. Try again; if it keeps failing, tell the person who looks after the portal.');
+      return doing === 'read'
+        ? t('We could not read it. Try again; if it keeps failing, tell the person who looks after the portal.')
+        : t('That could not be done. You can try again; if it keeps failing, tell the person who looks after the portal.');
     case 'offline':
       return t('This computer could not reach the server. Check the connection and try again.');
     case 'throttled':
@@ -91,6 +95,11 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
         ? t('Too many wrong codes. This desk is locked for a few minutes, even for a right code. Wait before trying again.')
         : t('Too many wrong codes. This desk is locked, even for a right code. Wait {time} before trying again.', { time: waitText(problem.seconds) });
     case 'busy':
+      if (doing !== 'delivery') {
+        return problem.seconds === null
+          ? t('The service is busy. Try again in a moment.')
+          : t('The service is busy. Try again in {time}.', { time: waitText(problem.seconds) });
+      }
       return problem.seconds === null
         ? t('The service is busy. Nothing was spent. Try again in a moment.')
         : t('The service is busy. Nothing was spent. Try again in {time}.', { time: waitText(problem.seconds) });
@@ -109,6 +118,15 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
     case 'other':
       return problem.error.message;
   }
+}
+
+/**
+ * Whether the answer to a write never came, so nobody knows whether it was applied: no network, a
+ * failure of the service, a service that is not there, or a busy one. The screen then reads the
+ * state again before it says anything or offers to repeat.
+ */
+export function outcomeUnknown(problem: DeskProblem): boolean {
+  return ['offline', 'failed', 'unavailable', 'busy'].includes(problem.kind);
 }
 
 /** Whether the screen should show the page's "not available" state instead of the work. */

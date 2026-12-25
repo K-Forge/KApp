@@ -116,7 +116,8 @@ describe('HandInCodeComponent', () => {
     );
     fixture.detectChanges();
     expect(el.textContent?.replace(/\s/g, '')).toContain(CODE.slice(0, 4) + CODE.slice(4));
-    expect(el.querySelector('[role=alert]')?.textContent).toContain('not an empty list');
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('could not be done');
+    expect(el.querySelector('[role=alert]')?.textContent).not.toContain('empty list');
   });
 
   it('does not keep an answer that arrives after the page closed', () => {
