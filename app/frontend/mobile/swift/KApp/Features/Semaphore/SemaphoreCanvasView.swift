@@ -45,9 +45,9 @@ struct SemaphoreCanvasView: View {
                     .frame(height: headingHeight + 16)
                     .accessibilityHidden(true)
                 ZoomBar(
-                    onIn: { viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
-                    onOut: { viewport = viewport.zoomed(frame, factor: 1 / CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
-                    onAll: { viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
+                    onIn: { stopFling(); viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                    onOut: { stopFling(); viewport = viewport.zoomed(frame, factor: 1 / CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                    onAll: { stopFling(); viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .padding(.trailing, 12)
@@ -57,11 +57,17 @@ struct SemaphoreCanvasView: View {
             .clipped()
             .contentShape(Rectangle())
             .gesture(drag(frame).simultaneously(with: magnify(frame)))
+            // A finger that only rests on the canvas stops a fling too, without moving 4 points.
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
             .gesture(SpatialTapGesture(count: 2).onEnded { tap in
+                stopFling()
                 viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
             })
             .onChange(of: proxy.size, initial: true) { place(makeFrame(proxy.size)) }
-            .onDisappear { if let placedIn { memory = viewport.memory(placedIn) } }
+            .onDisappear {
+                stopFling()
+                if let placedIn { memory = viewport.memory(placedIn) }
+            }
         }
     }
 
@@ -115,7 +121,7 @@ struct SemaphoreCanvasView: View {
     private func drag(_ frame: CanvasViewport.Frame) -> some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
-                fling?.cancel()
+                stopFling()
                 viewport = viewport.panned(
                     frame, dx: value.translation.width - lastTranslation.width,
                     dy: value.translation.height - lastTranslation.height
@@ -135,7 +141,7 @@ struct SemaphoreCanvasView: View {
     private func magnify(_ frame: CanvasViewport.Frame) -> some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                fling?.cancel()
+                stopFling()
                 pinching = true
                 let factor = value.magnification / lastMagnification
                 lastMagnification = value.magnification
@@ -149,13 +155,20 @@ struct SemaphoreCanvasView: View {
 
     /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
     /// reaches an edge.
-    private func startFling(_ speed: (x: Double, y: Double), _ frame: CanvasViewport.Frame) {
+    private func stopFling() {
         fling?.cancel()
+        fling = nil
+    }
+
+    private func startFling(_ speed: (x: Double, y: Double), _ frame: CanvasViewport.Frame) {
+        stopFling()
         fling = Task { @MainActor in
             var vx = speed.x
             var vy = speed.y
             while !Task.isCancelled, hypot(vx, vy) > 30 {
                 try? await Task.sleep(for: .milliseconds(16))
+                // `sleep` returns at once when the task is cancelled: one more step would still move it.
+                if Task.isCancelled { return }
                 viewport = viewport.panned(frame, dx: vx * 0.016, dy: vy * 0.016)
                 vx *= 0.94
                 vy *= 0.94
