@@ -2,9 +2,12 @@ package co.edu.konradlorenz.kapp.ui.home
 
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.DayFocus
+import co.edu.konradlorenz.kapp.data.schedule.RoomLookup
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
+import co.edu.konradlorenz.kapp.data.schedule.isRoomCode
+import co.edu.konradlorenz.kapp.data.schedule.mapRoomName
 import co.edu.konradlorenz.kapp.data.schedule.previousInOtherBuilding
 import co.edu.konradlorenz.kapp.data.schedule.upcomingDay
 import co.edu.konradlorenz.kapp.ui.schedule.roomKey
@@ -174,13 +177,25 @@ internal class HomeDay(
         val read = classes ?: return
         val date = readFor
         read.forEach { occurrence ->
+            val room = occurrence.room ?: return@forEach
+            val building = occurrence.buildingCode ?: return@forEach
+            // A door number is what the door says: the map has nothing to add to it.
+            if (!isRoomCode(room)) return@forEach
             val key = roomKey(occurrence) ?: return@forEach
             if (!roomNamesAsked.add(key)) return@forEach
             scope.launch {
-                val name = schedule.roomNameOf(occurrence) ?: return@launch
-                if (readFor != date) return@launch
-                roomNames = roomNames + (key to name)
-                render()
+                when (val found = schedule.space(room, building)) {
+                    is RoomLookup.Found -> {
+                        val name = mapRoomName(room, found.space.name) ?: return@launch
+                        if (readFor != date) return@launch
+                        roomNames = roomNames + (key to name)
+                        render()
+                    }
+                    // The map answered that it does not know the room: asking again would say the same.
+                    RoomLookup.NotOnMap -> Unit
+                    // No network or a failure: asked again at the next refresh. Nothing is drawn here, so no loop.
+                    RoomLookup.Offline, RoomLookup.Failed -> roomNamesAsked.remove(key)
+                }
             }
         }
     }
