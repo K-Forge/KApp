@@ -166,6 +166,10 @@
   delivery does not undo the count nor keep the code spent. In one transaction: claim `CONFIRMED`→`COMPLETED`, object
   `RESERVED`→`DELIVERED`, every other pending claim `CANCELLED`, all through `ClaimTransitions` (places given back), one
   event each. Reception cannot deliver its own claim (409, code not spent). Next: notices by outbox (step 8).
+- **#61, step 8a (a topic for lost objects, notification 1.0.1):** `TopicCatalog` gains `LOST_AND_FOUND` (not locked) with
+  `CLAIM_CONFIRMED`, `CLAIM_REJECTED`, `CLAIM_CANCELLED` and `HANDED_IN_DELIVERED`; targets `CLAIM` (claim id) and
+  `HANDED_IN_ITEM` (object id). Silencing its push leaves the notice in the inbox (`LostAndFoundTopicTest`). Next: the
+  outbox in lost-and-found (8b).
 
 ### lost-and-found-service: the plan, in small pull requests
 
