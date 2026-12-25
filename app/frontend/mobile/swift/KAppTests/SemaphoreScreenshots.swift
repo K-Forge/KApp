@@ -28,8 +28,8 @@ final class SemaphoreScreenshots: XCTestCase {
     }
 
     private func shot(
-        _ name: String, colouring: CanvasColouring, dark: Bool, size: CGSize = CGSize(width: 393, height: 852),
-        test: Bool = true
+        _ name: String, colouring: CanvasColouring = .semester, dark: Bool, mode: SemaphoreMode? = nil,
+        typeSize: DynamicTypeSize? = nil, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
     ) throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else {
             throw XCTSkip("KAPP_SCREENSHOT_DIR is not set")
@@ -41,7 +41,8 @@ final class SemaphoreScreenshots: XCTestCase {
         stub.eligible = .success(data.pensum.courses.filter { data.item($0.pensumItemCode)?.status == .eligible })
         let model = SemaphoreModel(service: stub)
         model.colouring = colouring
-        let host = UIHostingController(rootView: ScreenshotScreen(model: model))
+        model.preferredMode = mode
+        let host = UIHostingController(rootView: ScreenshotScreen(model: model, typeSize: typeSize))
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -65,16 +66,25 @@ final class SemaphoreScreenshots: XCTestCase {
     func testDarkBySemester() throws { try shot("lienzo-semestre-oscuro", colouring: .semester, dark: true) }
     func testLightByStatus() throws { try shot("lienzo-estado-claro", colouring: .status, dark: false) }
     func testDarkByStatus() throws { try shot("lienzo-estado-oscuro", colouring: .status, dark: true) }
+    func testListLight() throws { try shot("lista-claro", dark: false, mode: .list) }
+    /// A tall one, to show rows with what they ask for.
+    func testListTall() throws { try shot("lista-requisitos-claro", dark: false, mode: .list, size: CGSize(width: 393, height: 1500)) }
+    func testListDark() throws { try shot("lista-oscuro", dark: true, mode: .list) }
+    /// Nobody chose a view: large text opens the Lista by itself.
+    func testListLargeText() throws { try shot("lista-texto-grande", dark: false, typeSize: .accessibility3) }
+    func testListLargeTextDark() throws { try shot("lista-texto-grande-oscuro", dark: true, typeSize: .accessibility3) }
 }
 
 /// The screen as it sits in the app: over the background, with the bar's room left at the bottom.
 private struct ScreenshotScreen: View {
     let model: SemaphoreModel
+    var typeSize: DynamicTypeSize?
 
     var body: some View {
         ZStack(alignment: .bottom) {
             KColor.background.ignoresSafeArea()
             SemaphoreView(model: model)
+                .transformEnvironment(\.dynamicTypeSize) { if let typeSize { $0 = typeSize } }
             KTabBar(destinations: KAppDestination.visible(to: .student), selection: .semaphore) { _ in }
                 .padding(.horizontal, KMetrics.tabBarInset)
                 .padding(.bottom, KMetrics.tabBarBottom)
