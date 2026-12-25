@@ -104,7 +104,7 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
         ? t('The service is busy. Nothing was spent. Try again in a moment.')
         : t('The service is busy. Nothing was spent. Try again in {time}.', { time: waitText(problem.seconds) });
     case 'conflict':
-      return t('The list was out of date, or this is your own claim, so it was not changed. We read it again: check it before going on.');
+      return t('Nothing was changed: somebody else already decided this, the object already has a confirmed claim, or it is your own claim. We read the list again: check it before going on.');
     case 'forbidden':
       return doing === 'delivery'
         ? t('The code is not valid, or this account may not close deliveries. Ask the owner to show the code again.')
