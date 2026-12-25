@@ -675,7 +675,8 @@ private fun SemesterCard(semester: SemesterState.Ready) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp),
+                    // A minimum, not a fixed height: at 1.5x the two lines are taller than 34 dp.
+                    .heightIn(min = 34.dp),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
