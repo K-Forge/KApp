@@ -5,18 +5,12 @@ import SwiftUI
 /// of the read is its own message; none is drawn as an empty list.
 struct DirectionsSection: View {
     @Bindable var model: DirectionsModel
-    @State private var open: Bool
-
-    /// `open` starts the section already unfolded (and asking), for the captures.
-    init(model: DirectionsModel, open: Bool = false) {
-        self.model = model
-        _open = State(initialValue: open)
-    }
+    private var open: Bool { model.isOpen }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !open {
-                Button { open = true; Task { await model.load() } } label: {
+                Button { model.show() } label: {
                     Label("Cómo llegar", systemImage: "location").font(KType.rowTitle).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
@@ -34,7 +28,6 @@ struct DirectionsSection: View {
         }
         .padding(.top, 8)
         .animation(nil, value: open)
-        .task { if open, model.state == .loading { await model.load() } }
     }
 
     @ViewBuilder

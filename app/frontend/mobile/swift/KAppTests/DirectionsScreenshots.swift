@@ -23,8 +23,9 @@ final class DirectionsScreenshots: XCTestCase {
 
     private func capture(_ service: Answering, dark: Bool, typeSize: DynamicTypeSize, stepFree: Bool = false) async throws -> UIImage {
         let model = DirectionsModel(map: service, target: SpaceTarget(buildingCode: "EC", floorCode: "P4", code: "405"))
+        model.show()
         if stepFree { await model.setStepFree(true) } else { await model.load() }
-        let view = ScrollView { DirectionsSection(model: model, open: true).padding(16) }
+        let view = ScrollView { DirectionsSection(model: model).padding(16) }
             .background(Color(.secondarySystemBackground))
             .dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: view)

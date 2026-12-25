@@ -6,6 +6,7 @@ import SwiftUI
 struct MapView: View {
     @Bindable var model: MapModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var detent: PresentationDetent = .fraction(0.4)
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var bottomInset: CGFloat { KMetrics.tabBarHeight + KMetrics.tabBarBottom }
@@ -165,7 +166,8 @@ struct MapView: View {
             if let space = model.space {
                 SpaceCard(space: space, floor: plan.name, building: model.building?.name, directions: model.directions(for: space)) { model.select(nil) }
                     .dynamicTypeSize(typeSize)
-                    .presentationDetents([.fraction(0.4), .large])
+                    .presentationDetents([.fraction(0.4), .medium, .large], selection: $detent)
+                    .onAppear { detent = model.directionsOpen ? .medium : .fraction(0.4) }
                     .presentationBackground(KColor.surface)
             }
         }

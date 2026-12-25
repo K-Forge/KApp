@@ -19,6 +19,8 @@ final class DirectionsModel {
     private(set) var state: State = .loading
     /// The "Sin escaleras" switch.
     private(set) var stepFree = false
+    /// The section is unfolded: the reader asked for the way. Kept here so a redraw does not fold it.
+    private(set) var isOpen = false
 
     private let map: MapService
     private let target: SpaceTarget
@@ -27,6 +29,13 @@ final class DirectionsModel {
     init(map: MapService, target: SpaceTarget) {
         self.map = map
         self.target = target
+    }
+
+    /// Unfolds the section and asks, once: a second call while it is open changes nothing.
+    func show() {
+        guard !isOpen else { return }
+        isOpen = true
+        Task { await load() }
     }
 
     func load() async {

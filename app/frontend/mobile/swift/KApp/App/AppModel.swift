@@ -192,7 +192,7 @@ final class Workspace {
         schedule.close()
         map.search.clear()
         selectedTab = .map
-        Task { await map.open(target) }
+        Task { await map.open(target, withDirections: true) }
     }
 
     func open(_ destination: KAppDestination) {
