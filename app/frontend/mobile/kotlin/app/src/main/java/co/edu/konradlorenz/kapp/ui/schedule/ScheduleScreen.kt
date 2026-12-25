@@ -176,6 +176,8 @@ fun ScheduleScreen(
                 }
                 WeekCard(week, viewModel)
                 DayStrip(LocalDate.parse(week.weekStart), viewModel.selectedDay, viewModel.today, onSelect = viewModel::select)
+                // Outside the axis: the axis opens at the current hour and a header would scroll out of sight.
+                WalkWarnings(shown.flatMap { (date, classes) -> walkWarnings(classes, viewModel.walks, viewModel.nowIfToday(date)) })
                 DayHeadings(axisDays)
                 val focus = focusMinute(axis, shown.flatMap { it.second }, shown.any { it.first == viewModel.today }, viewModel.nowMinute)
                 DayAxis(
@@ -189,7 +191,6 @@ fun ScheduleScreen(
                     modifier = Modifier.weight(1f).daySwipe(viewModel::swipe),
                     header = {
                         if (testSource) TestNotice()
-                        WalkWarnings(shown.flatMap { walkWarnings(it.second, viewModel.walks) })
                     },
                 )
             } else {
@@ -410,7 +411,7 @@ private fun Week(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    WalkWarnings(walkWarnings(classes, viewModel.walks))
+                    WalkWarnings(walkWarnings(classes, viewModel.walks, viewModel.nowIfToday(date)))
                     DayColumn(classes, compact = false, building = building, onOpen = viewModel::open)
                 }
                 // A timetable that was read and has no class in the whole week.
@@ -443,7 +444,7 @@ private fun Week(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                WalkWarnings(walkWarnings(classesOf(day), viewModel.walks))
+                WalkWarnings(walkWarnings(classesOf(day), viewModel.walks, viewModel.nowIfToday(start.plusDays(day.toLong()))))
                 DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
             }
             if (empty.isNotEmpty()) {

@@ -88,6 +88,9 @@ class ScheduleViewModel(
     var nowMinute by mutableStateOf(minuteNow())
         private set
 
+    /** The minute of the day if [date] is today, else null: only today has classes that already started. */
+    fun nowIfToday(date: LocalDate): Int? = if (date == today) nowMinute else null
+
     /** 0 is Monday. Starts on today. */
     var selectedDay by mutableStateOf(today.dayOfWeek.value - 1)
         private set
