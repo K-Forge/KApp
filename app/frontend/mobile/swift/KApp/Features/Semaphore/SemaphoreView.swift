@@ -68,10 +68,13 @@ struct SemaphoreView: View {
                     get: { model.selected.flatMap(data.item) },
                     set: { if $0 == nil { model.select(nil) } }
                 )) { item in
-                    ChainCardView(data: data, item: item, framed: false) { model.select(nil) }
-                        .padding(.horizontal, KMetrics.screenPadding)
-                        .padding(.top, 20)
-                        .frame(maxHeight: .infinity, alignment: .top)
+                    // Scrolls: with large type and several prerequisites the card is taller than the sheet.
+                    ScrollView {
+                        ChainCardView(data: data, item: item, framed: false) { model.select(nil) }
+                            .padding(.horizontal, KMetrics.screenPadding)
+                            .padding(.vertical, 20)
+                    }
+                    .dynamicTypeSize(typeSize)
                         .presentationDetents([.fraction(0.4), .large])
                         .presentationBackground(KColor.surface)
                 }
