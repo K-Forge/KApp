@@ -32,6 +32,8 @@ final class StubMap: MapService {
     }
 
     func buildings() async throws -> [Building] { [] }
+    func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
+    func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
 
     func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
         throw APIError.notFound
