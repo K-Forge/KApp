@@ -70,12 +70,15 @@ struct FloorViewport: Equatable {
         return focused
     }
 
-    /// This viewport moved back, if it must be, so the middle of what is drawn (`bounds`) is still
-    /// in the view: a drag can take the floor to a corner, never out of sight.
+    /// This viewport moved back, if it must be, so the middle of the VIEW is still over what is
+    /// drawn (`bounds`). The floor can be dragged until any of its corners is in the middle of the
+    /// view, which is as far as a close-up needs, and never so far that it is lost.
     func kept(_ bounds: MapBounds, viewWidth: Double, viewHeight: Double) -> FloorViewport {
+        let x = min(max(drawingX(viewWidth / 2), Double(bounds.x)), Double(bounds.x + bounds.width))
+        let y = min(max(drawingY(viewHeight / 2), Double(bounds.y)), Double(bounds.y + bounds.height))
         var kept = self
-        kept.offsetX += min(max(screenX(bounds.centreX), 0), viewWidth) - screenX(bounds.centreX)
-        kept.offsetY += min(max(screenY(bounds.centreY), 0), viewHeight) - screenY(bounds.centreY)
+        kept.offsetX = viewWidth / 2 - x * scale
+        kept.offsetY = viewHeight / 2 - y * scale
         return kept
     }
 
