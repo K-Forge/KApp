@@ -65,6 +65,8 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         delivery?.clear()
         delivery = null
         delivering = null
+        // Reception may have handed it over, or a 409 said the claim is no longer confirmed: read again.
+        claims.start()
     }
 
     override fun onCleared() {
