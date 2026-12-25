@@ -289,4 +289,152 @@ describe('ClaimsPanelComponent', () => {
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement?.id).toBe('act-reject-c1');
   });
+  /** The panel already on the confirmed list, with the delivery of `c2` open and its code field showing. */
+  function atDelivery(items = [claim('c2', 'CONFIRMED'), claim('c3', 'CONFIRMED')]) {
+    const o = open(items.map((c) => ({ ...c, status: 'CONFIRMED' })));
+    o.el.querySelector<HTMLButtonElement>(`#act-deliver-${items[0].id}`)!.click();
+    o.fixture.detectChanges();
+    [...o.el.querySelectorAll('button')].find((b) => b.textContent?.includes('It matches'))!.click();
+    o.fixture.detectChanges();
+    const send = (code = '6BTH4WNC') => {
+      const input = o.el.querySelector<HTMLInputElement>('input.code-input')!;
+      input.value = code;
+      input.dispatchEvent(new Event('input'));
+      o.el.querySelector('form')!.dispatchEvent(new Event('submit'));
+      o.fixture.detectChanges();
+    };
+    return { ...o, send };
+  }
+
+  const delivery = (claimId: string, email = 'pepito.perez@konradlorenz.edu.co') => ({
+    message: 'Entrega confirmada',
+    claimId,
+    claimantEmail: email,
+    item: { ...claim(claimId).item, status: 'DELIVERED', categoryName: 'Termo', description: 'Termo negro de acero.' },
+    deliveredAt: '2026-12-23T17:09:30Z',
+  });
+
+  it('shows what to hand over when the delivery closes, and reads the list again', () => {
+    const { fixture, http, base, el, send, list } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).flush(delivery('c2'));
+    fixture.detectChanges();
+    const result = el.querySelector('.result')?.textContent ?? '';
+    expect(result).toContain('Delivery confirmed');
+    expect(result).toContain('Termo negro de acero.');
+    expect(result).not.toContain('Attention');
+    list().flush({ items: [claim('c3', 'CONFIRMED')], nextCursor: null });
+  });
+
+  it('warns in large letters, and shows the object of the answer, when the code closed another claim than the one chosen', () => {
+    const { fixture, http, base, el, send } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).flush(delivery('c3', 'otra.persona@konradlorenz.edu.co'));
+    fixture.detectChanges();
+    expect(el.querySelector('.warning[role=alert]')?.textContent).toContain('closed a different delivery from the one you chose');
+    expect(el.querySelector('.result')?.textContent).toContain('otra.persona@konradlorenz.edu.co');
+    expect(el.querySelector('.result')?.textContent).toContain('Termo negro de acero.');
+  });
+
+  it('when a delivery\'s answer is lost, does not say it failed nor ask for another code before reading the list', () => {
+    const { fixture, http, base, el, send, list } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('could not be done');
+    list().flush({ items: [claim('c3', 'CONFIRMED')], nextCursor: null });
+    fixture.detectChanges();
+    const alert = el.querySelector('p.problem[role=alert]')?.textContent ?? '';
+    expect(alert).toContain('may already have been handed over');
+    expect(alert).toContain('before asking for another code');
+  });
+
+  it('says the object was not handed over only when the claim is still on the confirmed list', () => {
+    const { fixture, http, base, el, send, list } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).error(new ProgressEvent('error'));
+    list().flush({ items: [claim('c2', 'CONFIRMED'), claim('c3', 'CONFIRMED')], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('p.problem[role=alert]')?.textContent).toContain('so the object was not handed over');
+  });
+
+  it('does not know whether it was handed over when the claim is off a newest-first page that has more', () => {
+    const { fixture, http, base, el, send, list } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).error(new ProgressEvent('error'));
+    list().flush({ items: [claim('c9', 'CONFIRMED')], nextCursor: 'older' });
+    fixture.detectChanges();
+    expect(el.querySelector('p.problem[role=alert]')?.textContent).toContain('we do not know if the object was handed over');
+  });
+
+  it('locks every delivery form when the desk is locked, for the seconds the server gave', () => {
+    const { fixture, http, base, el, send } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).flush(
+      { timestamp: 't', status: 429, error: 'e', message: 'm', path: '/p' },
+      { status: 429, statusText: 'x', headers: { 'Retry-After': '540' } },
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('app-delivery-form [role=alert]')?.textContent).toContain('9 min');
+    expect(el.querySelector('app-delivery-form button[type=submit]')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('finds the claim to deliver by the e-mail typed, among those already read', () => {
+    const a = { ...claim('c2', 'CONFIRMED'), claimantEmail: 'ana.gomez@konradlorenz.edu.co' };
+    const b = { ...claim('c3', 'CONFIRMED'), claimantEmail: 'luis.rojas@konradlorenz.edu.co' };
+    const { fixture, el } = open([a, b]);
+    const box = el.querySelector<HTMLInputElement>('#claims-email-filter');
+    expect(box).toBeNull();
+    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+    filter.value = 'CONFIRMED';
+    filter.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelector('#claims-email-filter')).not.toBeNull();
+  });
+
+  it('keeps the filter a decision was taken in: a late answer after switching lists does not drop a claim from the other list', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const base = `${TestBed.inject(ApiConfigService).baseUrl()}/api/lost-and-found/reception`;
+    const fixture = TestBed.createComponent(ClaimsPanelComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [claim('c1')], nextCursor: null });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('#act-confirm-c1')!.click();
+    const confirm = http.expectOne(`${base}/claims/c1/confirm`);
+    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+    filter.value = 'CONFIRMED';
+    filter.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [claim('c1', 'CONFIRMED')], nextCursor: null });
+    fixture.detectChanges();
+    confirm.flush(claim('c1', 'CONFIRMED'));
+    fixture.detectChanges();
+    // c1 is on the confirmed list the person is looking at: the answer was about the other list.
+    expect(el.querySelector('.claim')).not.toBeNull();
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [claim('c1', 'CONFIRMED')], nextCursor: null });
+  });
+
+  it('says it could not check, not "no longer in this list", when a lost answer belongs to the list that was left', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const base = `${TestBed.inject(ApiConfigService).baseUrl()}/api/lost-and-found/reception`;
+    const fixture = TestBed.createComponent(ClaimsPanelComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [claim('c1')], nextCursor: null });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('#act-confirm-c1')!.click();
+    const confirm = http.expectOne(`${base}/claims/c1/confirm`);
+    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+    filter.value = 'CONFIRMED';
+    filter.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [], nextCursor: null });
+    confirm.error(new ProgressEvent('error'));
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    const text = el.querySelector('p.problem[role=alert]')?.textContent ?? '';
+    expect(text).toContain('The list was changed before we could check it');
+    expect(text).not.toContain('no longer in this list');
+  });
 });
