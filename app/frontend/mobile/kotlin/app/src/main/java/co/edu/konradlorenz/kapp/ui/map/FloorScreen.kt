@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.ui.map
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,11 +10,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -76,7 +82,16 @@ fun FloorScreen(opened: OpenedBuilding, style: MapStyle, onFloor: (String) -> Un
                 }
             },
         )
+        val chips = rememberLazyListState()
+        val chosen = opened.building.floors.indexOfFirst { it.code == opened.floorCode }
+        // A floor the person picked, or that Cómo llegar opened on, may be off screen: bring it in.
+        LaunchedEffect(opened.building.code, opened.floorCode) {
+            val seen = chips.layoutInfo.visibleItemsInfo
+            floorChipToReveal(chosen, seen.firstOrNull()?.index ?: 0, seen.lastOrNull()?.index ?: -1, chips.layoutInfo.viewportEndOffset, seen.lastOrNull()?.let { it.offset + it.size })
+                ?.let { chips.animateScrollToItem(it) }
+        }
         LazyRow(
+            state = chips,
             modifier = Modifier.padding(vertical = 8.dp),
             contentPadding = PaddingValues(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -169,13 +184,28 @@ private fun SelectedSpace(space: FloorSpace, onClose: () -> Unit, modifier: Modi
 
 /**
  * The spaces on this floor that are not drawn yet, which the contract says to list rather than
- * drop: a line under the levels, and the list itself behind it, labelled as the drawing is.
+ * drop. It is information, not an action, so it is said in the neutral text colour; the chevron is
+ * what says the line opens the list, labelled as the drawing is.
  */
 @Composable
 private fun UnplacedSpaces(spaces: List<FloorSpace>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
-        Text(pluralStringResource(R.plurals.map_unplaced, spaces.size, spaces.size))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = stringResource(R.string.map_unplaced_open), role = Role.Button) { open = true }
+            .padding(horizontal = ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(R.plurals.map_unplaced, spaces.size, spaces.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        // Only a sign for the eyes: TalkBack says what the row does (onClickLabel), not "greater than".
+        Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
     }
     if (open) {
         AlertDialog(
