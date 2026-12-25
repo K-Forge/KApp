@@ -104,7 +104,7 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
         ? t('The service is busy. Nothing was spent. Try again in a moment.')
         : t('The service is busy. Nothing was spent. Try again in {time}.', { time: waitText(problem.seconds) });
     case 'conflict':
-      return t('Nothing was changed: somebody else already decided this, the object already has a confirmed claim, or it is your own claim. We read the list again: check it before going on.');
+      return t('Nothing was changed: somebody else already decided this, the object already has a confirmed claim, or it is your own claim.');
     case 'forbidden':
       return doing === 'delivery'
         ? t('The code is not valid, or this account may not close deliveries. Ask the person to show the code again.')
@@ -112,7 +112,7 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
     case 'invalid':
       return doing === 'delivery' ? t('That is not a code: it has eight letters and numbers. Nothing was spent.') : problem.message;
     case 'notFound':
-      return t('That no longer exists. We read the list again.');
+      return t('That no longer exists.');
     case 'signedOut':
       return t('Your session ended. Sign in again.');
     case 'other':

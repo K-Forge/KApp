@@ -12,6 +12,11 @@ import { LostAndFoundService } from './lost-and-found.service';
 
 type Action = 'confirm' | 'reject' | 'release';
 type Filter = 'PENDING' | 'CONFIRMED';
+interface Check {
+  claim: ReceptionClaim;
+  filter: Filter;
+  problem: DeskProblem;
+}
 
 /**
  * The queue of claims: the claimant's description beside the object's, and the claimant's e-mail to hold
@@ -51,8 +56,8 @@ type Filter = 'PENDING' | 'CONFIRMED';
       @if (notice()) {
         <p class="notice" aria-hidden="true">{{ notice() }}</p>
       }
-      @if (alert(); as text) {
-        <p class="problem" role="alert">{{ text }}</p>
+      @for (alert of alerts(); track $index) {
+        <p class="problem" role="alert">{{ alert.text }}</p>
       }
 
       @if (problem(); as p) {
@@ -76,7 +81,9 @@ type Filter = 'PENDING' | 'CONFIRMED';
               </div>
               <p class="email">
                 {{ 'Claimant:' | t }} <strong class="mono">{{ claim.claimantEmail }}</strong>
-                <span class="text-muted"> · {{ 'Compare it with the identity card.' | t }}</span>
+                @if (claim.status === 'CONFIRMED') {
+                  <span class="text-muted"> · {{ 'Compare it with the identity card.' | t }}</span>
+                }
               </p>
               <div class="compare">
                 <div class="side">
@@ -118,17 +125,17 @@ type Filter = 'PENDING' | 'CONFIRMED';
                     <button type="submit" class="btn btn-danger" [attr.aria-disabled]="busy().has(claim.id)">
                       {{ form()!.action === 'reject' ? ('Reject the claim' | t) : ('Release the object' | t) }}
                     </button>
-                    <button type="button" class="btn" (click)="closeForm()">{{ 'Cancel' | t }}</button>
+                    <button type="button" class="btn" (click)="closeForm(claim, form()!.action)">{{ 'Cancel' | t }}</button>
                   </div>
                 </form>
               } @else {
                 <div class="actions">
                   @if (claim.status === 'PENDING') {
-                    <button type="button" class="btn btn-primary" [attr.aria-disabled]="busy().has(claim.id)" (click)="confirm(claim)">{{ 'Confirm' | t }}</button>
-                    <button type="button" class="btn" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'reject')">{{ 'Reject' | t }}</button>
+                    <button type="button" class="btn btn-primary" [id]="'act-confirm-' + claim.id" [attr.aria-label]="actionLabel('confirm', claim)" [attr.aria-disabled]="busy().has(claim.id)" (click)="confirm(claim)">{{ 'Confirm' | t }}</button>
+                    <button type="button" class="btn" [id]="'act-reject-' + claim.id" [attr.aria-label]="actionLabel('reject', claim)" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'reject')">{{ 'Reject' | t }}</button>
                   }
                   @if (claim.status === 'CONFIRMED') {
-                    <button type="button" class="btn" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'release')">{{ 'Release' | t }}</button>
+                    <button type="button" class="btn" [id]="'act-release-' + claim.id" [attr.aria-label]="actionLabel('release', claim)" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'release')">{{ 'Release' | t }}</button>
                   }
                 </div>
               }
@@ -258,7 +265,8 @@ export class ClaimsPanelComponent {
 
   readonly busy = signal<ReadonlySet<string>>(new Set());
   readonly rowError = signal<Record<string, string>>({});
-  readonly alert = signal('');
+  /** What the screen could not settle on its own, each about one claim, until the person looks at it. */
+  readonly alerts = signal<{ claimId: string; text: string }[]>([]);
   readonly notice = signal('');
 
   readonly form = signal<{ claimId: string; action: 'reject' | 'release' } | null>(null);
@@ -268,6 +276,10 @@ export class ClaimsPanelComponent {
   private generation = 0;
   private lastCursor: string | null = null;
   private lastReplace = true;
+  /** Decisions whose result only a read of the list can tell: answered when the next full read ends, whichever read it is. */
+  private checks: Check[] = [];
+  /** A decision landed while a read was out: that read may bring the claim back as it was, so read once more. */
+  private readAgain = false;
 
   constructor() {
     this.fetch(null, true);
@@ -293,18 +305,21 @@ export class ClaimsPanelComponent {
   }
 
   setFilter(event: Event): void {
+    this.alerts.set([]);
     this.filter.set((event.target as HTMLSelectElement).value as Filter);
     this.claims.set([]);
     this.nextCursor.set(null);
     this.form.set(null);
     this.rowError.set({});
-    this.alert.set('');
     this.notice.set('');
+    // What a decision left unsure cannot be answered by the other list: say so now.
+    this.settle(false, true);
     this.fetch(null, true);
   }
 
   refresh(): void {
     if (this.loading()) return;
+    this.alerts.set([]);
     this.fetch(null, true);
   }
 
@@ -318,10 +333,10 @@ export class ClaimsPanelComponent {
   }
 
   /**
-   * Reads the claims again, or on from a cursor. `limit` lets a re-read after a write cover every
-   * claim already on the screen, so "it is no longer in the list" means what it says.
+   * Reads the claims again, or on from a cursor. A re-read after a write covers every claim already
+   * on the screen (up to the 50 a page holds), so "it is no longer in the list" means what it says.
    */
-  private fetch(cursor: string | null, replace: boolean, then?: (ok: boolean) => void): void {
+  private fetch(cursor: string | null, replace: boolean): void {
     this.lastCursor = cursor;
     this.lastReplace = replace;
     const generation = ++this.generation;
@@ -338,7 +353,7 @@ export class ClaimsPanelComponent {
           this.claims.update((claims) => (replace ? page.items : [...claims, ...page.items]));
           this.nextCursor.set(page.nextCursor);
           this.loading.set(false);
-          then?.(true);
+          this.finished(replace, true);
         },
         error: (err: unknown) => {
           if (generation !== this.generation) return;
@@ -346,9 +361,60 @@ export class ClaimsPanelComponent {
           const problem = deskProblem(err instanceof AppHttpError ? err.apiError : null);
           if (this.claims().length === 0) this.problem.set(problem);
           else this.inlineProblem.set(problem);
-          then?.(false);
+          this.finished(replace, false);
         },
       });
+  }
+
+  private finished(replace: boolean, ok: boolean): void {
+    if (this.readAgain) {
+      // A decision landed while this read was out, so it may show the claim as it was.
+      this.readAgain = false;
+      this.fetch(null, true);
+      return;
+    }
+    if (replace) this.settle(ok, false);
+  }
+
+  /** Says what became of each decision left unsure, now that the list has been read (or could not be). */
+  private settle(ok: boolean, filterChanged: boolean): void {
+    const checks = this.checks;
+    this.checks = [];
+    for (const check of checks) {
+      this.alerts.update((all) => [...all.filter((a) => a.claimId !== check.claim.id), { claimId: check.claim.id, text: `${this.claimName(check.claim)}: ${this.outcome(check, ok, filterChanged)}` }]);
+    }
+    if (checks.length > 0) this.decided.emit();
+  }
+
+  private outcome(check: Check, ok: boolean, filterChanged: boolean): string {
+    if (filterChanged || check.filter !== this.filter()) {
+      return t('The list was changed before we could check it. Look at the object\'s history.');
+    }
+    const { kind } = check.problem;
+    if (kind === 'conflict' || kind === 'notFound') {
+      return `${deskMessage(check.problem, 'write')} ${ok ? t('We read the list again: check it before going on.') : t('We could not read the list again. Refresh before going on.')}`;
+    }
+    if (!ok) {
+      return t('We did not get an answer and could not read the list, so we do not know if it was done. Refresh and check before trying again.');
+    }
+    if (this.claims().some((c) => c.id === check.claim.id && c.status === check.claim.status)) {
+      return t('We did not get an answer. We read the list again: the claim is still as it was, so it was not done. You can try again.');
+    }
+    if (this.nextCursor() !== null) {
+      // Newest-first lists push a claim off the page when another arrives: absent is not gone.
+      return t('We did not get an answer, and the claim is not on the part of the list we read, so we do not know if it was done. Check the object\'s history.');
+    }
+    return t('We did not get an answer. The claim is no longer in this list: it may have been your decision, somebody else\'s, or a cancellation by the person who claimed. Check the object\'s history.');
+  }
+
+  claimName(claim: ReceptionClaim): string {
+    return `${claim.item.categoryName} (${claim.claimantEmail})`;
+  }
+
+  /** Each button says whose claim it is about: a row of "Confirm" is not a menu to hear. */
+  actionLabel(action: Action, claim: ReceptionClaim): string {
+    const name = this.claimName(claim);
+    return action === 'confirm' ? t('Confirm the claim of {claim}', { claim: name }) : action === 'reject' ? t('Reject the claim of {claim}', { claim: name }) : t('Release the claim of {claim}', { claim: name });
   }
 
   openForm(claim: ReceptionClaim, action: 'reject' | 'release'): void {
@@ -360,10 +426,11 @@ export class ClaimsPanelComponent {
     setTimeout(() => this.reasonBox()?.nativeElement.focus());
   }
 
-  closeForm(): void {
+  /** Back to the button that opened the form, so the keyboard picks up where it left. */
+  closeForm(claim: ReceptionClaim, action: 'reject' | 'release'): void {
     this.form.set(null);
     this.reasonError.set('');
-    setTimeout(() => document.getElementById('claims-title')?.focus());
+    setTimeout(() => (document.getElementById(`act-${action}-${claim.id}`) ?? document.getElementById('claims-title'))?.focus());
   }
 
   onReason(event: Event): void {
@@ -401,7 +468,7 @@ export class ClaimsPanelComponent {
     if (this.busy().has(claim.id)) return;
     this.busy.update((set) => new Set(set).add(claim.id));
     this.rowError.update(({ [claim.id]: _old, ...rest }) => rest);
-    this.alert.set('');
+    this.alerts.update((all) => all.filter((a) => a.claimId !== claim.id));
     this.notice.set('');
     const call: Observable<ReceptionClaim> =
       action === 'confirm' ? this.service.confirm(claim.id) : action === 'reject' ? this.service.reject(claim.id, reason) : this.service.release(claim.id, reason);
@@ -411,9 +478,16 @@ export class ClaimsPanelComponent {
         this.form.set(null);
         // It leaves this list: it is no longer in the state the list is of.
         this.claims.update((claims) => claims.filter((c) => c.id !== claim.id));
+        const claimName = this.claimName(claim);
         this.notice.set(
-          action === 'confirm' ? t('Claim confirmed.') : action === 'reject' ? t('Claim rejected.') : t('Claim released: the object is in storage again.'),
+          action === 'confirm'
+            ? t('Claim confirmed: {claim}.', { claim: claimName })
+            : action === 'reject'
+              ? t('Claim rejected: {claim}.', { claim: claimName })
+              : t('Claim released, the object is in storage again: {claim}.', { claim: claimName }),
         );
+        // A read that was already out may bring the claim back as it was: read once more when it ends.
+        if (this.loading()) this.readAgain = true;
         this.decided.emit();
         document.getElementById('claims-title')?.focus();
       },
@@ -431,29 +505,12 @@ export class ClaimsPanelComponent {
 
   private failed(claim: ReceptionClaim, problem: DeskProblem): void {
     this.free(claim.id);
-    if (problem.kind === 'conflict' || problem.kind === 'notFound') {
-      // Somebody else got there first, or it is the caller's own claim: not named, since the
-      // contract keeps the cases together. What the list says now is what the person sees.
-      this.form.set(null);
-      this.alert.set(deskMessage(problem, 'write'));
-      this.decided.emit();
+    if (problem.kind === 'conflict' || problem.kind === 'notFound' || outcomeUnknown(problem)) {
+      // Somebody else got there first, it is the caller's own claim, or the answer never came: the
+      // screen says nothing until the list has been read, and then says what that read showed.
+      if (problem.kind === 'conflict' || problem.kind === 'notFound') this.form.set(null);
+      this.checks.push({ claim, filter: this.filter(), problem });
       this.fetch(null, true);
-      return;
-    }
-    if (outcomeUnknown(problem)) {
-      // No answer: it may have been applied. Read first, then say what the list shows.
-      const wasThere = this.claims().length <= 50;
-      this.fetch(null, true, (ok) => {
-        this.decided.emit();
-        if (!ok || !wasThere) {
-          this.alert.set(t('We did not get an answer and could not read the list, so we do not know if it was done. Refresh and check before trying again.'));
-        } else if (this.claims().some((c) => c.id === claim.id && c.status === claim.status)) {
-          this.alert.set(t('We did not get an answer. We read the list again: the claim is still as it was, so it was not done. You can try again.'));
-        } else {
-          this.alert.set(t('We did not get an answer. We read the list again: the claim is no longer here, so the decision was applied, by you or by somebody else. Check the object\'s history.'));
-          this.form.set(null);
-        }
-      });
       return;
     }
     this.rowError.update((all) => ({ ...all, [claim.id]: deskMessage(problem, 'write') }));
