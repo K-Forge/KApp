@@ -184,7 +184,16 @@ One purpose at a time, in this order:
       `FloorViewportTest`. Type names that SwiftUI also has (`StrokeStyle`) are `MapStroke` here. A read asked with
       `If-None-Match` ignores the system's disk cache, so a copy the system saved never passes for freshly read.
    3. The floor canvas with zoom and drag, light and dark.
-   4. The Lista for VoiceOver and large text.
+   4. **The Lista for VoiceOver and large text. Done in this PR**, in `Features/Map/`: `FloorListing` (pure: every
+      space of the floor, drawn or not, grouped by the contract's categories in the order a person looks for them,
+      named by door code else name, never `code`; numbers sort as numbers; the spaces nobody has identified are kept
+      apart and counted; search by door code, name, type or alias, ignoring case and accents) and `FloorListView`
+      (rows wrap and never cut, 44 points at least, one VoiceOver element per row: "name, type, en Piso 1, todavia
+      no esta dibujado en el plano"; a space not on the plan says only that). `FloorSpace.aliases` is read now.
+      Captures in `docs/screenshots/mapa/` (`piso-lista-*`, light, dark and large text). Not on the tab yet.
+      **Owed in the next PR, before the tab is wired:** the drag and the pinch are saved apart in `moved`, so one
+      that ends before the other can apply the pan before the zoom; compose them in one pure function of
+      `FloorViewport`, in drawing order, and test the three orders of ending (Core's review of #395).
    5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
