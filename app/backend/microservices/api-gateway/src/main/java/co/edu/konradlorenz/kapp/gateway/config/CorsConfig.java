@@ -37,6 +37,10 @@ public class CorsConfig {
         config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        // A browser on another origin reads no response header it is not told it may. Retry-After
+        // says how long a locked desk or a busy service asks to wait (lost-and-found), and without
+        // it the portal cannot tell a busy 503 from a service that is off.
+        config.setExposedHeaders(List.of("Retry-After"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
