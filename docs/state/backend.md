@@ -250,8 +250,14 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    document (`429` with `Retry-After`); a repeat that changes nothing is not a change. The lists now read
    `affectedByMe` from the affected documents. Withdraw and resolve add their own race tests against joining when
    they land.
-4. Maintenance: the state machine in one class with a conditional update on `status`; nobody validates or
-   dismisses their own report; the history is append only, with an architecture test that fails on any delete.
+4. **Closing moves are done (PR 4):** `POST /reports/{id}/withdraw` (author alone, `REPORTED`, nobody else joined),
+   `POST /maintenance/reports/{id}/resolve` and `/dismiss` (reason 10 to 300, never the author). One class,
+   `ReportMoves`, does the five things a closing needs in one transaction: the conditional update on the state (two
+   moves at once, the second is `409`), `$unset` of `openKey`, the author's `reportQuota.open` down by one (once,
+   because only the winner gets there), the history event, and the report document written so a racing join aborts
+   and retries against the closed report. `dismissalReason` is read from the `DISMISSED` event, only for its author.
+   `AppendOnlyTest` fails on any delete in the service except taking a person off a report. Still to come: validate
+   and start (with the points event in the outbox) and maintenance's own reads (list, one, history), as PR 5.
 5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
    outbox. Notices wait for the notification topic.
 
