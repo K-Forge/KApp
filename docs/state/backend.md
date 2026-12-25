@@ -278,8 +278,8 @@ of eight characters is guessable offline); the Testcontainers tests run only in 
 | 4 · End-to-end journeys per profile | #57 | Not started |
 | 5 · EC floors faithful to reality | #58 | P1 done (#183, #193; auditorium from its plan in #218). P2 to P8 wait for Brian's sketches |
 | 6 · Kubernetes with kind, and production | #59 | Branch stale. Production waits on IT's server decision |
-| 7 · notification-service | #60 | Not started. Needs Firebase, and APNs needs the Apple account |
-| 8 · Points, voice, damage reports, lost and found | #61 | Not started |
+| 7 · notification-service | #60 | Built and off. Needs Firebase, and APNs needs the Apple account |
+| 8 · Points, voice, damage reports, lost and found | #61 | Lost and found: service built and off, screens in #379 to #381. The rest not started |
 
 ---
 
