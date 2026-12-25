@@ -16,7 +16,7 @@ The iOS client lives in `app/frontend/mobile/swift/` (SwiftUI, iOS 17, Xcode 27.
 | #287 | Sign-in through the fake OIDC server of the local stack (PKCE S256, client `kapp-app-dev`), session in the Keychain, renewal two minutes early, "Tu sesión expiró" on a refused refresh token, sign-out through `POST /auth/logout` |
 | #290 | Horario, read-only, from `GET /api/schedule/me` and `/week`: day, two days, week and month, and a class's room from `GET /api/map/spaces/{room}` (`404` is "not on the map yet") |
 
-211 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
+226 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
 archive: never merge it, never rewrite it.
 
 **Not yet tried on a running app:** #283 as professor and staff against the mocks, and #287 end to end against
@@ -73,8 +73,13 @@ One purpose at a time, in this order:
         `SemaphoreView` and the Semáforo tab. A segmented control switches the colour between semester and status.
         The canvas text keeps one size by design: Dynamic Type and VoiceOver are the Lista's job. Until it lands,
         each box carries a VoiceOver label (name, status, credits, semester; never `pensumItemCode`).
-      - **4b, next:** the Lista (every semester as a section) shown instead of the canvas when VoiceOver is on or
-        Dynamic Type is an accessibility size, and a switch to choose it.
+      - **4b, done in the next PR:** `SemaphoreListView` (every semester a section, every course a row with name,
+        status, credits, semester and "Exige antes", from the pensum's prerequisites; names never cut) and
+        `SemaphoreMode`: the Lista opens by default with VoiceOver or an accessibility text size, and the student's
+        own choice (`Vista`: Lienzo or Lista) wins. The notice and the pickers scroll with the list. An unknown
+        status is said as SINU wrote it (`SemaphoreStyle.text`); "Otro estado" only when SINU gave no text.
+        Canvas fixes: a fling stops on any touch, a zoom button, a double tap and on leaving, and no extra step
+        after a cancel.
       - Captures: `SemaphoreScreenshots` draws the screen from Kotlin's invented demo student on the real 1015
         pensum, with `TEST_RUNNER_KAPP_SCREENSHOT_DIR=<dir>`; without it the tests skip.
    5. Tap a card, light its chain, "Abre N materias".

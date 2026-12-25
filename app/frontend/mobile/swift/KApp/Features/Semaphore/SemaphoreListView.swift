@@ -1,0 +1,100 @@
+import SwiftUI
+
+/// The semáforo as a list (#131): every semester a section, every course a row that says its name,
+/// its status, its credits and its semester, with what it asks for before. For VoiceOver and for
+/// large text, where a canvas that keeps one size of text cannot be read. Names are never cut, and
+/// nothing is said that SINU did not say: a course with no semester has none, and what it asks for
+/// is the pensum's own prerequisites.
+struct SemaphoreListView<Header: View>: View {
+    let data: SemaphoreData
+    /// The notice and the choice of view, which scroll away with the list so large text is not left
+    /// with a screen they fill.
+    @ViewBuilder var header: () -> Header
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 20) {
+                header()
+                ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Semestre \(romanSemester(level.level)) · \(level.credits) créditos")
+                            .font(KType.section)
+                            .foregroundStyle(KColor.text)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(level.items, id: \.course.pensumItemCode) { item in
+                            Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, KMetrics.screenPadding)
+            .padding(.top, 4)
+            .padding(.bottom, KMetrics.barContentPadding)
+        }
+    }
+
+    private struct Row: View {
+        let item: SemaphoreItem
+        let semester: Int?
+        let data: SemaphoreData
+        @Environment(\.colorScheme) private var scheme
+
+        private var requires: [String] {
+            (data.requires[item.course.pensumItemCode] ?? []).compactMap { data.item($0)?.displayName }
+        }
+
+        /// Only the mark takes the status colour: the words stay in the text colour, which always
+        /// reads, and the shape of the mark says it too.
+        private var tint: Color {
+            switch item.status {
+            case .passed: scheme == .dark ? Color(rgb: 0x6BBE6B) : KColor.passed
+            case .inProgress: KColor.text
+            case .failed: KColor.error
+            case .eligible: KColor.subject
+            default: KColor.textSoft
+            }
+        }
+
+        var body: some View {
+            let sem = SemesterColors.of(semester, dark: scheme == .dark)
+            HStack(alignment: .top, spacing: 12) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(semester == nil ? KColor.border : Color(rgb: sem.fill))
+                    .frame(width: 5)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.displayName)
+                        .font(KType.rowTitle)
+                        .foregroundStyle(KColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: SemaphoreStyle.listSymbol(item.status)).foregroundStyle(tint)
+                        Text(SemaphoreStyle.text(item)).foregroundStyle(KColor.text)
+                    }
+                    .font(KType.link)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(details)
+                        .font(KType.meta)
+                        .foregroundStyle(KColor.textSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !requires.isEmpty {
+                        Text("Exige antes: \(requires.joined(separator: ", "))")
+                            .font(KType.meta)
+                            .foregroundStyle(KColor.textSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .kCard(radius: KMetrics.rowRadius)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))"))
+        }
+
+        private var details: String {
+            var parts = ["\(item.course.credits) créditos"]
+            if let semester { parts.append("semestre \(romanSemester(semester))") }
+            return parts.joined(separator: " · ")
+        }
+    }
+}

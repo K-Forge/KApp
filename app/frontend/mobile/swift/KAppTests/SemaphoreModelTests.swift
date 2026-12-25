@@ -82,4 +82,25 @@ final class SemaphoreModelTests: XCTestCase {
         await m.reload()
         guard case .loaded = m.state else { return XCTFail("a bad connection wiped the semáforo") }
     }
+
+    func testTheListGetsEachSemesterWithItsCoursesAndWhatEachOneAsksFor() async {
+        let m = model(semaphore: .success(student()))
+        await m.load()
+        guard case .loaded(let data) = m.state else { return XCTFail() }
+        XCTAssertEqual(data.levels.map { $0.items.map(\.course.pensumItemCode) }.prefix(3).map { $0 }, [["a"], ["b"], ["c"]])
+        XCTAssertEqual(data.requires["c"], ["b"])
+        XCTAssertEqual(data.requires["a"], [])
+        XCTAssertEqual(data.levels[0].credits, 3)
+    }
+
+    func testTheLastResortIsTheCanvasAndAccessibilityOpensTheList() {
+        XCTAssertEqual(SemaphoreMode.effective(preferred: nil, accessibilitySize: false, voiceOver: false), .canvas)
+        XCTAssertEqual(SemaphoreMode.effective(preferred: nil, accessibilitySize: true, voiceOver: false), .list)
+        XCTAssertEqual(SemaphoreMode.effective(preferred: nil, accessibilitySize: false, voiceOver: true), .list)
+    }
+
+    func testTheStudentsOwnChoiceBeatsTheAccessibilityDefault() {
+        XCTAssertEqual(SemaphoreMode.effective(preferred: .canvas, accessibilitySize: true, voiceOver: true), .canvas)
+        XCTAssertEqual(SemaphoreMode.effective(preferred: .list, accessibilitySize: false, voiceOver: false), .list)
+    }
 }

@@ -17,6 +17,14 @@ enum SemaphoreStyle {
         }
     }
 
+    /// What a card, a row or VoiceOver says of an item's status. A status this build does not know
+    /// is said as SINU wrote it, which is what the contract asks; "Otro estado" only when SINU
+    /// gave no text either.
+    static func text(_ item: SemaphoreItem) -> String {
+        if item.status == .unknown, let sinu = item.entry?.sinuStatus, !sinu.isEmpty { return sinu }
+        return label(item.status)
+    }
+
     /// The glyph in the corner of a taken or failed course, so the shape says it too.
     static func glyph(_ status: DrawnStatus) -> String? {
         switch status {
@@ -48,9 +56,22 @@ enum SemaphoreStyle {
         }
     }
 
+    /// The mark in a row of the Lista, drawn beside the status text: the shape says it as well.
+    static func listSymbol(_ status: DrawnStatus) -> String {
+        switch status {
+        case .passed: "checkmark.circle.fill"
+        case .inProgress: "clock.fill"
+        case .eligible: "circle"
+        case .blocked: "lock.fill"
+        case .failed: "xmark.circle.fill"
+        case .postponed: "pause.circle"
+        case .unknown: "questionmark.circle"
+        }
+    }
+
     /// What VoiceOver reads for a box.
     static func accessibilityLabel(_ item: SemaphoreItem, semester: Int?) -> String {
-        var parts = [item.displayName, label(item.status), "\(item.course.credits) créditos"]
+        var parts = [item.displayName, text(item), "\(item.course.credits) créditos"]
         if let semester { parts.append("semestre \(romanSemester(semester))") }
         return parts.joined(separator: ", ")
     }
