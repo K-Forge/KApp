@@ -383,6 +383,38 @@ services:
       start_period: 60s
     networks: [kapp]
 
+  # ---------------------------------------------------------------------------------
+  # lost-and-found-service - objects found on campus (#61). Its own profile, outside every other
+  # one, like notification-service: nothing else needs it running, and the dev server does not run
+  # it. It reaches its own database through MONGO_LOST_AND_FOUND_URI in .env (no Atlas account
+  # exists yet):
+  #
+  #   docker compose --profile core --profile lost-and-found up -d
+  # ---------------------------------------------------------------------------------
+  lost-and-found-service:
+    build:
+      context: .
+      dockerfile: lost-and-found-service/Dockerfile
+    image: kapp/lost-and-found-service:${KAPP_STACK:-back}
+    container_name: ${KAPP_STACK:-back}-lost-and-found-service
+    profiles: ["lost-and-found"]
+    environment:
+      SERVER_PORT: 8087
+      # Not `:?`, for the reason given at notification-service: Compose interpolates the whole file
+      # before it filters by profile. The default cannot resolve, so a service started without it
+      # fails loudly.
+      MONGODB_URI: ${MONGO_LOST_AND_FOUND_URI:-mongodb://set-MONGO_LOST_AND_FOUND_URI-in-dot-env.invalid/kapp_lost_and_found}
+      KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8087/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [kapp]
+
   schedule-service:
     build:
       context: .
