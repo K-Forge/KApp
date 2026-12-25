@@ -29,9 +29,11 @@ export class LostAndFoundService {
     return this.api.get(`${BASE}/categories`);
   }
 
+  // These two operations declare no request body: the contract's mock answers 415 to one, even `{}`.
+
   /** A new one-time code for a finder. The code is in this answer and nowhere else. */
   issueHandInCode(): Observable<HandInCode> {
-    return this.api.post(`${BASE}/reception/handin-codes`, {});
+    return this.api.post(`${BASE}/reception/handin-codes`, null);
   }
 
   items(filter: { status?: ItemStatus; categoryCode?: string; cursor?: string | null; limit?: number } = {}): Observable<Page<ReceptionItem>> {
@@ -48,7 +50,7 @@ export class LostAndFoundService {
   }
 
   confirm(claimId: string): Observable<ReceptionClaim> {
-    return this.api.post(`${BASE}/reception/claims/${encodeURIComponent(claimId)}/confirm`, {});
+    return this.api.post(`${BASE}/reception/claims/${encodeURIComponent(claimId)}/confirm`, null);
   }
 
   reject(claimId: string, reason: string): Observable<ReceptionClaim> {
