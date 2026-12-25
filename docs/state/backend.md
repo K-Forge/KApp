@@ -151,6 +151,14 @@
   Only `ReceptionListService` builds these views, only `ReceptionListsController` serves them, and their DTOs hide the
   text from `toString`. Cursors are tied to list and filter; V005 adds the claims index (objects already have V003's). Next: confirm, reject and
   release (5b).
+- **#61, step 5b (Reception decides):** `POST /reception/claims/{id}/confirm|reject|release`, all in
+  `ReceptionDecisionService`. Each moves the claim with `ClaimTransitions.move` (conditional on the status expected) and
+  the object with `moveItem` (confirm `IN_STORAGE`→`RESERVED`, release the reverse), plus one event with who did it, in
+  one transaction; two confirmations on one object leave one, because the second `moveItem` finds it reserved and the
+  whole transaction rolls back. Nobody decides on their own claim (409, the same as every other refusal); an unknown
+  claim is 404. A reason is 5 to 300 characters after the strip. The rejection reason is kept on the claim and in the
+  event, never in `GET /me/claims`; a release keeps its reason in the event only. Releasing voids the delivery code and
+  leaves the other pending claims in the queue. A confirmed claim keeps its `slot`. Next: delivery (step 6).
 
 ### lost-and-found-service: the plan, in small pull requests
 
