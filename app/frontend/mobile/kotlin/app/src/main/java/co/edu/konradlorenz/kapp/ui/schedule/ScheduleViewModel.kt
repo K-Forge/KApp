@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
+import co.edu.konradlorenz.kapp.data.schedule.mapRoomName
 import co.edu.konradlorenz.kapp.data.schedule.RoomLookup
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleViewKey
@@ -324,7 +325,3 @@ fun roomKey(occurrence: ClassOccurrence): String? {
     val building = occurrence.buildingCode ?: return null
     return "$building/$room"
 }
-
-/** The map's name for a room, only when SINU gave a code (it has a hyphen, like `P2-SALA-COMPUTO-1`) and the map has a name. */
-fun mapRoomName(room: String, mapName: String?): String? =
-    mapName?.trim()?.takeIf { it.isNotEmpty() && '-' in room && !it.equals(room, ignoreCase = true) }

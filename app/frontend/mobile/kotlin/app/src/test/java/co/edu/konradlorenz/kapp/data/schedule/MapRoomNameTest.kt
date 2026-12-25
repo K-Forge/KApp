@@ -1,4 +1,4 @@
-package co.edu.konradlorenz.kapp.ui.schedule
+package co.edu.konradlorenz.kapp.data.schedule
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

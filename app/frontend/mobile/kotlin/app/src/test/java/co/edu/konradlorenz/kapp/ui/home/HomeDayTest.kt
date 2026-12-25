@@ -52,6 +52,8 @@ class HomeDayTest {
         val days = mutableMapOf<String, List<ClassOccurrence>>()
         val daysAsked = mutableListOf<String>()
         val roomsAsked = mutableListOf<String>()
+        val names = mutableMapOf<String, String>()
+        var spaceFails = false
         var weeks: (String?) -> WeekAgenda = { WeekAgenda(it.orEmpty(), it.orEmpty(), WeekDays.associateWith { emptyList() }) }
         override suspend fun mySchedule(): Schedule = error("not used")
         override suspend fun myDay(date: String): List<ClassOccurrence> {
@@ -63,8 +65,10 @@ class HomeDayTest {
         override suspend fun floor(building: String, floor: String, etag: String?): Response<FloorPlan> = error("not used")
         override suspend fun space(room: String, buildingCode: String): SpaceDetail {
             roomsAsked += room
+            if (spaceFails) throw java.io.IOException("offline")
             return SpaceDetail(
                 code = room,
+                name = names[room],
                 floor = SpaceFloor("P1", "Piso 1", 1.0),
                 building = SpaceBuilding(buildingCode, "Edificio $room"),
             )
@@ -93,6 +97,41 @@ class HomeDayTest {
         // Tuesday has nothing: yesterday's class is gone, and the day was read for the new date.
         assertEquals(DayState.NoClassesToday, home.day)
         assertEquals(listOf("2026-12-21", "2026-12-22"), api.daysAsked)
+    }
+
+    @Test
+    fun `a room SINU wrote as a code gets the name the map gives, and a plain number does not`() {
+        val api = Fake()
+        api.days["2026-12-21"] = listOf(
+            occurrence("1", "07:00", "09:00", "P2-SALA-COMPUTO-1"),
+            occurrence("2", "10:00", "12:00", "405"),
+        )
+        api.names["P2-SALA-COMPUTO-1"] = "Sala de cómputo 1"
+        api.names["405"] = "Salón 405"
+        val home = homeDay(api, { monday }, { LocalTime.of(6, 0) })
+
+        home.load()
+
+        assertEquals(mapOf("EC/P2-SALA-COMPUTO-1" to "Sala de cómputo 1"), (home.day as DayState.Classes).roomNames)
+        // Only the code is asked of the map: the door number says what it says.
+        assertEquals(listOf("P2-SALA-COMPUTO-1"), api.roomsAsked.filter { it.contains('-') || it == "405" })
+    }
+
+    @Test
+    fun `a network failure asking the room name is asked again at the next refresh`() {
+        val api = Fake()
+        api.days["2026-12-21"] = listOf(occurrence("1", "07:00", "09:00", "P2-SALA-COMPUTO-1"))
+        api.names["P2-SALA-COMPUTO-1"] = "Sala de cómputo 1"
+        api.spaceFails = true
+        val home = homeDay(api, { monday }, { LocalTime.of(6, 0) })
+
+        home.load()
+        assertEquals(emptyMap<String, String>(), (home.day as DayState.Classes).roomNames)
+
+        api.spaceFails = false
+        home.refresh()
+
+        assertEquals(mapOf("EC/P2-SALA-COMPUTO-1" to "Sala de cómputo 1"), (home.day as DayState.Classes).roomNames)
     }
 
     @Test
