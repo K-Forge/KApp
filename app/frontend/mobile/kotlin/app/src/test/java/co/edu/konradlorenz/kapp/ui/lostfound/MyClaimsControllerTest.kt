@@ -117,4 +117,78 @@ class MyClaimsControllerTest {
         assertTrue(c.list is ClaimListState.Loaded)
         assertEquals(LostFoundProblem.Offline, c.cancelNote?.problem)
     }
+
+    @Test
+    fun `a page that arrives after a retire does not bring the claim back`() {
+        val gate = CompletableDeferred<Unit>()
+        pages = {
+            if (it == null) LostFoundResult.Ok(Page(listOf(claim("a")), "n"))
+            else { gate.await(); LostFoundResult.Ok(Page(listOf(claim("c")), null)) }
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.loadMore()
+        wait { (c.list as ClaimListState.Loaded).loadingMore }
+        c.retire("a")
+        wait { (c.list as ClaimListState.Loaded).claims.first().status == "CANCELLED" }
+        gate.complete(Unit)
+        wait { (c.list as ClaimListState.Loaded).claims.size == 2 }
+        assertEquals(listOf("CANCELLED", "PENDING"), (c.list as ClaimListState.Loaded).claims.map { it.status })
+    }
+
+    @Test
+    fun `a failed re-read does not leave Ver mas loading for ever and says the list may be old`() {
+        val never = CompletableDeferred<Unit>()
+        var first = true
+        pages = {
+            if (it != null) { never.await(); LostFoundResult.Ok(Page(emptyList(), null)) }
+            else if (first) { first = false; LostFoundResult.Ok(Page(listOf(claim("a")), "n")) }
+            else LostFoundResult.Failed(LostFoundProblem.Offline)
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.loadMore()
+        wait { (c.list as ClaimListState.Loaded).loadingMore }
+        c.retry()
+        wait { (c.list as ClaimListState.Loaded).staleProblem != null }
+        val shown = c.list as ClaimListState.Loaded
+        assertEquals(false, shown.loadingMore)
+        assertEquals(LostFoundProblem.Offline, shown.staleProblem)
+        assertEquals("n", shown.nextCursor)
+    }
+
+    @Test
+    fun `a refused retire whose re-read fails marks the list as maybe old`() {
+        var reads = 0
+        pages = {
+            if (++reads == 1) LostFoundResult.Ok(Page(listOf(claim("a")), null))
+            else LostFoundResult.Failed(LostFoundProblem.Unavailable)
+        }
+        cancelling = { LostFoundResult.Failed(LostFoundProblem.Conflict) }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.retire("a")
+        wait { c.retiring.isEmpty() && c.cancelNote != null }
+        assertEquals(LostFoundProblem.Unavailable, (c.list as ClaimListState.Loaded).staleProblem)
+    }
+
+    @Test
+    fun `a lost answer whose re-read shows the claim cancelled leaves no note`() {
+        var reads = 0
+        pages = {
+            reads++
+            LostFoundResult.Ok(Page(listOf(claim("a", if (reads > 1) "CANCELLED" else "PENDING")), null))
+        }
+        cancelling = { LostFoundResult.Failed(LostFoundProblem.Offline) }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.retire("a")
+        wait { c.retiring.isEmpty() && reads > 1 }
+        assertEquals(null, c.cancelNote)
+        assertEquals("CANCELLED", (c.list as ClaimListState.Loaded).claims.first().status)
+    }
 }
