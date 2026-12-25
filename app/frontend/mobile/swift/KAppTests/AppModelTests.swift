@@ -57,7 +57,7 @@ final class AppModelTests: XCTestCase {
         let suite = "AppModelTests.\(UUID().uuidString)"
         return AppModel(
             environment: .mock,
-            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap()),
+            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap(), semaphore: StubSemaphore()),
             microsoft: MockMicrosoftSignIn(),
             sessions: SessionManager(auth: auth, store: MemorySessionStore()),
             defaults: UserDefaults(suiteName: suite)!
@@ -148,7 +148,7 @@ final class AppModelTests: XCTestCase {
             environment: .mock,
             services: Services(
                 auth: auth, profile: StubProfile(.success(Self.profile(["ROLE_PROFESSOR"]))),
-                schedule: StubSchedule(), map: StubMap()
+                schedule: StubSchedule(), map: StubMap(), semaphore: StubSemaphore()
             ),
             microsoft: MockMicrosoftSignIn(),
             sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
@@ -166,7 +166,7 @@ final class AppModelTests: XCTestCase {
         let saved = Session(Self.token(["ROLE_STUDENT"]), issuedAt: Date(), profileRoles: ["ROLE_STUDENT"])
         let app = AppModel(
             environment: .mock,
-            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap()),
+            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap(), semaphore: StubSemaphore()),
             microsoft: MockMicrosoftSignIn(),
             sessions: SessionManager(auth: auth, store: MemorySessionStore(session: saved)),
             defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
@@ -189,7 +189,7 @@ final class AppModelTests: XCTestCase {
         let auth = StubAuth()
         let app = AppModel(
             environment: .mock,
-            services: Services(auth: auth, profile: StubProfile(), schedule: StubSchedule(), map: StubMap()),
+            services: Services(auth: auth, profile: StubProfile(), schedule: StubSchedule(), map: StubMap(), semaphore: StubSemaphore()),
             microsoft: Cancelling(),
             sessions: SessionManager(auth: auth, store: MemorySessionStore()),
             defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!

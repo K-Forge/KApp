@@ -67,7 +67,8 @@ final class AppModel {
                 return model.mockProfile.rawValue
             }),
             schedule: RemoteScheduleService(client: client),
-            map: RemoteMapService(client: client)
+            map: RemoteMapService(client: client),
+            semaphore: RemoteSemaphoreService(client: client)
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.

@@ -77,7 +77,7 @@ jobs:
           out android   'app/frontend/mobile/kotlin/'
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
           # client decodes are watched too: a change there is the one a client has to notice.
-          out ios       'app/frontend/mobile/swift/|docs/api/(auth|user|schedule|map)\.openapi\.yaml'
+          out ios       'app/frontend/mobile/swift/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 

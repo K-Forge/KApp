@@ -6,6 +6,7 @@ struct Services {
     let profile: ProfileService
     let schedule: ScheduleService
     let map: MapService
+    let semaphore: SemaphoreService
 }
 
 protocol AuthService {
@@ -33,6 +34,32 @@ protocol MapService {
     /// `GET /api/map/spaces/{room}?buildingCode=`. Always with the building: room numbers repeat
     /// across buildings, and without it the answer can be a `409`. `404` is a room not drawn yet.
     func space(room: String, buildingCode: String) async throws -> SpaceDetail
+}
+
+protocol SemaphoreService {
+    /// `GET /api/semaphore/me`: every item of the student's pensum with its status. `403` for
+    /// anybody who is not a student, `404` when SINU has no record of them.
+    func mySemaphore() async throws -> StudentSemaphore
+    /// `GET /api/semaphore/me/summary`.
+    func mySummary() async throws -> ProgressSummary
+    /// `GET /api/semaphore/me/eligible`: the pending items whose prerequisites are all passed.
+    /// The rest of the pending ones are blocked.
+    func myEligible() async throws -> [PensumCourse]
+    /// `GET /api/catalog/pensums/{pensumCode}`.
+    func pensum(code: String) async throws -> Pensum
+    /// `GET /api/catalog/pensums/{pensumCode}/electives`. A nil period is the current one.
+    func electives(pensumCode: String, period: String?) async throws -> [ElectiveOffering]
+    /// `GET /api/semaphore/me/plans`.
+    func myPlans() async throws -> [AcademicPlan]
+    /// `POST /api/semaphore/me/plans`.
+    func createPlan(name: String, pensumCode: String) async throws -> AcademicPlan
+    /// `DELETE /api/semaphore/me/plans/{planId}`.
+    func deletePlan(id: String) async throws
+    /// `PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}`: one write per move.
+    func place(planId: String, itemCode: String, level: Int, electiveSinuCode: String?) async throws -> AcademicPlan
+    /// `DELETE .../placements/{pensumItemCode}`: back to the level the pensum gives it. `404` when
+    /// it was never moved.
+    func resetPlacement(planId: String, itemCode: String) async throws -> AcademicPlan
 }
 
 struct RemoteAuthService: AuthService {
@@ -100,5 +127,66 @@ struct RemoteMapService: MapService {
             .get, "api/map/spaces/\(room)",
             query: [URLQueryItem(name: "buildingCode", value: buildingCode)]
         )
+    }
+}
+
+struct RemoteSemaphoreService: SemaphoreService {
+    let client: APIClient
+
+    func mySemaphore() async throws -> StudentSemaphore {
+        try await client.request(.get, "api/semaphore/me")
+    }
+
+    func mySummary() async throws -> ProgressSummary {
+        try await client.request(.get, "api/semaphore/me/summary")
+    }
+
+    func myEligible() async throws -> [PensumCourse] {
+        try await client.request(.get, "api/semaphore/me/eligible")
+    }
+
+    func pensum(code: String) async throws -> Pensum {
+        try await client.request(.get, "api/catalog/pensums/\(try segment(code))")
+    }
+
+    func electives(pensumCode: String, period: String?) async throws -> [ElectiveOffering] {
+        try await client.request(
+            .get, "api/catalog/pensums/\(try segment(pensumCode))/electives",
+            query: period.map { [URLQueryItem(name: "period", value: $0)] } ?? []
+        )
+    }
+
+    func myPlans() async throws -> [AcademicPlan] {
+        try await client.request(.get, "api/semaphore/me/plans")
+    }
+
+    func createPlan(name: String, pensumCode: String) async throws -> AcademicPlan {
+        try await client.request(
+            .post, "api/semaphore/me/plans", body: AcademicPlanRequest(name: name, pensumCode: pensumCode)
+        )
+    }
+
+    func deletePlan(id: String) async throws {
+        try await client.requestWithoutContent(.delete, "api/semaphore/me/plans/\(try segment(id))")
+    }
+
+    func place(planId: String, itemCode: String, level: Int, electiveSinuCode: String?) async throws -> AcademicPlan {
+        try await client.request(
+            .put, "api/semaphore/me/plans/\(try segment(planId))/placements/\(try segment(itemCode))",
+            body: PlacementRequest(plannedLevel: level, electiveSinuCode: electiveSinuCode)
+        )
+    }
+
+    func resetPlacement(planId: String, itemCode: String) async throws -> AcademicPlan {
+        try await client.request(
+            .delete, "api/semaphore/me/plans/\(try segment(planId))/placements/\(try segment(itemCode))"
+        )
+    }
+
+    /// A code or an id goes into the path as one segment: a "/" would start another, so it is
+    /// refused here, the way the map service refuses it.
+    private func segment(_ value: String) throws -> String {
+        guard !value.isEmpty, !value.contains("/") else { throw APIError.badRequest(nil) }
+        return value
     }
 }
