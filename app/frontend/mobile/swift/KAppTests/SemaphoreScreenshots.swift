@@ -29,7 +29,7 @@ final class SemaphoreScreenshots: XCTestCase {
 
     private func shot(
         _ name: String, colouring: CanvasColouring = .semester, dark: Bool, mode: SemaphoreMode? = nil,
-        typeSize: DynamicTypeSize? = nil, select: String? = nil, plan: Bool = false, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
+        typeSize: DynamicTypeSize? = nil, select: String? = nil, plan: Bool = false, scrolled: Bool = false, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
     ) throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else {
             throw XCTSkip("KAPP_SCREENSHOT_DIR is not set")
@@ -65,11 +65,21 @@ final class SemaphoreScreenshots: XCTestCase {
         }
         wait(for: [loaded], timeout: 10)
         host.view.layoutIfNeeded()
+        // A lazy list grows as it is scrolled: go down until it stops.
+        if scrolled { for _ in 0..<4 { try scrollDown(host.view); host.view.layoutIfNeeded(); RunLoop.current.run(until: Date().addingTimeInterval(0.3)) } }
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    /// The Lista does not follow what was painted, so the capture scrolls it from here, where the
+    /// painted course (in the last semester of the palette) is.
+    private func scrollDown(_ view: UIView) throws {
+        func scrollViews(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrollViews) }
+        let list = try XCTUnwrap(scrollViews(view).max { $0.contentSize.height < $1.contentSize.height })
+        list.setContentOffset(CGPoint(x: 0, y: max(list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom, 0)), animated: false)
     }
 
     /// For the Planear captures: a student who has not taken one course that a pending one needs, so
@@ -96,8 +106,8 @@ final class SemaphoreScreenshots: XCTestCase {
     }
 
     func testPlanLight() throws { try shot("planear-claro", dark: false, mode: .canvas, plan: true) }
-    func testPlanList() throws { try shot("planear-lista-claro", dark: false, mode: .list, plan: true) }
-    func testPlanLargeText() throws { try shot("planear-texto-grande", dark: false, mode: .list, typeSize: .accessibility3, plan: true) }
+    func testPlanList() throws { try shot("planear-lista-claro", dark: false, mode: .list, plan: true, scrolled: true) }
+    func testPlanLargeText() throws { try shot("planear-texto-grande", dark: false, mode: .list, typeSize: .accessibility3, plan: true, scrolled: true) }
     func testPlanDark() throws { try shot("planear-oscuro", colouring: .status, dark: true, mode: .canvas, plan: true) }
     func testLightBySemester() throws { try shot("lienzo-semestre-claro", colouring: .semester, dark: false) }
     func testDarkBySemester() throws { try shot("lienzo-semestre-oscuro", colouring: .semester, dark: true) }

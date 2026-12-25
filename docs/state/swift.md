@@ -107,7 +107,17 @@ One purpose at a time, in this order:
         student's next one to one past the furthest the plan uses, each with its live credits; at most xxxLarge so
         it never covers the controls, and VoiceOver reads its hint). Planear works on the canvas **and on the
         Lista**: with it on, a tap or a row paints the course with the chosen semester instead of opening its
-        card. A line left in the wrong order is solid, red, 5 pt with a triangle mark, never dashed. What a tap came
+        card. While it is on, the notice and the palette live in one opaque floating panel (`PlanPanel`, its real
+        height measured, capped at xxxLarge); on the canvas Deshacer and Listo sit on the "Plan: …" row, in the Lista
+        they are in the panel, so they are on screen wherever the list is scrolled. Before the first tap the panel
+        says what to do. The Lista does not jump to the painted course (someone painting several in a row would lose
+        their place); the notice, shown in the panel for good taps too ("«X» quedó en el semestre IX"), says where
+        it went, and a row out of order is marked with a triangle and its own sentence (the lines exist only on the
+        canvas, so only there does a notice say "la línea quedó en rojo"). The panel's order warning is two short
+        lines; the long sentence is on the row. While painting, the test-data notice is one line.
+        Deleting a plan asks first, with its name. Every tap is announced to VoiceOver, the good ones and Deshacer
+        too ("Deshecho: «X» volvió al semestre IX"); the announcement holds what happened and the screen words it
+        by the arrangement shown, and a repeated sentence is announced again. A line left in the wrong order is solid, red, 5 pt with a triangle mark, never dashed. What a tap came
         to is said in a notice and announced to VoiceOver (`PlanNotice.text`, always "tú", never a server sentence).
         A missing pensum or eligible list is a failure to retry, not "Todavía no tienes semáforo". Captures in
         `docs/screenshots/planear/` (canvas light and dark, Lista, large text). Not tried with real fingers or with
