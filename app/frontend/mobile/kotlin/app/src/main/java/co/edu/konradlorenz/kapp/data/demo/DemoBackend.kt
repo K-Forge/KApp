@@ -5,6 +5,10 @@ import co.edu.konradlorenz.kapp.data.network.KAppApi
 import co.edu.konradlorenz.kapp.data.semaphore.AcademicPlan
 import co.edu.konradlorenz.kapp.data.semaphore.AcademicPlanRequest
 import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -41,6 +45,16 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
         val request = chain.request()
         // A new plan gets an id of its own and the name it was asked for, so the demo can hold
         // more than one plan and switch between them (issue #176). Everything else is a file.
+        // A delivery code lasts 10 minutes from now, with the server's `Date`, as the real answer does:
+        // a fixed date in the file would open every code already expired.
+        if (request.method == "POST" && LOST_DELIVERY_CODE.matches(request.url.encodedPath.trim('/'))) {
+            val now = Instant.now()
+            return request.respond(
+                201,
+                """{"code":"6BTH4WNC","expiresAt":"${now.plus(Duration.ofMinutes(10))}"}""",
+                "Date" to DateTimeFormatter.RFC_1123_DATE_TIME.format(now.atOffset(ZoneOffset.UTC)),
+            )
+        }
         if (request.method == "POST" && request.url.encodedPath.trim('/') == "api/semaphore/me/plans") {
             return request.respond(201, newPlan(Buffer().also { request.body?.writeTo(it) }.readUtf8()))
         }
@@ -164,17 +178,19 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
         }
 
         private val LOST_ITEM_CLAIMS = Regex("items/[^/]+/claims")
+        private val LOST_DELIVERY_CODE = Regex("api/lost-and-found/me/claims/[^/]+/delivery-code")
         private val LOST_MY_CLAIM = Regex("me/claims/[^/]+/(cancel|delivery-code)")
 
         private val PLACEMENT = Regex("api/semaphore/me/plans/[^/]+/placements/[^/]+")
 
         private val JSON = "application/json".toMediaType()
 
-        private fun Request.respond(code: Int, body: String) = Response.Builder()
+        private fun Request.respond(code: Int, body: String, vararg headers: Pair<String, String>) = Response.Builder()
             .request(this)
             .protocol(Protocol.HTTP_1_1)
             .code(code)
             .message(if (code < 300) "OK" else "Not Found")
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
             .body(body.toResponseBody(JSON))
             .build()
     }

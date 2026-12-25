@@ -54,5 +54,5 @@ interface LostFoundApi {
 
     /** `201` only for a confirmed claim of the caller; anything else is `409` and no code. */
     @POST("api/lost-and-found/me/claims/{claimId}/delivery-code")
-    suspend fun deliveryCode(@Path("claimId") claimId: String): DeliveryCode
+    suspend fun deliveryCode(@Path("claimId") claimId: String): retrofit2.Response<DeliveryCode>
 }
