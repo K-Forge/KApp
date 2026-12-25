@@ -89,7 +89,9 @@ public class ReportListService {
         return view(found, viewerId);
     }
 
-    private PageDto<ReportDto> page(Criteria base, String filters, int limit, String rawCursor, String viewerId) {
+    private PageDto<ReportDto> page(Criteria base, String rawFilters, int limit, String rawCursor, String viewerId) {
+        // The cursor carries a fixed-size fingerprint of the filters, never the filters themselves.
+        String filters = PageCursor.fingerprint(rawFilters);
         Criteria where = base;
         if (rawCursor != null && !rawCursor.isBlank()) {
             PageCursor cursor = PageCursor.decode(rawCursor, filters);

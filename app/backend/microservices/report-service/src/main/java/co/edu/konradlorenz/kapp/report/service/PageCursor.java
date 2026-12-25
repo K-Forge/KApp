@@ -4,6 +4,8 @@ import co.edu.konradlorenz.kapp.common.error.ApiError;
 import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -23,6 +25,20 @@ public record PageCursor(long t, String i, String f) {
             return Base64.getUrlEncoder().withoutPadding().encodeToString(JSON.writeValueAsBytes(this));
         } catch (Exception e) {
             throw new IllegalStateException("a cursor always serialises", e);
+        }
+    }
+
+    /**
+     * A fixed-size fingerprint of the filters (16 characters, base64url of the start of a SHA-256). It is not a
+     * secret: it only tells one set of filters from another, and keeps the cursor the same size however long the
+     * filters are, so it can never outgrow the 200 characters the contract allows.
+     */
+    public static String fingerprint(String filters) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(filters.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash).substring(0, 16);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is always there", e);
         }
     }
 
