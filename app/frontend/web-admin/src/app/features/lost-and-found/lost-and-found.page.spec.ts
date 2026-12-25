@@ -12,12 +12,13 @@ function open() {
   const url = `${TestBed.inject(ApiConfigService).baseUrl()}/api/lost-and-found/categories`;
   const fixture = TestBed.createComponent(LostAndFoundPage);
   fixture.detectChanges();
+  const url2 = `${TestBed.inject(ApiConfigService).baseUrl()}/api/lost-and-found/reception/items`;
   const answer = (status: number, body: object, statusText = '') => {
     http.expectOne(url).flush(body, { status, statusText });
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
-  return { fixture, answer };
+  return { fixture, answer, http, itemsUrl: url2 };
 }
 
 const gateway = (status: number, message: string) => ({ timestamp: 't', status, error: 'e', message, path: '/api/lost-and-found/categories' });
@@ -52,8 +53,15 @@ describe('LostAndFoundPage', () => {
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
-  it('is ready once the service answers', () => {
-    const { answer } = open();
-    expect(answer(200, { items: [] })).toContain('The service is answering.');
+  it('opens the desk once the service answers: the code button, with the focus, and the objects', async () => {
+    const { answer, fixture, http, itemsUrl } = open();
+    answer(200, { items: [{ code: 'KEYS', name: 'Llaves', photoAllowed: true }] });
+    http.expectOne((r) => r.url === itemsUrl).flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button.btn-primary');
+    expect(button?.textContent).toContain('Generate a code');
+    expect(document.activeElement).toBe(button);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('There are no objects with this filter.');
   });
 });

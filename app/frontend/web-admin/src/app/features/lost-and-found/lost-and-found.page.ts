@@ -3,6 +3,9 @@ import { AppHttpError } from '../../core/http/api-http-error';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { PageIntroComponent } from '../../shared/ui/page-intro/page-intro.component';
 import { type DeskProblem, deskMessage, deskProblem } from './desk-problem';
+import { HandInCodeComponent } from './handin-code.component';
+import { ItemsPanelComponent } from './items-panel.component';
+import type { Category } from './lost-and-found.model';
 import { LostAndFoundService } from './lost-and-found.service';
 
 type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; problem: DeskProblem };
@@ -20,7 +23,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
  */
 @Component({
   selector: 'app-lost-and-found-page',
-  imports: [TranslatePipe, PageIntroComponent],
+  imports: [TranslatePipe, PageIntroComponent, HandInCodeComponent, ItemsPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stack">
@@ -47,7 +50,8 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
           </div>
         }
         @case ('ready') {
-          <p class="card" role="status">{{ 'The service is answering.' | t }}</p>
+          <app-handin-code />
+          <app-items-panel [categories]="categories()" />
         }
       }
     </div>
@@ -72,6 +76,7 @@ export class LostAndFoundPage {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   readonly phase = signal<Phase>({ name: 'loading' });
+  readonly categories = signal<Category[]>([]);
 
   constructor() {
     this.load();
@@ -81,7 +86,10 @@ export class LostAndFoundPage {
   load(): void {
     this.phase.set({ name: 'loading' });
     this.service.categories().subscribe({
-      next: () => this.phase.set({ name: 'ready' }),
+      next: (answer) => {
+        this.categories.set(answer.items);
+        this.phase.set({ name: 'ready' });
+      },
       error: (err: unknown) => {
         this.phase.set({ name: 'problem', problem: deskProblem(err instanceof AppHttpError ? err.apiError : null) });
         // A person who just pressed a button needs to land on what happened, not stay on the button.
