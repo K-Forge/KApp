@@ -17,7 +17,7 @@ struct SemaphoreListView<Header: View>: View {
                 header()
                 ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Semestre \(romanSemester(level.level)) · \(level.credits) créditos")
+                        Text("Semestre \(romanSemester(level.level)) · \(SemaphoreStyle.credits(level.credits))")
                             .font(KType.section)
                             .foregroundStyle(KColor.text)
                             .accessibilityAddTraits(.isHeader)
@@ -92,7 +92,7 @@ struct SemaphoreListView<Header: View>: View {
         }
 
         private var details: String {
-            var parts = ["\(item.course.credits) créditos"]
+            var parts = [SemaphoreStyle.credits(item.course.credits)]
             if let semester { parts.append("semestre \(romanSemester(semester))") }
             return parts.joined(separator: " · ")
         }

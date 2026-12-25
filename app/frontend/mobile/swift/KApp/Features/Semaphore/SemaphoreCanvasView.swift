@@ -153,13 +153,13 @@ struct SemaphoreCanvasView: View {
             }
     }
 
-    /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
-    /// reaches an edge.
     private func stopFling() {
         fling?.cancel()
         fling = nil
     }
 
+    /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
+    /// reaches an edge.
     private func startFling(_ speed: (x: Double, y: Double), _ frame: CanvasViewport.Frame) {
         stopFling()
         fling = Task { @MainActor in
@@ -233,7 +233,7 @@ private struct Headings: View {
                         .padding(.vertical, 2)
                         .background(Color(rgb: colour.fill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     if !far {
-                        Text("\(data.credits(level: level)) créditos")
+                        Text(SemaphoreStyle.credits(data.credits(level: level)))
                             .font(.system(size: 11))
                             .foregroundStyle(KColor.textSoft)
                             .lineLimit(1)

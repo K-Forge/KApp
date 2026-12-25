@@ -17,6 +17,9 @@ enum SemaphoreStyle {
         }
     }
 
+    /// "1 crédito", "3 créditos": the singular when it is one.
+    static func credits(_ count: Int) -> String { count == 1 ? "1 crédito" : "\(count) créditos" }
+
     /// What a card, a row or VoiceOver says of an item's status. A status this build does not know
     /// is said as SINU wrote it, which is what the contract asks; "Otro estado" only when SINU
     /// gave no text either.
@@ -71,7 +74,7 @@ enum SemaphoreStyle {
 
     /// What VoiceOver reads for a box.
     static func accessibilityLabel(_ item: SemaphoreItem, semester: Int?) -> String {
-        var parts = [item.displayName, text(item), "\(item.course.credits) créditos"]
+        var parts = [item.displayName, text(item), SemaphoreStyle.credits(item.course.credits)]
         if let semester { parts.append("semestre \(romanSemester(semester))") }
         return parts.joined(separator: ", ")
     }
