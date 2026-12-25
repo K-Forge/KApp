@@ -12,13 +12,17 @@ struct SemaphoreListView<Header: View>: View {
     var hint = "Muestra lo que exige y lo que abre"
     /// Room at the bottom for what floats over the list, like Planear's palette.
     var bottomExtra: CGFloat = 0
+    /// A course to keep in view: painting moves its row to another semester.
+    var reveal: String?
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
+            // Not lazy: the course painted last is scrolled to by its id, which a lazy stack may not know yet.
+            VStack(alignment: .leading, spacing: 20) {
                 header()
                 ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
@@ -29,6 +33,7 @@ struct SemaphoreListView<Header: View>: View {
                         ForEach(level.items, id: \.course.pensumItemCode) { item in
                             Button { onSelect(item.course.pensumItemCode) } label: {
                                 Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                                    .id(item.course.pensumItemCode)
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(hint)
@@ -40,6 +45,12 @@ struct SemaphoreListView<Header: View>: View {
             .padding(.top, 4)
             .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
         }
+        .task(id: reveal) {
+            guard let code = reveal else { return }
+            try? await Task.sleep(for: .milliseconds(80))
+            withAnimation { scroller.scrollTo(code, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+        }
+        }
     }
 
     private struct Row: View {
@@ -47,6 +58,8 @@ struct SemaphoreListView<Header: View>: View {
         let semester: Int?
         let data: SemaphoreData
         @Environment(\.colorScheme) private var scheme
+
+        private var warnings: [String] { SemaphoreStyle.orderWarnings(item.course.pensumItemCode, in: data) }
 
         private var requires: [String] {
             (data.requires[item.course.pensumItemCode] ?? []).compactMap { data.item($0)?.displayName }
@@ -85,6 +98,13 @@ struct SemaphoreListView<Header: View>: View {
                         .font(KType.meta)
                         .foregroundStyle(KColor.textSoft)
                         .fixedSize(horizontal: false, vertical: true)
+                    // A line out of order has no line to turn red here: the row says it, with the mark.
+                    ForEach(warnings, id: \.self) { warning in
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(KType.meta)
+                            .foregroundStyle(KColor.error)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if !requires.isEmpty {
                         Text("Exige antes: \(requires.joined(separator: ", "))")
                             .font(KType.meta)
@@ -98,7 +118,7 @@ struct SemaphoreListView<Header: View>: View {
             .kCard(radius: KMetrics.rowRadius)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))"))
+            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))") + warnings.map { ". Atención: \($0)" }.joined())
         }
 
         private var details: String {
