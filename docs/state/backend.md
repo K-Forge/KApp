@@ -243,7 +243,15 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   claim sent and a delivery code issued); a hand-in or a cancellation shows the short account id.
   Prism 5.16.0 answers `415` to a POST with a body where the contract has no `requestBody`, so `handin-codes` and
   `confirm` send none.
-- **Next:** PR 3 the claims queue and its decisions, PR 4 deliveries.
+- **PR 3 (claims queue):** `ClaimsPanelComponent`: the owner's description beside the object's, the owner's e-mail to
+  hold against an identity card, Confirm in one click, Reject and Release with a reason (5 to 300 characters once
+  trimmed). The screen says who sees the reason before it is written: Reception only; the owner is told the claim was
+  rejected, or cancelled, and not why (contract 1.0.3). A `409` names no cause (the contract keeps three together) and
+  the list is read again. An answer that never came (no network, `5xx`) reads the list first and says what it found
+  (still there: not done; gone: applied, by you or by somebody else; unreadable: unknown) before anything is offered
+  again. Every decision makes the objects list read itself again, and with it each open history. A failed write says
+  it could not be done; "not an empty list" is for reads only. The filter also lists `CONFIRMED` claims, where Release is.
+- **Next:** PR 4, the deliveries: a claim from "Confirmed", its e-mail for the identity card, then the code.
 
 ## In flight
 
