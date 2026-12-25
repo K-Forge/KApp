@@ -54,6 +54,8 @@ The last features merged were #267, #274 and #286.
 | #313 PR 1 | `feature/kotlin-timetable-time-axis` | Horario's **Día and 2 días on a time axis** (part of #310). `TimeAxis.kt` (pure: the axis, placements, overlaps, the hour a day opens at) and `ScheduleDays.kt` (today after the clock moves, Hoy) are tested; `DayAxis.kt` draws it. See the decisions below. Screenshots in `app/frontend/mobile/kotlin/docs/screenshots/horario/` | Merged as #336 |
 | #313 PR 2 | `feature/kotlin-timetable-week-swipe` | The rest of #313: **Semana** lists only the days with classes and writes the others in one line ("Sin clases el martes, jueves."); a **horizontal swipe** moves a day in Día and 2 días (`DaySwipe.kt`, with "Día siguiente" and "Día anterior" as TalkBack actions); the **chosen view is remembered** (`ScheduleViewStore`, key `schedule.view`, never the day). Pure: `swipeTarget`, `emptyWeekdays`. Screenshots `semana.jpg` and `deslizar.jpg` | Opened ready, checked on the emulator at 360 dp |
 
+| #301 PR 1 | `feature/kotlin-directions-phrases` | Part of #301 (directions): `DirectionsApi` reads `GET /api/map/directions`; `Directions.kt` turns it into steps, precision, step-free and walk, and `DirectionsText` writes each step in Spanish (tú) from the map's own names. An unknown `kind` is `Unknown`, an unknown precision is read as `Building`, an unknown step-free as `Unknown`. `DirectionsLoader` ends in Found, NotOnMap, Offline or Failed. No screen yet: PR 2 draws it, PR 3 adds when to leave | Opened ready, 413 tests |
+
 Tests: 371 on `feature/home-full-day` (2026-12-24); 355 on `develop` at `449e0c4`, 312 at `f660059`; before #308 it was 186; 200 with #267, 193 with #274, 205 with #286, each counted on its own branch.
 
 ## Waiting on Brian
