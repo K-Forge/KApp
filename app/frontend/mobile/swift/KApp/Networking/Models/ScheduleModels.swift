@@ -98,6 +98,11 @@ struct SpaceDetail: Decodable, Equatable {
     let building: SpaceBuilding
 }
 
+extension SpaceDetail {
+    /// Where Mapa opens this room: the building and floor the map itself answered, never the timetable's.
+    var target: SpaceTarget { SpaceTarget(buildingCode: building.code, floorCode: floor.code, code: code) }
+}
+
 /// `Floor`, as far as the room's sheet names it.
 struct SpaceFloor: Decodable, Equatable {
     let code: String

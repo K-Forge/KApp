@@ -105,6 +105,8 @@ struct SearchResult: Equatable, Identifiable {
 
     var id: String { "\(buildingCode)/\(code)" }
 
+    var target: SpaceTarget { SpaceTarget(buildingCode: buildingCode, floorCode: floorCode, code: code) }
+
     /// The door code, else the name: what the plan's label would say.
     var title: String { doorCode ?? name ?? typeName ?? "Espacio" }
 }

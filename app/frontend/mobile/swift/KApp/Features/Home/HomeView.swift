@@ -50,7 +50,7 @@ struct HomeView: View {
             get: { workspace.schedule.openClass },
             set: { if $0 == nil { workspace.schedule.close() } }
         )) { occurrence in
-            ClassSheet(model: workspace.schedule, occurrence: occurrence)
+            ClassSheet(model: workspace.schedule, occurrence: occurrence, onDirections: { workspace.showOnMap($0) })
                 .presentationDetents([.medium, .large])
         }
     }

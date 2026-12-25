@@ -8,6 +8,8 @@ import SwiftUI
 /// blank. Tapping a class shows its room, from the map. Nothing here changes the timetable.
 struct ScheduleView: View {
     let model: ScheduleModel
+    /// "Cómo llegar": the room of a class, opened on Mapa.
+    var onDirections: (SpaceTarget) -> Void = { _ in }
 
     var body: some View {
         BandScreen(title: "Horario", onRefresh: { await model.reload() }) {
@@ -35,7 +37,7 @@ struct ScheduleView: View {
         }
         .task { await model.load() }
         .sheet(item: Binding(get: { model.openClass }, set: { if $0 == nil { model.close() } })) { occurrence in
-            ClassSheet(model: model, occurrence: occurrence)
+            ClassSheet(model: model, occurrence: occurrence, onDirections: onDirections)
                 .presentationDetents([.medium, .large])
         }
     }
@@ -329,6 +331,7 @@ private struct MonthCalendar: View {
 struct ClassSheet: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
+    var onDirections: (SpaceTarget) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -370,10 +373,11 @@ struct ClassSheet: View {
             ProgressView()
         case .notOnMap:
             detail("Salón", occurrence.room ?? "")
-            note("Este salón todavía no está en el mapa.")
+            note("El mapa no tiene este salón todavía.")
         case .failed:
             detail("Salón", occurrence.room ?? "")
-            note("No pudimos consultar el mapa. Inténtalo otra vez más tarde.")
+            note("El mapa no respondió, así que no sabemos dónde queda. Puede que no tengas conexión.")
+            Button("Reintentar") { model.open(occurrence) }.frame(minHeight: 44)
         case .ready(let space):
             detail("Salón", space.doorCode ?? space.code)
             if let name = space.name { detail("Nombre", name) }
@@ -388,6 +392,15 @@ struct ClassSheet: View {
             default: EmptyView()
             }
             if let text = space.note { note(text) }
+            // Only when the map itself answered with this room: it opens the building and floor the map names.
+            Button { onDirections(space.target) } label: {
+                Label("Cómo llegar", systemImage: "location")
+                    .font(KType.rowTitle)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(KColor.actionFill)
+            .padding(.top, 12)
         }
     }
 

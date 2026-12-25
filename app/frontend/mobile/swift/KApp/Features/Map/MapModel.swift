@@ -16,6 +16,14 @@ enum MapMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// A space to open on Mapa, by where the map keeps it: its building, its floor and its code, which is
+/// only unique inside a building. A search result and a class's room open Mapa the same way, through this.
+struct SpaceTarget: Equatable {
+    let buildingCode: String
+    let floorCode: String
+    let code: String
+}
+
 /// What Mapa knows: the buildings, the one chosen and its floor. It says only what it read: a floor
 /// not read yet is loading or failed, never empty, and a `404` is not a network failure.
 @Observable
@@ -57,7 +65,7 @@ final class MapModel {
     /// Why a search result could not be opened, said as it is. Nil when there is nothing to say.
     private(set) var openNotice: String?
     /// The result being opened: its space is selected once its own floor has been read.
-    private var wanted: SearchResult?
+    private var wanted: SpaceTarget?
 
     /// The view the reader chose, or the Lista for a space that is not drawn.
     var chosenMode: MapMode? { openInList ? .list : preferredMode }
@@ -143,7 +151,7 @@ final class MapModel {
     /// Reads the floor again: what the retry button does.
     func choose(floor code: String?) async { await choose(floor: code, opening: nil) }
 
-    private func choose(floor code: String?, opening result: SearchResult?) async {
+    private func choose(floor code: String?, opening result: SpaceTarget?) async {
         floorCode = code
         selected = nil
         focus = nil
@@ -167,7 +175,9 @@ final class MapModel {
     /// draws it, centred. Codes are only unique inside a building, so nothing is selected unless the
     /// floor read is the result's own building and floor and has the space; otherwise it says so.
     /// One the plan does not draw opens in the Lista, whose card says so.
-    func open(_ result: SearchResult) async {
+    func open(_ result: SearchResult) async { await open(result.target) }
+
+    func open(_ result: SpaceTarget) async {
         await load()
         guard case .loaded(let all) = buildings,
               let building = all.first(where: { $0.code == result.buildingCode }),

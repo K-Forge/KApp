@@ -260,4 +260,24 @@ final class MapModelTests: XCTestCase {
         model.setMode(.canvas)
         XCTAssertEqual(model.chosenMode, .canvas)
     }
+
+    func testAClassRoomOpensWhereTheMapSaysItIsThroughTheSameOpen() async {
+        let room = FloorSpace(code: "612", name: "Aula 612", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
+        let other = FloorSpace(code: "612", name: "Otra 612", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
+        let ec = building("EC", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P6", name: "Piso 6", level: 6)])
+        let mu = building("MU", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P6", name: "P6", level: 6)])
+        let map = Map(.success([ec, mu]), floors: [
+            "EC/P1": .success(.fresh(plan("P1"), etag: nil)), "EC/P6": .success(.fresh(plan("P6", spaces: [room]), etag: nil)),
+            "MU/P1": .success(.fresh(plan("P1"), etag: nil)), "MU/P6": .success(.fresh(plan("P6", spaces: [other]), etag: nil)),
+        ])
+        let model = MapModel(service: map)
+        await model.load()
+        let detail = ScheduleFixtures.space(building: "EC")
+        XCTAssertEqual(detail.target, SpaceTarget(buildingCode: "EC", floorCode: "P6", code: "612"))
+        await model.open(detail.target)
+        XCTAssertEqual(model.buildingCode, "EC")
+        XCTAssertEqual(model.floorCode, "P6")
+        XCTAssertEqual(model.space?.name, "Aula 612", "not the 612 of another building")
+        XCTAssertEqual(model.focus, "612")
+    }
 }
