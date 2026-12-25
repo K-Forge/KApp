@@ -17,7 +17,11 @@ import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.DayFocus
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
+import co.edu.konradlorenz.kapp.data.schedule.LeaveAdvice
 import co.edu.konradlorenz.kapp.data.schedule.dayPlan
+import co.edu.konradlorenz.kapp.data.schedule.leaveAdvice
+import co.edu.konradlorenz.kapp.data.schedule.previousInOtherBuilding
+import co.edu.konradlorenz.kapp.data.schedule.walkMinutes
 import co.edu.konradlorenz.kapp.data.schedule.upcomingDay
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreRepository
 import co.edu.konradlorenz.kapp.data.semaphore.SemaphoreState
@@ -46,6 +50,7 @@ class HomeViewModel(
     private val today: () -> LocalDate = LocalDate::now,
     private val now: () -> LocalTime = LocalTime::now,
     private val localAvatar: LocalAvatar? = null,
+    walk: suspend (ClassOccurrence, ClassOccurrence) -> Int? = { _, _ -> null },
 ) : ViewModel() {
 
     var uiState by mutableStateOf(
@@ -61,7 +66,7 @@ class HomeViewModel(
         uiState = uiState.copy(offlineSince = offlineSince.values.minOrNull())
     }
 
-    private val home: HomeDay = HomeDay(schedule, today, now, viewModelScope) {
+    private val home: HomeDay = HomeDay(schedule, today, now, viewModelScope, walk) {
         uiState = uiState.copy(day = home.day, upcoming = home.upcoming)
         offline("day", home.offlineSince)
     }
@@ -122,6 +127,7 @@ class HomeViewModel(
                     container.today,
                     container.now,
                     container.localAvatar,
+                    { previous, target -> walkMinutes(container.directions, previous, target) },
                 )
             }
         }
@@ -142,6 +148,7 @@ internal fun dayOf(
     now: LocalTime,
     names: Map<String, String> = emptyMap(),
     building: Pair<ClassOccurrence, String>? = null,
+    walk: Pair<ClassOccurrence, Int>? = null,
 ): DayState {
     if (classes.isEmpty()) return DayState.NoClassesToday
     val named = classes.map { c -> names[c.sinuCode]?.let { c.copy(courseName = it) } ?: c }
@@ -153,7 +160,16 @@ internal fun dayOf(
     }
     // The building belongs to one class: it is shown only while that class is the one on the card.
     val name = building?.takeIf { (c, _) -> focus != null && c.sectionCode == focus.sectionCode && c.startTime == focus.startTime }?.second
-    return DayState.Classes(plan, name)
+    // When to leave belongs to one class too, and only while it is the one coming: under way, it is late for it.
+    val upcoming = (plan.focus as? DayFocus.Upcoming)?.occurrence
+    val leave = upcoming?.let { next ->
+        walk?.takeIf { (c, _) -> c.sectionCode == next.sectionCode && c.startTime == next.startTime }?.let { (_, minutes) ->
+            val previous = previousInOtherBuilding(named, next) ?: return@let null
+            // A walk longer than the gap is Horario's warning: on the card, with the class before already over, it would be stale.
+            leaveAdvice(previous, next, minutes, now.hour * 60 + now.minute) as? LeaveAdvice.At
+        }
+    }
+    return DayState.Classes(plan, name, leave)
 }
 
 /** The pensum's course names by SINU code, from the non-elective slots; empty until it is read. */

@@ -83,6 +83,8 @@ class DirectionsViewTest {
                 assertNotNull(demo(path.removePrefix("get/api/map/directions/").removeSuffix(".json")))
             }
         }
+        assertEquals(Walk(310, 4), demo("EC-405.walk").walk)
+        assertEquals("get/api/map/directions/EC-405.walk.json", DemoBackend.directionsAsset("EC", "405", false, "MU"))
         assertEquals("get/api/map/directions/EC-405.stepfree.json", DemoBackend.directionsAsset("EC", "405", true))
     }
 }

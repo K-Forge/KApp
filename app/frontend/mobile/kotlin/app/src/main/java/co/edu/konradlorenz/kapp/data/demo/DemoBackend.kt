@@ -66,6 +66,7 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                     request.url.queryParameter("toBuilding"),
                     request.url.queryParameter("to"),
                     request.url.queryParameter("stepFree") == "true",
+                    request.url.queryParameter("fromBuilding"),
                 ),
             )
         } else {
@@ -124,9 +125,10 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
          * The file of a room's directions: one per building and room, and a second one with the stairs
          * left out for `stepFree=true`. A room with no file answers `404`, as the map does for one it does
          * not know.
+         * From another building ([fromBuilding]) the answer carries the walk, which only one room has in the demo.
          */
-        fun directionsAsset(toBuilding: String?, to: String?, stepFree: Boolean) =
-            "get/api/map/directions/$toBuilding-$to${if (stepFree) ".stepfree" else ""}.json"
+        fun directionsAsset(toBuilding: String?, to: String?, stepFree: Boolean, fromBuilding: String? = null) =
+            "get/api/map/directions/$toBuilding-$to${if (stepFree) ".stepfree" else if (fromBuilding != null) ".walk" else ""}.json"
 
         /**
          * The plan `POST /api/semaphore/me/plans` creates out of its request [body]: empty, named

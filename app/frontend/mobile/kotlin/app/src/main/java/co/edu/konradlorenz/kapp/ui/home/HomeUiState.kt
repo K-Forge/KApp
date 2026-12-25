@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.konradlorenz.kapp.data.network.UserProfile
 import co.edu.konradlorenz.kapp.data.schedule.DayPlan
+import co.edu.konradlorenz.kapp.data.schedule.LeaveAdvice
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
 import co.edu.konradlorenz.kapp.ui.navigation.KAppDestination
 import java.time.LocalDate
@@ -99,7 +100,7 @@ sealed interface DayState {
      * [building] is the building's name for the focus class once the map resolves its room
      * (#251); until then, or when it does not, the card shows the sede.
      */
-    data class Classes(val plan: DayPlan, val building: String? = null) : DayState
+    data class Classes(val plan: DayPlan, val building: String? = null, val leave: LeaveAdvice.At? = null) : DayState
 }
 
 /**

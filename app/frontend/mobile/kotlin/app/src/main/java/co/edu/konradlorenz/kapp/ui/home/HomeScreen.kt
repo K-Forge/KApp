@@ -72,6 +72,8 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
 import co.edu.konradlorenz.kapp.ui.theme.tones
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ClassStatus
+import co.edu.konradlorenz.kapp.data.schedule.LeaveAdvice
+import co.edu.konradlorenz.kapp.data.schedule.leaveText
 import co.edu.konradlorenz.kapp.data.schedule.DayFocus
 import co.edu.konradlorenz.kapp.data.schedule.DayItem
 import co.edu.konradlorenz.kapp.data.schedule.durationWords
@@ -194,6 +196,7 @@ private fun HomeContent(
                             state.day.building,
                             Focus.In(focus.startsInMinutes),
                             onDirections,
+                            state.day.leave,
                         )
                         // Every class is over: there is nothing to walk to, but the day stays below.
                         DayFocus.AllDone, DayFocus.NoClasses -> FreeDayCard(onOpen, done = true)
@@ -325,6 +328,7 @@ private fun FocusCard(
     building: String?,
     focus: Focus,
     onDirections: (ClassRef) -> Unit,
+    leave: LeaveAdvice.At? = null,
 ) {
     RailCard(rail = hexColor(occurrence.color, Subject), railWidth = 6.dp, shape = CardShape, elevation = 10.dp) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -361,6 +365,17 @@ private fun FocusCard(
                 lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // When to leave, only when the map gave the walk from the class before; always an estimate.
+            leave?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = leaveText(it),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             DirectionsButton(onClick = { onDirections(occurrence.ref()) })
         }

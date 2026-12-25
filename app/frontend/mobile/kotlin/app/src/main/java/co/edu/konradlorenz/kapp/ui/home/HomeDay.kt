@@ -5,6 +5,7 @@ import co.edu.konradlorenz.kapp.data.schedule.DayFocus
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleRepository
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
+import co.edu.konradlorenz.kapp.data.schedule.previousInOtherBuilding
 import co.edu.konradlorenz.kapp.data.schedule.upcomingDay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -27,6 +28,8 @@ internal class HomeDay(
     private val today: () -> LocalDate,
     private val now: () -> LocalTime,
     private val scope: CoroutineScope,
+    /** The map's walk in minutes from the class before to this one, or `null` when it cannot say. */
+    private val walk: suspend (previous: ClassOccurrence, target: ClassOccurrence) -> Int? = { _, _ -> null },
     private val onChange: () -> Unit,
 ) {
     var day: DayState = DayState.Loading
@@ -49,6 +52,10 @@ internal class HomeDay(
 
     /** The map's building name, and for which class it was resolved. */
     private var building: Pair<ClassOccurrence, String>? = null
+
+    /** The walk to the class on the card, and for which class it was asked. */
+    private var walkTo: Pair<ClassOccurrence, Int>? = null
+    private var walkAsked: String? = null
 
     /** The class whose building was last asked of the map. */
     private var buildingAsked: String? = null
@@ -88,6 +95,8 @@ internal class HomeDay(
         classes = null
         building = null
         buildingAsked = null
+        walkTo = null
+        walkAsked = null
         offlineSince = null
         day = DayState.Loading
         upcoming = UpcomingState.Unknown
@@ -119,9 +128,10 @@ internal class HomeDay(
 
     private fun render() {
         val read = classes ?: return
-        day = dayOf(read, now(), pensumNames, building)
+        day = dayOf(read, now(), pensumNames, building, walkTo)
         onChange()
         askBuilding()
+        askWalk()
     }
 
     /**
@@ -144,6 +154,26 @@ internal class HomeDay(
             val name = schedule.buildingOf(occurrence) ?: return@launch
             if (readFor != date) return@launch
             building = occurrence to name
+            render()
+        }
+    }
+
+    /**
+     * The walk from the class before to the one coming, when that is in another building (#301). Asked
+     * once per class on the card, on its own like the building; whatever it cannot answer is left unsaid.
+     */
+    private fun askWalk() {
+        val read = classes ?: return
+        val target = ((day as? DayState.Classes)?.plan?.focus as? DayFocus.Upcoming)?.occurrence ?: return
+        val key = target.sectionCode + target.startTime
+        if (key == walkAsked) return
+        walkAsked = key
+        val previous = previousInOtherBuilding(read, target) ?: return
+        val date = readFor
+        scope.launch {
+            val minutes = walk(previous, target) ?: return@launch
+            if (readFor != date) return@launch
+            walkTo = target to minutes
             render()
         }
     }
