@@ -1,0 +1,79 @@
+import Foundation
+import OSLog
+
+/// A request as the demo sees it.
+struct DemoRequest: Sendable {
+    let method: String
+    let path: String
+    let query: [String: String]
+    let headers: [String: String]
+    let body: Data
+
+    init(_ request: URLRequest) {
+        method = request.httpMethod ?? "GET"
+        path = request.url?.path ?? ""
+        let items = URLComponents(url: request.url ?? URL(fileURLWithPath: "/"), resolvingAgainstBaseURL: false)?.queryItems
+        query = Dictionary((items ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        headers = Dictionary(
+            (request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        body = request.httpBody ?? Data()
+    }
+}
+
+/// What the demo answers with.
+struct DemoResponse: Sendable, Equatable {
+    var status: Int
+    var body: Data
+    var headers: [String: String] = ["Content-Type": "application/json"]
+}
+
+/// The demo's whole backend: it answers every API call from the files, and never opens a
+/// connection. A call it has no file for is `404` with the body the services answer with, and is
+/// logged, so a screen shows its "not found" state and the gap is visible to whoever runs it.
+actor DemoBackend {
+    private let files: DemoFiles
+    private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
+
+    init(files: DemoFiles) {
+        self.files = files
+    }
+
+    func answer(_ request: DemoRequest) -> DemoResponse {
+        let route = request.path.split(separator: "/").joined(separator: "/")
+        let file: DemoAnswer
+        if request.method == "GET", route == "api/map/directions" {
+            file = .file(DemoRoutes.directionsFile(
+                toBuilding: request.query["toBuilding"],
+                to: request.query["to"],
+                stepFree: request.query["stepFree"] == "true",
+                fromBuilding: request.query["fromBuilding"]
+            ))
+        } else {
+            file = DemoRoutes.answer(
+                method: request.method,
+                path: request.path,
+                buildingCode: request.query["buildingCode"],
+                prefer: request.headers["prefer"]
+            )
+        }
+        switch file {
+        case .noContent:
+            return DemoResponse(status: 204, body: Data())
+        case .file(let path):
+            if let data = files.read(path) {
+                return DemoResponse(status: 200, body: data)
+            }
+        case .notFound:
+            break
+        }
+        return notFound(request)
+    }
+
+    private func notFound(_ request: DemoRequest) -> DemoResponse {
+        log.warning("The demo has no answer for \(request.method, privacy: .public) \(request.path, privacy: .public)")
+        let body = #"{"status":404,"error":"Not Found","path":"\#(request.path)"}"#
+        return DemoResponse(status: 404, body: Data(body.utf8))
+    }
+}
