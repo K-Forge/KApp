@@ -91,11 +91,46 @@
   Android demo can show "Sin rol". Additive. The Android demo itself is not touched. PR on
   `feature/user-no-role-example`.
 
-- **#61, lost-and-found contract 1.0.0:** `docs/api/lost-and-found.openapi.yaml`, with its Prism mock (port 4016), the
-  portal's API console entry and the Spanish for it. No service yet. Choices the issue left open: 2 claims per object and
-  3 open per person, `ROLE_UNASSIGNED` and visitors refused, only `ROLE_RECEPTION` reads descriptions (not
-  `ROLE_ADMIN`), 8-character codes, 5 wrong hand-in codes per 15 minutes and 10 wrong delivery codes per 10 minutes.
-  PR on `feature/lost-and-found-contract`.
+- **#61, lost-and-found contract 1.0.0 (#345):** `docs/api/lost-and-found.openapi.yaml`, with its Prism mock (port 4016),
+  the portal's API console entry and the Spanish for it. No service yet. Core approved these choices: 2 claims per
+  object and 3 open per person; `ROLE_UNASSIGNED` and visitors refused; only `ROLE_RECEPTION` reads descriptions
+  (not `ROLE_ADMIN`); 8-character codes; 5 wrong hand-in codes per 15 minutes and 10 wrong delivery codes per 10;
+  a `400` does not spend the code; Reception can release a confirmed claim; nobody decides on their own claim or
+  hand-in; Reception sees institutional e-mails (never members, never a notice).
+
+### lost-and-found-service: the plan, in small pull requests
+
+For whoever builds it. Model it on `notification-service` (same layers, same security, same tests); the contract is
+the spec, and every rule below is in its description.
+
+1. **Skeleton:** module and Dockerfile, `@EnableMongock`, `MONGO_LOST_AND_FOUND_URI` and Compose profile
+   `lost-and-found` (no Atlas account yet: Brian creates it), gateway route `/api/lost-and-found/**`, the `dev-images`
+   entry (the dev server stays untouched), and `GET /categories` (a constant list; `photoAllowed` false for
+   `DOCUMENT`, `ID_CARD`, `BANK_CARD`).
+2. **Codes and hand-in:** the `codes` collection (kind, hash, owner, `expiresAt` with a TTL index, `usedAt`), spent
+   by one atomic `findAndModify`; wrong-attempt counters per account and window (a TTL document, `429` with
+   `Retry-After`, even for a right code); `POST /reception/handin-codes`; `POST /items` (validate everything
+   **before** spending the code); `GET /items` (cursor, as notifications do) and `GET /me/handed-in`. One `403`
+   body for wrong, expired and used.
+3. **Places:** validate `buildingCode`, `floorCode` and `spaceCode` against map-service and add the names. That is a
+   new Feign edge (map is read-only reference data, called with the caller's own token like schedule does); keep it
+   behind a port so tests use a fake, and answer `503` when the map is down. Name it in AGENTS.md's edge list.
+4. **Claims:** `POST /items/{id}/claims`, `GET /me/claims`, cancel; the limits (2 per object, 3 open) and the
+   rule that the finder cannot claim. `404` for an id that is not yours. The e-mails come from `CurrentUser.email()`
+   (the token's `email` claim) and are stored at creation.
+5. **Reception:** the lists with descriptions and e-mails, confirm, reject, release, with the state machine in one
+   class and `409` for everything else, and the rule that nobody acts on their own claim. Confirming sets the item
+   `RESERVED` in the same transaction; two confirms on one object must not both win (a conditional update).
+6. **Delivery:** `POST /me/claims/{id}/delivery-code` (a new code voids the old one) and
+   `POST /reception/deliveries`; delivering closes the other pending claims as `CANCELLED`.
+7. **History:** an append-only `itemEvents` collection written in the same transaction as every change above (do it
+   with each step, not at the end). No repository method deletes; add an architecture test that fails if one does.
+8. **Notices:** through the outbox pattern of user-service, to `/internal/notifications` (owner: confirmed, rejected,
+   cancelled; finder: delivered). No detail, no reason, no e-mail in `title` or `body`. Needs the notification topics.
+9. **Then:** issues for Kotlin, Swift and the portal (Reception's desk screen), and photos with MinIO later.
+
+Things to keep in mind: codes and e-mails never go in logs; hash codes with an HMAC and a server secret (a bare hash
+of eight characters is guessable offline); the Testcontainers tests run only in CI; Docker Desktop stays quit.
 
 ## In flight
 
