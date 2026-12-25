@@ -98,6 +98,9 @@ One purpose at a time, in this order:
         plans and applies a write only after the server accepted it, so a failed write (`WriteResult`: refused, no
         network, failed) leaves the screen on what was saved and says so in `notice`. A passed, current or failed
         course never moves (`refused`); an order warning warns and never blocks. The first use creates the plan.
+        A plans read that fails (offline, 404, anything) leaves the original semáforo and sets `plansUnread`,
+        which is not "no plans": Planear reads them again and, if that fails too, says so and creates nothing.
+        Only the 404 of `mySemaphore` means there is no semáforo. Creating and deleting a plan say what happened.
         `SemaphoreData(plan:)` draws a plan; `showOriginal()` draws the pensum as published.
       - **6b, the screen (next):** palette with live credits, painting on the canvas and the Lista, Deshacer, the
         red thick line with a warning mark for a wrong order, captures in light and dark.
