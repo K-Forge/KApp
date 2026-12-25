@@ -29,17 +29,23 @@ final class SemaphoreScreenshots: XCTestCase {
 
     private func shot(
         _ name: String, colouring: CanvasColouring = .semester, dark: Bool, mode: SemaphoreMode? = nil,
-        typeSize: DynamicTypeSize? = nil, select: String? = nil, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
+        typeSize: DynamicTypeSize? = nil, select: String? = nil, plan: Bool = false, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
     ) throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else {
             throw XCTSkip("KAPP_SCREENSHOT_DIR is not set")
         }
         let data = try sample(source: test ? "TEST" : "SINU")
+        let planned = plan ? untaken(data) : nil
         let stub = StubSemaphore()
-        stub.semaphore = .success(data.semaphore)
+        stub.semaphore = .success(planned?.student ?? data.semaphore)
         stub.pensums[data.semaphore.pensumCode] = data.pensum
         stub.eligible = .success(data.pensum.courses.filter { data.item($0.pensumItemCode)?.status == .eligible })
         let model = SemaphoreModel(service: stub)
+        // The line that turns red is far from where the canvas opens: look at it.
+        if let planned, let a = data.boxes.first(where: { $0.code == planned.code }),
+           let b = data.boxes.first(where: { $0.code == planned.dependent }) {
+            model.memory = CanvasMemory(zoom: 0.7, centreX: (a.left + b.left + b.width) / 2, centreY: (a.top + b.top + b.height) / 2)
+        }
         model.colouring = colouring
         model.preferredMode = mode
         let host = UIHostingController(rootView: ScreenshotScreen(model: model, typeSize: typeSize))
@@ -52,7 +58,11 @@ final class SemaphoreScreenshots: XCTestCase {
         host.view.frame = window.bounds
         defer { window.isHidden = true }
         let loaded = expectation(description: "loaded")
-        Task { await model.load(); model.select(select); try? await Task.sleep(for: .milliseconds(600)); loaded.fulfill() }
+        Task {
+            await model.load(); model.select(select)
+            if let code = planned?.code { await self.paintAWrongOrder(model, code: code) }
+             try? await Task.sleep(for: .milliseconds(600)); loaded.fulfill()
+        }
         wait(for: [loaded], timeout: 10)
         host.view.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -62,6 +72,33 @@ final class SemaphoreScreenshots: XCTestCase {
         try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
     }
 
+    /// For the Planear captures: a student who has not taken one course that a pending one needs, so
+    /// both can be planned. Invented, like the rest: the demo student has no such pair.
+    private func untaken(_ data: SemaphoreData) -> (student: StudentSemaphore, code: String, dependent: String)? {
+        let pair = data.links
+            .filter { data.item($0.from)?.status == .passed && data.item($0.to)?.status.plannable == true }
+            .max { (data.item($0.from)?.level ?? 0) < (data.item($1.from)?.level ?? 0) }
+        guard let pair else { return nil }
+        let s = data.semaphore
+        return (StudentSemaphore(
+            programCode: s.programCode, pensumCode: s.pensumCode, currentLevel: s.currentLevel, source: s.source,
+            readAt: s.readAt, courses: s.courses.filter { $0.pensumItemCode != pair.from }
+        ), pair.from, pair.to)
+    }
+
+    /// Starts Planear and puts that course in the last semester of the palette, after what needs it,
+    /// so the screen shows the palette and the line it turned red.
+    private func paintAWrongOrder(_ model: SemaphoreModel, code: String) async {
+        await model.startPlanning(defaultName: "Mi plan")
+        guard case .loaded(let data) = model.state, let level = data.palette.last?.level else { return }
+        model.choosePen(level)
+        await model.paint(code, level: level)
+    }
+
+    func testPlanLight() throws { try shot("planear-claro", dark: false, mode: .canvas, plan: true) }
+    func testPlanList() throws { try shot("planear-lista-claro", dark: false, mode: .list, plan: true) }
+    func testPlanLargeText() throws { try shot("planear-texto-grande", dark: false, mode: .list, typeSize: .accessibility3, plan: true) }
+    func testPlanDark() throws { try shot("planear-oscuro", colouring: .status, dark: true, mode: .canvas, plan: true) }
     func testLightBySemester() throws { try shot("lienzo-semestre-claro", colouring: .semester, dark: false) }
     func testDarkBySemester() throws { try shot("lienzo-semestre-oscuro", colouring: .semester, dark: true) }
     func testLightByStatus() throws { try shot("lienzo-estado-claro", colouring: .status, dark: false) }
