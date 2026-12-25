@@ -15,6 +15,7 @@ import org.testcontainers.containers.MongoDBContainer;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
@@ -40,6 +41,8 @@ public abstract class AbstractLostAndFoundTest {
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.data.mongodb.uri", MONGO::getReplicaSetUrl);
+        // A secret made for this run: the repository holds none, not even a fake one.
+        registry.add("kapp.lost-and-found.codes.secret", () -> UUID.randomUUID() + "-" + UUID.randomUUID());
     }
 
     @Autowired

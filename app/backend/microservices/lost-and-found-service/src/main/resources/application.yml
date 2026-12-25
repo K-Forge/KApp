@@ -19,6 +19,13 @@ spring:
           # bean is created, so the service would refuse to start unless auth-service were up.
           jwk-set-uri: ${KAPP_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
 
+kapp:
+  lost-and-found:
+    codes:
+      # Keys the hash codes are stored under. No default, on purpose: the service refuses to start without it
+      # (except in the `local` profile, which makes a random one per run). At least 32 characters.
+      secret: ${KAPP_LOST_AND_FOUND_CODE_SECRET:}
+
 mongock:
   migration-scan-package: co.edu.konradlorenz.kapp.lostandfound.migration
   transactional: false
