@@ -1,0 +1,1478 @@
+openapi: 3.1.0
+
+info:
+  title: KApp Damage Reports API
+  version: 1.0.0
+  summary: Anyone at the university says what is broken and where; maintenance answers with a state everybody can see.
+  description: |
+    Damage reports for KApp, the mobile application of Fundación Universitaria Konrad Lorenz
+    built by the K-Forge club.
+
+    **A report is a broken thing in a place.** A member says *what* kind of damage it is (a
+    category and a short text) and *where* (a place on the map). Maintenance reads it, validates
+    it and moves it to resolved. Everybody can see where each report stands, and a person who
+    suffers the same damage adds themselves to the report instead of repeating it.
+
+    ## How it works
+
+    1. **Look first.** Before sending, the app asks for the open reports of the same place
+       (`GET /api/damage-reports/reports` with the place) and offers *Esto también me afecta* on
+       the one that matches. Only when none does, the person sends a new report.
+    2. **Report.** `POST /api/damage-reports/reports` with a category, a text and a place. The
+       report is `REPORTED` and counts its author as the first person affected.
+    3. **Also affects me.** Another person adds themselves to a report
+       (`PUT .../reports/{reportId}/affected`). Once per person, and they can take themselves
+       out (`DELETE`). The count is the number of different people.
+    4. **Maintenance answers.** It validates the report, starts the work, resolves it, or
+       dismisses it with a reason. Each move is kept in a history that is never deleted.
+
+    ## States and transitions
+
+    A report (`ReportStatus`):
+
+    | From | To | Who | When |
+    |---|---|---|---|
+    | (report) | `REPORTED` | the author | A report is sent |
+    | `REPORTED` | `VALIDATED` | maintenance, **not the author** | Maintenance read it and it is real |
+    | `REPORTED`, `VALIDATED`, `IN_PROGRESS` | `DISMISSED` | maintenance, **not the author** | It is not a damage, repeats another report, or names people. Needs a reason |
+    | `VALIDATED` | `IN_PROGRESS` | maintenance | The work started |
+    | `VALIDATED`, `IN_PROGRESS` | `RESOLVED` | maintenance | The damage is fixed |
+    | `REPORTED` | `WITHDRAWN` | **the author only** | They take it back, and nobody else is on it (see *The author withdraws*) |
+
+    `RESOLVED`, `DISMISSED` and `WITHDRAWN` are final: a thing that breaks again is a new report.
+    **Any other move answers `409`**: validating a report that is not `REPORTED`, starting one that
+    is not `VALIDATED`, resolving one that is final, a second dismissal, or a move by the wrong
+    person. Two people from maintenance moving one report at the same instant are settled one after
+    the other: the first move is applied and the second answers `409`, never both.
+
+    `WITHDRAWN` is the one state **beyond the five of issue #397**, and the only one an author moves.
+    The five are maintenance's alone, so a person who regrets a report needs a move of their own
+    that maintenance never makes. It is a proposal in this contract, and the reasons are in the
+    description of the pull request.
+
+    ## What each person sees
+
+    The same report looks different to whoever reads it. **Who reported is seen only by maintenance
+    and by the author.**
+
+    | | Everybody (student, professor, staff) | The author | `ROLE_MAINTENANCE` |
+    |---|---|---|---|
+    | Category, place, day, state, how many people are affected | yes | yes | yes |
+    | **Free text** | only once the report is `VALIDATED` or later | always | always |
+    | Who reported (`reportedByEmail`) | never | themselves | yes |
+    | The reason of a dismissal | never | yes | yes |
+    | A `DISMISSED` or `WITHDRAWN` report | **`404`**, as if it did not exist | yes, in `/me/reports` | yes |
+    | The history | never | never | yes |
+
+    - **The free text is not public until maintenance validates it**, because it can name people
+      ("el profesor X dejó el salón así"). Validating is also the check that the text names nobody:
+      if it does, maintenance dismisses the report with a reason and the author sends it again
+      without names. Until then the text is read only by its author and maintenance, and the field
+      is `null` for everybody else.
+    - A report's text is **never** in a notice, in a list another person can read before
+      validation, or in a log.
+    - `ROLE_MAINTENANCE` is a permission added to a profile role, so the same person may also be
+      an author. **A person cannot validate or dismiss their own report**, whatever permission they
+      hold: `409`. Validation earns points for the author, so it needs a second person. Starting
+      and resolving the work do not.
+    - Maintenance is `ROLE_MAINTENANCE` alone: `ROLE_ADMIN` administers accounts and does not read
+      other people's reports. Its routes answer `403` to anybody else.
+    - `ROLE_GUEST` (a visitor with a day pass) is refused with `403`: a visitor has no account.
+      `ROLE_UNASSIGNED` sees the map and the profile only, so it is refused too.
+    - An id that is not visible to the caller answers `404`, the same as an id that does not exist.
+
+    ## Also affects me
+
+    `PUT /api/damage-reports/reports/{reportId}/affected` adds the caller, and
+    `DELETE` takes them out. Both are **idempotent**: what the caller asked for is true afterwards,
+    however many times they ask, and the answer is always `200` with the report's new count and
+    `affectedByMe`. A repeat changes nothing and **does not count towards the limit**.
+
+    - **Two people at once.** The count is the number of different accounts on the report, not a
+      counter that is read and written back, so two people joining at the same instant both
+      succeed and the count rises by two. If the service cannot settle a collision it answers `503`
+      with `Retry-After` and has changed nothing.
+    - **One person, one place.** A person joining twice is the same as joining once.
+    - **Only an open report** (`REPORTED`, `VALIDATED`, `IN_PROGRESS`). On a final one both calls
+      answer `409`: **the count of a closed report is frozen**, as a record of how many people it
+      affected.
+    - **The author is already counted** and cannot take themselves out: both calls answer `409`;
+      they withdraw the report instead.
+    - Nothing else is stored about who joined, and nobody can read the list of people on a report,
+      maintenance included: only how many.
+
+    ## The author withdraws
+
+    `POST /api/damage-reports/reports/{reportId}/withdraw` is for a report the author sent and
+    now wants gone, for example because the text names somebody. It works **only while the report
+    is `REPORTED` and nobody else has joined it**; otherwise `409`. It moves the report to
+    `WITHDRAWN`, and:
+
+    - it leaves every list except the author's own `/me/reports`, and answers `404` to everybody
+      else;
+    - **nothing is deleted**: the text and the move stay in the history, which only maintenance
+      reads. A report that other people joined, or that maintenance already validated, is no longer
+      only the author's, and what they can ask is for maintenance to dismiss it.
+
+    ## History: add only
+
+    Every move of a report is an **event** appended to its history: reported, validated, started,
+    resolved, dismissed or withdrawn, with who did it and the reason of a dismissal. Events are
+    never changed, and **no operation of this API deletes anything**, a report or an event, the
+    administrators' included. Joining and leaving are not events: they are counted, not recorded.
+    How long the history is kept is agreed with the university and is not decided here.
+    Maintenance reads it (`GET .../maintenance/reports/{reportId}/history`).
+
+    ## Limits against floods
+
+    One account cannot fill the maintenance queue, and the open list stays readable:
+
+    | What | Limit | Answer |
+    |---|---|---|
+    | New reports | **5 in 24 hours** per account, counted from when each was sent | `429` with `Retry-After` |
+    | Open reports of one account | **10 at once** (`REPORTED`, `VALIDATED` or `IN_PROGRESS`) | `409` |
+    | The same damage twice | an account cannot have two open reports of the same category in the same place, down to the space | `409` |
+    | Joining and leaving | **60 changes an hour** per account. A repeat that changes nothing is free | `429` with `Retry-After` |
+    | Text | 10 to 500 characters, no control characters | `400` |
+    | A page | at most 50 | `400` |
+
+    The `429` of both counts carries the seconds until the oldest entry of the window leaves it.
+    Only requests that *would have been accepted* count: a form refused with `400`, `403` or `409` does
+    not spend an attempt. The gateway adds its own rate limit on top, which also answers `429`.
+
+    ## The place
+
+    A place is the map's own: a `buildingCode`, optionally a `floorCode`, optionally a `spaceCode`
+    (only with a floor, and a space of it), exactly as `GET /api/map/buildings` and its spaces give
+    them. The service checks them against the map and answers `400` for a code the map does not
+    know. **When the map cannot answer, the report is not accepted with an unchecked place**: the
+    answer is `503` with `Retry-After`, and nothing is stored. Responses add the names
+    (`buildingName`, `floorName`, `spaceName`) for the screen, as the map had them when the report
+    was sent, so a client never has to show a code.
+
+    **Same place, as the list reads it.** The list takes the same three codes as filters and
+    returns the reports **at or below** the place asked: with a floor, every report on that floor,
+    including those in one of its spaces; with a space, only that space. `floorCode` needs a
+    `buildingCode`, and `spaceCode` needs a `floorCode`; otherwise `400`.
+
+    ## No photo yet
+
+    Nothing here uploads, stores or returns a photo. It waits for the file storage (#61) and arrives
+    as an **addition**: a `photos` array in the report responses and an optional field in the
+    request, in a minor version. A client that ignores fields it does not know keeps working, and
+    must. A photo will follow the rule of the text: seen by its author and maintenance until the
+    report is validated.
+
+    ## Points and notices
+
+    - **Points.** When maintenance validates a report, the service records an event for its author
+      (+10 points, once per report) in its transactional outbox, in the same transaction as the move.
+      That is all it does until `points-service` exists: no endpoint and nothing in this contract.
+    - **Notices.** The author is told when the report is validated, started, resolved or
+      dismissed, through `notification-service`. A notice carries the report's category and place and
+      **never the text or the reason of a dismissal**. Its topic and types are added to the
+      notification contract by the pull request that builds that edge. This contract adds no
+      endpoint for it.
+
+    ## Conventions
+
+    - Ids are UUIDs, timestamps are UTC (`date-time`), a *day* is a calendar date in the campus's
+      time zone (`America/Bogota`).
+    - The lists are read newest first by **opaque cursor**, as the notifications and the lost
+      objects are: send back the `nextCursor` of the last page to go on, omit it for the first
+      page, never build one. A cursor bound to other filters than the request's answers `400`.
+    - An unknown `categoryCode`, `status` or event `type` in a response is not an error: new
+      values are added without a new version, so a client shows them as they arrive.
+    - **Errors share one body**, `ApiError`, across every KApp service and every status of this
+      API. The messages are in Spanish, in the informal register the app uses.
+
+    ## Mocking
+
+    This document is served by Prism. An operation with more than one named example returns the
+    first one by default; ask for another with the `Prefer: example=<name>` request header.
+  contact:
+    name: K-Forge
+    url: https://github.com/K-Forge
+
+servers:
+  - url: http://localhost:8080
+    description: Local API gateway
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Reports
+    description: The open reports, as everybody sees them, and adding oneself to one.
+  - name: My reports
+    description: Sending a report and following the ones the caller sent.
+  - name: Maintenance
+    description: What maintenance does. Needs `ROLE_MAINTENANCE`.
+
+paths:
+  /api/damage-reports/categories:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_MAINTENANCE]
+      operationId: listCategories
+      summary: List the categories of damage
+      description: |
+        Every category a report may have. Small and near-static: a client may keep it for the
+        session.
+      tags: [Reports]
+      responses:
+        '200':
+          description: The categories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+              example:
+                items:
+                  - { code: LIGHTING, name: Iluminación }
+                  - { code: ELECTRICAL, name: Electricidad o tomas }
+                  - { code: PLUMBING, name: Agua o baños }
+                  - { code: FURNITURE, name: Mobiliario }
+                  - { code: DOORS_WINDOWS, name: Puertas o ventanas }
+                  - { code: ELEVATOR, name: Ascensor }
+                  - { code: CLIMATE, name: Aire o ventilación }
+                  - { code: EQUIPMENT, name: Proyector o equipo }
+                  - { code: CLEANING, name: Aseo }
+                  - { code: OTHER, name: Otro }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/damage-reports/reports:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: listReports
+      summary: List the reports everybody can see
+      description: |
+        The reports of the community, newest first. By default the **open** ones (`REPORTED`,
+        `VALIDATED`, `IN_PROGRESS`); `status=RESOLVED` lists the fixed ones. A `DISMISSED` or
+        `WITHDRAWN` report is never listed here.
+
+        Each report has its **category, its place, the day, its state and how many people are
+        affected**. `description` is `null` while the report is `REPORTED`: it is read by its
+        author and by maintenance only, until maintenance validates it. The caller's own reports
+        carry their text, and `mine` and `affectedByMe` say which the caller sent or joined.
+
+        This is the list the app shows **before sending**: pass the place of the form as
+        `buildingCode`, `floorCode` and `spaceCode`, and offer *Esto también me afecta* on the one
+        that matches. The place filters return the reports at or below the place asked.
+
+        An empty list is `200` with `items: []`.
+      tags: [Reports]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: >-
+            Only the reports in this state. Without it, the open ones. `DISMISSED` and `WITHDRAWN`
+            are not here: they are not public.
+          schema:
+            type: string
+            enum: [REPORTED, VALIDATED, IN_PROGRESS, RESOLVED]
+            example: VALIDATED
+        - name: categoryCode
+          in: query
+          required: false
+          description: Only the reports of this category.
+          schema:
+            type: string
+            maxLength: 30
+            example: LIGHTING
+        - name: buildingCode
+          in: query
+          required: false
+          description: Only the reports in this building, by the map's code.
+          schema:
+            type: string
+            maxLength: 20
+            example: EC
+        - name: floorCode
+          in: query
+          required: false
+          description: Only the reports on this floor. Needs `buildingCode`.
+          schema:
+            type: string
+            maxLength: 20
+            example: P2
+        - name: spaceCode
+          in: query
+          required: false
+          description: Only the reports in this space. Needs `floorCode`.
+          schema:
+            type: string
+            maxLength: 40
+            example: P2-ASC-BANOS
+      responses:
+        '200':
+          description: One page of the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPage'
+              examples:
+                firstPage:
+                  summary: The first page, with more behind it. The first report is not validated, so it has no text
+                  value:
+                    items:
+                      - id: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                        status: REPORTED
+                        categoryCode: LIGHTING
+                        categoryName: Iluminación
+                        place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                        reportedOn: '2026-12-23'
+                        affectedCount: 3
+                        mine: false
+                        affectedByMe: true
+                        description: null
+                        dismissalReason: null
+                      - id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                        status: VALIDATED
+                        categoryCode: ELEVATOR
+                        categoryName: Ascensor
+                        place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                        reportedOn: '2026-12-22'
+                        affectedCount: 11
+                        mine: false
+                        affectedByMe: false
+                        description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                        dismissalReason: null
+                    nextCursor: eyJ0IjoiMjAyNi0xMi0yMlQxMzoyMDowMFoiLCJpIjoiYzkzZTVkMTcifQ
+                lastPage:
+                  summary: The last page
+                  value:
+                    items:
+                      - id: 1d7a4c80-e5b3-4962-a8f7-0c2b6e9d4f13
+                        status: IN_PROGRESS
+                        categoryCode: CLIMATE
+                        categoryName: Aire o ventilación
+                        place: { buildingCode: BI, buildingName: Bienestar Institucional, floorCode: P3, floorName: Piso 3, spaceCode: null, spaceName: null }
+                        reportedOn: '2026-12-15'
+                        affectedCount: 6
+                        mine: false
+                        affectedByMe: false
+                        description: El aire acondicionado de la sala de espera gotea sobre las sillas.
+                        dismissalReason: null
+                    nextCursor: null
+                empty:
+                  summary: Nothing open at this place
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: createReport
+      summary: Send a report
+      description: |
+        Sends a new report: a category, a text and a place. It is `REPORTED`, the caller is its
+        author and the first person affected, and **its text is read only by the caller and
+        maintenance** until maintenance validates it.
+
+        `400` for an invalid field, for a place the map does not know, or for a `spaceCode` that
+        is not on the `floorCode`. When the map cannot answer, `503` with `Retry-After`, and
+        nothing is stored. `409` when the caller already has 10 open reports, or an open one of
+        the same category in the same place. `429` with `Retry-After` past 5 new reports in 24
+        hours. A refused form does not spend one of the five.
+
+        The text cannot be empty, nor made of spaces. Photos are not part of this version.
+      tags: [My reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+            example:
+              categoryCode: LIGHTING
+              description: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+              place: { buildingCode: EC, floorCode: P2, spaceCode: null }
+      responses:
+        '201':
+          description: The report is sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+              example:
+                id: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                status: REPORTED
+                categoryCode: LIGHTING
+                categoryName: Iluminación
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                reportedOn: '2026-12-23'
+                affectedCount: 1
+                mine: true
+                affectedByMe: true
+                description: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+                dismissalReason: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+  /api/damage-reports/reports/{reportId}:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: getReport
+      summary: Read one report
+      description: |
+        A report as the caller sees it, with the same fields and the same rules as the list. The
+        caller's own report carries its text and, if it was dismissed, the reason. A report that
+        is `DISMISSED` or `WITHDRAWN` and is not the caller's answers `404`, the same as an id
+        that does not exist.
+      tags: [Reports]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+              example:
+                id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                status: VALIDATED
+                categoryCode: ELEVATOR
+                categoryName: Ascensor
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                reportedOn: '2026-12-22'
+                affectedCount: 11
+                mine: false
+                affectedByMe: false
+                description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                dismissalReason: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/damage-reports/reports/{reportId}/affected:
+    put:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: addMyself
+      summary: This also affects me
+      description: |
+        Adds the caller to the report's people affected. **Idempotent**: asking twice is the same
+        as asking once, answers `200` both times and counts the caller once. Two people asking at
+        the same instant both succeed.
+
+        `409` on a report that is final (its count is frozen) and on the caller's own report (the
+        author is already counted). `404` for a report the caller cannot see. `429` with
+        `Retry-After` past 60 changes an hour; a repeat that changes nothing does not count.
+      tags: [Reports]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The caller is on the report, now or already
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Affected'
+              example:
+                reportId: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                affectedCount: 4
+                affectedByMe: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Busy'
+    delete:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: removeMyself
+      summary: Take myself off a report
+      description: |
+        Takes the caller off the report's people affected. **Idempotent**: when the caller is not
+        on it, nothing changes and the answer is `200` all the same. The same `409`, `404` and
+        `429` as adding oneself. This deletes nothing but the caller's own mark.
+      tags: [Reports]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The caller is not on the report, now or already
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Affected'
+              example:
+                reportId: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                affectedCount: 3
+                affectedByMe: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+  /api/damage-reports/me/reports:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: listMyReports
+      summary: List the reports the caller sent
+      description: |
+        The caller's own reports, in any state, newest first. Each carries its text, and a
+        dismissed one the **reason** maintenance wrote, which only its author and maintenance read.
+        This is the one place a `DISMISSED` or `WITHDRAWN` report is listed to a member.
+      tags: [My reports]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: Only the caller's reports in this state.
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+      responses:
+        '200':
+          description: One page of the caller's reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPage'
+              example:
+                items:
+                  - id: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                    status: REPORTED
+                    categoryCode: LIGHTING
+                    categoryName: Iluminación
+                    place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                    reportedOn: '2026-12-23'
+                    affectedCount: 3
+                    mine: true
+                    affectedByMe: true
+                    description: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+                    dismissalReason: null
+                  - id: 8a4e0b36-d1f7-4c52-b9a8-3e6c5d7f2b19
+                    status: DISMISSED
+                    categoryCode: FURNITURE
+                    categoryName: Mobiliario
+                    place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
+                    reportedOn: '2026-12-10'
+                    affectedCount: 1
+                    mine: true
+                    affectedByMe: true
+                    description: La silla azul de la cafetería está coja desde que se sentó el profesor de Derecho.
+                    dismissalReason: El texto nombra a una persona. Vuelve a enviarlo describiendo solo la silla.
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/damage-reports/reports/{reportId}/withdraw:
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: withdrawReport
+      summary: Take a report back
+      description: |
+        The author withdraws a report of theirs. Only while it is `REPORTED` and nobody else has
+        joined it; otherwise `409`. The report becomes `WITHDRAWN`, leaves every list but the
+        author's own, and **nothing is deleted**: the text and the move stay in the history that
+        maintenance reads.
+
+        A report that is not the caller's answers `404`, the same as an id that does not exist.
+      tags: [My reports]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The report is withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+              example:
+                id: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                status: WITHDRAWN
+                categoryCode: LIGHTING
+                categoryName: Iluminación
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                reportedOn: '2026-12-23'
+                affectedCount: 1
+                mine: true
+                affectedByMe: true
+                description: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+                dismissalReason: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/damage-reports/maintenance/reports:
+    get:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: listReportsForMaintenance
+      summary: List every report, with its text and who sent it
+      description: |
+        Every report in any state, with its **text**, the **institutional e-mail** of its author
+        and the reason of a dismissal. Oldest first when `status=REPORTED` (the queue to validate)
+        and newest first otherwise. The filters of the public list apply, and `status` accepts
+        every state.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: Only the reports in this state.
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+        - name: categoryCode
+          in: query
+          required: false
+          description: Only the reports of this category.
+          schema:
+            type: string
+            maxLength: 30
+            example: LIGHTING
+        - name: buildingCode
+          in: query
+          required: false
+          description: Only the reports in this building, by the map's code.
+          schema:
+            type: string
+            maxLength: 20
+            example: EC
+        - name: floorCode
+          in: query
+          required: false
+          description: Only the reports on this floor. Needs `buildingCode`.
+          schema:
+            type: string
+            maxLength: 20
+            example: P2
+        - name: spaceCode
+          in: query
+          required: false
+          description: Only the reports in this space. Needs `floorCode`.
+          schema:
+            type: string
+            maxLength: 40
+            example: P2-ASC-BANOS
+      responses:
+        '200':
+          description: One page of reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReportPage'
+              example:
+                items:
+                  - id: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+                    status: REPORTED
+                    categoryCode: LIGHTING
+                    categoryName: Iluminación
+                    place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                    reportedOn: '2026-12-23'
+                    reportedAt: '2026-12-23T13:02:44Z'
+                    statusChangedAt: '2026-12-23T13:02:44Z'
+                    affectedCount: 3
+                    description: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+                    dismissalReason: null
+                    reportedById: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                    reportedByEmail: pepito.perez@konradlorenz.edu.co
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/damage-reports/maintenance/reports/{reportId}:
+    get:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: getReportForMaintenance
+      summary: Read one report, with its text and who sent it
+      description: One report in any state, as maintenance sees it. `404` for an id that does not exist.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReport'
+              example:
+                id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                status: VALIDATED
+                categoryCode: ELEVATOR
+                categoryName: Ascensor
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                reportedOn: '2026-12-22'
+                reportedAt: '2026-12-22T13:20:00Z'
+                statusChangedAt: '2026-12-22T15:05:31Z'
+                affectedCount: 11
+                description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                dismissalReason: null
+                reportedById: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+                reportedByEmail: lucia.torres@konradlorenz.edu.co
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/damage-reports/maintenance/reports/{reportId}/history:
+    get:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: getReportHistory
+      summary: Read a report's history
+      description: |
+        Every move of the report, oldest first. The history only grows: there is no way to change
+        or delete an event. Joining and leaving are not in it.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportHistory'
+              example:
+                reportId: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                events:
+                  - { id: 0e4b8d21-a7c3-4f95-b160-2d9e5a7c3f84, type: REPORTED, at: '2026-12-22T13:20:00Z', actorId: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40, fromStatus: null, toStatus: REPORTED, reason: null }
+                  - { id: d5f17a93-6b02-4e8c-9a14-c3e7b0d2f651, type: VALIDATED, at: '2026-12-22T15:05:31Z', actorId: 2b6d9e41-5c08-4a73-8f1e-7d3a0c4b9e62, fromStatus: REPORTED, toStatus: VALIDATED, reason: null }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/damage-reports/maintenance/reports/{reportId}/validate:
+    post:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: validateReport
+      summary: Validate a report
+      description: |
+        `REPORTED` to `VALIDATED`. The text becomes visible to every member, so maintenance reads
+        it first: if it names a person, it dismisses the report instead. The author earns their
+        points through the outbox. `409` when the report is not `REPORTED`, and when the caller
+        is the report's author.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The report is validated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReport'
+              example:
+                id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                status: VALIDATED
+                categoryCode: ELEVATOR
+                categoryName: Ascensor
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                reportedOn: '2026-12-22'
+                reportedAt: '2026-12-22T13:20:00Z'
+                statusChangedAt: '2026-12-22T15:05:31Z'
+                affectedCount: 11
+                description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                dismissalReason: null
+                reportedById: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+                reportedByEmail: lucia.torres@konradlorenz.edu.co
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+  /api/damage-reports/maintenance/reports/{reportId}/start:
+    post:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: startReport
+      summary: Start the work on a report
+      description: '`VALIDATED` to `IN_PROGRESS`. `409` when the report is not `VALIDATED`.'
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The work started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReport'
+              example:
+                id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                status: IN_PROGRESS
+                categoryCode: ELEVATOR
+                categoryName: Ascensor
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                reportedOn: '2026-12-22'
+                reportedAt: '2026-12-22T13:20:00Z'
+                statusChangedAt: '2026-12-23T14:00:12Z'
+                affectedCount: 11
+                description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                dismissalReason: null
+                reportedById: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+                reportedByEmail: lucia.torres@konradlorenz.edu.co
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+  /api/damage-reports/maintenance/reports/{reportId}/resolve:
+    post:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: resolveReport
+      summary: Resolve a report
+      description: |
+        `VALIDATED` or `IN_PROGRESS` to `RESOLVED`: a quick fix does not have to be started first.
+        The count of people affected stops changing. `409` when the report is in any other state.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      responses:
+        '200':
+          description: The report is resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReport'
+              example:
+                id: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+                status: RESOLVED
+                categoryCode: ELEVATOR
+                categoryName: Ascensor
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: P2-ASC-BANOS, spaceName: Ascensor grande (junto a los baños) }
+                reportedOn: '2026-12-22'
+                reportedAt: '2026-12-22T13:20:00Z'
+                statusChangedAt: '2026-12-24T16:45:09Z'
+                affectedCount: 14
+                description: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+                dismissalReason: null
+                reportedById: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+                reportedByEmail: lucia.torres@konradlorenz.edu.co
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+  /api/damage-reports/maintenance/reports/{reportId}/dismiss:
+    post:
+      x-roles: [ROLE_MAINTENANCE]
+      operationId: dismissReport
+      summary: Dismiss a report, with a reason
+      description: |
+        `REPORTED`, `VALIDATED` or `IN_PROGRESS` to `DISMISSED`. The `reason` is **required**, is
+        kept in the history, and **its author reads it** in `/me/reports`; nobody else does. Write
+        it so the author can act on it (for example, send the report again without a name).
+        `409` when the report is final, and when the caller is the report's author. Dismissing
+        deletes nothing.
+      tags: [Maintenance]
+      parameters:
+        - $ref: '#/components/parameters/ReportIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissRequest'
+            example:
+              reason: El texto nombra a una persona. Vuelve a enviarlo describiendo solo la silla.
+      responses:
+        '200':
+          description: The report is dismissed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceReport'
+              example:
+                id: 8a4e0b36-d1f7-4c52-b9a8-3e6c5d7f2b19
+                status: DISMISSED
+                categoryCode: FURNITURE
+                categoryName: Mobiliario
+                place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
+                reportedOn: '2026-12-10'
+                reportedAt: '2026-12-10T16:12:40Z'
+                statusChangedAt: '2026-12-11T14:30:02Z'
+                affectedCount: 1
+                description: La silla azul de la cafetería está coja desde que se sentó el profesor de Derecho.
+                dismissalReason: El texto nombra a una persona. Vuelve a enviarlo describiendo solo la silla.
+                reportedById: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                reportedByEmail: pepito.perez@konradlorenz.edu.co
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Busy'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: How many entries a page holds at most.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: >-
+        The `nextCursor` of the previous page. Opaque: send it back exactly as it came. Omit it
+        for the first page.
+      schema:
+        type: string
+        maxLength: 200
+    ReportIdPath:
+      name: reportId
+      in: path
+      required: true
+      description: The `id` of a report.
+      schema:
+        type: string
+        format: uuid
+        example: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+
+  responses:
+    BadRequest:
+      description: Validation failed, a place the map does not know, or a cursor that is not valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 400
+            error: Bad Request
+            message: La descripción debe tener entre 10 y 500 caracteres.
+            path: /api/damage-reports/reports
+            details:
+              - { field: description, issue: size must be between 10 and 500 }
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 401
+            error: Unauthorized
+            message: Inicia sesión para continuar.
+            path: /api/damage-reports/reports
+    Forbidden:
+      description: The caller's role may not do this
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 403
+            error: Forbidden
+            message: No tienes permiso para esto.
+            path: /api/damage-reports/maintenance/reports
+    NotFound:
+      description: No such id, or one the caller may not see
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 404
+            error: Not Found
+            message: No encontramos lo que buscas.
+            path: /api/damage-reports/reports/c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+    Conflict:
+      description: >-
+        The move is not allowed from the state the report is in, or by this person, or a cap of
+        open reports is reached
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 409
+            error: Conflict
+            message: Esta acción no es posible en el estado actual.
+            path: /api/damage-reports/maintenance/reports/c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85/validate
+    TooManyRequests:
+      description: >-
+        Too many reports or changes from this account in the window. Nothing is stored; try again
+        after `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds until the oldest entry of the window leaves it.
+          schema:
+            type: integer
+            example: 3540
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 429
+            error: Too Many Requests
+            message: Has enviado muchos reportes hoy. Vuelve a intentarlo más tarde.
+            path: /api/damage-reports/reports
+    Busy:
+      description: >-
+        Several requests collided on the same report and none could finish, or the map could not
+        confirm the place. Nothing was stored: try again after `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+            example: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 503
+            error: Service Unavailable
+            message: No pudimos comprobar el lugar. Vuelve a intentarlo en un momento.
+            path: /api/damage-reports/reports
+
+  schemas:
+    ApiError:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          description: >-
+            When the service produced this error, in UTC. Not when the request was sent.
+          type: string
+          format: date-time
+        status:
+          description: >-
+            The HTTP status, repeated in the body so a logged response is self-contained.
+          type: integer
+          example: 400
+        error:
+          description: >-
+            The status's standard name - `Bad Request`, `Conflict`. For developers, not for users.
+          type: string
+          example: Bad Request
+        message:
+          description: >-
+            One sentence a person can act on. This is the line worth surfacing in a UI.
+          type: string
+        path:
+          description: >-
+            The path that produced the error, so a log line identifies itself.
+          type: string
+        details:
+          description: >-
+            Field-by-field reasons, when there are any. `field` names what was wrong and `issue` says what
+            about it - this is what a form binds its per-field errors to.
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              issue: { type: string }
+
+    Category:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          description: Stable identifier of the category. A client may meet one it does not know.
+          type: string
+          maxLength: 30
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          example: LIGHTING
+        name:
+          description: The category as the app shows it, in Spanish.
+          type: string
+          example: Iluminación
+
+    CategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    ReportStatus:
+      type: string
+      description: Where a report stands. The transitions are in the description of this API.
+      enum: [REPORTED, VALIDATED, IN_PROGRESS, RESOLVED, DISMISSED, WITHDRAWN]
+      example: REPORTED
+
+    Place:
+      type: object
+      description: >-
+        A place on the map, by the map's own codes, with their names for the screen. Only the
+        building is required.
+      required: [buildingCode, buildingName]
+      properties:
+        buildingCode:
+          type: string
+          maxLength: 20
+          example: EC
+        buildingName:
+          type: string
+          example: Edificio Central
+        floorCode:
+          type: [string, 'null']
+          maxLength: 20
+          example: P2
+        floorName:
+          type: [string, 'null']
+          example: Piso 2
+        spaceCode:
+          type: [string, 'null']
+          maxLength: 40
+          example: null
+        spaceName:
+          type: [string, 'null']
+          example: null
+
+    PlaceRequest:
+      type: object
+      description: A place on the map, by the map's own codes. Only the building is required.
+      required: [buildingCode]
+      properties:
+        buildingCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: EC
+        floorCode:
+          type: [string, 'null']
+          maxLength: 20
+          example: P2
+        spaceCode:
+          description: Only with a `floorCode`, and a space of that floor.
+          type: [string, 'null']
+          maxLength: 40
+          example: null
+
+    CreateReportRequest:
+      type: object
+      required: [categoryCode, description, place]
+      properties:
+        categoryCode:
+          description: One of `GET /api/damage-reports/categories`.
+          type: string
+          maxLength: 30
+          example: LIGHTING
+        description:
+          description: >-
+            What is broken, in the person's own words. Read by maintenance and by the author until
+            maintenance validates the report. Do not name people in it.
+          type: string
+          minLength: 10
+          maxLength: 500
+          example: Las lámparas del pasillo del piso 2, junto a las aulas del ala norte, llevan una semana apagadas.
+        place:
+          $ref: '#/components/schemas/PlaceRequest'
+
+    Report:
+      type: object
+      description: >-
+        A report as a member sees it: its category, its place, the day, its state and how many
+        people are affected. The text is there for its author and, once validated, for everybody.
+      required: [id, status, categoryCode, categoryName, place, reportedOn, affectedCount, mine, affectedByMe, description, dismissalReason]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        categoryCode:
+          type: string
+          example: LIGHTING
+        categoryName:
+          type: string
+          example: Iluminación
+        place:
+          $ref: '#/components/schemas/Place'
+        reportedOn:
+          description: The day it was sent, in the campus's time zone.
+          type: string
+          format: date
+          example: '2026-12-23'
+        affectedCount:
+          description: >-
+            How many different people are affected, the author included. Frozen once the report
+            is final.
+          type: integer
+          minimum: 1
+          example: 3
+        mine:
+          description: True when the caller is the author.
+          type: boolean
+          example: false
+        affectedByMe:
+          description: True when the caller is on the report, as its author or by joining.
+          type: boolean
+          example: true
+        description:
+          description: >-
+            The text. **`null` for everybody but its author while the report is `REPORTED`**,
+            because it can name people. Present for everybody from `VALIDATED` on.
+          type: [string, 'null']
+          example: null
+        dismissalReason:
+          description: >-
+            Why maintenance dismissed it. Only on the author's own dismissed report; `null` for
+            everybody else.
+          type: [string, 'null']
+          example: null
+
+    ReportPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+        nextCursor:
+          description: Marks the end of this page. Null on the last one.
+          type: [string, 'null']
+
+    Affected:
+      type: object
+      description: Where a report stands for the caller after adding or taking themselves off it.
+      required: [reportId, affectedCount, affectedByMe]
+      properties:
+        reportId:
+          type: string
+          format: uuid
+          example: 6b1f3a52-8c4d-4e07-9a3b-5d2e7f8c1a40
+        affectedCount:
+          type: integer
+          minimum: 1
+          example: 4
+        affectedByMe:
+          type: boolean
+          example: true
+
+    MaintenanceReport:
+      type: object
+      description: >-
+        A report as maintenance sees it: the text always, who sent it and the reason of a
+        dismissal. Never in a member's route.
+      required: [id, status, categoryCode, categoryName, place, reportedOn, reportedAt, statusChangedAt, affectedCount, description, dismissalReason, reportedById, reportedByEmail]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        categoryCode:
+          type: string
+          example: ELEVATOR
+        categoryName:
+          type: string
+          example: Ascensor
+        place:
+          $ref: '#/components/schemas/Place'
+        reportedOn:
+          type: string
+          format: date
+          example: '2026-12-22'
+        reportedAt:
+          type: string
+          format: date-time
+          example: '2026-12-22T13:20:00Z'
+        statusChangedAt:
+          description: When the report last moved. The same as `reportedAt` until it does.
+          type: string
+          format: date-time
+          example: '2026-12-22T15:05:31Z'
+        affectedCount:
+          type: integer
+          minimum: 1
+          example: 11
+        description:
+          type: string
+          example: El ascensor grande se detiene entre el piso 2 y el 3 y las puertas tardan mucho en abrir.
+        dismissalReason:
+          type: [string, 'null']
+          example: null
+        reportedById:
+          description: The author's account.
+          type: string
+          format: uuid
+          example: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+        reportedByEmail:
+          description: >-
+            The author's institutional e-mail, copied from the token when the report was sent. In
+            maintenance's routes only: never in a member's, and never in a notice.
+          type: string
+          format: email
+          example: lucia.torres@konradlorenz.edu.co
+
+    MaintenanceReportPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceReport'
+        nextCursor:
+          description: Marks the end of this page. Null on the last one.
+          type: [string, 'null']
+
+    DismissRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          description: >-
+            Why it is dismissed. Read by the author, so it says what to do. It is kept in the
+            history.
+          type: string
+          minLength: 10
+          maxLength: 300
+          example: El texto nombra a una persona. Vuelve a enviarlo describiendo solo la silla.
+
+    EventType:
+      type: string
+      description: >-
+        What happened. A client may meet a type it does not know and shows it as it arrives.
+      enum: [REPORTED, VALIDATED, STARTED, RESOLVED, DISMISSED, WITHDRAWN]
+      example: REPORTED
+
+    HistoryEvent:
+      type: object
+      required: [id, type, at, actorId, fromStatus, toStatus, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0e4b8d21-a7c3-4f95-b160-2d9e5a7c3f84
+        type:
+          $ref: '#/components/schemas/EventType'
+        at:
+          type: string
+          format: date-time
+          example: '2026-12-22T13:20:00Z'
+        actorId:
+          description: The account that did it, the author or somebody from maintenance.
+          type: string
+          format: uuid
+          example: 5c0a7e19-4b83-4d26-a1f9-9e8d7c6b5a40
+        fromStatus:
+          description: The state before. Null on the first event.
+          oneOf:
+            - $ref: '#/components/schemas/ReportStatus'
+            - type: 'null'
+        toStatus:
+          $ref: '#/components/schemas/ReportStatus'
+        reason:
+          description: Maintenance's reason, only on `DISMISSED`.
+          type: [string, 'null']
+          example: null
+
+    ReportHistory:
+      type: object
+      description: A report's history, oldest first. It only grows.
+      required: [reportId, events]
+      properties:
+        reportId:
+          type: string
+          format: uuid
+          example: c93e5d17-2a68-4b4f-8e01-7f6a9d3b2c85
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEvent'
