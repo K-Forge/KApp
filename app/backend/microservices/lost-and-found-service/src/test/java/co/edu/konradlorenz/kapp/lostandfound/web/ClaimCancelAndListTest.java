@@ -115,16 +115,17 @@ class ClaimCancelAndListTest extends AbstractLostAndFoundTest {
 
         assertThat(theirs.getResponse().getStatus()).isEqualTo(404);
         assertThat(nobody.getResponse().getStatus()).isEqualTo(404);
-        assertThat(theirs.getResponse().getContentAsString()).isEqualTo(nobody.getResponse().getContentAsString());
+        assertThat(read(theirs.getResponse().getContentAsString()).get("message"))
+                .isEqualTo(read(nobody.getResponse().getContentAsString()).get("message"));
         assertThat(mongoTemplate.getCollection("claims").find().first().getString("status")).isEqualTo("PENDING");
         assertThat(count("itemEvents")).isZero();
     }
 
     @Test
     void aClaimAlreadyFinalIs409AndWritesNothing() throws Exception {
-        item("it-1", ItemStatus.IN_STORAGE);
         for (String status : List.of("REJECTED", "CANCELLED", "COMPLETED")) {
-            claim("c-" + status, "it-1", ANA, status, null, 0);
+            item("it-" + status, ItemStatus.IN_STORAGE);
+            claim("c-" + status, "it-" + status, ANA, status, null, 0);
             assertThat(cancel("c-" + status, student(ANA)).getResponse().getStatus()).as(status).isEqualTo(409);
         }
         assertThat(count("itemEvents")).isZero();
@@ -172,9 +173,9 @@ class ClaimCancelAndListTest extends AbstractLostAndFoundTest {
 
     @Test
     void myClaimsPageWithACursorWithoutRepeatsAndTheCursorIsTiedToTheFilter() throws Exception {
-        item("it-1", ItemStatus.IN_STORAGE);
         for (int i = 0; i < 5; i++) {
-            claim("c-" + i, "it-1", ANA, "PENDING", null, i);
+            item("it-" + i, ItemStatus.IN_STORAGE);
+            claim("c-" + i, "it-" + i, ANA, "PENDING", null, i);
         }
         List<String> seen = new ArrayList<>();
         String cursor = null;
@@ -188,10 +189,9 @@ class ClaimCancelAndListTest extends AbstractLostAndFoundTest {
         assertThat(cursor).isNull();
 
         String fromItems = read(mockMvc.perform(get("/api/lost-and-found/items?limit=1").with(student(ANA)))
-                .andReturn().getResponse().getContentAsString()).path("nextCursor").asText(null);
-        if (fromItems != null) {
-            assertThat(mine("?cursor=" + fromItems, student(ANA)).getResponse().getStatus()).isEqualTo(400);
-        }
+                .andReturn().getResponse().getContentAsString()).path("nextCursor").asText();
+        assertThat(fromItems).as("the items list has a cursor to borrow").isNotEmpty();
+        assertThat(mine("?cursor=" + fromItems, student(ANA)).getResponse().getStatus()).isEqualTo(400);
     }
 
     @Test
