@@ -145,6 +145,12 @@
   Cancelling a confirmed claim also puts the object back from `RESERVED` to `IN_STORAGE` and voids its delivery code,
   in the same transaction. Objects change by field updates only: `ItemRepository.save` is gone, because a save would
   erase `claimsSent`. A claim that is not yours is the same 404 as one that does not exist. Next: Reception (step 5).
+- **#61, step 5a (Reception reads):** `GET /reception/items` (every object, filter by status and category, newest first,
+  with `pendingClaims`) and `GET /reception/claims` (`PENDING` by default, oldest first; any other state newest first),
+  with the descriptions, e-mails and, on a claim, `rejectionReason` (a new field of the stored claim, written by step 5b).
+  Only `ReceptionListService` builds these views, only `ReceptionListsController` serves them, and their DTOs hide the
+  text from `toString`. Cursors are tied to list and filter; V005 adds the claims index (objects already have V003's). Next: confirm, reject and
+  release (5b).
 
 ### lost-and-found-service: the plan, in small pull requests
 
