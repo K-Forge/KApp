@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `4f0a622`.
+> Owner: Core. As of 2026-12-25, `develop` at `6ad343e`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -40,9 +40,9 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #314 comfort fixes, first the plans that fail to load | #296 profile photo |
-| Swift | #131 the semáforo canvas, in parts: models (#343), pure functions (#346, #349), the canvas (#352), the Lista (#356), the course card (#358) and Planear's model (#361) are in; Planear's screen follows | #197 the map from the API |
-| Backend | #61 lost-and-found: the contract (#345), the skeleton (#348), the codes (#351), handing in (#354, #359), the lists (#357) and claiming (#362) are in; cancelling a claim and Reception's queue follow, as planned in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
+| Kotlin | #314 comfort fixes: the plans that fail to load (#364) and the readability fixes (#368) are in; the room's name on Inicio follows, then Planear's notices in the Lista and a confirmation before deleting a plan | #296 profile photo |
+| Swift | #131 the semáforo canvas, in parts: models (#343), pure functions (#346, #349), the canvas (#352), the Lista (#356), the course card (#358) and Planear's model (#361) are in; Planear's screen is in review (#367) | #369 the elective of a slot, #197 the map from the API |
+| Backend | #61 lost-and-found: the contract (#345), the skeleton (#348), the codes (#351), handing in (#354, #359), the lists (#357), claiming (#362), withdrawing a claim (#365) and Reception's lists and decisions (#366, #370) are in; delivery and the notices follow, as planned in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
 comments is decided when damage reports start. Photos wait for the file storage.
@@ -64,14 +64,16 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
 #287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309, #316 to #322 (iOS CI is #320),
 #324, #326 (Planear), #327, #328 (iOS Inicio), #330 to #333 (#332 is Kotlin's Inicio), #334
-(iOS Horario), #335, #336 and #342 (Horario on Android), #338 to #341, and #343 to #362. Issues closed: #133,
+(iOS Horario), #335, #336 and #342 (Horario on Android), #338 to #341, and #343 to #363. Issues closed: #133,
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
+
+On 2026-12-25: #364, #365, #366, #368 and #370. #301 is closed.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
 - **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
-  check. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
+  check, and it shows red once GitHub gives up waiting. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
   the result on the pull request before merging (#328, #334).
 - #135 and #137 stay open until the iOS sign-in is tried end to end with the fake OIDC users, which needs Docker.
 
@@ -79,6 +81,8 @@ absorbed by #311.
 
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
+- **The lift next to the bathrooms on EC's floor 1:** "Ascensor central" or "Ascensores centrales". Backend then
+  renames it in the map data.
 - **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
   right has to be seen in the building. Until then they carry no `verticalCode`.
 - **the-hive's compose**: the agent there never touches `/opt/kapp/compose.yaml`, so `KAPP_SEMAPHORE_SERVICE_URL`
