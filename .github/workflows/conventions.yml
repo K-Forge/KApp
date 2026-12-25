@@ -89,7 +89,7 @@ jobs:
 
       - name: Compare with the organization's canonical guide
         run: |
-          curl -fsSL https://raw.githubusercontent.com/K-Forge/.github/main/CONTRIBUTING.md -o "$RUNNER_TEMP/canonical.md"
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors https://raw.githubusercontent.com/K-Forge/.github/main/CONTRIBUTING.md -o "$RUNNER_TEMP/canonical.md"
           if ! diff -u "$RUNNER_TEMP/canonical.md" CONTRIBUTING.md; then
             echo "::error file=CONTRIBUTING.md::CONTRIBUTING.md differs from K-Forge/.github. Run scripts/sync-contributing.sh and commit the result."
             exit 1
