@@ -22,7 +22,10 @@ sealed interface ClaimListState {
         val moreProblem: LostFoundProblem? = null,
         /** Reading the list again failed, so what is shown may be out of date: the screen says so. */
         val staleProblem: LostFoundProblem? = null,
-    ) : ClaimListState
+    ) : ClaimListState {
+        /** No claims and a read that failed: that is not "no claims", it is not knowing. */
+        val unreadable: Boolean get() = claims.isEmpty() && staleProblem != null
+    }
 
     data class Failed(val problem: LostFoundProblem) : ClaimListState
 }

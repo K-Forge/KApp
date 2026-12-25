@@ -191,4 +191,35 @@ class MyClaimsControllerTest {
         assertEquals(null, c.cancelNote)
         assertEquals("CANCELLED", (c.list as ClaimListState.Loaded).claims.first().status)
     }
+
+    @Test
+    fun `an empty list after a failed read is unreadable, never no claims`() {
+        var reads = 0
+        pages = {
+            if (++reads == 1) LostFoundResult.Ok(Page(emptyList(), null))
+            else LostFoundResult.Failed(LostFoundProblem.Offline)
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        assertEquals(false, (c.list as ClaimListState.Loaded).unreadable)
+        c.start()
+        wait { (c.list as ClaimListState.Loaded).staleProblem != null }
+        assertTrue((c.list as ClaimListState.Loaded).unreadable)
+    }
+
+    @Test
+    fun `reading again on entering keeps what was shown and shows what changed`() {
+        var reads = 0
+        pages = {
+            reads++
+            LostFoundResult.Ok(Page(listOf(claim("a", if (reads > 1) "CONFIRMED" else "PENDING")), null))
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.start()
+        assertTrue(c.list is ClaimListState.Loaded)
+        wait { (c.list as ClaimListState.Loaded).claims.first().status == "CONFIRMED" }
+    }
 }

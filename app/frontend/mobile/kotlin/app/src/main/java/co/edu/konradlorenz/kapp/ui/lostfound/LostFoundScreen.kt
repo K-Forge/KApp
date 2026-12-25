@@ -96,18 +96,28 @@ fun LostFoundScreen(
                 }
             },
         )
-        Filters(search)
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (val list = search.list) {
-                ItemListState.Loading -> Loading()
-                is ItemListState.Failed -> Problem(list.problem, onRetry = search::retry)
-                is ItemListState.Loaded -> if (list.items.isEmpty()) {
-                    Empty(search, onClear = search::clearFilter)
-                } else {
-                    Items(list, onMore = search::loadMore)
+        Tabs(selected = viewModel.tab, onSelect = { if (it == 0) viewModel.showSearch() else viewModel.showClaims() })
+        if (viewModel.tab == 0) {
+            Filters(search)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (val list = search.list) {
+                    ItemListState.Loading -> Loading()
+                    is ItemListState.Failed -> Problem(list.problem, onRetry = search::retry)
+                    is ItemListState.Loaded -> if (list.items.isEmpty()) {
+                        Empty(search, onClear = search::clearFilter)
+                    } else {
+                        Items(list, onMore = search::loadMore, onClaim = viewModel::openClaim)
+                    }
                 }
             }
+        } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { MyClaims(viewModel.claims) }
         }
+    }
+    val item = viewModel.claiming
+    val form = viewModel.claimForm
+    if (item != null && form != null) {
+        ClaimSheet(item, form, onClose = { seeClaims -> viewModel.closeClaim(seeClaims) })
     }
 }
 
@@ -266,8 +276,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Loading() {
-    val reading = stringResource(R.string.lostfound_loading)
+internal fun Loading(reading: String = stringResource(R.string.lostfound_loading)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -286,7 +295,7 @@ private fun Loading() {
 }
 
 @Composable
-private fun Items(list: ItemListState.Loaded, onMore: () -> Unit) {
+private fun Items(list: ItemListState.Loaded, onMore: () -> Unit, onClaim: (PublicItem) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -304,7 +313,7 @@ private fun Items(list: ItemListState.Loaded, onMore: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
             )
         }
-        items(list.items, key = { it.id }) { ItemRow(it) }
+        items(list.items, key = { it.id }) { ItemRow(it, onClick = { onClaim(it) }) }
         item {
             when {
                 list.loadingMore -> Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
@@ -333,7 +342,7 @@ private fun Items(list: ItemListState.Loaded, onMore: () -> Unit) {
 }
 
 @Composable
-private fun MoreButton(onClick: () -> Unit) {
+internal fun MoreButton(onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(stringResource(R.string.lostfound_more), fontWeight = FontWeight.SemiBold)
     }
@@ -341,7 +350,8 @@ private fun MoreButton(onClick: () -> Unit) {
 
 /** One object: what it is, where and the day. Nothing else exists to show. */
 @Composable
-private fun ItemRow(item: PublicItem) {
+private fun ItemRow(item: PublicItem, onClick: () -> Unit) {
+    val claimLabel = stringResource(R.string.lostfound_item_claim_action)
     val day = foundOnText(item.foundOn)
     val place = item.place.text()
     val description = stringResource(R.string.lostfound_item_description, item.categoryName, place, day)
@@ -352,6 +362,7 @@ private fun ItemRow(item: PublicItem) {
             .clip(CardShape)
             .background(MaterialTheme.colorScheme.surface)
             .heightIn(min = 72.dp)
+            .clickable(onClickLabel = claimLabel, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -406,7 +417,7 @@ private fun Empty(search: ItemSearchController, onClear: () -> Unit) {
 
 /** Why the list could not be read, in the words of what is known and what is not. */
 @Composable
-private fun Problem(problem: LostFoundProblem, onRetry: () -> Unit) {
+internal fun Problem(problem: LostFoundProblem, onRetry: () -> Unit) {
     val retry = stringResource(R.string.lostfound_retry)
     when (problem) {
         LostFoundProblem.Offline -> Notice(
@@ -431,7 +442,7 @@ private fun Problem(problem: LostFoundProblem, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Notice(title: String, body: String, action: String?, onAction: () -> Unit) {
+internal fun Notice(title: String, body: String, action: String?, onAction: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
