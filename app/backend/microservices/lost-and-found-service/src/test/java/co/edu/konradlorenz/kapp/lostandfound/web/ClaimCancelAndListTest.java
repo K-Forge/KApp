@@ -115,8 +115,16 @@ class ClaimCancelAndListTest extends AbstractLostAndFoundTest {
 
         assertThat(theirs.getResponse().getStatus()).isEqualTo(404);
         assertThat(nobody.getResponse().getStatus()).isEqualTo(404);
-        assertThat(read(theirs.getResponse().getContentAsString()).get("message"))
-                .isEqualTo(read(nobody.getResponse().getContentAsString()).get("message"));
+        JsonNode a = read(theirs.getResponse().getContentAsString());
+        JsonNode b = read(nobody.getResponse().getContentAsString());
+        List<String> fieldsA = new ArrayList<>();
+        List<String> fieldsB = new ArrayList<>();
+        a.fieldNames().forEachRemaining(fieldsA::add);
+        b.fieldNames().forEachRemaining(fieldsB::add);
+        assertThat(fieldsA).as("the same fields: an extra one would say the claim exists").isEqualTo(fieldsB);
+        assertThat(a.get("status")).isEqualTo(b.get("status"));
+        assertThat(a.get("error")).isEqualTo(b.get("error"));
+        assertThat(a.get("message")).isEqualTo(b.get("message"));
         assertThat(mongoTemplate.getCollection("claims").find().first().getString("status")).isEqualTo("PENDING");
         assertThat(count("itemEvents")).isZero();
     }

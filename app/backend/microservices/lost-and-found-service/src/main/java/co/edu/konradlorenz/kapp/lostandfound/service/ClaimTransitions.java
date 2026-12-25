@@ -35,7 +35,16 @@ public class ClaimTransitions {
      * so the caller can tell whether it was {@code CONFIRMED}.
      */
     public Optional<StoredClaim> move(String claimId, Collection<ClaimStatus> from, ClaimStatus to, Instant now) {
+        return move(claimId, from, to, now, null);
+    }
+
+    /** As {@link #move(String, Collection, ClaimStatus, Instant)}, also keeping the reason Reception gave for a rejection. */
+    public Optional<StoredClaim> move(String claimId, Collection<ClaimStatus> from, ClaimStatus to, Instant now,
+                                      String rejectionReason) {
         Update update = new Update().set("status", to).set("updatedAt", now);
+        if (rejectionReason != null) {
+            update.set("rejectionReason", rejectionReason);
+        }
         if (!to.isOpen()) {
             update.unset("slot");
         }
