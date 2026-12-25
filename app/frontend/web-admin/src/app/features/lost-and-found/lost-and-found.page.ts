@@ -3,6 +3,7 @@ import { AppHttpError } from '../../core/http/api-http-error';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { PageIntroComponent } from '../../shared/ui/page-intro/page-intro.component';
 import { type DeskProblem, deskMessage, deskProblem } from './desk-problem';
+import { ClaimsPanelComponent } from './claims-panel.component';
 import { HandInCodeComponent } from './handin-code.component';
 import { ItemsPanelComponent } from './items-panel.component';
 import type { Category } from './lost-and-found.model';
@@ -23,13 +24,13 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
  */
 @Component({
   selector: 'app-lost-and-found-page',
-  imports: [TranslatePipe, PageIntroComponent, HandInCodeComponent, ItemsPanelComponent],
+  imports: [TranslatePipe, PageIntroComponent, HandInCodeComponent, ClaimsPanelComponent, ItemsPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stack">
       <app-page-intro
         [title]="'Lost and found' | t"
-        [what]="'The desk for objects handed in at Reception: codes for finders, the claims of their owners, and deliveries.' | t"
+        [what]="'The desk for objects handed in at Reception: codes for finders, the claims on them, and deliveries.' | t"
         [can]="[]"
         [note]="'Descriptions and e-mails are shown here only: they are not kept after you leave this page.' | t"
       />
@@ -51,6 +52,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
         }
         @case ('ready') {
           <app-handin-code />
+          <app-claims-panel (decided)="items()?.refresh()" />
           <app-items-panel [categories]="categories()" />
         }
       }
@@ -73,6 +75,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
 })
 export class LostAndFoundPage {
   private readonly service = inject(LostAndFoundService);
+  private readonly items = viewChild(ItemsPanelComponent);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   readonly phase = signal<Phase>({ name: 'loading' });

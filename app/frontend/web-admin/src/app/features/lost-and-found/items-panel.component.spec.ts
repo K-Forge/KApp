@@ -147,4 +147,40 @@ describe('ItemsPanelComponent', () => {
     expect(label).toContain('Llaves');
     expect(label).toContain('Llavero azul');
   });
+  it('reads the open histories again when the list is refreshed, so none contradicts the new state', () => {
+    const { fixture, http, base, el } = open();
+    const events = (type: string) => ({ itemId: ITEM.id, events: [{ id: 'e', type, at: '2026-12-22T19:41:07Z', actorId: 'a'.repeat(36), claimId: null, reason: null }] });
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('See the history'))!.click();
+    http.expectOne(`${base}/items/${ITEM.id}/history`).flush(events('CLAIM_SUBMITTED'));
+    fixture.detectChanges();
+
+    fixture.componentInstance.refresh();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    http.expectOne(`${base}/items/${ITEM.id}/history`).flush(events('CLAIM_CONFIRMED'));
+    fixture.detectChanges();
+    expect(el.querySelector('.history')?.textContent).toContain('Claim confirmed');
+    expect(el.querySelector('.history')?.textContent).not.toContain('Claim sent');
+  });
+
+  it('runs a refresh asked for while a read is out right after it, so a decision is never missed', () => {
+    const { fixture, http, base } = open();
+    const first = http.expectOne((r) => r.url === `${base}/items`);
+    fixture.componentInstance.refresh();
+    first.flush({ items: [ITEM], nextCursor: null });
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+  });
+  it('does not read the history of an object that is no longer in the list, and closes it', () => {
+    const { fixture, http, base, el } = open();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('See the history'))!.click();
+    http.expectOne(`${base}/items/${ITEM.id}/history`).flush({ itemId: ITEM.id, events: [] });
+    fixture.componentInstance.refresh();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [{ ...ITEM, id: 'other' }], nextCursor: null });
+    http.expectNone(`${base}/items/${ITEM.id}/history`);
+    fixture.detectChanges();
+    expect(el.querySelector('.history')).toBeNull();
+  });
 });
