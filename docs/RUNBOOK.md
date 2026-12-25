@@ -53,7 +53,7 @@ cluster; see [ADR 0009](adr/0009-atlas-is-the-only-development-database.md) and
 
 | Profile    | What starts                        | RAM     | Use it when                                       |
 | ---------- | ---------------------------------- | ------- | ------------------------------------------------- |
-| `mock`     | the six Prism mocks, on one port  | ~200 MB | Building a mobile screen against the API contract |
+| `mock`     | the seven Prism mocks, on one port | ~200 MB | Building a mobile screen against the API contract |
 | `core`     | gateway, auth, user                | ~1.5 GB | Working on sign-in or profiles                    |
 | `academic` | core + semaphore, schedule         | ~2.5 GB | Working on pensums or timetables                  |
 | `map`      | core + map                         | ~2 GB   | Working on the campus map                         |
@@ -129,6 +129,7 @@ Two stacks at once need different host ports. Set these in the same `.env`:
 |                     |         | `KAPP_MOCK_SCHEDULE_PORT`  | 4013    |
 |                     |         | `KAPP_MOCK_MAP_PORT`       | 4014    |
 |                     |         | `KAPP_MOCK_NOTIFICATION_PORT` | 4015 |
+|                     |         | `KAPP_MOCK_LOST_AND_FOUND_PORT` | 4016 |
 
 The portal reaches the gateway from the browser, so if you move `KAPP_GATEWAY_PORT`, set the base
 URL in the portal's own **Gateway** box on the sign-in screen.
@@ -218,8 +219,8 @@ docker compose logs --tail=50 api-gateway
 | http://localhost:4300                 | **Admin and developer portal**                    |
 | http://localhost:8080                 | API gateway — the only backend entry point        |
 | http://localhost:8080/swagger-ui.html | Aggregated API documentation                      |
-| http://localhost:4000                 | **Prism mocks, all six behind one port**         |
-| http://localhost:4010-4015            | Prism mocks one per service: auth, user, semaphore, schedule, map, notification |
+| http://localhost:4000                 | **Prism mocks, all seven behind one port**         |
+| http://localhost:4010-4016            | Prism mocks one per service: auth, user, semaphore, schedule, map, notification, lost-and-found |
 
 **The floor editor** is part of the portal, at http://localhost:4300/data/floors. It is meant for
 an iPad on the floor being drawn: open the portal from the iPad at this machine's address on the
