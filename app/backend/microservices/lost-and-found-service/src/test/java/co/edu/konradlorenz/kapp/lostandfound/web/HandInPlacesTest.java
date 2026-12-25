@@ -6,6 +6,8 @@ import co.edu.konradlorenz.kapp.lostandfound.service.CodeService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -55,6 +57,21 @@ class HandInPlacesTest extends AbstractLostAndFoundTest {
             String list = mockMvc.perform(get(url).with(student(ANA))).andReturn().getResponse().getContentAsString();
             assertThat(read(list).get("items").get(0).get("place").get("buildingName").asText()).isEqualTo("Edificio Central");
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"../x", "EC/../x", "a/b", "EC%2F..", "EC x", "EC?x=1", "-EC"})
+    void aCodeThatIsNotTheMapsKindIs400AndTheMapIsNeverAsked(String bad) throws Exception {
+        String code = code();
+        String quoted = "\"" + bad + "\"";
+        for (String place : new String[]{
+                "{\"buildingCode\":" + quoted + "}",
+                "{\"buildingCode\":\"EC\",\"floorCode\":" + quoted + "}",
+                "{\"buildingCode\":\"EC\",\"floorCode\":\"P2\",\"spaceCode\":" + quoted + "}"}) {
+            assertThat(send(code, place).getResponse().getStatus()).as(place).isEqualTo(400);
+        }
+        Mockito.verifyNoInteractions(mapClient);
+        assertThat(mongoTemplate.getCollection("items").countDocuments()).isZero();
     }
 
     @Test
