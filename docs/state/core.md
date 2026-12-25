@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-24, `develop` at `e7c0134`.
+> Owner: Core. As of 2026-12-24, `develop` at `e28d126`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -24,7 +24,7 @@ says how, and why the app never points at a guessed door.
 | 3 | #213 `verticalCode`: the portal keeps it, and its data | Backend | Done (#307, #309) |
 | 4 | #302 search the campus | Kotlin | Done (#308) |
 | 5 | #300 `GET /api/map/directions` (map 3.10.0) | Backend | Done (#317, #318) |
-| 6 | #301 directions screen, with when to leave | Kotlin | In progress: the phrases are in (#344); the screen and when to leave follow |
+| 6 | #301 directions screen, with when to leave | Kotlin | In progress: the phrases (#344) and the screen (#350) are in; when to leave follows |
 
 ## Comfortable screens (#310)
 
@@ -40,9 +40,9 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #301 directions: the screen, then when to leave in Inicio and Horario | #314 small fixes; #296 profile photo |
-| Swift | #131 the semáforo canvas, six pull requests: models (#343) and pure functions (#346) are in | #197 the map from the API |
-| Backend | #61 lost-and-found: the contract (#345) is in, the service follows the plan in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
+| Kotlin | #301 when to leave, in Inicio and Horario | #314 small fixes; #296 profile photo |
+| Swift | #131 the semáforo canvas, in parts: models (#343), pure functions (#346, #349) and the canvas (#352) are in; the Lista, the course card and Planear follow | #197 the map from the API |
+| Backend | #61 lost-and-found: the contract (#345), the skeleton (#348) and the one-time codes (#351) are in; handing in an object follows, as planned in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
 comments is decided when damage reports start. Photos wait for the file storage.
@@ -64,7 +64,7 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #295 (Android 37.1), #271, #272, #281, #284, #289 (backend chain; auth 1.3.0, user 1.2.1, map 3.9.0) and #269, #283,
 #287, #290 (the iOS stack). #273 and #291 were closed as replaced. Then #304 to #309, #316 to #322 (iOS CI is #320),
 #324, #326 (Planear), #327, #328 (iOS Inicio), #330 to #333 (#332 is Kotlin's Inicio), #334
-(iOS Horario), #335, #336 and #342 (Horario on Android), #338 to #341, and #343 to #346. Issues closed: #133,
+(iOS Horario), #335, #336 and #342 (Horario on Android), #338 to #341, and #343 to #352. Issues closed: #133,
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
 
