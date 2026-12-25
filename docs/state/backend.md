@@ -123,7 +123,12 @@
   filters; another filter, a stranger's cursor or `limit` out of 1 to 50 is `400`). Neither list has the description, an
   e-mail or who handed the object in (`ItemViews`, and tests that read the raw body). V003 adds the storage index.
   Lost-and-found 1.0.2: a `foundAt` up to 5 minutes ahead is kept as the server's time, and a new object is written
-  with `insert`. Next: places against map-service (step 3).
+  with `insert`. 
+- **#61, step 3 (places):** `MapPort` / `FeignMapPort` ask map-service (`GET /buildings/{code}`, `GET /spaces/{code}`) with the
+  caller's own token, the only Feign edge of the service (AGENTS.md). A building, floor or space the map does not know,
+  or a space on another floor, is `400` with the field; a map that cannot answer is `503` with `Retry-After`; both are
+  decided before `CodeGate`, so they neither spend the code nor count. The names are stored with the object at
+  hand-in (lost-and-found 1.0.3). Timeouts 1 s / 2.5 s. Next: claims (step 4).
 
 ### lost-and-found-service: the plan, in small pull requests
 
