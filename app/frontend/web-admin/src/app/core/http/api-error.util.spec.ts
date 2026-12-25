@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import { parseApiError } from './api-error.util';
 
@@ -81,5 +81,29 @@ describe('parseApiError', () => {
     const result = parseApiError('just a string');
 
     expect(result.message).toBe('just a string');
+  });
+  describe('Retry-After', () => {
+    const body = { timestamp: 't', status: 429, error: 'Too Many Requests', message: 'Demasiados intentos.', path: '/x' };
+    const failure = (retryAfter?: string) =>
+      new HttpErrorResponse({
+        error: body,
+        status: 429,
+        headers: retryAfter === undefined ? new HttpHeaders() : new HttpHeaders({ 'Retry-After': retryAfter }),
+      });
+
+    it('reads the seconds the server asks to wait', () => {
+      expect(parseApiError(failure('540')).retryAfterSeconds).toBe(540);
+    });
+
+    it('leaves it out when the header is missing, so the body stays as the service wrote it', () => {
+      const result = parseApiError(failure());
+      expect('retryAfterSeconds' in result).toBe(false);
+      expect(result).toEqual(body);
+    });
+
+    it('does not invent a number from a date or from rubbish', () => {
+      expect(parseApiError(failure('Wed, 21 Oct 2026 07:28:00 GMT')).retryAfterSeconds).toBeUndefined();
+      expect(parseApiError(failure('-5')).retryAfterSeconds).toBeUndefined();
+    });
   });
 });

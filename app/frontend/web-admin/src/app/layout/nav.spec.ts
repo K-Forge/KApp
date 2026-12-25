@@ -10,7 +10,13 @@ describe('the sidebar by permission', () => {
 
   // Reception issues visitor passes, the one thing auth 1.0 lets it do besides an account's own.
   it('shows reception its visitor passes and what every account sees, and nothing of the administration', () => {
-    expect(paths(['ROLE_STAFF', 'ROLE_RECEPTION'])).toEqual(['/data/visitor-passes', '/my-token', '/who-can-do-what', '/api-console']);
+    expect(paths(['ROLE_STAFF', 'ROLE_RECEPTION'])).toEqual(['/data/visitor-passes', '/lost-and-found', '/my-token', '/who-can-do-what', '/api-console']);
+  });
+
+  it('shows lost and found to Reception alone: an administrator is not Reception', () => {
+    expect(paths(['ROLE_STAFF', 'ROLE_ADMIN'])).not.toContain('/lost-and-found');
+    expect(paths(['ROLE_STAFF', 'ROLE_RECEPTION'])).toContain('/lost-and-found');
+    expect(sectionRoles('/lost-and-found')).toEqual(['ROLE_RECEPTION']);
   });
 
   it('drops a group with nothing left in it', () => {

@@ -220,6 +220,23 @@ the spec, and every rule below is in its description.
 Things to keep in mind: codes and e-mails never go in logs; hash codes with an HMAC and a server secret (a bare hash
 of eight characters is guessable offline); the Testcontainers tests run only in CI; Docker Desktop stays quit.
 
+## Portal: Reception's lost-and-found desk (#381)
+
+Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and its Prism mock (port 4016, run with
+`prism mock` from npm, no Docker). One page, `/lost-and-found`, in the menu for `ROLE_RECEPTION` alone.
+
+- **PR 1 (foundation):** `LostAndFoundService`, `deskProblem` (what each status means at the desk) and the page shell.
+  `ApiError` gains `retryAfterSeconds`, read from `Retry-After`.
+  - *Not available* is only a `502`, a `504`, or a `503` the gateway sent (no `Retry-After`, its fixed words). A `500` is
+    "we could not read", and status `0` is the person's connection. None of them shows an empty list.
+  - A `503` with `Retry-After` is the service being busy: nothing was spent.
+  - The `409` and the `403` are never explained by one cause: the contract merges several on purpose.
+  - **Open:** the gateway's CORS (`CorsConfig`) exposes no headers, so a browser on another origin cannot read
+    `Retry-After` (portal on :4300, gateway on :8080). The page then says "wait a few minutes" on a `429` without a
+    number, and tells a busy `503` from an off one by the gateway's words. Fix is `setExposedHeaders(Retry-After)`
+    in the gateway, not done here.
+- **Next:** PR 2 hand-in code and objects with history, PR 3 the claims queue and its decisions, PR 4 deliveries.
+
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
