@@ -18,8 +18,10 @@ struct FloorCanvasView: View {
     /// Where the fingers took the drawing; nil while it is where it starts. Back to nil whenever the
     /// floor, the space asked for or the size of the view changes.
     @State private var moved: FloorViewport?
-    @State private var lastTranslation = CGSize.zero
-    @State private var lastMagnification = 1.0
+    /// What the fingers are doing right now. A gesture the system cancels (an alert, the swipe back)
+    /// resets these by itself and leaves `moved` as it was, so the next drag never starts with a jump.
+    @GestureState private var dragging = CGSize.zero
+    @GestureState private var pinching: Pinch?
     @Environment(\.colorScheme) private var scheme
     /// 1 at the standard text size: the plan's labels grow with the system's, up to a limit past which
     /// they would hide each other; the Lista is the way to read everything at the largest sizes.
@@ -46,7 +48,19 @@ struct FloorCanvasView: View {
         return (fit, box.map { fit.focused(on: $0, viewWidth: size.width, viewHeight: size.height) } ?? fit)
     }
 
-    private func current(_ size: CGSize) -> FloorViewport { moved ?? start(size).opening }
+    /// Where the drawing is, fingers included.
+    private func current(_ size: CGSize) -> FloorViewport {
+        var view = moved ?? start(size).opening
+        if let pinching {
+            view = view.zoomed(pinching.magnification, pivotX: pinching.anchor.x * size.width, pivotY: pinching.anchor.y * size.height)
+        }
+        return kept(view.panned(dx: dragging.width, dy: dragging.height), size)
+    }
+
+    /// Whatever the fingers did, the middle of the view stays over the floor.
+    private func kept(_ view: FloorViewport, _ size: CGSize) -> FloorViewport {
+        view.kept(plan.drawnBounds, viewWidth: size.width, viewHeight: size.height)
+    }
 
     // MARK: The view
 
@@ -65,7 +79,7 @@ struct FloorCanvasView: View {
             .gesture(move(size).simultaneously(with: pinch(size)))
             .gesture(
                 SpatialTapGesture(count: 2).onEnded { tap in
-                    moved = current(size).doubleTapped(x: tap.location.x, y: tap.location.y, fit: start(size).fit)
+                    moved = kept(current(size).doubleTapped(x: tap.location.x, y: tap.location.y, fit: start(size).fit), size)
                 }
                 .exclusively(before: SpatialTapGesture(count: 1).onEnded { tap in
                     let now = current(size)
@@ -91,35 +105,31 @@ struct FloorCanvasView: View {
 
     private func move(_ size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 2)
-            .onChanged { drag in
-                moved = kept(current(size).panned(
-                    dx: drag.translation.width - lastTranslation.width, dy: drag.translation.height - lastTranslation.height
-                ), size)
-                lastTranslation = drag.translation
+            .updating($dragging) { drag, state, _ in state = drag.translation }
+            .onEnded { drag in
+                moved = kept((moved ?? start(size).opening).panned(dx: drag.translation.width, dy: drag.translation.height), size)
             }
-            .onEnded { _ in lastTranslation = .zero }
     }
 
     private func pinch(_ size: CGSize) -> some Gesture {
         MagnifyGesture()
-            .onChanged { pinch in
-                moved = kept(current(size).zoomed(
-                    pinch.magnification / lastMagnification,
-                    pivotX: pinch.startAnchor.x * size.width, pivotY: pinch.startAnchor.y * size.height
+            .updating($pinching) { pinch, state, _ in state = Pinch(magnification: pinch.magnification, anchor: pinch.startAnchor) }
+            .onEnded { pinch in
+                moved = kept((moved ?? start(size).opening).zoomed(
+                    pinch.magnification, pivotX: pinch.startAnchor.x * size.width, pivotY: pinch.startAnchor.y * size.height
                 ), size)
-                lastMagnification = pinch.magnification
             }
-            .onEnded { _ in lastMagnification = 1 }
     }
 
     private func zoomAroundCentre(_ factor: Double, _ size: CGSize) {
         moved = kept(current(size).zoomed(factor, pivotX: size.width / 2, pivotY: size.height / 2), size)
     }
+}
 
-    /// Whatever the fingers did, the middle of the floor stays on screen.
-    private func kept(_ view: FloorViewport, _ size: CGSize) -> FloorViewport {
-        view.kept(plan.drawnBounds, viewWidth: size.width, viewHeight: size.height)
-    }
+/// A pinch in progress: how much it has zoomed and where it started, as a share of the view.
+private struct Pinch: Equatable {
+    let magnification: Double
+    let anchor: UnitPoint
 }
 
 /// + and -, for whoever cannot pinch: 44 points, like every other target.
