@@ -11,11 +11,11 @@ object DirectionsText {
     fun roomLabel(destination: Destination) =
         destination.doorCode?.let { "el salón $it" } ?: destination.name
 
-    fun step(step: DirectionStep, directions: Directions): String = when (step) {
+    fun step(step: DirectionStep, directions: Directions, wingName: String? = null): String = when (step) {
         is DirectionStep.WalkToBuilding -> walkToBuilding(step, directions)
         is DirectionStep.Enter -> enter(step)
         is DirectionStep.TakeVertical -> takeVertical(step)
-        is DirectionStep.FindSpace -> findSpace(step, directions)
+        is DirectionStep.FindSpace -> findSpace(step, directions, wingName)
         is DirectionStep.Unknown -> "Hay un paso más que esta versión de KApp no sabe explicar."
     }
 
@@ -41,16 +41,20 @@ object DirectionsText {
         return "$route Puedes usar: ${alternatives(step.options.map { it.name })}."
     }
 
-    private fun findSpace(step: DirectionStep.FindSpace, directions: Directions): String {
-        val room = roomLabel(directions.destination).replaceFirstChar { it.uppercase() }
-        val building = directions.destination.buildingName
-        val floor = step.floorName
-        val wing = step.wing?.let { ", ala $it" }.orEmpty()
+    /**
+     * The last step ends at the place. What the map does not know about the room is the precision's line
+     * ([precision]), said once above the steps, not repeated here. [wingName] is the wing as the building
+     * calls it; without it the wing's code is all there is.
+     */
+    private fun findSpace(step: DirectionStep.FindSpace, directions: Directions, wingName: String?): String {
+        val room = roomLabel(directions.destination)
+        val where = step.floorName ?: directions.destination.buildingName
+        val wing = (wingName ?: step.wing?.let { "ala $it" })?.let { ", $it" }.orEmpty()
         return when (directions.precision) {
-            Precision.Room -> "Busca ${roomLabel(directions.destination)} en ${floor ?: building}$wing."
-            Precision.Wing -> "$room está en ${floor ?: building}$wing. El mapa aún no sabe su lugar exacto."
-            Precision.Floor -> "$room está en ${floor ?: building}. El mapa aún no sabe su lugar exacto."
-            Precision.Building -> "$room está en $building. El mapa aún no sabe en qué piso."
+            Precision.Room -> "Busca $room en $where$wing."
+            Precision.Wing -> "${room.replaceFirstChar { it.uppercase() }} está en $where$wing."
+            Precision.Floor -> "${room.replaceFirstChar { it.uppercase() }} está en $where."
+            Precision.Building -> "${room.replaceFirstChar { it.uppercase() }} está en ${directions.destination.buildingName}."
         }
     }
 
@@ -69,7 +73,7 @@ object DirectionsText {
     fun stepFree(stepFree: StepFree) = when (stepFree) {
         StepFree.Yes -> "Se puede llegar sin escaleras."
         StepFree.No -> "Para llegar hay que usar escaleras."
-        StepFree.Unknown -> "Aún no se sabe si hay un camino sin escaleras."
+        StepFree.Unknown -> "Nadie ha comprobado todavía que todo el camino sea sin escaleras."
     }
 
     /** Alternatives, not a checklist: "a", "a o b", "a, b o c"; "u" before a name that starts with o or ho. */

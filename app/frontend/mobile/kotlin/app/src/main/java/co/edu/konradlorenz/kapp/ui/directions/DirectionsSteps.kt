@@ -39,14 +39,19 @@ fun DirectionsSteps(
     stepFree: Boolean,
     onStepFree: (Boolean) -> Unit,
     onRetry: () -> Unit,
+    wingName: String?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StepFreeSwitch(stepFree, onStepFree)
+        // The answer about stairs goes with the switch, in normal contrast: it is what a person who cannot climb reads first.
+        (outcome as? DirectionsOutcome.Found)?.directions?.lines(stepFree, wingName)?.stepFree?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
         when (outcome) {
             null -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
             is DirectionsOutcome.Found -> {
-                val lines = outcome.directions.lines(stepFree)
+                val lines = outcome.directions.lines(stepFree, wingName)
                 Card(
                     modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -55,9 +60,6 @@ fun DirectionsSteps(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(lines.precision, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         lines.steps.forEachIndexed { index, step -> Step(index + 1, step) }
-                        lines.stepFree?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
                     }
                 }
             }

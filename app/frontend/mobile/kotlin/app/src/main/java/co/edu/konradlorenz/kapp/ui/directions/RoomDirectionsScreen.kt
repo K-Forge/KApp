@@ -128,7 +128,8 @@ private fun OnFloor(place: RoomPlace, plan: FloorPlan?, viewModel: RoomDirection
     // With the steps open the whole page scrolls, the card included: at large text the card alone fills half the screen.
     Column(if (stepsOpen) Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding() else Modifier.fillMaxSize()) {
         if (viewModel.hasSteps) {
-            PlaceCard(place, unplaced = !placed, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp))
+            // With the steps open, what is not known is said once, by the precision above them.
+            PlaceCard(place, unplaced = !placed && !stepsOpen, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
                 SegmentedButton(
                     selected = !showPlan,
@@ -152,6 +153,7 @@ private fun OnFloor(place: RoomPlace, plan: FloorPlan?, viewModel: RoomDirection
                 stepFree = viewModel.stepFree,
                 onStepFree = viewModel::changeStepFree,
                 onRetry = viewModel::retrySteps,
+                wingName = place.wing,
                 modifier = Modifier.padding(ScreenPadding),
             )
         } else {
