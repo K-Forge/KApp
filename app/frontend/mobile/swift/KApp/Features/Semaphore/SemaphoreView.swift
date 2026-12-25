@@ -8,6 +8,8 @@ import SwiftUI
 struct SemaphoreView: View {
     @Bindable var model: SemaphoreModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The height of Planear's panel, measured: the canvas and the Lista leave exactly that much room.
+    @State private var panelHeight: CGFloat = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
@@ -49,7 +51,7 @@ struct SemaphoreView: View {
     @ViewBuilder
     private func loaded(_ data: SemaphoreData, bottomInset: CGFloat) -> some View {
         let mode = SemaphoreMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver)
-        let reserve = model.planning ? paletteReserve : 0
+        let reserve = model.planning ? panelHeight : 0
         Group {
             switch mode {
             case .canvas:
@@ -63,7 +65,7 @@ struct SemaphoreView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     SemaphoreCanvasView(
                         data: data, colouring: model.colouring,
-                        bottomInset: bottomInset + reserve, memory: $model.memory,
+                        bottomInset: reserve > 0 ? reserve : bottomInset, memory: $model.memory,
                         selected: model.selected, onSelect: { tapped($0, data) }, warnings: data.warnings
                     )
                 }
@@ -71,7 +73,7 @@ struct SemaphoreView: View {
                 SemaphoreListView(
                     data: data, onSelect: { tapped($0, data) },
                     hint: model.planning ? "Pone esta materia en el semestre elegido" : "Muestra lo que exige y lo que abre",
-                    bottomExtra: reserve
+                    bottomExtra: max(reserve - bottomInset, 0), reveal: model.lastPainted
                 ) {
                     controls(data, mode)
                     PlanBar(model: model)
@@ -94,15 +96,18 @@ struct SemaphoreView: View {
         }
         .overlay(alignment: .bottom) {
             if model.planning, let pen = pen(data) {
-                PlanPalette(entries: data.palette, pen: pen) { model.choosePen($0) }
-                    .padding(.horizontal, KMetrics.screenPadding)
-                    .padding(.bottom, bottomInset + 4)
+                PlanPanel(model: model, entries: data.palette, pen: pen, canvas: mode == .canvas, barInset: bottomInset)
             }
+        }
+        .onPreferenceChange(PanelHeight.self) { panelHeight = $0 }
+        // Every tap in Planear is said to VoiceOver, the good ones too; each has its own id, so a
+        // repeated sentence is said again.
+        .onChange(of: model.announcement) { _, said in
+            if let said { UIAccessibility.post(notification: .announcement, argument: said.text) }
         }
     }
 
     /// What the palette and the hint take above the floating bar.
-    private let paletteReserve: CGFloat = 120
 
     /// The semester being painted: the one chosen, else the first the palette offers.
     private func pen(_ data: SemaphoreData) -> Int? {

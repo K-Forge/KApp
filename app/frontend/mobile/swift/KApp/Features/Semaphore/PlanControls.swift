@@ -1,26 +1,28 @@
 import SwiftUI
 
-/// Planear's controls over the canvas: the plan being looked at, the button that starts and ends
-/// painting, Deshacer, and what the last tap came to.
+/// The plan being looked at and the button that starts Planear. While painting, Deshacer, Listo and
+/// what a tap came to move to `PlanPanel`, which stays on screen however far the Lista is scrolled.
 struct PlanBar: View {
     @Bindable var model: SemaphoreModel
     @State private var naming = false
     @State private var name = ""
+    @State private var deleting = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            // At large text the three do not fit in a row: they stack instead of being cut.
+        VStack(alignment: .leading, spacing: 8) {
+            // At large text they do not fit in a row: they stack, aligned with the rest, not cut.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { row }
                 VStack(alignment: .leading, spacing: 8) { row }
             }
-            if let notice = model.notice {
-                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text) { model.dismissNotice() }
+            if !model.planning, let notice = model.notice {
+                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: true)) { model.dismissNotice() }
             }
         }
-        // What the last tap came to is said aloud when it arrives, not only when it is found.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.notice) { _, notice in
-            if let notice { UIAccessibility.post(notification: .announcement, argument: notice.text) }
+            // Planear says its own, tap by tap (`announcement`); this is for what happens outside it.
+            if !model.planning, let notice { UIAccessibility.post(notification: .announcement, argument: notice.text) }
         }
         .alert("Nuevo plan", isPresented: $naming) {
             TextField("Nombre del plan", text: $name)
@@ -29,24 +31,22 @@ struct PlanBar: View {
         } message: {
             Text("Un plan es tu propio orden de las materias que te faltan. Tu pensum y tu semáforo no cambian.")
         }
+        .confirmationDialog(
+            "¿Eliminar «\(model.shownPlan?.name ?? "")»?", isPresented: $deleting, titleVisibility: .visible
+        ) {
+            Button("Eliminar plan", role: .destructive) {
+                if let shown = model.shownPlan { Task { await model.deletePlan(shown.id) } }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("No se puede deshacer. Tu pensum y tu semáforo no cambian.")
+        }
     }
 
     @ViewBuilder
     private var row: some View {
         menu
-        if model.planning {
-            Button("Deshacer") { Task { await model.undoLast() } }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(KColor.action)
-                .frame(minHeight: 44)
-                .disabled(model.undoSteps.isEmpty)
-        }
-        Spacer(minLength: 0)
-        if model.planning {
-            Button("Listo") { model.stopPlanning() }
-                .buttonStyle(.borderedProminent).tint(KColor.actionFill)
-                .frame(minHeight: 44)
-        } else {
+        if !model.planning {
             Button("Planear") { Task { await model.startPlanning(defaultName: "Mi plan") } }
                 .buttonStyle(.borderedProminent).tint(KColor.actionFill)
                 .frame(minHeight: 44)
@@ -65,8 +65,8 @@ struct PlanBar: View {
             }
             Divider()
             Button("Nuevo plan") { name = ""; naming = true }
-            if let shown = model.shownPlan {
-                Button("Eliminar este plan", role: .destructive) { Task { await model.deletePlan(shown.id) } }
+            if model.shownPlan != nil {
+                Button("Eliminar este plan", role: .destructive) { deleting = true }
             }
         } label: {
             Text((model.shownPlan.map { "Plan: \($0.name)" } ?? "Pensum") + " ▾")
@@ -89,22 +89,10 @@ struct PlanPalette: View {
     let pen: Int
     let onPick: (Int) -> Void
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     private static let hint = "Elige un semestre y toca las materias para ponerlas ahí."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // It floats over the screen, so it stops growing at a large size, like a bar; at an
-            // accessibility size the sentence would cover the list, so VoiceOver says it from the
-            // palette instead.
-            if !typeSize.isAccessibilitySize {
-                Text(Self.hint)
-                    .font(.footnote)
-                    .foregroundStyle(KColor.textSoft)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(KColor.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(entries) { entry in
@@ -137,4 +125,56 @@ struct PlanPalette: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
+}
+
+/// What floats at the bottom while Planear is on: what the last tap came to, Deshacer and Listo, and
+/// the palette. Opaque, so the rows behind it do not read between its buttons, and it reports its
+/// height so the canvas and the Lista leave exactly that much room.
+struct PlanPanel: View {
+    @Bindable var model: SemaphoreModel
+    let entries: [PaletteEntry]
+    let pen: Int
+    /// The canvas has lines; the Lista marks the row instead, and the notice says so.
+    let canvas: Bool
+    /// What the floating tab bar takes: the panel runs behind it, so nothing shows in the gap.
+    let barInset: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let notice = model.notice {
+                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: canvas)) { model.dismissNotice() }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 4) { buttons }
+            }
+            PlanPalette(entries: entries, pen: pen) { model.choosePen($0) }
+        }
+        // A panel that floats stops growing at a large size, like a bar; at an accessibility size the
+        // row of the Lista carries the full sentence at the student's own size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, KMetrics.screenPadding)
+        .padding(.top, 10)
+        .padding(.bottom, barInset + 4)
+        .background(KColor.background.shadow(.drop(color: .black.opacity(0.12), radius: 6, y: -2)), ignoresSafeAreaEdges: [])
+        .background(GeometryReader { Color.clear.preference(key: PanelHeight.self, value: $0.size.height) })
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        Button("Deshacer") { Task { await model.undoLast() } }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(KColor.action)
+            .frame(minHeight: 44)
+            .disabled(model.undoSteps.isEmpty)
+        Spacer(minLength: 0)
+        Button("Listo") { model.stopPlanning() }
+            .buttonStyle(.borderedProminent).tint(KColor.actionFill)
+            .frame(minHeight: 44)
+    }
+}
+
+struct PanelHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
