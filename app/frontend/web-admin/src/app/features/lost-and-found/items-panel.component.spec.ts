@@ -171,4 +171,16 @@ describe('ItemsPanelComponent', () => {
     first.flush({ items: [ITEM], nextCursor: null });
     http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
   });
+  it('does not read the history of an object that is no longer in the list, and closes it', () => {
+    const { fixture, http, base, el } = open();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('See the history'))!.click();
+    http.expectOne(`${base}/items/${ITEM.id}/history`).flush({ itemId: ITEM.id, events: [] });
+    fixture.componentInstance.refresh();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [{ ...ITEM, id: 'other' }], nextCursor: null });
+    http.expectNone(`${base}/items/${ITEM.id}/history`);
+    fixture.detectChanges();
+    expect(el.querySelector('.history')).toBeNull();
+  });
 });

@@ -308,6 +308,9 @@ export class ItemsPanelComponent {
    * so each open one is read again. The old one stays until the new one is in.
    */
   private rereadHistories(): void {
+    // An object that is no longer in the list has no history to keep open.
+    const listed = new Set(this.items().map((item) => item.id));
+    this.histories.update((all) => Object.fromEntries(Object.entries(all).filter(([id]) => listed.has(id))));
     for (const id of Object.keys(this.histories())) {
       this.service.history(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (history) => this.histories.update((all) => (id in all ? { ...all, [id]: { state: 'ready', value: history } } : all)),
