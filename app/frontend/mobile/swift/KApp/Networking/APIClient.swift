@@ -90,6 +90,9 @@ final class APIClient {
         var request = URLRequest(url: components.url!)
         request.httpMethod = method.rawValue
         request.timeoutInterval = 15
+        // A read asked with If-None-Match decides for itself whether its copy is current: one the
+        // system saved on disk must never pass for freshly read (`FloorReading.savedAt` depends on it).
+        if acceptNotModified { request.cachePolicy = .reloadIgnoringLocalCacheData }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         if let body {
