@@ -222,10 +222,13 @@ of eight characters is guessable offline); the Testcontainers tests run only in 
 
 ## Damage reports (#397)
 
-Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (this PR); the Prism mock is on `:4017`. The service
+Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock is on `:4017`. The service
 (`report-service`, off on the dev server) follows in small pull requests, modelled on `lost-and-found-service`:
 
-1. Skeleton, `MONGO_REPORT_URI`, the `dev-images` entry, gateway route `/api/damage-reports/**`, categories.
+1. **Done (skeleton PR):** module on `:8088`, `MONGO_REPORT_URI` (Compose profile `report`, no Atlas account yet),
+   gateway route `/api/damage-reports/**` (`KAPP_REPORT_SERVICE_URL`, default by name, so no
+   existing service needs a new variable), and `GET /categories`. Off on the dev server. It joins `dev-images`'s
+   `SERVICES` only when it is switched on there, as with notification and lost-and-found.
 2. Reports: create (place checked against map-service, `503` when it is down), the public list with the place
    filters, the author's own list. `description` is returned only to the author and maintenance until validated.
 3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those

@@ -34,7 +34,8 @@ public class GatewayConfig {
                                @Value("${kapp.services.schedule}") String schedule,
                                @Value("${kapp.services.map}") String map,
                                @Value("${kapp.services.notification}") String notification,
-                               @Value("${kapp.services.lost-and-found}") String lostAndFound) {
+                               @Value("${kapp.services.lost-and-found}") String lostAndFound,
+                               @Value("${kapp.services.report}") String report) {
         return builder.routes()
 
                 // Declared FIRST, deliberately. The gateway takes the first matching
@@ -103,6 +104,12 @@ public class GatewayConfig {
                 .route("lost-and-found-service", r -> r
                         .path("/api/lost-and-found/**")
                         .uri(lostAndFound))
+
+                // Damage reports has no /internal route either. The service is off on the dev server
+                // until it is switched on, and the gateway answers 503 for it meanwhile.
+                .route("report-service", r -> r
+                        .path("/api/damage-reports/**")
+                        .uri(report))
 
                 .build();
     }
