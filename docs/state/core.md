@@ -41,8 +41,8 @@ One worker per area, each with one purpose. In this order:
 | Area | Now | Then |
 |---|---|---|
 | Kotlin | #314 comfort fixes, first the plans that fail to load | #296 profile photo |
-| Swift | #131 the semáforo canvas, in parts: models (#343), pure functions (#346, #349) the canvas (#352), the Lista (#356), the course card (#358) and Planear's model (#361) are in; Planear's screen follows | #197 the map from the API |
-| Backend | #61 lost-and-found: the contract (#345), the skeleton (#348) the codes (#351), handing in (#354, #359), the lists (#357) and claiming (#362) are in; cancelling a claim and Reception's queue follow, as planned in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
+| Swift | #131 the semáforo canvas, in parts: models (#343), pure functions (#346, #349), the canvas (#352), the Lista (#356), the course card (#358) and Planear's model (#361) are in; Planear's screen follows | #197 the map from the API |
+| Backend | #61 lost-and-found: the contract (#345), the skeleton (#348), the codes (#351), handing in (#354, #359), the lists (#357) and claiming (#362) are in; cancelling a claim and Reception's queue follow, as planned in [backend.md](backend.md) | #256 floor outlines, paused until Brian downloads the photos of the plans |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
 comments is decided when damage reports start. Photos wait for the file storage.
