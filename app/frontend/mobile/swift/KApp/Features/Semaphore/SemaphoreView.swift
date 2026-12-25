@@ -58,11 +58,23 @@ struct SemaphoreView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 SemaphoreCanvasView(
                     data: data, colouring: model.colouring,
-                    bottomInset: bottomInset, memory: $model.memory
+                    bottomInset: bottomInset, memory: $model.memory,
+                    selected: model.selected, onSelect: { model.select($0) }
                 )
             }
         case .list:
-            SemaphoreListView(data: data) { controls(data, mode) }
+            SemaphoreListView(data: data, onSelect: { model.select($0) }) { controls(data, mode) }
+                .sheet(item: Binding(
+                    get: { model.selected.flatMap(data.item) },
+                    set: { if $0 == nil { model.select(nil) } }
+                )) { item in
+                    ChainCardView(data: data, item: item, framed: false) { model.select(nil) }
+                        .padding(.horizontal, KMetrics.screenPadding)
+                        .padding(.top, 20)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .presentationDetents([.fraction(0.4), .large])
+                        .presentationBackground(KColor.surface)
+                }
         }
     }
 
@@ -87,4 +99,8 @@ struct SemaphoreView: View {
             }
         }
     }
+}
+
+extension SemaphoreItem: Identifiable {
+    var id: String { course.pensumItemCode }
 }

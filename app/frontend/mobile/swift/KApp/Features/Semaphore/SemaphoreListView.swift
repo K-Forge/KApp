@@ -7,6 +7,7 @@ import SwiftUI
 /// is the pensum's own prerequisites.
 struct SemaphoreListView<Header: View>: View {
     let data: SemaphoreData
+    let onSelect: (String) -> Void
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -22,7 +23,11 @@ struct SemaphoreListView<Header: View>: View {
                             .foregroundStyle(KColor.text)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(level.items, id: \.course.pensumItemCode) { item in
-                            Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                            Button { onSelect(item.course.pensumItemCode) } label: {
+                                Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Muestra lo que exige y lo que abre")
                         }
                     }
                 }
@@ -88,6 +93,7 @@ struct SemaphoreListView<Header: View>: View {
             .padding(12)
             .kCard(radius: KMetrics.rowRadius)
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))"))
         }
 

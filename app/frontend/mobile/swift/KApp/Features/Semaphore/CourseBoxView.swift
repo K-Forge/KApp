@@ -10,6 +10,10 @@ struct CourseBoxView: View {
     let colouring: CanvasColouring
     let far: Bool
     let size: CGSize
+    /// Not part of the tapped course's chain: faded so the chain stands out.
+    var dim = false
+    /// The course tapped: a ring in the action colour, since tapping is what the student does to it.
+    var selected = false
     @Environment(\.colorScheme) private var scheme
 
     private var dark: Bool { scheme == .dark }
@@ -65,6 +69,11 @@ struct CourseBoxView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(KColor.action, lineWidth: 4).padding(-8)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if let semester {
                 Text(romanSemester(semester))
@@ -79,7 +88,9 @@ struct CourseBoxView: View {
                     .offset(x: 12, y: -12)
             }
         }
+        .opacity(dim ? 0.16 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
