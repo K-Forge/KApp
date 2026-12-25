@@ -85,10 +85,13 @@ fun walkKey(previous: ClassOccurrence, target: ClassOccurrence): String? {
 /**
  * The warnings of one day's [classes], given the walks the map has answered ([walks] by [walkKey]). A walk
  * longer than the gap means surely no time; a longer gap says nothing, because the walk stops at the
- * building and nobody knows the way inside. No walk read, no warning.
+ * building and nobody knows the way inside. No walk read, no warning. With [nowMinute] (the day is today),
+ * a class that already started gets none.
  */
-fun walkWarnings(classes: List<ClassOccurrence>, walks: Map<String, Int>): List<WalkWarning> =
+fun walkWarnings(classes: List<ClassOccurrence>, walks: Map<String, Int>, nowMinute: Int? = null): List<WalkWarning> =
     classes.sortedBy { minuteOf(it.startTime) ?: Int.MAX_VALUE }.mapNotNull { target ->
+        // Today, a class that already started has nothing left to warn about.
+        if (nowMinute != null && (minuteOf(target.startTime) ?: Int.MAX_VALUE) <= nowMinute) return@mapNotNull null
         val previous = previousInOtherBuilding(classes, target) ?: return@mapNotNull null
         val walk = walkKey(previous, target)?.let { walks[it] } ?: return@mapNotNull null
         (leaveAdvice(previous, target, walk, nowMinute = -1) as? LeaveAdvice.NotEnoughTime)?.let { WalkWarning(target, it) }

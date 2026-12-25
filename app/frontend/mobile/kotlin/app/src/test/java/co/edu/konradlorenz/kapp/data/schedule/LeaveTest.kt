@@ -94,6 +94,15 @@ class LeaveTest {
     }
 
     @Test
+    fun `today, a class that already started gets no warning`() {
+        val tight = c("2", "09:10", "11:00", building = "EC", room = "405")
+        // 09:00 is the minute 540, 09:10 is 550.
+        assertEquals(1, walkWarnings(listOf(first, tight), walks, nowMinute = 545).size)
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight), walks, nowMinute = 550))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight), walks, nowMinute = 600))
+    }
+
+    @Test
     fun `a gap as long or longer than the walk says nothing, since the way inside is not known`() {
         assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, c("2", "09:15", "11:00", building = "EC", room = "405")), walks))
         assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, second), walks))
