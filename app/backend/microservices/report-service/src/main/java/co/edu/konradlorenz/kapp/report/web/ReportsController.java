@@ -4,6 +4,7 @@ import co.edu.konradlorenz.kapp.common.security.CurrentUser;
 import co.edu.konradlorenz.kapp.report.security.Member;
 import co.edu.konradlorenz.kapp.report.service.AffectedService;
 import co.edu.konradlorenz.kapp.report.service.ReportListService;
+import co.edu.konradlorenz.kapp.report.service.ReportMoves;
 import co.edu.konradlorenz.kapp.report.service.ReportService;
 import co.edu.konradlorenz.kapp.report.web.dto.AffectedDto;
 import co.edu.konradlorenz.kapp.report.web.dto.CreateReportRequest;
@@ -42,11 +43,14 @@ public class ReportsController {
     private final ReportService reports;
     private final ReportListService lists;
     private final AffectedService affected;
+    private final ReportMoves moves;
 
-    public ReportsController(ReportService reports, ReportListService lists, AffectedService affected) {
+    public ReportsController(ReportService reports, ReportListService lists, AffectedService affected,
+                             ReportMoves moves) {
         this.reports = reports;
         this.lists = lists;
         this.affected = affected;
+        this.moves = moves;
     }
 
     @GetMapping("/reports")
@@ -87,5 +91,10 @@ public class ReportsController {
     @DeleteMapping("/reports/{reportId}/affected")
     public AffectedDto removeMyself(@PathVariable @Size(max = 64) String reportId) {
         return affected.leave(reportId);
+    }
+
+    @PostMapping("/reports/{reportId}/withdraw")
+    public ReportDto withdraw(@PathVariable @Size(max = 64) String reportId) {
+        return moves.withdraw(reportId);
     }
 }
