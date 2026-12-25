@@ -81,6 +81,12 @@ fun LostFoundScreen(
     onBack: () -> Unit,
     viewModel: LostFoundViewModel = viewModel(factory = LostFoundViewModel.Factory),
 ) {
+    val delivering = viewModel.delivering
+    val delivery = viewModel.delivery
+    if (delivering != null && delivery != null) {
+        DeliveryScreen(delivering, delivery, onClose = viewModel::closeDelivery)
+        return
+    }
     val search = viewModel.search
     val back = stringResource(R.string.lostfound_back)
     Column(
@@ -111,7 +117,7 @@ fun LostFoundScreen(
                 }
             }
         } else {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { MyClaims(viewModel.claims) }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { MyClaims(viewModel.claims, onAtDesk = viewModel::openDelivery) }
         }
     }
     val item = viewModel.claiming
