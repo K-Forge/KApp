@@ -34,6 +34,11 @@ final class MapServiceRequestTests: XCTestCase {
         XCTAssertEqual(RecordingURLProtocol.requests.first?.value(forHTTPHeaderField: "If-None-Match"), "\"v3\"")
     }
 
+    func testAConditionalReadNeverTakesTheSystemsDiskCache() async throws {
+        _ = try await service(body: floor).floor(building: "EC", floor: "P1", etag: nil)
+        XCTAssertEqual(RecordingURLProtocol.requests.first?.cachePolicy, .reloadIgnoringLocalCacheData)
+    }
+
     func testA304IsNotModifiedNotAnError() async throws {
         let answer = try await service(status: 304, body: "").floor(building: "EC", floor: "P1", etag: "\"v3\"")
         guard case .notModified = answer else { return XCTFail("a 304 keeps the copy held") }

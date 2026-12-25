@@ -239,3 +239,11 @@ struct FloorSpace: Decodable, Equatable {
     /// `bounds`, or worked out from `shape` when the answer leaves it out.
     var box: MapBounds? { bounds ?? MapBounds(around: shape) }
 }
+
+extension Building {
+    /// The floor Mapa opens on: the lowest at or above the street, or the lowest one if none is.
+    var startFloor: BuildingFloor? {
+        floors.filter { $0.level >= 0 }.min { $0.level < $1.level }
+            ?? floors.min { $0.level < $1.level }
+    }
+}
