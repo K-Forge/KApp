@@ -258,7 +258,7 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    and retries against the closed report. `dismissalReason` is read from the `DISMISSED` event, only for its author.
    `AppendOnlyTest` fails on any delete in the service except taking a person off a report. **Validate and start are done (PR 5a):** the same
    `ReportMoves.move` now separates *moving* from *closing*: only a closing removes `openKey` and frees the author's
-   place, so validating and starting keep both (`ValidateTest` shows it). Validating writes one `reportOutbox` document
+   place, so validating and starting keep both (`ValidateTest` shows it). The outbox, the affected people and the quota collections are made ahead by `V004_ReportCollections`, so two first writes at once do not collide creating them. Validating writes one `reportOutbox` document
    (`REPORT_VALIDATED`, id = kind + report, author, report, 10 points, time) in the same transaction, with nothing a
    person typed in it; no one delivers it yet and it needs no new variable. Nobody validates their own report (`409`).
    Still to come: maintenance's own reads (list, one, history), as PR 5b.
