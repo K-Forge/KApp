@@ -1,5 +1,7 @@
 package co.edu.konradlorenz.kapp.lostandfound.service;
 
+import co.edu.konradlorenz.kapp.common.error.ApiError;
+import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import co.edu.konradlorenz.kapp.common.security.CurrentUser;
 import co.edu.konradlorenz.kapp.lostandfound.domain.ClaimStatus;
 import co.edu.konradlorenz.kapp.lostandfound.domain.EventType;
@@ -43,19 +45,28 @@ public class ClaimService {
     private final MongoTemplate mongo;
     private final ClaimRepository claims;
     private final ItemEventRepository events;
+    private final ClaimTransitions transitions;
+    private final CodeService codes;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ClaimService(MongoTemplate mongo, ClaimRepository claims, ItemEventRepository events,
-                        TransactionRunner transactions, Clock lostAndFoundClock) {
+                        ClaimTransitions transitions, CodeService codes, TransactionRunner transactions, Clock lostAndFoundClock) {
         this.mongo = mongo;
         this.claims = claims;
         this.events = events;
+        this.transitions = transitions;
+        this.codes = codes;
         this.transactions = transactions;
         this.clock = lostAndFoundClock;
     }
 
     public MyClaimDto submit(String itemId, ClaimRequest request) {
+        String description = request.description().strip();
+        if (description.length() < 10) {
+            throw new BusinessRuleException("Revisa los datos del formulario.",
+                    List.of(new ApiError.FieldIssue("description", "must have at least 10 characters")));
+        }
         String me = CurrentUser.id();
         String email = CurrentUser.email();
         String claimId = UUID.randomUUID().toString();
@@ -100,10 +111,41 @@ public class ClaimService {
                 throw NotFoundOrNotAllowed.conflict();
             }
 
-            StoredClaim claim = claims.insert(new StoredClaim(claimId, itemId, me, email, request.description().strip(),
+            StoredClaim claim = claims.insert(new StoredClaim(claimId, itemId, me, email, description,
                     ClaimStatus.PENDING, sentOnThisItem + 1, slot, now, now));
             events.insert(new StoredItemEvent(eventId, itemId, EventType.CLAIM_SUBMITTED, now, me, claimId, null));
             return ItemViews.myClaim(claim, item);
+        });
+    }
+
+    /**
+     * Withdraws the caller's own open claim. A claim that is not theirs is the same 404 as one that does not exist; a
+     * claim that is already final is 409. One transaction: the status, the place given back, the event, and, for a
+     * confirmed claim, the object returning to storage and its delivery code ceasing to work.
+     */
+    public MyClaimDto cancel(String claimId) {
+        String me = CurrentUser.id();
+        String eventId = UUID.randomUUID().toString();
+        var now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+
+        return transactions.run(() -> {
+            StoredClaim claim = mongo.findById(claimId, StoredClaim.class);
+            if (claim == null || !me.equals(claim.claimantId())) {
+                throw NotFoundOrNotAllowed.notFound();
+            }
+            StoredClaim before = transitions.move(claimId, List.of(ClaimStatus.PENDING, ClaimStatus.CONFIRMED),
+                    ClaimStatus.CANCELLED, now).orElseThrow(NotFoundOrNotAllowed::conflict);
+            if (before.status() == ClaimStatus.CONFIRMED) {
+                if (!transitions.moveItem(claim.itemId(), ItemStatus.RESERVED, ItemStatus.IN_STORAGE)) {
+                    throw new IllegalStateException("A confirmed claim's object was not reserved");
+                }
+                codes.voidDeliveryCodes(claimId);
+            }
+            events.insert(new StoredItemEvent(eventId, claim.itemId(), EventType.CLAIM_CANCELLED, now, me, claimId, null));
+            StoredItem item = mongo.findById(claim.itemId(), StoredItem.class);
+            return ItemViews.myClaim(new StoredClaim(before.id(), before.itemId(), before.claimantId(),
+                    before.claimantEmail(), before.description(), ClaimStatus.CANCELLED, before.attempt(), null,
+                    before.createdAt(), now), item);
         });
     }
 }
