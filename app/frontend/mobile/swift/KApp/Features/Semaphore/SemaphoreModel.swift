@@ -13,6 +13,7 @@ struct SemaphoreData: Equatable {
     /// What each course asks for, by `pensumItemCode`, in the pensum's order. Only the pensum's own
     /// prerequisites: nothing is inferred from a name or a code.
     let requires: [String: [String]]
+    let graph: PrerequisiteGraph
     let period: StudentPeriod
     let semesters: [String: Int]
     let layout: LaneLayout
@@ -32,6 +33,7 @@ struct SemaphoreData: Equatable {
         self.items = items
         byCode = Dictionary(items.map { ($0.course.pensumItemCode, $0) }, uniquingKeysWith: { first, _ in first })
         let graph = PrerequisiteGraph(courses: pensum.courses)
+        self.graph = graph
         requires = Dictionary(pensum.courses.map { ($0.pensumItemCode, graph.requires($0.pensumItemCode)) }, uniquingKeysWith: { first, _ in first })
         period = studentPeriod(pensum: pensum, semaphore: semaphore)
         semesters = semesterTaken(items: items, period: period)
@@ -49,6 +51,18 @@ struct SemaphoreData: Equatable {
     }
 
     func item(_ code: String) -> SemaphoreItem? { byCode[code] }
+
+    /// What a tapped course lights: itself, what it needs and what it opens. Only the pensum's own
+    /// prerequisites, so every line that stays lit is one the API gave.
+    func chain(_ code: String) -> Set<String> { graph.chain(code) }
+
+    /// "Abre N materias": how many courses come after `code`, each counted once.
+    func opens(_ code: String) -> Int { graph.opens(code) }
+
+    /// The names of what `code` asks for, in the pensum's order.
+    func requiredNames(_ code: String) -> [String] {
+        (requires[code] ?? []).compactMap { item($0)?.displayName }
+    }
 
     /// The credits of a semester column, from the pensum.
     func credits(level: Int) -> Int { pensum.courses.filter { $0.level == level }.reduce(0) { $0 + $1.credits } }
@@ -86,6 +100,8 @@ final class SemaphoreModel {
     var colouring: CanvasColouring = .semester
     /// What the student chose, nil until they do: then the screen picks by their accessibility settings.
     var preferredMode: SemaphoreMode?
+    /// The course the student tapped, by `pensumItemCode`. Its chain is lit and its card is open.
+    private(set) var selected: String?
     /// Where the student was on the canvas, kept for the next time the tab opens.
     var memory: CanvasMemory?
 
@@ -93,6 +109,11 @@ final class SemaphoreModel {
 
     init(service: SemaphoreService) {
         self.service = service
+    }
+
+    /// Taps a course, or nothing (empty canvas, the card's close button) to let go.
+    func select(_ code: String?) {
+        selected = code
     }
 
     func load() async {
@@ -116,6 +137,8 @@ final class SemaphoreModel {
                 eligible: Set(try await eligible.map(\.pensumItemCode))
             )
             state = .loaded(data)
+            // What was tapped may not be in what was just read.
+            if let selected, data.item(selected) == nil { self.selected = nil }
         } catch APIError.notFound {
             state = .none
         } catch let error as APIError {
