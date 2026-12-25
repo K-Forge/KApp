@@ -243,14 +243,20 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   claim sent and a delivery code issued); a hand-in or a cancellation shows the short account id.
   Prism 5.16.0 answers `415` to a POST with a body where the contract has no `requestBody`, so `handin-codes` and
   `confirm` send none.
-- **PR 3 (claims queue):** `ClaimsPanelComponent`: the owner's description beside the object's, the owner's e-mail to
-  hold against an identity card, Confirm in one click, Reject and Release with a reason (5 to 300 characters once
-  trimmed). The screen says who sees the reason before it is written: Reception only; the owner is told the claim was
-  rejected, or cancelled, and not why (contract 1.0.3). A `409` names no cause (the contract keeps three together) and
-  the list is read again. An answer that never came (no network, `5xx`) reads the list first and says what it found
-  (still there: not done; gone: applied, by you or by somebody else; unreadable: unknown) before anything is offered
-  again. Every decision makes the objects list read itself again, and with it each open history. A failed write says
-  it could not be done; "not an empty list" is for reads only. The filter also lists `CONFIRMED` claims, where Release is.
+- **PR 3 (claims queue):** `ClaimsPanelComponent`: the claimant's description beside the object's, the claimant's e-mail,
+  Confirm in one click, Reject and Release with a reason (5 to 300 characters once trimmed). Reception has not yet judged
+  whether the person is the owner, so the screen says "claimant" ("quien reclama"), never "owner". It says who sees the
+  reason before it is written: Reception only; the claimant is told the claim was rejected, or cancelled, and not why
+  (contract 1.0.3). The identity-card reminder shows on confirmed claims only: that is when the person is at the desk.
+  - **Nothing is said before the list is read.** A `409` (the contract keeps three causes together) or an answer that
+    never came is settled when the list has been read again, for every such decision at once, and says what that read
+    showed. A claim that is gone may be your decision, somebody else's or a cancellation by the claimant; one missing
+    from a page that has more after it (the `CONFIRMED` list is newest first) is "we do not know". A filter change in
+    between says it could not check.
+  - A decision that lands while a read is out makes one more read, so the stale list cannot bring the claim back.
+  - Every decision makes the objects list read itself again, and with it the open histories of objects still listed.
+  - A failed write says it could not be done; "not an empty list" is for reads only.
+  - The filter also lists `CONFIRMED` claims, where Release is. Each message and button names its claim.
 - **Next:** PR 4, the deliveries: a claim from "Confirmed", its e-mail for the identity card, then the code.
 
 ## In flight
