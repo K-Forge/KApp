@@ -235,7 +235,15 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
     `Retry-After` (portal on :4300, gateway on :8080). The page then says "wait a few minutes" on a `429` without a
     number, and tells a busy `503` from an off one by the gateway's words. Fix is `setExposedHeaders(Retry-After)`
     in the gateway, not done here.
-- **Next:** PR 2 hand-in code and objects with history, PR 3 the claims queue and its decisions, PR 4 deliveries.
+- **PR 2 (hand-in code and objects):** `HandInCodeComponent` and `ItemsPanelComponent`. The Generate button takes the focus
+  on opening and Enter makes the code, shown in two groups of four and counting down to the answer's `expiresAt`. The
+  code is one signal: dropped on expiry, on hiding and on leaving; never in the address, console, storage or clipboard.
+  Objects: filters by state and category, cursor paging, and each object's history oldest first. Who did an event is
+  named only where its type says so (Reception for confirmed, rejected, released and delivered; the claimant for a
+  claim sent and a delivery code issued); a hand-in or a cancellation shows the short account id.
+  Prism 5.16.0 answers `415` to a POST with a body where the contract has no `requestBody`, so `handin-codes` and
+  `confirm` send none.
+- **Next:** PR 3 the claims queue and its decisions, PR 4 deliveries.
 
 ## In flight
 
