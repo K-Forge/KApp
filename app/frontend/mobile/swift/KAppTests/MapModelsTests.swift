@@ -78,6 +78,16 @@ final class MapModelsTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(try F.buildings().first { $0.code == "RH" }).address)
     }
 
+    func testABuildingOpensOnItsLowestFloorAtOrAboveTheStreetElseItsLowestOne() throws {
+        let floors = [("S1", -1.0), ("P0", 0), ("MEZZ", 0.5), ("P1", 1)].map { BuildingFloor(code: $0.0, name: $0.0, level: $0.1) }
+        XCTAssertEqual(Building(code: "X", name: "X", campus: "X", floors: floors).startFloor?.code, "P0")
+        let below = floors.filter { $0.level < 0 }
+        XCTAssertEqual(Building(code: "X", name: "X", campus: "X", floors: below).startFloor?.code, "S1")
+        XCTAssertNil(Building(code: "X", name: "X", campus: "X").startFloor)
+        let central = try XCTUnwrap(try F.buildings().first { $0.code == "EC" })
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(central.startFloor).level, 0)
+    }
+
     // MARK: The demo floors, which are the seeds
 
     private func demoFloors() throws -> [(String, FloorPlan)] {
