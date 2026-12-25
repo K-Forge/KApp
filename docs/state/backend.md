@@ -137,6 +137,14 @@
   limit and a late claim, so the answer never says who handed the object in; the claim, its `CLAIM_SUBMITTED` event and a
   `claimsSent` touch on the object (which serialises it against a confirmation) are one transaction. Next: `GET
   /me/claims` and cancel (4b).
+- **#61, step 4b (my claims, cancel):** `GET /me/claims` (own claims, newest first, cursor tied to the filter, a rejected
+  one shows only its status) and `POST /me/claims/{claimId}/cancel`. A description is now measured after the strip
+  (`"          a"` is 400). **`ClaimTransitions.move` is the only place a claim changes status and loses its `slot`**; cancel,
+  reject, release and deliver (steps 5 and 6) must call it, and a test scans the sources so no other class can `$unset`
+  a slot. It is one update conditional on the status the caller expects, so two simultaneous cancels leave one event.
+  Cancelling a confirmed claim also puts the object back from `RESERVED` to `IN_STORAGE` and voids its delivery code,
+  in the same transaction. Objects change by field updates only: `ItemRepository.save` is gone, because a save would
+  erase `claimsSent`. A claim that is not yours is the same 404 as one that does not exist. Next: Reception (step 5).
 
 ### lost-and-found-service: the plan, in small pull requests
 
