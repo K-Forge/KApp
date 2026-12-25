@@ -21,7 +21,7 @@ struct MapView: View {
             .ignoresSafeArea(edges: .top)
         }
         .background(KColor.background)
-        .task { await model.load() }
+        .task { await model.appeared() }
     }
 
     @ViewBuilder
@@ -49,19 +49,27 @@ struct MapView: View {
     // MARK: Choosing
 
     private var pickers: some View {
-        VStack(spacing: 8) {
+        // Side by side to leave the plano its height; stacked only at accessibility sizes, where a
+        // name wrapped in half a row would not fit.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return VStack(spacing: 8) {
             if case .loaded(let all) = model.buildings {
-                Menu {
-                    Picker("Edificio", selection: Binding(get: { model.buildingCode ?? "" }, set: { code in Task { await model.choose(building: code) } })) {
-                        ForEach(all) { Text($0.name).tag($0.code) }
-                    }
-                } label: { chooser("Edificio", model.building?.name ?? "") }
-                if !model.floors.isEmpty {
+                if model.buildingsStale {
+                    InlineMessage(kind: .error, text: "No pudimos actualizar los edificios. Mostramos los que ya habíamos leído.")
+                }
+                layout {
                     Menu {
-                        Picker("Piso", selection: Binding(get: { model.floorCode ?? "" }, set: { code in Task { await model.choose(floor: code) } })) {
-                            ForEach(model.floors) { Text($0.name).tag($0.code) }
+                        Picker("Edificio", selection: Binding(get: { model.buildingCode ?? "" }, set: { code in Task { await model.choose(building: code) } })) {
+                            ForEach(all) { Text($0.name).tag($0.code) }
                         }
-                    } label: { chooser("Piso", model.floors.first { $0.code == model.floorCode }?.name ?? "") }
+                    } label: { chooser("Edificio", model.building?.name ?? "") }
+                    if !model.floors.isEmpty {
+                        Menu {
+                            Picker("Piso", selection: Binding(get: { model.floorCode ?? "" }, set: { code in Task { await model.choose(floor: code) } })) {
+                                ForEach(model.floors) { Text($0.name).tag($0.code) }
+                            }
+                        } label: { chooser("Piso", model.floors.first { $0.code == model.floorCode }?.name ?? "") }
+                    }
                 }
             }
         }
@@ -86,7 +94,6 @@ struct MapView: View {
         .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title): \(value)")
-        .accessibilityHint("Toca para cambiar")
     }
 
     // MARK: The floor
@@ -119,8 +126,16 @@ struct MapView: View {
         let mode = MapMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver, drawn: !plan.placed.isEmpty)
         VStack(spacing: 8) {
             if let saved = reading.savedAt {
-                InlineMessage(kind: .info, text: "Sin conexión: este es el piso guardado el \(saved.formatted(.dateTime.day().month(.wide).hour().minute())).")
-                    .padding(.horizontal, KMetrics.screenPadding)
+                VStack(alignment: .leading, spacing: 4) {
+                    InlineMessage(kind: .info, text: "Sin conexión: este es el piso guardado el \(saved.formatted(.dateTime.day().month(.wide).hour().minute())).")
+                    HStack {
+                        Button("Reintentar") { Task { await model.refresh() } }
+                            .frame(minHeight: 44)
+                            .disabled(model.refreshing)
+                        if model.refreshing { ProgressView().padding(.leading, 8) }
+                    }
+                }
+                .padding(.horizontal, KMetrics.screenPadding)
             }
             if !plan.placed.isEmpty {
                 Picker("Vista", selection: Binding(get: { mode }, set: { model.preferredMode = $0 })) {

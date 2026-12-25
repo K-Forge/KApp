@@ -41,6 +41,10 @@ final class MapModel {
     private(set) var buildingCode: String?
     private(set) var floorCode: String?
     private(set) var floor: Floor = .none
+    /// The floor on screen is being read again: it stays in view meanwhile.
+    private(set) var refreshing = false
+    /// The buildings could not be updated: the ones already read are still shown, and it says so.
+    private(set) var buildingsStale = false
     /// The space whose card is open, by `code`.
     private(set) var selected: String?
     /// What the reader chose, nil until they do.
@@ -75,15 +79,36 @@ final class MapModel {
         await reload()
     }
 
+    /// What the screen does each time the tab shows: the first time it reads the buildings; later it
+    /// reads the floor again, so a saved copy does not stay until the reader changes floor.
+    func appeared() async {
+        if case .loaded = buildings { await refresh() } else { await load() }
+    }
+
+    /// Reads the floor on screen again without taking the drawing off it. A failure leaves what was
+    /// shown (a saved copy keeps its date); only a `404` changes it, because then the floor is gone.
+    func refresh() async {
+        guard case .loaded = floor, let building = buildingCode, let code = floorCode else { return }
+        reading?.cancel()
+        refreshing = true
+        let task = Task { await self.read(building: building, floor: code, keepingOnFailure: true) }
+        reading = task
+        await task.value
+        if reading == task { refreshing = false }
+    }
+
     func reload() async {
-        buildings = .loading
+        // Buildings already read stay on screen while they are read again, and when that fails.
+        let held: Bool
+        if case .loaded = buildings { held = true } else { held = false; buildings = .loading }
         do {
             let all = try await service.buildings()
             buildings = .loaded(all)
+            buildingsStale = false
             let keep = all.first { $0.code == buildingCode } ?? all.first { $0.startFloor != nil } ?? all.first
             if let keep { await choose(building: keep.code, floor: keep.code == buildingCode ? floorCode : nil) }
         } catch {
-            buildings = .failed(error as? APIError ?? .unreadableResponse)
+            if held { buildingsStale = true } else { buildings = .failed(error as? APIError ?? .unreadableResponse) }
         }
     }
 
@@ -104,8 +129,9 @@ final class MapModel {
             return
         }
         reading?.cancel()
+        refreshing = false
         floor = .loading
-        let task = Task { await self.read(building: building, floor: code) }
+        let task = Task { await self.read(building: building, floor: code, keepingOnFailure: false) }
         reading = task
         await task.value
     }
@@ -114,7 +140,7 @@ final class MapModel {
 
     func select(_ space: FloorSpace?) { selected = space?.code }
 
-    private func read(building: String, floor code: String) async {
+    private func read(building: String, floor code: String, keepingOnFailure: Bool) async {
         let result: Floor
         do {
             result = .loaded(try await repository.floor(building: building, floor: code))
@@ -125,6 +151,7 @@ final class MapModel {
         }
         // A slower answer for a floor the reader already left does not replace the one they chose.
         guard !Task.isCancelled, buildingCode == building, floorCode == code else { return }
+        if keepingOnFailure, case .failed = result { return }
         floor = result
     }
 }

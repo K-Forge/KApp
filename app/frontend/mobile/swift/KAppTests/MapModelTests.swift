@@ -114,4 +114,48 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(MapMode.effective(preferred: .canvas, accessibilitySize: true, voiceOver: true, drawn: true), .canvas)
         XCTAssertEqual(MapMode.effective(preferred: .canvas, accessibilitySize: false, voiceOver: false, drawn: false), .list)
     }
+
+    func testBuildingsThatFailToUpdateStayAndSayTheyWereNotUpdated() async {
+        let b = building("A", floors: [BuildingFloor(code: "P1", name: "P1", level: 1)])
+        let map = Map(.success([b]), floors: ["A/P1": .success(.fresh(plan("P1"), etag: nil))])
+        let model = MapModel(service: map)
+        await model.load()
+        map.buildingsAnswer = .failure(.offline)
+        await model.reload()
+        XCTAssertEqual(model.buildings, .loaded([b]), "what was read is not thrown away")
+        XCTAssertTrue(model.buildingsStale)
+        map.buildingsAnswer = .success([b])
+        await model.reload()
+        XCTAssertFalse(model.buildingsStale)
+    }
+
+    func testASavedFloorIsReadAgainWhenTheTabComesBackAndTheDrawingStaysIfItFails() async {
+        let b = building("A", floors: [BuildingFloor(code: "P1", name: "P1", level: 1)])
+        let map = Map(.success([b]), floors: ["A/P1": .success(.fresh(plan("P1"), etag: "1"))])
+        let model = MapModel(service: map)
+        await model.appeared()
+        map.floors["A/P1"] = .failure(.offline)
+        await model.appeared()
+        guard case .loaded(let saved) = model.floor else { return XCTFail("\(model.floor)") }
+        XCTAssertNotNil(saved.savedAt, "the saved copy, with its date")
+        map.floors["A/P1"] = .failure(.server(status: 500))
+        await model.refresh()
+        guard case .loaded(let still) = model.floor else { return XCTFail("a failed read keeps the drawing: \(model.floor)") }
+        XCTAssertEqual(still.plan.code, "P1")
+        map.floors["A/P1"] = .success(.fresh(plan("P1"), etag: "1"))
+        await model.refresh()
+        guard case .loaded(let fresh) = model.floor else { return XCTFail("\(model.floor)") }
+        XCTAssertNil(fresh.savedAt)
+        XCTAssertFalse(model.refreshing)
+    }
+
+    func testAFloorThatDisappearsWhileRefreshingSaysSo() async {
+        let b = building("A", floors: [BuildingFloor(code: "P1", name: "P1", level: 1)])
+        let map = Map(.success([b]), floors: ["A/P1": .success(.fresh(plan("P1"), etag: "1"))])
+        let model = MapModel(service: map)
+        await model.load()
+        map.floors["A/P1"] = .failure(.notFound)
+        await model.refresh()
+        XCTAssertEqual(model.floor, .notFound)
+    }
 }
