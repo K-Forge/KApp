@@ -68,4 +68,12 @@ class ScheduleDaysTest {
         assertEquals(listOf(1, 3, 5, 6), emptyWeekdays(read = true) { if (it == 0 || it == 2 || it == 4) 1 else 0 })
         assertEquals((0..6).toList(), emptyWeekdays(read = true) { 0 })
     }
+
+    @Test
+    fun `a list of days is said with commas and a last y`() {
+        assertEquals("", listInSpanish(emptyList()))
+        assertEquals("martes", listInSpanish(listOf("martes")))
+        assertEquals("martes y jueves", listInSpanish(listOf("martes", "jueves")))
+        assertEquals("martes, jueves, viernes y domingo", listInSpanish(listOf("martes", "jueves", "viernes", "domingo")))
+    }
 }

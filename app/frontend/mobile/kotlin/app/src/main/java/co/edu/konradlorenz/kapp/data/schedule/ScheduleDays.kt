@@ -42,3 +42,10 @@ fun swipeTarget(twoDays: Boolean, open: LocalDate, step: Int): LocalDate {
  */
 fun emptyWeekdays(read: Boolean, classesOf: (Int) -> Int): List<Int> =
     if (!read) emptyList() else (0..6).filter { classesOf(it) == 0 }
+
+/** "martes, jueves y domingo": commas, and "y" before the last one. */
+fun listInSpanish(items: List<String>): String = when (items.size) {
+    0 -> ""
+    1 -> items.single()
+    else -> items.dropLast(1).joinToString(", ") + " y " + items.last()
+}
