@@ -103,4 +103,39 @@ class VerticalCodeTableTest {
                     .as(building.code() + " " + floor.code()).doesNotHaveDuplicates());
         }
     }
+
+    @Test
+    @DisplayName("a lift has one name on every floor it serves (#392)")
+    void aLiftHasOneNameOnEveryFloor() {
+        for (SurveySnapshot.Building building : SNAPSHOT) {
+            Map<String, Set<String>> names = new HashMap<>();
+            building.floors().forEach(f -> f.spaces().stream()
+                    .filter(s -> s.verticalCodeOrNull() != null && "ELEVATOR".equals(s.typeCode()))
+                    .forEach(s -> names.computeIfAbsent(s.verticalCode(), c -> new HashSet<>()).add(s.name())));
+            names.forEach((verticalCode, spelled) -> assertThat(spelled)
+                    .as(building.code() + " " + verticalCode + " is named the same on every floor").hasSize(1));
+        }
+    }
+
+    @Test
+    @DisplayName("Edificio Central's two lifts carry the agreed names, and every name they had stays as an alias")
+    void centralLiftsKeepTheirOldNamesAsAliases() {
+        Map<String, Placed> spaces = spacesOf("EC");
+        Map<String, String> agreed = Map.of(
+                "-ASC-BANOS", "Ascensor grande (junto a los baños)",
+                "-ASC-CENTRAL", "Ascensores pequeños (junto a las escaleras)");
+        Map<String, Set<String>> formerly = Map.of(
+                "-ASC-BANOS", Set.of("ascensor central", "ascensor de los baños"),
+                "-ASC-CENTRAL", Set.of("ascensores centrales"));
+        agreed.forEach((suffix, name) -> {
+            for (int floor = 1; floor <= 8; floor++) {
+                LayoutSpaceDto lift = spaces.get("P" + floor + suffix).space();
+                assertThat(lift.name()).as("P" + floor + suffix).isEqualTo(name);
+                // P1 was the only floor to call the large lift "Ascensor central"; the others said "de los baños".
+                assertThat(lift.aliases()).as("P" + floor + suffix + " aliases")
+                        .anyMatch(alias -> formerly.get(suffix).contains(alias));
+            }
+        });
+        assertThat(spaces.get("P1-ASC-NORTE").space().name()).as("the north lift is not renamed").isEqualTo("Ascensor norte");
+    }
 }
