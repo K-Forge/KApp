@@ -39,16 +39,22 @@ class ArrivalTest {
     }
 
     @Test
-    fun `a claim is there when the caller has a new open claim on that object`() {
+    fun `a claim is there when the caller has a new claim on that object`() {
         val after = listOf(claim("c2", "item1"), claim("c1", "item9"))
         assertEquals(Arrival.Arrived, claimArrival("item1", setOf("c1"), after))
         assertEquals(Arrival.Arrived, claimArrival("item1", setOf("c1"), listOf(claim("c2", "item1", "CONFIRMED"))))
     }
 
     @Test
-    fun `a new claim on another object, or a closed one, or an old one is not proof`() {
+    fun `a claim Reception already closed still arrived`() {
+        listOf("REJECTED", "CANCELLED", "COMPLETED").forEach {
+            assertEquals(Arrival.Arrived, claimArrival("item1", setOf("c1"), listOf(claim("c2", "item1", it))))
+        }
+    }
+
+    @Test
+    fun `a new claim on another object, or an old one is not proof`() {
         assertEquals(Arrival.NotSeen, claimArrival("item1", setOf("c1"), listOf(claim("c2", "item2"))))
-        assertEquals(Arrival.NotSeen, claimArrival("item1", setOf("c1"), listOf(claim("c2", "item1", "REJECTED"))))
         assertEquals(Arrival.NotSeen, claimArrival("item1", setOf("c1"), listOf(claim("c1", "item1"))))
     }
 
