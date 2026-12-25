@@ -1,6 +1,6 @@
 # Swift State
 
-> Owner: Swift. As of 2026-12-24. The iOS stack is in `develop`; what is built and what is next are below.
+> Owner: Swift. As of 2026-12-25. The iOS stack is in `develop`; what is built and what is next are below.
 
 ---
 
@@ -166,8 +166,24 @@ One purpose at a time, in this order:
      not passed and shows `sinuStatus`. `weeklyHours` is `Double`. A shown code is `sinuCode`, or the name when it
      is null; `pensumItemCode` is never shown. `source == "TEST"` must say the data is not real.
    - Writes: only plans and placements exist. No route writes a status or a grade.
-2. **#197:** draw any floor from the map API with `docs/design/map-style.json`, following Kotlin's renderer (#196,
-   #200, #206, #217, #219). Inicio gets "Cómo llegar" once Mapa exists.
+2. **#197, the map, in five PRs** (Core approved the plan on 2026-12-25; the Lista comes before the tab is wired, so
+   nobody on VoiceOver or large text gets a canvas they cannot read). Port of Kotlin #196, #200, #206, #217, #219 with
+   the same test cases:
+   1. **Models, service and cache. Done in this PR:** `MapModels.swift` (`Building`, `FloorPlan`, `FloorSpace` and
+      the rest, in `Networking/Models/`), `MapService.buildings()` and `floor(...etag:)`, `APIClient.conditionalRequest`
+      (a `304` is `.notModified`, not an error) and `FloorRepository` in `Features/Map/`. A floor is held by its
+      `ETag`; offline shows the last copy read, marked with when it was read (`FloorReading.savedAt`); a `404` is
+      not found, forgets the copy and is never "offline"; a `500` is not passed off as a saved copy; a `304` with
+      nothing held is never an empty floor. Reading is forgiving: a space of a type, category or shape the client
+      does not know is kept, listed if it cannot be drawn, and never fails the floor. The copy lives in memory only,
+      as on Android (there is no offline file); "saved" means "read earlier in this run".
+   2. Pure functions and the style: `MapStyle` from `docs/design/map-style.json` (one source; the bundle copy fails
+      a test when it differs), labels, viewport, initial floor. Same cases as `FloorLabelsTest`,
+      `FloorViewportTest`, `FloorIconsTest`, `MapStyleTest`.
+   3. The floor canvas with zoom and drag, light and dark.
+   4. The Lista for VoiceOver and large text.
+   5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
+   Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
 
 Done since the stack: CI for iOS (#294, #320), Inicio with the whole day and Horario on a time axis (#315, #328,

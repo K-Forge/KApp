@@ -34,6 +34,11 @@ protocol MapService {
     /// `GET /api/map/spaces/{room}?buildingCode=`. Always with the building: room numbers repeat
     /// across buildings, and without it the answer can be a `409`. `404` is a room not drawn yet.
     func space(room: String, buildingCode: String) async throws -> SpaceDetail
+    /// `GET /api/map/buildings`: every building with its floors, ordered by code.
+    func buildings() async throws -> [Building]
+    /// `GET /api/map/buildings/{code}/floors/{floorCode}`, with `If-None-Match` when `etag` is the
+    /// one of the copy held. `404` is a floor that does not exist, never a network failure.
+    func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan>
 }
 
 protocol SemaphoreService {
@@ -127,6 +132,20 @@ struct RemoteMapService: MapService {
             .get, "api/map/spaces/\(room)",
             query: [URLQueryItem(name: "buildingCode", value: buildingCode)]
         )
+    }
+}
+
+extension RemoteMapService {
+    func buildings() async throws -> [Building] {
+        try await client.request(.get, "api/map/buildings")
+    }
+
+    func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
+        // A code is one path segment: a "/" would start another, so it is refused here.
+        guard [building, floor].allSatisfy({ !$0.isEmpty && !$0.contains("/") }) else {
+            throw APIError.badRequest(nil)
+        }
+        return try await client.conditionalRequest("api/map/buildings/\(building)/floors/\(floor)", etag: etag)
     }
 }
 

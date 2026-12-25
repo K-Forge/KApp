@@ -30,6 +30,12 @@ final class StubMap: MapService {
         asked.append("\(buildingCode)/\(room)")
         return try (spaces["\(buildingCode)/\(room)"] ?? .failure(.notFound)).get()
     }
+
+    func buildings() async throws -> [Building] { [] }
+
+    func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
+        throw APIError.notFound
+    }
 }
 
 enum ScheduleFixtures {
