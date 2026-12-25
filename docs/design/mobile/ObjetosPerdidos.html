@@ -10,7 +10,7 @@
            --action:#D51A65; --onaction:#FFFFFF; --brand:#522567; --brandtext:#522567; --ok:#3E823E; --err:#B62325;
            --lime:#C9D329; --onlime:#522567; --placeholder:#A29BA9; --shadow:0 2px 10px rgba(82,37,103,.07); }
   .dark  { --bg:#1C2128; --surface:#2A2F36; --text:#F1F3F5; --soft:#9AA4B0; --border:#353B43; --quiet:#30363E;
-           --action:#F06A9E; --onaction:#1C2128; --brand:#522567; --brandtext:#A892B3; --ok:#9CC79C; --err:#DB9192;
+           --action:#F06A9E; --onaction:#1C2128; --brand:#522567; --brandtext:#D9C8E3; --ok:#9CC79C; --err:#DB9192;
            --lime:#C9D329; --onlime:#F1F3F5; --placeholder:#8E97A2; --shadow:none; }
   * { box-sizing: border-box; }
   body { margin:0; background:#E9E4EC; font-family: Roboto, "Helvetica Neue", system-ui, sans-serif; color:#1C1420; -webkit-font-smoothing:antialiased; }
@@ -41,6 +41,7 @@
   .chip.on { border-color:var(--action); color:var(--action); font-weight:600; }
   .card { background:var(--surface); border-radius:16px; box-shadow:var(--shadow); border:1px solid var(--quiet); padding:14px; display:flex; flex-direction:column; gap:6px; }
   .card.row-item, .row-item { min-height:72px; display:flex; flex-direction:row; gap:12px; align-items:center; }
+  .dark .ico { background:color-mix(in srgb, #A892B3 28%, transparent); }
   .ico { width:44px; height:44px; border-radius:13px; background:color-mix(in srgb, var(--brand) 14%, transparent); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
   .ico svg, .sv { stroke:var(--brandtext); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
   .h { font-size:15px; line-height:20px; font-weight:600; }
@@ -73,7 +74,7 @@
   .center { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:10px; padding:0 14px; }
   .center .big { width:72px; height:72px; border-radius:36px; background:color-mix(in srgb, var(--brand) 14%, transparent); display:flex; align-items:center; justify-content:center; }
   .center .big svg { stroke:var(--brandtext); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-  .code { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; font-size:44px; line-height:52px; font-weight:700; letter-spacing:3px; text-align:center; padding:22px 0; background:var(--surface); border-radius:18px; border:2px solid var(--brand); color:var(--text); }
+  .code { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; font-size:34px; line-height:44px; font-weight:700; letter-spacing:2px; text-align:center; padding:22px 0; background:var(--surface); border-radius:18px; border:2px solid var(--brand); color:var(--text); }
   .bar { height:8px; border-radius:4px; background:var(--border); overflow:hidden; } .bar i { display:block; height:100%; background:var(--lime); }
   .skel { background:var(--border); border-radius:8px; height:14px; }
   .skelcard { height:76px; border-radius:16px; background:var(--surface); border:1px solid var(--quiet); padding:14px; display:flex; gap:12px; align-items:center; }
@@ -149,6 +150,17 @@ S.inicio = () => phone(`
     </div>
   </div>`, true);
 
+S.inicioSinHorario = () => phone(`
+  <div style="height:120px;background:var(--brand);padding:40px 16px 0"><div style="display:flex;align-items:center;gap:12px;height:44px"><div style="width:40px;height:40px;border-radius:12px;background:#fff"></div><div style="flex:1;font-size:26px;font-weight:700;color:#fff;letter-spacing:-.4px">Hola, Pepe</div></div></div>
+  <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;margin-top:-24px">
+    <div class="home-card" style="height:100px"><div class="h" style="font-size:18px;line-height:24px">No pudimos leer tu horario</div><div class="s">Inténtalo de nuevo en un momento.</div></div>
+    <div class="sec" style="margin-top:8px">Más</div>
+    <div class="card entry" style="flex-direction:row;padding:10px 14px">
+      <div class="ico">${I.search}</div>
+      <div class="grow"><div class="h">Objetos perdidos</div><div class="s">Busca lo que perdiste o entrega lo que encontraste</div></div>${I.chev}
+    </div>
+  </div>`, true);
+
 S.inicioSinEntrada = () => phone(`
   <div style="height:120px;background:var(--brand);padding:40px 16px 0"><div style="display:flex;align-items:center;gap:12px;height:44px"><div style="width:40px;height:40px;border-radius:12px;background:#fff"></div><div style="flex:1;font-size:26px;font-weight:700;color:#fff;letter-spacing:-.4px">Hola, Pepe</div></div></div>
   <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;margin-top:-24px">
@@ -172,7 +184,6 @@ S.filtros = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(
     <div style="width:36px;height:4px;border-radius:2px;background:var(--border);align-self:center;margin-bottom:8px"></div>
     <div class="h" style="font-size:17px;margin-bottom:4px">Categoría</div>
     ${['Todas', 'Documento', 'Carné o cédula', 'Tarjeta bancaria', 'Llaves', 'Electrónico', 'Maleta o bolso'].map((x) => `<div style="min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;${x === 'Llaves' ? 'font-weight:700;color:var(--action)' : ''}">${x}${x === 'Llaves' ? '<span>&#10003;</span>' : ''}</div>`).join('')}
-    <div class="m" style="margin-top:4px">La lista de categorías la manda la API. Al cambiar un filtro la lista empieza de nuevo.</div>
   </div>`);
 
 S.detalle = () => screen('Reclamar un objeto', `
@@ -188,7 +199,6 @@ S.detalleError = () => screen('Reclamar un objeto', `
   <label class="f">Descríbelo con tus palabras</label>
   <div class="field area bad"><span>Es mío</span></div>
   <div class="err">${I.warn.replace('currentColor', 'currentColor')}<span>Cuéntanos un poco más: escribe al menos 10 caracteres (llevas 5).</span></div>
-  <div class="m">El botón no envía nada hasta que el texto sirva. Se cuentan los caracteres sin los espacios de los extremos.</div>
   <div class="btn off" style="position:absolute;left:16px;right:16px;bottom:24px">Enviar reclamo</div>`);
 
 S.reclamoConflicto = () => screen('Reclamar un objeto', `
@@ -196,7 +206,7 @@ S.reclamoConflicto = () => screen('Reclamar un objeto', `
   ${banner('err', '<b>No pudimos enviar este reclamo.</b> Puede que el objeto ya no esté disponible o que ya hayas enviado los reclamos que se permiten. Mira «Mis reclamos» para ver los tuyos.')}
   <div class="field area"><span>Es mío, un llavero azul con tres llaves…</span></div>
   <div class="btn alt sm">Ver mis reclamos</div>
-  <div class="m">Un solo mensaje para las tres causas: la API las junta en un 409 y no decimos cuál fue. Tu texto se conserva en pantalla.</div>`);
+`);
 
 S.misReclamos = () => screen('Objetos perdidos', `
   ${seg(1)}
@@ -210,7 +220,7 @@ S.misReclamos = () => screen('Objetos perdidos', `
   <div class="card" style="gap:8px">
     <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Maleta o bolso</div><span class="status st-pending">En revisión</span></div>
     <div class="s">Edificio Central · Piso 4 · Encontrado el 12 de dic.</div>
-    <div class="s">Recepción lo está revisando. Te avisamos cuando lo decida.</div>
+    <div class="s">Recepción lo está revisando. Mira aquí el estado.</div>
     <div class="link" style="height:44px;justify-content:flex-start">Retirar reclamo</div>
   </div>
   <div class="card" style="gap:6px">
@@ -218,10 +228,17 @@ S.misReclamos = () => screen('Objetos perdidos', `
     <div class="s">CPC 1 · Piso 1 · Cafetería · Encontrado el 21 de dic.</div>
   </div>
   <div class="card" style="gap:6px">
-    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Entregado</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Recogido</span></div>
     <div class="s">Bienestar Institucional · Piso 3 · Encontrado el 15 de dic.</div>
   </div>`);
 
+S.retirarPendiente = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(1)}<div class="card"><div class="h">Maleta o bolso</div></div></div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:28px">
+    <div style="background:var(--surface);border-radius:24px;padding:22px 22px 12px;width:100%">
+      <div class="h" style="font-size:19px;line-height:26px">¿Retirar tu reclamo de «Maleta o bolso»?</div>
+      <div class="s" style="font-size:14px;line-height:20px;margin-top:8px">El reclamo queda retirado en tu historial.</div>
+      <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:10px"><div class="link" style="padding:0 14px">No, dejarlo</div><div class="link" style="padding:0 14px;color:var(--err)">Retirar</div></div>
+    </div></div>`);
 S.retirar = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(1)}<div class="card"><div class="h">Llaves</div></div></div>
   <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:28px">
     <div style="background:var(--surface);border-radius:24px;padding:22px 22px 12px;width:100%">
@@ -237,7 +254,7 @@ S.pedirCodigo = () => screen('Tu código de entrega', `
 
 S.codigo = () => screen('Tu código de entrega', `
   <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
-  <div class="code">6BTH<br>4WNC</div>
+  <div class="code">6BTH 4WNC</div>
   <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="h" style="font-size:20px">Vence en 9:41</div><div class="m">Sirve una sola vez</div></div>
   <div class="bar"><i style="width:96%"></i></div>
   <div class="s" style="font-size:14px;line-height:20px;color:var(--text)">Muéstraselo a Recepción o díselo en voz alta. Esta pantalla no se puede capturar y el código no se copia ni se guarda.</div>
@@ -254,7 +271,7 @@ S.codigo409 = () => screen('Tu código de entrega', `
 S.entregar = () => screen('Encontré un objeto', `
   <div class="banner info">${I.info}<div>Primero llena esto. Al final te pedirán el <b>código que te da Recepción</b>: dura 15 minutos, así que pídelo cuando ya estés listo.</div></div>
   <label class="f">¿Qué es?</label>
-  <div class="chips"><div class="chip on">Llaves</div><div class="chip">Electrónico</div><div class="chip">Maleta o bolso</div></div>
+  <div class="field"><span>Llaves</span>${I.down}</div>
   <label class="f">Descripción</label>
   <div class="field area" style="min-height:84px"><span>Llavero azul con tres llaves y un muñeco de goma.</span></div>
   <div class="m" style="margin-top:-4px">Solo la ve Recepción. No escribas nombres ni números.</div>
@@ -265,6 +282,12 @@ S.entregar = () => screen('Encontré un objeto', `
   <div style="display:flex;gap:8px"><div class="field grow"><span>22 dic. 2026</span></div><div class="field grow"><span>2:35 p. m.</span></div></div>
   <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Continuar</div>`);
 
+S.categorias = () => phone(band('Encontré un objeto') + `<div class="body dim"><label class="f">¿Qué es?</label><div class="field"><span>Llaves</span></div></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 28px;box-shadow:0 -10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column">
+    <div style="width:36px;height:4px;border-radius:2px;background:var(--border);align-self:center;margin-bottom:8px"></div>
+    <div class="h" style="font-size:17px;margin-bottom:2px">¿Qué es?</div>
+    ${['Documento','Carné o cédula','Tarjeta bancaria','Llaves','Electrónico','Maleta o bolso','Ropa','Termo o botella','Libro o papelería','Accesorio o joya','Otro'].map((x) => `<div style="min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;${x === 'Llaves' ? 'font-weight:700;color:var(--action)' : ''}">${x}${x === 'Llaves' ? '<span>&#10003;</span>' : ''}</div>`).join('')}
+  </div>`);
 S.entregarCodigo = () => screen('Encontré un objeto', `
   <div class="card" style="gap:4px"><div class="h">Llaves · Edificio Central, Piso 2</div><div class="s">22 dic. 2026, 2:35 p. m.</div><div class="s">Llavero azul con tres llaves y un muñeco de goma.</div></div>
   <label class="f">Código de Recepción</label>
@@ -277,7 +300,6 @@ S.entregar403 = () => screen('Encontré un objeto', `
   <div class="card" style="gap:4px"><div class="h">Llaves · Edificio Central, Piso 2</div><div class="s">22 dic. 2026, 2:35 p. m.</div></div>
   <label class="f">Código de Recepción</label>
   <div class="field bad" style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:24px;font-weight:700;letter-spacing:3px;min-height:60px"><span>K7QM 2XRQ</span></div>
-  <div class="m">No decimos si estaba mal escrito, vencido o ya usado: es el mismo mensaje para los tres.</div>
   <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Entregar</div>`);
 
 S.entregar400 = () => screen('Encontré un objeto', `
@@ -285,7 +307,6 @@ S.entregar400 = () => screen('Encontré un objeto', `
   <div class="field bad"><span>Edificio Central</span>${I.down}</div>
   <div class="field bad"><span>Piso 12</span>${I.down}</div>
   <div class="err">${I.warn}<span>Ese piso no está en el mapa de este edificio. Elige uno de la lista.</span></div>
-  <div class="m">Un 400 con campo se pinta en ese campo y no gasta el código. Vale también para edificio y espacio desconocidos.</div>
   <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Continuar</div>`);
 
 S.entregarOk = () => screen('Encontré un objeto', `
@@ -295,16 +316,16 @@ S.entregados = () => screen('Objetos perdidos', `
   ${seg(2)}
   <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Llaves</div><span class="status st-pending">En el mostrador</span></div><div class="s">Edificio Central · Piso 2 · Entregado el 22 de dic.</div></div>
   <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Termo o botella</div><span class="status st-ok">Reservado</span></div><div class="s">CPC 1 · Piso 1 · Cafetería · Entregado el 21 de dic.</div><div class="m">Ya hay un reclamo confirmado. Falta que lo recojan.</div></div>
-  <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Entregado</span></div><div class="s">Bienestar Institucional · Piso 3 · Entregado el 15 de dic.</div><div class="m">Llegó a quien lo reclamó.</div></div>
+  <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Recogido</span></div><div class="s">Bienestar Institucional · Piso 3 · Entregado el 15 de dic.</div><div class="m">Llegó a quien lo reclamó.</div></div>
   <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">${I.plus} Encontré un objeto</div>`);
 
 // ---- estados ----
 S.cargando = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip">Categoría ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>${[0, 1, 2, 3].map(() => `<div class="skelcard"><div class="ico" style="background:var(--border)"></div><div class="grow" style="display:flex;flex-direction:column;gap:8px"><div class="skel" style="width:40%"></div><div class="skel" style="width:75%"></div></div></div>`).join('')}<div class="m" style="text-align:center">Leyendo lo que hay guardado…</div>`);
-S.vacio = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip">Categoría ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>${center(I.box, 'Ahora no hay objetos guardados', 'Recepción no tiene nada en el mostrador. Cuando llegue algo, aparece aquí.', '')}`);
-S.vacioFiltro = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip on">Llaves ${I.down}</div><div class="chip on">CPC 1 ${I.down}</div></div>${center(I.search, 'Nada con este filtro', 'No hay llaves guardadas de CPC 1. Prueba con otro edificio o quita el filtro.', btn('Quitar filtros', 'alt sm'))}`);
+S.vacio = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip">Categoría ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>${center(I.box, 'No hay objetos por reclamar', 'Cuando Recepción reciba algo, aparece aquí.', '')}`);
+S.vacioFiltro = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip on">Llaves ${I.down}</div><div class="chip on">CPC 1 ${I.down}</div></div>${center(I.search, 'No hay llaves por reclamar encontradas en CPC 1', 'Prueba con otro edificio o quita el filtro.', btn('Quitar filtros', 'alt sm'))}`);
 S.sinConexion = () => screen('Objetos perdidos', `${seg(0)}${center(I.wifi.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Sin conexión', 'No pudimos leer los objetos. Revisa tu conexión y vuelve a intentarlo.', btn('Reintentar', 'sm'))}`);
 S.noDisponible = () => screen('Objetos perdidos', `${seg(0)}${center(I.off.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Objetos perdidos no está disponible', 'Por ahora no podemos saber qué hay guardado. Eso no significa que no haya nada. Vuelve a intentarlo más tarde.', btn('Reintentar', 'sm'))}`);
-S.ocupado = () => screen('Objetos perdidos', `${seg(0)}${center(I.clock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Hay mucha gente a la vez', 'Vuelve a intentarlo en unos 3 segundos. No se perdió nada.', btn('Reintentar', 'sm'))}`);
+S.ocupado = () => screen('Objetos perdidos', `${seg(0)}${center(I.clock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'El servicio está ocupado', 'Vuelve a intentarlo en 3 segundos. No se perdió nada.', btn('Reintentar', 'sm'))}`);
 S.falla = () => screen('Objetos perdidos', `${seg(0)}${center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No pudimos leerlo', 'Algo falló de nuestro lado. Puedes intentarlo otra vez.', btn('Reintentar', 'sm'))}`);
 S.sinPermiso = () => screen('Objetos perdidos', `${center(I.lock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Tu cuenta no puede usar objetos perdidos', 'Si crees que es un error, escribe a TI.', btn('Volver', 'alt sm'))}`);
 S.bloqueado = () => screen('Encontré un objeto', `
@@ -313,12 +334,12 @@ S.bloqueado = () => screen('Encontré un objeto', `
   <label class="f">Código de Recepción</label>
   <div class="field" style="font-family:'Roboto Mono',monospace;font-size:24px;font-weight:700;letter-spacing:3px;min-height:60px"><span>K7QM 2XRP</span></div>
   <div class="btn off" style="position:absolute;left:16px;right:16px;bottom:24px">Entregar · espera 9:40</div>
-  <div class="m">La cuenta regresiva se ve cada segundo, pero TalkBack la anuncia una vez («unos 10 minutos») y otra al terminar, no cada segundo.</div>`);
+`);
 
 S.comprobando = () => screen('Encontré un objeto', `
   ${center(I.clock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'No supimos si se envió', 'Se cortó la conexión antes de la respuesta. Estamos revisando «Entregados» para saber qué pasó. No lo envíes otra vez todavía.', '<div class="s" style="padding:14px">Comprobando…</div>')}`);
 S.siSeEnvio = () => screen('Encontré un objeto', `
-  ${center(I.check, 'Sí se envió', 'Tu entrega ya aparece en «Entregados». No hace falta repetir nada.', btn('Ver lo que entregué'))}`);
+  ${center(I.check, 'Sí se envió', 'Apareció tu entrega en «Entregados». No hace falta repetir nada.', btn('Ver lo que entregué'))}`);
 S.noSeVe = () => screen('Encontré un objeto', `
   ${center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No vemos tu entrega', 'No aparece en «Entregados». Puedes intentarlo otra vez; si el código ya no sirve, pídele uno nuevo a Recepción.', btn('Intentar otra vez', 'sm') + '<div class="link">Comprobar de nuevo</div>')}`);
 S.noPudoComprobar = () => screen('Encontré un objeto', `
@@ -326,15 +347,15 @@ S.noPudoComprobar = () => screen('Encontré un objeto', `
 
 // ---------- láminas ----------
 const sheets = [
-  { id: 'a', title: 'A · La entrada: una fila en Inicio, no una pestaña', note: 'Una fila al final de Inicio («Más»), debajo de «Tu día». Abre una pantalla con flecha atrás, no una pestaña. Solo estudiante, profesor y personal la ven; un visitante (solo mapa) y una cuenta sin rol, no. El porqué está en el plan, al final.', cells: [['inicio', 'Estudiante, profesor o personal: la fila (recuadro).'], ['inicioSinEntrada', 'Sin rol: no hay fila.']] },
-  { id: 'b', title: 'B · Buscar', note: 'Tres vistas en una pantalla: Buscar, Mis reclamos y Entregados. «Encontré un objeto» es una acción fija, porque entregar y buscar son dos tareas. Categorías y edificios vienen de la API (<code>/categories</code> y el mapa). La lista pagina con el cursor tal como llega; al cambiar un filtro empieza de nuevo. La lista nunca muestra descripción, foto ni quién lo entregó.', cells: [['buscar', 'Lista, con el filtro de categoría puesto.'], ['filtros', 'El filtro es una hoja inferior; filas de 48 dp.']] },
-  { id: 'c', title: 'C · Detalle y reclamo', note: 'El contrato no tiene un GET de un objeto: el «detalle» es la fila de la lista que se tocó, con lo mismo que ya se ve. El reclamo pide de 10 a 500 caracteres contados sin espacios de los extremos. Un doble toque envía una sola vez. Nunca se llama «dueño» a quien reclama.', cells: [['detalle', 'Formulario de reclamo.'], ['detalleError', 'Validación antes de enviar.'], ['reclamoConflicto', '409: un solo mensaje.']] },
-  { id: 'd', title: 'D · Mis reclamos', note: 'Más reciente primero. «Rechazado» muestra el estado y nada más: sin motivo, sin qué detalle falló, y por supuesto nada de otra persona. «Confirmado» es el único que ofrece pedir el código. El estado siempre lleva texto, no solo color.', cells: [['misReclamos', 'Confirmado, en revisión, rechazado y entregado.'], ['retirar', 'Retirar pide confirmación y dice qué pasa.']] },
+  { id: 'a', title: 'A · La entrada: una fila en Inicio, no una pestaña', note: 'Una fila al final de Inicio («Más»), debajo de «Tu día». Abre una pantalla con flecha atrás, no una pestaña. Solo estudiante, profesor y personal la ven; un visitante (solo mapa) y una cuenta sin rol, no. El porqué está en el plan, al final.', cells: [['inicio', 'Estudiante, profesor o personal: la fila (recuadro).'], ['inicioSinHorario', 'El horario no se pudo leer: la fila sigue ahí.'], ['inicioSinEntrada', 'Sin rol: no hay fila.']] },
+  { id: 'b', title: 'B · Buscar', note: 'Tres vistas en una pantalla: Buscar, Mis reclamos y Entregados. «Encontré un objeto» es una acción fija, porque entregar y buscar son dos tareas. Categorías y edificios vienen de la API (<code>/categories</code> y el mapa). La lista pagina con el cursor tal como llega; al cambiar un filtro empieza de nuevo. La lista nunca muestra descripción, foto ni quién lo entregó.', cells: [['buscar', 'Lista, con el filtro de categoría puesto.'], ['filtros', 'Hoja inferior, filas de 48 dp. Las categorías las manda la API; al cambiar un filtro la lista empieza de nuevo.']] },
+  { id: 'c', title: 'C · Detalle y reclamo', note: 'El contrato no tiene un GET de un objeto: el «detalle» es la fila de la lista que se tocó, con lo mismo que ya se ve. El reclamo pide de 10 a 500 caracteres contados sin espacios de los extremos. Un doble toque envía una sola vez. Nunca se llama «dueño» a quien reclama.', cells: [['detalle', 'Formulario de reclamo.'], ['detalleError', 'Validación antes de enviar: el botón no envía hasta que el texto sirva (se cuenta sin espacios de los extremos).'], ['reclamoConflicto', '409: un solo mensaje para las tres causas; el texto escrito se conserva.']] },
+  { id: 'd', title: 'D · Mis reclamos', note: 'Más reciente primero. «Rechazado» muestra el estado y nada más: sin motivo, sin qué detalle falló, y por supuesto nada de otra persona. «Confirmado» es el único que ofrece pedir el código. El estado siempre lleva texto, no solo color.', cells: [['misReclamos', 'Confirmado, en revisión, rechazado y recogido.'], ['retirar', 'Retirar un reclamo confirmado: el objeto vuelve a la lista y el código deja de servir.'], ['retirarPendiente', 'Retirar uno en revisión: solo queda retirado en el historial.']] },
   { id: 'e', title: 'E · Código de entrega (pantalla protegida)', note: 'Se pide solo en el mostrador. El código aparece <b>solo tras un 201</b>, con cuenta atrás según <code>expiresAt</code>. FLAG_SECURE en esta pantalla: no hay capturas ni vista previa en recientes. No va al registro, al estado guardado ni al portapapeles; se borra al vencer, al salir de la pantalla o al pasar la app a segundo plano. Un 409 no muestra ningún código. TalkBack lo lee una vez; la cuenta atrás no se anuncia cada segundo.', cells: [['pedirCodigo', 'Antes: pide el código solo en el mostrador.'], ['codigo', 'Tras el 201: código y cuenta atrás.'], ['codigoVencido', 'Venció: se borra.'], ['codigo409', '409: sin código.']] },
-  { id: 'f', title: 'F · Encontré un objeto (entregar)', note: 'Primero el formulario y <b>al final el código</b>, porque el código dura 15 minutos desde que Recepción lo genera. Se valida todo antes de enviar (un 400 no gasta el código). Un código rechazado es un solo mensaje. No hay campo de foto: el contrato 1.0.3 no tiene fotos. Edificio, piso y espacio salen del mapa; categorías, de la API.', cells: [['entregar', 'Paso 1: qué, dónde, cuándo.'], ['entregarCodigo', 'Paso 2: el código de Recepción.'], ['entregar403', '403: un solo mensaje.'], ['entregar400', '400 con campo: en ese campo.'], ['entregarOk', '201: listo.']] },
-  { id: 'g', title: 'G · Lo que entregué', note: 'De <code>GET /me/handed-in</code>. El estado dice dónde está el objeto, sin llamar «dueño» a nadie: «Reservado» (hay un reclamo confirmado) y «Entregado» (llegó a quien lo reclamó). Nunca se ve la descripción de otra persona.', cells: [['entregados', 'En el mostrador, reservado, entregado.']] },
+  { id: 'f', title: 'F · Encontré un objeto (entregar)', note: 'Primero el formulario y <b>al final el código</b>, porque el código dura 15 minutos desde que Recepción lo genera. Se valida todo antes de enviar (un 400 no gasta el código); la fecha y la hora no pueden ser futuras ni de hace más de 30 días. Un código rechazado es un solo mensaje. No hay campo de foto: el contrato 1.0.3 no tiene fotos. Edificio, piso y espacio salen del mapa; categorías, de la API.', cells: [['entregar', 'Paso 1: qué, dónde, cuándo.'], ['categorias', 'Todas las categorías, como las manda la API.'], ['entregarCodigo', 'Paso 2: el código de Recepción.'], ['entregar403', '403: un solo mensaje, sea cual sea la causa (no se dice si era erróneo, vencido o usado).'], ['entregar400', '400 con campo: se pinta en ese campo y no gasta el código (vale para edificio, piso y espacio).'], ['entregarOk', '201: listo.']] },
+  { id: 'g', title: 'G · Lo que entregué', note: 'De <code>GET /me/handed-in</code>. El estado dice dónde está el objeto, sin llamar «dueño» a nadie: «Reservado» (hay un reclamo confirmado) y «Recogido» (llegó a quien lo reclamó). Nunca se ve la descripción de otra persona.', cells: [['entregados', 'En el mostrador, reservado, entregado.']] },
   { id: 'h', title: 'H · Estados al leer', note: 'Regla: la app dice solo lo que sabe; desconocido no es vacío. <b>No disponible</b> es un 502, un 504 o un 503 sin <code>Retry-After</code> (el del gateway). Un 503 <i>con</i> <code>Retry-After</code> es «ocupado» y no se gastó nada. Una lista vacía solo sale de un 200 con <code>items: []</code>.', cells: [['cargando', 'Cargando'], ['vacio', 'Vacío: un 200 sin objetos'], ['vacioFiltro', 'Vacío con filtro'], ['sinConexion', 'Sin conexión'], ['noDisponible', 'No disponible (502 / 504 / 503 sin Retry-After)'], ['ocupado', 'Ocupado (503 con Retry-After)'], ['falla', 'Falla (500)'], ['sinPermiso', 'Sin permiso (403)']] },
-  { id: 'i', title: 'I · Bloqueado y envío sin respuesta', note: '<b>Bloqueado</b>: 429 con <code>Retry-After</code>; el botón espera y el texto dice cuánto falta. <b>Sin respuesta</b>: si la respuesta de un envío se pierde, no se da por hecho que se aplicó ni que falló. Se vuelve a leer (<code>/me/handed-in</code> para una entrega, <code>/me/claims</code> para un reclamo) y solo si no se ve se ofrece repetir. Si ni siquiera se puede leer, no se ofrece repetir.', cells: [['bloqueado', 'Bloqueado (429)'], ['comprobando', 'Respuesta perdida: comprobando'], ['siSeEnvio', 'Se ve: sí se envió'], ['noSeVe', 'No se ve: se ofrece repetir'], ['noPudoComprobar', 'No se pudo leer: no se ofrece repetir']] },
+  { id: 'i', title: 'I · Bloqueado y envío sin respuesta', note: '<b>Bloqueado</b>: 429 con <code>Retry-After</code>; el botón espera y el texto dice cuánto falta. <b>Sin respuesta</b>: si la respuesta de un envío se pierde, no se da por hecho que se aplicó ni que falló. Antes de enviar se guardan los ids ya leídos. Después se vuelve a leer: «sí se envió» solo si aparece un id que no estaba (entrega: <code>/me/handed-in</code>) o un reclamo abierto sobre ese objeto (<code>/me/claims</code>). Un objeto parecido no es prueba. Si no se pudieron leer los ids de antes, no se afirma nada. Solo si no se ve se ofrece repetir. Si ni siquiera se puede leer, no se ofrece repetir.', cells: [['bloqueado', 'Bloqueado (429). La cuenta atrás se ve cada segundo; TalkBack la anuncia una vez y al terminar.'], ['comprobando', 'Respuesta perdida: comprobando'], ['siSeEnvio', 'Se ve: sí se envió'], ['noSeVe', 'No se ve: se ofrece repetir'], ['noPudoComprobar', 'No se pudo leer: no se ofrece repetir']] },
 ];
 
 const app = document.getElementById('app');
