@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-25, `develop` at `3bd4fe2`.
+> Owner: Core. As of 2026-12-25, `develop` at `ce164e6`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -40,17 +40,17 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #379 lost objects: mockup approved, in five pull requests (data, entry and search, claims, delivery code, hand-in) | #393 notices inbox |
-| Swift | #197 any floor from the map API, in small pull requests (#387 is in, the canvas is next); the list for VoiceOver goes in before the tab is connected | Search and directions on iOS (no issue yet), #380 lost objects |
-| Portal (area Backend) | #381 Reception's desk for lost objects: hand-in and claims are in (#385, #388, #390); delivery is in review (#391) | Damage reports, after their contract |
-| Backend | No session. #256 (floor outlines) is paused until Brian downloads the photos of the plans | #392 lift names, then damage reports, contract first |
+| Kotlin | #379 lost objects: the data layer and the mockup are in (#398); entry and search are next, then claims, delivery code and hand-in | #396 floor drag limit, #393 notices inbox |
+| Swift | #197 any floor from the map API: the canvas (#395) and the list for VoiceOver (#400) are in; the Mapa screen connected to the tab is next | Search and directions on iOS (no issue yet), #380 lost objects |
+| Backend | #397 damage reports: the contract is in review (#401), then the service in small pull requests, off on the dev server | #256 (floor outlines), paused until Brian downloads the photos of the plans |
+| Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | Maintenance's desk for damage reports, after the contract (no issue yet) |
 
-**Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
-comments is decided when damage reports start. Photos wait for the file storage.
+**Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
+"also affects me" and no shared engine for votes and comments yet (#397). Photos wait for the file storage.
 
 **The lost-and-found service is complete and off** (#345 to #378; plan and rules in [backend.md](backend.md)): handing
 in, claiming, Reception's decisions, delivery with a code, the history, and notices through an outbox. Its screens are
-#379 (Android), #380 (iOS) and #381 (portal). The portal deploys itself from `develop` while the service is off, so its
+#379 (Android), #380 (iOS) and #381 (portal, complete). The portal deploys itself from `develop` while the service is off, so its
 page must say that the service is not available, never show an empty list.
 
 **The semáforo is complete on iOS** (#131 closed): canvas, Lista, Planear and electives (#367, #376). Not yet tried with
@@ -77,13 +77,14 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
 
-On 2026-12-25: #364 to #368, #370 to #378 and #382 to #390. Issues closed: #131, #296, #301, #314 and #369.
+On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395 and #398 to #400. Issues closed: #131, #296,
+#301, #314, #369, #381 and #392 (one name per central lift on every floor).
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
 - **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
   check, and it shows red once GitHub gives up waiting. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
-  the result on the pull request before merging (#328, #334).
+  the result on the pull request before merging (#328, #334, #395, #399, #400).
 - #135 and #137 stay open until the iOS sign-in is tried end to end with the fake OIDC users, which needs Docker.
 
 ## Waiting on Brian
@@ -113,11 +114,6 @@ On 2026-12-25: #364 to #368, #370 to #378 and #382 to #390. Issues closed: #131,
 
 ## Housekeeping for Core
 
-- **Second delivery of 2026-10-23:** Brian confirmed on 2026-11-04 that it was handed in. #158 and its
-  sub-issues #163, #164 and #165 can be closed by hand. #163 holds Santiago's requirements review, which is worth
-  keeping linked.
-- **#43:** the mocks already run on one port (#40), so it is done in practice. Close it.
-- **#132:** tick the boxes that can be checked. Its last item waits for the interactive map.
 - **Swift sub-issues:** `[Swift]` sub-issues equivalent to the Kotlin delivery issues #176 to #178 do not exist
   yet.
 - **Stale docs:**
