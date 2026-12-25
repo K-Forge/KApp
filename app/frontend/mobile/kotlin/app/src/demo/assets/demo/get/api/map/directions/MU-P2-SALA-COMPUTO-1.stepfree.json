@@ -1,0 +1,33 @@
+{
+    "destination": {
+        "spaceCode": "P2-SALA-COMPUTO-1",
+        "name": "Sala de cómputo 1",
+        "buildingCode": "MU",
+        "buildingName": "Casa Medio Universitario",
+        "buildingAddress": "Cl. 62 # 9-65",
+        "floorCode": "P2",
+        "floorName": "Piso 2",
+        "floorLevel": 2
+    },
+    "precision": "ROOM",
+    "steps": [
+        {
+            "kind": "ENTER",
+            "buildingCode": "MU",
+            "floorCode": "P0",
+            "floorName": "Piso 0",
+            "entrances": [
+                {
+                    "spaceCode": "P0-ENTRADA",
+                    "name": "Entrada"
+                }
+            ]
+        },
+        {
+            "kind": "FIND_SPACE",
+            "spaceCode": "P2-SALA-COMPUTO-1",
+            "floorCode": "P2"
+        }
+    ],
+    "stepFree": "UNKNOWN"
+}
