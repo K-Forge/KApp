@@ -11,6 +11,7 @@ struct ChainCardView: View {
     var framed = true
     /// For an elective slot SINU has not filled: what it has, and the way to the bank.
     var canChoose = false
+    var model: SemaphoreModel?
     var onElective: (String) -> Void = { _ in }
     let onClose: () -> Void
 
@@ -46,7 +47,7 @@ struct ChainCardView: View {
                 .font(KType.rowTitle)
                 .foregroundStyle(KColor.text)
             if data.takesAnElective(item) {
-                ElectiveCardSection(data: data, item: item, canChoose: canChoose) { onElective(code) }
+                ElectiveCardSection(data: data, item: item, canChoose: canChoose, model: model) { onElective(code) }
             }
         }
         .padding(.leading, 16)

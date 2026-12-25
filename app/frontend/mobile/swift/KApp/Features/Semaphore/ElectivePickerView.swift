@@ -15,9 +15,17 @@ struct ElectivePickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Electivas de este semestre")
-                    .font(KType.subject).foregroundStyle(KColor.text)
-                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("Electivas de este semestre")
+                        .font(KType.subject).foregroundStyle(KColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    Button("Listo") { dismiss() }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                        .frame(minHeight: 44)
+                }
+                // Where the student is: what a choice came to (a failed save too), and Deshacer.
+                ElectiveResult(model: model)
                 Text("Para «\(slot.displayName)». " + (canChoose
                      ? "La materia sigue en su semestre; solo eliges cuál va en ella."
                      : "Elige un plan para poder escoger una."))
@@ -57,8 +65,8 @@ struct ElectivePickerView: View {
             }
         case .ready:
             let offerings = data.offerings(for: slot.course.pensumItemCode) ?? []
-            if offerings.isEmpty {
-                Text("SINU todavía no ha publicado electivas para este semestre.")
+            if let empty = data.noOfferingsText(for: slot) {
+                Text(empty)
                     .font(KType.link).foregroundStyle(KColor.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -93,8 +101,45 @@ struct ElectivePickerView: View {
 
     private func choose(_ code: String?) {
         let slotCode = slot.course.pensumItemCode
+        // The picker stays: a save that fails is said here, and the result has its Deshacer.
         Task { await model.chooseElective(code, for: slotCode) }
-        dismiss()
+    }
+}
+
+extension PlanNotice {
+    /// What choosing or taking away an elective came to: it has its own Deshacer outside Planear.
+    var isElectiveChange: Bool {
+        switch self {
+        case .electiveChosen, .electiveCleared: true
+        default: false
+        }
+    }
+
+    /// Notices that belong to choosing an elective, to show next to it.
+    var isElectiveResult: Bool {
+        switch self {
+        case .electiveChosen, .electiveCleared, .undone, .notSaved, .refused: true
+        default: false
+        }
+    }
+}
+
+/// The result of choosing an elective, shown where the student is (the picker, the card), with
+/// Deshacer. Works outside Planear: the step is kept whether or not Planear was ever on.
+struct ElectiveResult: View {
+    @Bindable var model: SemaphoreModel
+
+    var body: some View {
+        if let notice = model.notice, notice.isElectiveResult {
+            VStack(alignment: .leading, spacing: 2) {
+                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: true)) { model.dismissNotice() }
+                if notice.isElectiveChange, !model.undoSteps.isEmpty {
+                    Button("Deshacer") { Task { await model.undoLast() } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                        .frame(minHeight: 44)
+                }
+            }
+        }
     }
 }
 
@@ -103,10 +148,12 @@ struct ElectiveCardSection: View {
     let data: SemaphoreData
     let item: SemaphoreItem
     let canChoose: Bool
+    var model: SemaphoreModel?
     let onOpen: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let model { ElectiveResult(model: model) }
             Text(data.electiveText(item).map { "Electiva elegida: \($0)" } ?? "Electiva: ninguna todavía")
                 .font(KType.meta).foregroundStyle(KColor.text)
                 .fixedSize(horizontal: false, vertical: true)

@@ -15,6 +15,7 @@ struct SemaphoreCanvasView: View {
     let selected: String?
     let onSelect: (String?) -> Void
     var canChoose = false
+    var model: SemaphoreModel?
     var onElective: (String) -> Void = { _ in }
     /// Lines a plan left in the wrong order: drawn solid, red and thicker, with a mark on them.
     var warnings: [CanvasLink] = []
@@ -80,7 +81,7 @@ struct SemaphoreCanvasView: View {
                     )
                     if let selected, let item = data.item(selected) {
                         // The card absorbs taps and drags: they must not reach the canvas under it.
-                        ChainCardView(data: data, item: item, canChoose: canChoose, onElective: onElective) { onSelect(nil) }
+                        ChainCardView(data: data, item: item, canChoose: canChoose, model: model, onElective: onElective) { onSelect(nil) }
                             .contentShape(Rectangle())
                             .onTapGesture {}
                             .gesture(DragGesture(minimumDistance: 0))

@@ -45,11 +45,14 @@ final class SemaphoreScreenshots: XCTestCase {
         if let elective {
             slot = data.items.first { data.takesAnElective($0) }?.course.pensumItemCode
             stub.electiveBank = try JSONDecoder().decode([ElectiveOffering].self, from: demo("catalog/pensums/1015/electives.json"))
-            if let slot, let item = data.item(slot) {
+            if let slot, let item = data.item(slot), !elective.code.isEmpty {
                 stub.plans = .success([AcademicPlan(id: "p1", name: "Mi plan", pensumCode: data.pensum.pensumCode, primary: true, placements: [
                     Placement(pensumItemCode: slot, plannedLevel: item.course.level, electiveSinuCode: elective.code, electiveOffered: elective.offered),
                 ])])
             }
+        }
+        if elective != nil, elective?.code.isEmpty == true {
+            stub.plans = .success([AcademicPlan(id: "p1", name: "Mi plan", pensumCode: data.pensum.pensumCode, primary: true, placements: [])])
         }
         let model = SemaphoreModel(service: stub)
         // The line that turns red is far from where the canvas opens: look at it.
@@ -75,6 +78,8 @@ final class SemaphoreScreenshots: XCTestCase {
             if let elective, let slot {
                 await model.loadBank()
                 if elective.picker { model.openElectivePicker(slot) } else { model.select(slot) }
+                // The result next to the choice, outside Planear, with its Deshacer.
+                if elective.code.isEmpty { await model.chooseElective("59214", for: slot) }
             }
             try? await Task.sleep(for: .milliseconds(elective == nil ? 600 : 1500)); loaded.fulfill()
         }
@@ -123,6 +128,9 @@ final class SemaphoreScreenshots: XCTestCase {
     struct ElectiveShot { let code: String; let offered: Bool; let picker: Bool }
     func testElectivePickerLight() throws {
         try shot("electiva-lista-claro", dark: false, mode: .list, elective: ElectiveShot(code: "59214", offered: true, picker: true))
+    }
+    func testElectiveChosenWithDeshacer() throws {
+        try shot("electiva-resultado-claro", dark: false, mode: .list, elective: ElectiveShot(code: "", offered: true, picker: true))
     }
     func testElectivePickerDark() throws {
         try shot("electiva-lista-oscuro", colouring: .status, dark: true, mode: .list, elective: ElectiveShot(code: "59214", offered: true, picker: true))

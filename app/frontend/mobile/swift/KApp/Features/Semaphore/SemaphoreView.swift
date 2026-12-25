@@ -66,7 +66,7 @@ struct SemaphoreView: View {
                     SemaphoreCanvasView(
                         data: data, colouring: model.colouring,
                         bottomInset: reserve > 0 ? reserve : bottomInset, memory: $model.memory,
-                        selected: model.selected, onSelect: { tapped($0, data) }, canChoose: model.shownPlan != nil,
+                        selected: model.selected, onSelect: { tapped($0, data) }, canChoose: model.shownPlan != nil, model: model,
                         onElective: { slot in model.select(nil); model.openElectivePicker(slot) }, warnings: data.warnings
                     )
                 }
@@ -86,7 +86,7 @@ struct SemaphoreView: View {
                     // Scrolls: with large type and several prerequisites the card is taller than the sheet.
                     ScrollView {
                         ChainCardView(
-                            data: data, item: item, framed: false, canChoose: model.shownPlan != nil,
+                            data: data, item: item, framed: false, canChoose: model.shownPlan != nil, model: model,
                             onElective: { model.openElectivePicker($0) }
                         ) { model.select(nil) }
                             .padding(.horizontal, KMetrics.screenPadding)

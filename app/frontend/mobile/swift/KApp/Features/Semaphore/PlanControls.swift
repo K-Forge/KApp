@@ -19,13 +19,14 @@ struct PlanBar: View {
             }
             if !model.planning, let notice = model.notice {
                 InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: true)) { model.dismissNotice() }
+                if notice.isElectiveChange, !model.undoSteps.isEmpty {
+                    Button("Deshacer") { Task { await model.undoLast() } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                        .frame(minHeight: 44)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.notice) { _, notice in
-            // Planear says its own, tap by tap (`announcement`); this is for what happens outside it.
-            if !model.planning, let notice { UIAccessibility.post(notification: .announcement, argument: notice.text) }
-        }
         .alert("Nuevo plan", isPresented: $naming) {
             TextField("Nombre del plan", text: $name)
             Button("Cancelar", role: .cancel) {}

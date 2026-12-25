@@ -135,7 +135,7 @@ One purpose at a time, in this order:
       is kept and said ("Ya no se ofrece este semestre. Se conserva hasta que elijas otra.") on the card, in the
       Lista row (triangle + text) and in VoiceOver. It is chosen from the card of the slot ("Elegir una electiva";
       with no plan shown the same button only reads the bank) and, while painting, from a button in the panel after
-      a slot is painted with none: never forced. The picker is a sheet (over the Lista's card sheet when that is up).
+      a slot is painted with none: never forced. Outside Planear the result (and a failed save) shows in the picker, which stays open, on the card and in `PlanBar`, each with Deshacer; the step is kept even if Planear was never on. The picker is a sheet (over the Lista's card sheet when that is up).
       Logic in `ElectiveBank.swift` and `SemaphoreModel`; views in `ElectivePickerView.swift`; tests in
       `ElectiveTests`; captures in `docs/screenshots/electivas/`.
       **For the map session (#197):** nothing here touches the map. The semáforo is complete on iOS apart from what
