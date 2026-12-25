@@ -7,6 +7,14 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: lost-and-found 1.0.3 (additive, #61)
+
+- **The place is checked against the map before a code is spent.** An unknown building, floor or space (or a
+  space that is not on that floor) is `400`, and a map that cannot answer is `503` with `Retry-After`; neither spends
+  the code nor counts as an attempt. Responses carry the map's names.
+
+**Migrating a client:** nothing breaks. A client treats the `503` of `POST /items` as "try again".
+
 ## December 2026: lost-and-found 1.0.2 (additive, #61)
 
 - **`foundAt` up to 5 minutes in the future** is accepted, as a phone clock that runs fast, and kept as the
