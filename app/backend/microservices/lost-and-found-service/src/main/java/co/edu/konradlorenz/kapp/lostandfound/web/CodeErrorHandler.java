@@ -1,6 +1,7 @@
 package co.edu.konradlorenz.kapp.lostandfound.web;
 
 import co.edu.konradlorenz.kapp.common.error.ApiError;
+import co.edu.konradlorenz.kapp.lostandfound.service.BusyException;
 import co.edu.konradlorenz.kapp.lostandfound.service.InvalidCodeException;
 import co.edu.konradlorenz.kapp.lostandfound.service.TooManyAttemptsException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.List;
 
 /**
- * The two answers about codes. First in line, because the shared handler's catch-all would otherwise
+ * The answers about codes: wrong, too many, and too busy. First in line, because the shared handler's catch-all would otherwise
  * answer 500 for exceptions it does not know. Nothing here ever names the code or the account.
  */
 @RestControllerAdvice
@@ -33,6 +34,14 @@ public class CodeErrorHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.retryAfterSeconds()))
                 .body(ApiError.of(429, HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(), ex.getMessage(),
+                        request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(BusyException.class)
+    public ResponseEntity<ApiError> busy(BusyException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(ApiError.of(503, HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(), ex.getMessage(),
                         request.getRequestURI(), List.of()));
     }
 }
