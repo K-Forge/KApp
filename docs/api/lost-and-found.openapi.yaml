@@ -40,7 +40,7 @@ info:
     |---|---|---|
     | (hand-in) | `IN_STORAGE` | A hand-in form is sent with a valid code |
     | `IN_STORAGE` | `RESERVED` | Reception confirms a claim on it |
-    | `RESERVED` | `IN_STORAGE` | The owner cancels the confirmed claim |
+    | `RESERVED` | `IN_STORAGE` | The owner cancels the confirmed claim, or Reception releases it |
     | `RESERVED` | `DELIVERED` | Reception enters the owner's delivery code |
 
     A claim (`ClaimStatus`):
@@ -50,7 +50,7 @@ info:
     | (claim) | `PENDING` | The owner sends the claim on an object `IN_STORAGE` |
     | `PENDING` | `CONFIRMED` | Reception confirms it. Every other pending claim on the object stays `PENDING` |
     | `PENDING` | `REJECTED` | Reception rejects it, with a reason |
-    | `PENDING`, `CONFIRMED` | `CANCELLED` | The owner withdraws it |
+    | `PENDING`, `CONFIRMED` | `CANCELLED` | The owner withdraws it. A `CONFIRMED` one can also be released by Reception, with a reason |
     | `CONFIRMED` | `COMPLETED` | Reception enters the delivery code |
 
     `REJECTED`, `CANCELLED` and `COMPLETED` are final. **Any other move answers `409`**: confirming
@@ -62,7 +62,7 @@ info:
     ## History: add only
 
     Everything that happens to an object is an **event** appended to its history: hand-in, claims
-    sent, confirmed, rejected or cancelled, delivery codes issued, delivery. Events are never
+    sent, confirmed, rejected, cancelled or released, delivery codes issued, delivery. Events are never
     changed and **no operation of this API deletes anything**, an object or an event, the
     administrators' included. How long the history is kept is agreed with the university and is
     not decided here. Reception reads it (`GET .../reception/items/{itemId}/history`).
@@ -89,10 +89,18 @@ info:
     | | Member (student, professor, staff) | `ROLE_RECEPTION` |
     |---|---|---|
     | List of objects | category, place, day | category, place, day, **description**, status |
-    | Claims | their own, with the status | all, with **both descriptions**, to compare |
-    | Hand-ins | the ones they made | who handed it in, by account |
+    | Claims | their own, with the status | all, with **both descriptions** and the owner's **institutional e-mail**, to compare |
+    | Hand-ins | the ones they made | who handed it in, by account and **institutional e-mail** |
     | Codes | the delivery code of their confirmed claim | generates hand-in codes, enters delivery codes |
 
+    - **Nobody decides on their own.** Whoever handed an object in cannot claim it (they know its
+      description): `409`. `ROLE_RECEPTION` is a permission added to a profile role, so the same
+      person may also be an owner; **a person cannot confirm, reject, release or close the delivery
+      of their own claim**, whatever permission they hold: `409`.
+    - **Who is at the desk.** An id cannot be checked against an identity card, so Reception's
+      views carry the institutional e-mail of whoever handed the object in (`handedInByEmail`) and of
+      whoever claims it (`claimantEmail`), copied from the token when the record was created. They
+      are in Reception's routes **only**: never in a member's, and never in a notice.
     - `ROLE_GUEST` (a visitor with a day pass) is refused with `403`: a visitor has no account.
     - `ROLE_UNASSIGNED` sees the map and the profile only, so it is refused too, until an
       administrator gives the member a role.
@@ -107,6 +115,12 @@ info:
     and not the reason. A person who is told "the colour is wrong" could try again until the
     description matches. To bound guessing, a person may send **2 claims per object**, and no more
     than **3 open claims** (`PENDING` or `CONFIRMED`) at once; past either, `409`.
+
+    ## Objects brought by somebody with no account
+
+    A visitor, or cleaning staff, may bring an object. **Reception fills the form with its own
+    account and its own code**: it generates the hand-in code and then sends the form itself, since
+    its permission is added to a staff role. Nothing here lets a person without an account send one.
 
     ## Categories and photos
 
@@ -378,8 +392,8 @@ paths:
 
         `409` when the object is not `IN_STORAGE`, when the caller already has 3 open claims, or
         when they have already sent 2 claims on this object (see *A rejected claim does not say
-        what failed*). The `404` for an id that is not listed is the same as for one that does not
-        exist.
+        what failed*), or when the caller is the one who handed the object in. The `404` for an id
+        that is not listed is the same as for one that does not exist.
       tags: [Claims]
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
@@ -484,8 +498,9 @@ paths:
       summary: Withdraw a claim
       description: |
         Withdraws a `PENDING` or `CONFIRMED` claim. If it was the confirmed one, the object goes
-        back to `IN_STORAGE` and is listed again. The claim stays in the history as `CANCELLED`:
-        nothing is deleted. `409` when the claim is already final.
+        back to `IN_STORAGE` and is listed again, **and the delivery code it had, if one is alive,
+        stops working**. The claim stays in the history as `CANCELLED`: nothing is deleted. `409`
+        when the claim is already final.
       tags: [Claims]
       parameters:
         - $ref: '#/components/parameters/ClaimIdPath'
@@ -616,6 +631,7 @@ paths:
                     place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
                     foundAt: '2026-12-22T19:35:00Z'
                     handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                    handedInByEmail: lucia.torres@konradlorenz.edu.co
                     handedInAt: '2026-12-22T19:41:07Z'
                     pendingClaims: 1
                 nextCursor: null
@@ -689,6 +705,7 @@ paths:
                     status: PENDING
                     claimDescription: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
                     claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                    claimantEmail: pepito.perez@konradlorenz.edu.co
                     item:
                       id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
                       status: IN_STORAGE
@@ -698,6 +715,7 @@ paths:
                       place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
                       foundAt: '2026-12-22T19:35:00Z'
                       handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                      handedInByEmail: lucia.torres@konradlorenz.edu.co
                       handedInAt: '2026-12-22T19:41:07Z'
                       pendingClaims: 1
                     rejectionReason: null
@@ -719,7 +737,8 @@ paths:
       description: |
         Reception judges that the description is the object's. The claim becomes `CONFIRMED` and
         the object `RESERVED`, so it leaves the public list, and the owner is told. `409` when the
-        claim is not `PENDING` or the object already has a confirmed claim.
+        claim is not `PENDING`, the object already has a confirmed claim, or the claim is the
+        caller's own.
       tags: [Reception]
       parameters:
         - $ref: '#/components/parameters/ClaimIdPath'
@@ -735,6 +754,7 @@ paths:
                 status: CONFIRMED
                 claimDescription: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
                 claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                claimantEmail: pepito.perez@konradlorenz.edu.co
                 item:
                   id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
                   status: RESERVED
@@ -744,11 +764,74 @@ paths:
                   place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
                   foundAt: '2026-12-22T19:35:00Z'
                   handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInByEmail: lucia.torres@konradlorenz.edu.co
                   handedInAt: '2026-12-22T19:41:07Z'
                   pendingClaims: 0
                 rejectionReason: null
                 createdAt: '2026-12-23T13:02:44Z'
                 updatedAt: '2026-12-23T15:20:09Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/reception/claims/{claimId}/release:
+    post:
+      x-roles: [ROLE_RECEPTION]
+      operationId: releaseClaim
+      summary: Release a confirmed claim
+      description: |
+        For an owner who never comes, or a confirmation made by mistake: without this the object
+        would stay `RESERVED` for ever. The `CONFIRMED` claim becomes `CANCELLED`, the object goes
+        back to `IN_STORAGE` and is listed again, and **any delivery code the claim had stops
+        working**. The `reason` is required, goes to the history as `CLAIM_RELEASED` and is shown to
+        Reception only: the owner is told the claim was cancelled, and not why. `409` when the claim
+        is not `CONFIRMED`, or is the caller's own.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/ClaimIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseRequest'
+            example:
+              reason: La persona no se presentó en una semana.
+      responses:
+        '200':
+          description: The claim, now cancelled, and its object in storage again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptionClaim'
+              example:
+                id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                status: CANCELLED
+                claimDescription: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+                claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                claimantEmail: pepito.perez@konradlorenz.edu.co
+                item:
+                  id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                  status: IN_STORAGE
+                  categoryCode: KEYS
+                  categoryName: Llaves
+                  description: Llavero azul con tres llaves y un muñeco de goma.
+                  place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                  foundAt: '2026-12-22T19:35:00Z'
+                  handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInByEmail: lucia.torres@konradlorenz.edu.co
+                  handedInAt: '2026-12-22T19:41:07Z'
+                  pendingClaims: 0
+                rejectionReason: null
+                createdAt: '2026-12-23T13:02:44Z'
+                updatedAt: '2026-12-30T14:00:12Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -767,7 +850,7 @@ paths:
         Reception judges that the description is not the object's, and says why in `reason`. The
         reason is kept in the history and shown to Reception only: **the owner is told the claim
         was rejected, and nothing about which detail failed.** `409` when the claim is not
-        `PENDING`.
+        `PENDING`, or is the caller's own.
       tags: [Reception]
       parameters:
         - $ref: '#/components/parameters/ClaimIdPath'
@@ -778,7 +861,7 @@ paths:
             schema:
               $ref: '#/components/schemas/RejectRequest'
             example:
-              reason: Dice que el llavero es azul y el objeto es negro; no menciona el muñeco.
+              reason: Dice que el termo es azul y el guardado es negro; no menciona la abolladura.
       responses:
         '200':
           description: The claim, now rejected
@@ -791,6 +874,7 @@ paths:
                 status: REJECTED
                 claimDescription: Un termo azul con una calcomanía.
                 claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                claimantEmail: pepito.perez@konradlorenz.edu.co
                 item:
                   id: 9d1b6e03-72a4-4c58-b3f9-6a0e8c5d2f71
                   status: IN_STORAGE
@@ -800,9 +884,10 @@ paths:
                   place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
                   foundAt: '2026-12-21T20:10:00Z'
                   handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInByEmail: lucia.torres@konradlorenz.edu.co
                   handedInAt: '2026-12-21T20:18:30Z'
                   pendingClaims: 0
-                rejectionReason: Dice que el termo es azul y es negro; no menciona la abolladura.
+                rejectionReason: Dice que el termo es azul y el guardado es negro; no menciona la abolladura.
                 createdAt: '2026-12-22T10:11:30Z'
                 updatedAt: '2026-12-22T16:45:02Z'
         '400':
@@ -822,13 +907,17 @@ paths:
       operationId: confirmDelivery
       summary: Enter the owner's code and close the delivery
       description: |
-        Reception types the code the owner shows. A valid one, issued in the last 10 minutes and
-        not used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every
+        **This closes the record; it is not the check.** Reception first compares the owner's
+        identity card with the `claimantEmail` it already sees in the queue of confirmed claims
+        (`GET .../reception/claims?status=CONFIRMED`), and only then types the code the owner shows
+        and hands the object over. The answer repeats `claimantEmail` as the last look at who
+        receives it. A valid code, issued in the last 10 minutes and not used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every
         other pending claim on it is closed as `CANCELLED`. The answer is *Entrega confirmada*
         with what to hand over.
 
         A wrong, expired or used code is `403` with one body for all three, and the attempts are
-        limited (`429`), as the description of this API says.
+        limited (`429`), as the description of this API says. `409` when the claim is the caller's
+        own, even with a right code.
       tags: [Reception]
       requestBody:
         required: true
@@ -848,6 +937,7 @@ paths:
               example:
                 message: Entrega confirmada
                 claimId: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                claimantEmail: pepito.perez@konradlorenz.edu.co
                 item:
                   id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
                   status: DELIVERED
@@ -857,6 +947,7 @@ paths:
                   place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
                   foundAt: '2026-12-22T19:35:00Z'
                   handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInByEmail: lucia.torres@konradlorenz.edu.co
                   handedInAt: '2026-12-22T19:41:07Z'
                   pendingClaims: 0
                 deliveredAt: '2026-12-23T17:09:30Z'
@@ -1331,7 +1422,7 @@ components:
     ReceptionItem:
       type: object
       description: An object as Reception sees it, with its description and who handed it in.
-      required: [id, status, categoryCode, categoryName, description, place, foundAt, handedInBy, handedInAt, pendingClaims]
+      required: [id, status, categoryCode, categoryName, description, place, foundAt, handedInBy, handedInByEmail, handedInAt, pendingClaims]
       properties:
         id:
           type: string
@@ -1360,6 +1451,13 @@ components:
           type: string
           format: uuid
           example: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+        handedInByEmail:
+          description: >-
+            The finder's institutional e-mail, copied from their token when the form was sent, so
+            Reception can compare it with an identity card. Never shown to members nor in a notice.
+          type: string
+          format: email
+          example: lucia.torres@konradlorenz.edu.co
         handedInAt:
           type: string
           format: date-time
@@ -1384,7 +1482,7 @@ components:
     ReceptionClaim:
       type: object
       description: A claim as Reception sees it, next to the object it is about.
-      required: [id, status, claimDescription, claimantId, item, rejectionReason, createdAt, updatedAt]
+      required: [id, status, claimDescription, claimantId, claimantEmail, item, rejectionReason, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1401,6 +1499,13 @@ components:
           type: string
           format: uuid
           example: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+        claimantEmail:
+          description: >-
+            The owner's institutional e-mail, copied from their token when the claim was sent, so
+            Reception can compare it with an identity card. Never shown to members nor in a notice.
+          type: string
+          format: email
+          example: pepito.perez@konradlorenz.edu.co
         item:
           $ref: '#/components/schemas/ReceptionItem'
         rejectionReason:
@@ -1439,6 +1544,19 @@ components:
           maxLength: 300
           example: Dice que el llavero es azul y el objeto es negro; no menciona el muñeco.
 
+    ReleaseRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          description: >-
+            Why Reception releases the confirmed claim, for the history. It is never sent to the
+            owner.
+          type: string
+          minLength: 5
+          maxLength: 300
+          example: La persona no se presentó en una semana.
+
     DeliveryRequest:
       type: object
       required: [code]
@@ -1452,7 +1570,7 @@ components:
     Delivery:
       type: object
       description: The closed delivery, with what Reception hands over.
-      required: [message, claimId, item, deliveredAt]
+      required: [message, claimId, claimantEmail, item, deliveredAt]
       properties:
         message:
           description: What the screen says once the delivery is closed.
@@ -1462,6 +1580,13 @@ components:
           type: string
           format: uuid
           example: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+        claimantEmail:
+          description: >-
+            Who receives the object, by institutional e-mail: the last thing Reception checks
+            against the identity card.
+          type: string
+          format: email
+          example: pepito.perez@konradlorenz.edu.co
         item:
           $ref: '#/components/schemas/ReceptionItem'
         deliveredAt:
@@ -1473,7 +1598,7 @@ components:
       type: string
       description: >-
         What happened. A client may meet a type it does not know and shows it as it arrives.
-      enum: [HANDED_IN, CLAIM_SUBMITTED, CLAIM_CONFIRMED, CLAIM_REJECTED, CLAIM_CANCELLED, DELIVERY_CODE_ISSUED, DELIVERED]
+      enum: [HANDED_IN, CLAIM_SUBMITTED, CLAIM_CONFIRMED, CLAIM_REJECTED, CLAIM_CANCELLED, CLAIM_RELEASED, DELIVERY_CODE_ISSUED, DELIVERED]
       example: HANDED_IN
 
     HistoryEvent:
@@ -1501,7 +1626,7 @@ components:
           format: uuid
           example: null
         reason:
-          description: Reception's reason, only on `CLAIM_REJECTED`.
+          description: Reception's reason, only on `CLAIM_REJECTED` and `CLAIM_RELEASED`.
           type: [string, 'null']
           example: null
 

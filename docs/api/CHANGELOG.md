@@ -70,6 +70,17 @@ field is absent and the list is empty.
     with `Retry-After`), and one `403` body for a wrong, an expired and a used code.
   - **Choices the issue left open:** claims are limited to 2 per object and 3 open per person; the unassigned
     role and visitors are refused; `ROLE_ADMIN` does not read descriptions, only `ROLE_RECEPTION` does.
+- **The desk, as it really is:**
+  - `POST .../reception/claims/{claimId}/release`, with a required `reason`: a `CONFIRMED` claim becomes
+    `CANCELLED`, the object goes back to storage and to the list, any live delivery code stops working,
+    and the history gets `CLAIM_RELEASED`. The owner is told it was cancelled, not why. Cancelling a
+    confirmed claim as the owner also voids the live code.
+  - **Nobody decides on their own:** whoever handed an object in cannot claim it, and a person with
+    `ROLE_RECEPTION` cannot confirm, reject, release or close the delivery of their own claim (`409`).
+  - `handedInByEmail`, `claimantEmail` (and `claimantEmail` in `Delivery`): the institutional e-mail, taken
+    from the token, only in Reception's routes, so it can be checked against an identity card. `deliveries`
+    closes the record; the check happens before, on the queue of confirmed claims.
+  - An object brought by somebody with no account is handed in by Reception, with its own account and code.
 - **Not here:** photos (they arrive with the file storage, as an addition), the service, and the notices, which
   go through the outbox of #60.
 - The Prism mock is `mock-lost-and-found` (port 4016, route `/api/lost-and-found/` on the mock gateway), and the
