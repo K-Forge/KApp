@@ -180,46 +180,23 @@ fun MapScreen(
     }
 }
 
-/** What Mapa does, said plainly, at the top; for a visitor, with when their pass ends. */
+/**
+ * What Mapa does, said in one line under the search; for a visitor, when their pass ends, which is
+ * what they most need to know here. No card: the buildings are what the screen is for.
+ */
 @Composable
 private fun ComingNext(visitorPassEndsAt: Long?) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(10.dp, CardShape, ambientColor = Brand, spotColor = Brand)
-            .clip(CardShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 20.dp, vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Brand.toned().copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = Brand.toned(), modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            stringResource(R.string.map_next_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(6.dp))
-        val end = visitorPassEndsAt?.let { visitorPassEnd(it, System.currentTimeMillis()) }
-        Text(
-            when {
-                end == null -> stringResource(R.string.map_next_body)
-                end.tomorrow -> stringResource(R.string.map_visitor_body_tomorrow, end.time)
-                else -> stringResource(R.string.map_visitor_body_today, end.time)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+    val end = visitorPassEndsAt?.let { visitorPassEnd(it, System.currentTimeMillis()) }
+    Text(
+        when {
+            end == null -> stringResource(R.string.map_next_body)
+            end.tomorrow -> stringResource(R.string.map_visitor_body_tomorrow, end.time)
+            else -> stringResource(R.string.map_visitor_body_today, end.time)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
 }
 
 /**

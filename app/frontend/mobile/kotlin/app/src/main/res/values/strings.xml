@@ -271,8 +271,7 @@
     <string name="directions_steps_failed">No pudimos consultar los pasos. Inténtalo de nuevo en un momento.</string>
     <string name="directions_class_sheet_button">Cómo llegar</string>
 
-    <string name="map_next_title">El mapa del campus, piso por piso</string>
-    <string name="map_next_body">Toca un edificio para ver sus pisos. El código es el que ves junto al salón en tu horario.</string>
+    <string name="map_next_body">Toca un edificio para ver sus pisos.</string>
     <plurals name="map_levels">
         <item quantity="one">%d nivel</item>
         <item quantity="other">%d niveles</item>
@@ -284,8 +283,8 @@
     <string name="map_visitor_exit_title">¿Salir del mapa?</string>
     <string name="map_visitor_exit_body">Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de recepción.</string>
     <string name="map_visitor_exit_cancel">Seguir en el mapa</string>
-    <string name="map_visitor_body_today">Toca un edificio para ver sus pisos. Tu código de visitante abre el mapa hasta hoy a las %1$s.</string>
-    <string name="map_visitor_body_tomorrow">Toca un edificio para ver sus pisos. Tu código de visitante abre el mapa hasta mañana a las %1$s.</string>
+    <string name="map_visitor_body_today">Tu código de visitante abre el mapa hasta hoy a las %1$s.</string>
+    <string name="map_visitor_body_tomorrow">Tu código de visitante abre el mapa hasta mañana a las %1$s.</string>
     <string name="map_back">Volver a los edificios</string>
     <string name="map_floor_failed">No pudimos cargar este piso.</string>
     <string name="map_floor_not_drawn">Este piso todavía no está dibujado.</string>
