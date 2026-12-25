@@ -9,6 +9,7 @@ import co.edu.konradlorenz.kapp.data.cache.OfflineCache
 import co.edu.konradlorenz.kapp.data.crypto.AesGcmCipher
 import co.edu.konradlorenz.kapp.data.demo.DemoBackend
 import co.edu.konradlorenz.kapp.data.demo.DemoClock
+import co.edu.konradlorenz.kapp.data.lostfound.LostFoundRepository
 import co.edu.konradlorenz.kapp.data.map.CampusSearch
 import co.edu.konradlorenz.kapp.data.map.DirectionsLoader
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
@@ -111,6 +112,9 @@ class AppContainer(context: Context) {
 
     /** Where a class's room is, out of the answers the map already gives (#298). */
     val roomDirections = RoomDirectionsLoader(schedule, api.map, floors)
+
+    /** Lost and found, for the three profile roles that may use it (#379). Nothing is kept: the screens hold what they show. */
+    val lostFound = LostFoundRepository(api.lostFound)
 
     /** The steps to a room, from what the map knows (#301). */
     val directions = DirectionsLoader(api.directions)

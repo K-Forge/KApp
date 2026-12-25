@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import co.edu.konradlorenz.kapp.AppContainer
+import co.edu.konradlorenz.kapp.data.lostfound.canUseLostAndFound
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.schedule.SpaceRef
 import co.edu.konradlorenz.kapp.data.session.ProfileRole
@@ -20,6 +21,7 @@ import co.edu.konradlorenz.kapp.ui.directions.SpaceDirectionsScreen
 import co.edu.konradlorenz.kapp.ui.home.HomeScreen
 import co.edu.konradlorenz.kapp.ui.invitation.InvitationScreen
 import co.edu.konradlorenz.kapp.ui.login.LoginScreen
+import co.edu.konradlorenz.kapp.ui.lostfound.LostFoundScreen
 import co.edu.konradlorenz.kapp.ui.map.MapScreen
 import co.edu.konradlorenz.kapp.ui.profile.ProfileScreen
 import co.edu.konradlorenz.kapp.ui.schedule.ScheduleScreen
@@ -31,6 +33,7 @@ import kotlinx.coroutines.launch
 // bar iterates, so a destination cannot be added to one and forgotten in the other.
 private const val LOGIN = "login"
 private const val INVITATION = "invitation"
+private const val LOST_AND_FOUND = "lost-and-found"
 
 /**
  * Every screen, and the one rule that crosses them: **no session, no tabs.**
@@ -109,6 +112,12 @@ fun KAppNavHost(container: AppContainer) {
             SpaceDirectionsScreen(space = entry.toRoute<SpaceRef>(), onBack = { navController.popBackStack() })
         }
 
+        // Lost and found (#379): outside the bar, pushed from Inicio, with a way back. Inicio only
+        // offers the way in to the roles the service admits; signing out leaves it like any screen.
+        composable(LOST_AND_FOUND) {
+            LostFoundScreen(onBack = { navController.popBackStack() })
+        }
+
         // The tabs, each inside the shell that draws the bar over it.
         KAppDestination.entries.forEach { destination ->
             composable(destination.route) {
@@ -124,6 +133,11 @@ fun KAppNavHost(container: AppContainer) {
                             staff = session?.profileRole == ProfileRole.Staff,
                             onOpen = { navController.openTab(it) },
                             onDirections = { navController.navigate(it) },
+                            onLostAndFound = if (canUseLostAndFound(session?.profileRole)) {
+                                { navController.navigate(LOST_AND_FOUND) }
+                            } else {
+                                null
+                            },
                         )
                         KAppDestination.Profile -> ProfileScreen()
                         KAppDestination.Semaphore -> SemaphoreScreen()

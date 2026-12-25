@@ -19,27 +19,31 @@ import java.io.IOException
  */
 class LostFoundRepository(private val api: LostFoundApi) {
 
-    suspend fun categories() = call { api.categories().items }
+    suspend fun categories() = attempt { api.categories().items }
 
     suspend fun items(filter: ItemFilter = ItemFilter(), cursor: String? = null) =
-        call { api.items(PAGE_SIZE, cursor, filter.categoryCode, filter.buildingCode) }
+        attempt { api.items(PAGE_SIZE, cursor, filter.categoryCode, filter.buildingCode) }
 
-    suspend fun myHandIns(cursor: String? = null) = call { api.myHandIns(PAGE_SIZE, cursor) }
+    suspend fun myHandIns(cursor: String? = null) = attempt { api.myHandIns(PAGE_SIZE, cursor) }
 
-    suspend fun myClaims(cursor: String? = null) = call { api.myClaims(PAGE_SIZE, cursor) }
+    suspend fun myClaims(cursor: String? = null) = attempt { api.myClaims(PAGE_SIZE, cursor) }
 
     suspend fun claim(itemId: String, description: String) =
-        call { api.claim(itemId, ClaimRequest(description.trim())) }
+        attempt { api.claim(itemId, ClaimRequest(description.trim())) }
 
-    suspend fun cancelClaim(claimId: String) = call { api.cancelClaim(claimId) }
+    suspend fun cancelClaim(claimId: String) = attempt { api.cancelClaim(claimId) }
 
     /** The code is in the result of this call and nowhere else: the caller shows it and drops it. */
-    suspend fun deliveryCode(claimId: String) = call { api.deliveryCode(claimId) }
+    suspend fun deliveryCode(claimId: String) = attempt { api.deliveryCode(claimId) }
 
     /** A `403` here is the code's: one answer for wrong, expired and used. */
-    suspend fun handIn(request: HandInRequest) = call(codeRefusal = true) { api.handIn(request) }
+    suspend fun handIn(request: HandInRequest) = attempt(codeRefusal = true) { api.handIn(request) }
 
-    private suspend fun <T> call(codeRefusal: Boolean = false, block: suspend () -> T): LostFoundResult<T> = try {
+    /**
+     * Runs one call and says how it went; the others are written with it. It is open so the
+     * screens can read what lost and found shares with the map (the buildings) in the same terms.
+     */
+    suspend fun <T> attempt(codeRefusal: Boolean = false, block: suspend () -> T): LostFoundResult<T> = try {
         LostFoundResult.Ok(block())
     } catch (e: CancellationException) {
         throw e
