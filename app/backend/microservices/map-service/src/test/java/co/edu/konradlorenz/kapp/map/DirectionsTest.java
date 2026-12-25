@@ -180,7 +180,7 @@ class DirectionsTest {
                 .andExpect(jsonPath("$.steps[0].toFloorCode").value("P2"))
                 // EC-ESC-B and C reach P3 to P5 only: P2 is not theirs, so they are not named.
                 .andExpect(jsonPath("$.steps[0].options", hasSize(4)))
-                .andExpect(jsonPath("$.steps[0].options[0].name").value("Ascensor de los baños"))
+                .andExpect(jsonPath("$.steps[0].options[0].name").value("Ascensor grande (junto a los baños)"))
                 .andExpect(jsonPath("$.steps[0].options[3].verticalCode").value("EC-ESC-PRINCIPAL"))
                 .andExpect(jsonPath("$.steps[1].kind").value("FIND_SPACE"));
     }
