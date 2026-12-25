@@ -19,6 +19,21 @@ spring:
           # bean is created, so the service would refuse to start unless auth-service were up.
           jwk-set-uri: ${KAPP_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
 
+  # Fail fast: the place is checked before anything is stored, and a slow map must not stall a report.
+  # Under spring.cloud.openfeign since OpenFeign 4 (the old feign.client prefix is ignored).
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 1000
+            read-timeout: 2500
+
+kapp:
+  report:
+    # map-service's address, by name, as schedule-service does.
+    map-service-url: ${KAPP_MAP_SERVICE_URL:http://map-service:8085}
+
 mongock:
   migration-scan-package: co.edu.konradlorenz.kapp.report.migration
   transactional: false

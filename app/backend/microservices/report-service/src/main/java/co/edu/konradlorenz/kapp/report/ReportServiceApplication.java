@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.report;
 import io.mongock.runner.springboot.EnableMongock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
  * Damage reports: anyone at the university says what is broken and where, and maintenance answers
@@ -14,6 +15,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  */
 @SpringBootApplication
 @EnableMongock
+@EnableFeignClients
 public class ReportServiceApplication {
 
     public static void main(String[] args) {
