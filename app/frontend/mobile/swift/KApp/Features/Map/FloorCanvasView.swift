@@ -21,7 +21,7 @@ struct FloorCanvasView: View {
     /// What the fingers are doing right now. A gesture the system cancels (an alert, the swipe back)
     /// resets these by itself and leaves `moved` as it was, so the next drag never starts with a jump.
     @GestureState private var dragging = CGSize.zero
-    @GestureState private var pinching: Pinch?
+    @GestureState private var pinching: FloorViewport.Pinch?
     @Environment(\.colorScheme) private var scheme
     /// 1 at the standard text size: the plan's labels grow with the system's, up to a limit past which
     /// they would hide each other; the Lista is the way to read everything at the largest sizes.
@@ -50,11 +50,7 @@ struct FloorCanvasView: View {
 
     /// Where the drawing is, fingers included.
     private func current(_ size: CGSize) -> FloorViewport {
-        var view = moved ?? start(size).opening
-        if let pinching {
-            view = view.zoomed(pinching.magnification, pivotX: pinching.anchor.x * size.width, pivotY: pinching.anchor.y * size.height)
-        }
-        return kept(view.panned(dx: dragging.width, dy: dragging.height), size)
+        kept((moved ?? start(size).opening).composed(panX: dragging.width, panY: dragging.height, pinch: pinching), size)
     }
 
     /// Whatever the fingers did, the middle of the view stays over the floor.
@@ -103,33 +99,33 @@ struct FloorCanvasView: View {
 
     // MARK: Gestures
 
+    /// Each gesture settles on its own when it ends, through `FloorViewport`'s pure functions, so
+    /// the drawing stays where it was seen whichever of the two ends first.
     private func move(_ size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 2)
             .updating($dragging) { drag, state, _ in state = drag.translation }
             .onEnded { drag in
-                moved = kept((moved ?? start(size).opening).panned(dx: drag.translation.width, dy: drag.translation.height), size)
+                let base = moved ?? start(size).opening
+                let settled = base.afterPan(dx: drag.translation.width, dy: drag.translation.height, whilePinching: pinching)
+                // With a pinch still going the middle-of-view limit waits for it: it is applied when that ends.
+                moved = pinching == nil ? kept(settled, size) : settled
             }
     }
 
     private func pinch(_ size: CGSize) -> some Gesture {
         MagnifyGesture()
-            .updating($pinching) { pinch, state, _ in state = Pinch(magnification: pinch.magnification, anchor: pinch.startAnchor) }
+            .updating($pinching) { pinch, state, _ in
+                state = FloorViewport.Pinch(magnification: pinch.magnification, pivotX: pinch.startAnchor.x * size.width, pivotY: pinch.startAnchor.y * size.height)
+            }
             .onEnded { pinch in
-                moved = kept((moved ?? start(size).opening).zoomed(
-                    pinch.magnification, pivotX: pinch.startAnchor.x * size.width, pivotY: pinch.startAnchor.y * size.height
-                ), size)
+                let ended = FloorViewport.Pinch(magnification: pinch.magnification, pivotX: pinch.startAnchor.x * size.width, pivotY: pinch.startAnchor.y * size.height)
+                moved = kept((moved ?? start(size).opening).afterPinch(ended), size)
             }
     }
 
     private func zoomAroundCentre(_ factor: Double, _ size: CGSize) {
         moved = kept(current(size).zoomed(factor, pivotX: size.width / 2, pivotY: size.height / 2), size)
     }
-}
-
-/// A pinch in progress: how much it has zoomed and where it started, as a share of the view.
-private struct Pinch: Equatable {
-    let magnification: Double
-    let anchor: UnitPoint
 }
 
 /// + and -, for whoever cannot pinch: 44 points, like every other target.

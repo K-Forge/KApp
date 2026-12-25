@@ -55,6 +55,34 @@ struct FloorViewport: Equatable {
         return zoomed
     }
 
+    /// A pinch in progress: how much it has zoomed, around which point of the view.
+    struct Pinch: Equatable {
+        let magnification: Double
+        let pivotX: Double
+        let pivotY: Double
+    }
+
+    /// What the fingers show while they are down: the pinch's zoom first, then the drag's pan, the
+    /// order the drawing is moved in whichever gesture started or ends first.
+    func composed(panX: Double, panY: Double, pinch: Pinch?) -> FloorViewport {
+        let zoomed = pinch.map { self.zoomed($0.magnification, pivotX: $0.pivotX, pivotY: $0.pivotY) } ?? self
+        return zoomed.panned(dx: panX, dy: panY)
+    }
+
+    /// This viewport once a drag of `(dx, dy)` has ended while `pinch` is still going: the pan goes in
+    /// divided by what the pinch has zoomed, so the pinch, which zooms before the pan is added, still
+    /// shows the drawing where it was under the fingers instead of multiplying the pan.
+    func afterPan(dx: Double, dy: Double, whilePinching pinch: Pinch?) -> FloorViewport {
+        guard let pinch else { return panned(dx: dx, dy: dy) }
+        let applied = zoomed(pinch.magnification, pivotX: pinch.pivotX, pivotY: pinch.pivotY).scale / scale
+        return panned(dx: dx / applied, dy: dy / applied)
+    }
+
+    /// This viewport once a pinch has ended: the zoom is kept, and a drag still going stays on top.
+    func afterPinch(_ pinch: Pinch) -> FloorViewport {
+        zoomed(pinch.magnification, pivotX: pinch.pivotX, pivotY: pinch.pivotY)
+    }
+
     /// This viewport's fit, brought in on `box` and centred on it: close enough that a room is easy
     /// to see, never so close that the rooms around it, which say where it is, are out of sight.
     func focused(on box: MapBounds, viewWidth: Double, viewHeight: Double) -> FloorViewport {

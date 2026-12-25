@@ -199,9 +199,7 @@ One purpose at a time, in this order:
       (rows wrap and never cut, 44 points at least, one VoiceOver element per row: "name, type, en Piso 1, todavia
       no esta dibujado en el plano"; a space not on the plan says only that). `FloorSpace.aliases` is read now.
       The search field is fixed under the title (it never floats over a row); a type that repeats the title or name is not said twice. Captures in `docs/screenshots/mapa/` (`piso-lista-*`, light, dark, large text and a typed search). Not on the tab yet.
-      **Owed in the next PR, before the tab is wired:** the drag and the pinch are saved apart in `moved`, so one
-      that ends before the other can apply the pan before the zoom; compose them in one pure function of
-      `FloorViewport`, in drawing order, and test the three orders of ending (Core's review of #395).
+      Pinch and drag now compose in `FloorViewport` (pure, tested in the three orders of ending): see PR 5a.
    5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
