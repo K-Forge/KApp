@@ -83,7 +83,7 @@ public class ReportService {
         String email = CurrentUser.email();
         String reportId = UUID.randomUUID().toString();
         String eventId = UUID.randomUUID().toString();
-        String text = form.description().strip();
+        String text = tidy(form.description());
         String openKey = String.join("|", userId, category.name(), place.buildingCode(), orDash(place.floorCode()),
                 orDash(place.spaceCode()));
 
@@ -124,7 +124,7 @@ public class ReportService {
         if (category == null) {
             issues.add(new ApiError.FieldIssue("categoryCode", "is not one of the categories"));
         }
-        String text = form.description().strip();
+        String text = tidy(form.description());
         if (text.length() < MIN_TEXT || text.length() > MAX_TEXT) {
             issues.add(new ApiError.FieldIssue("description", "size must be between 10 and 500"));
         } else if (text.chars().anyMatch(Character::isISOControl)) {
@@ -147,6 +147,14 @@ public class ReportService {
             throw new BusinessRuleException("Revisa el lugar del formulario.",
                     List.of(new ApiError.FieldIssue(unknown.field(), unknown.getMessage())));
         }
+    }
+
+    /**
+     * A person typing on a phone presses Enter: line breaks and tabs become a space, and only then is the text
+     * checked, so they are not a control character to refuse. Any other control character still is.
+     */
+    static String tidy(String text) {
+        return text.replace("\r\n", " ").replace('\n', ' ').replace('\t', ' ').strip();
     }
 
     static ConflictException sameDamage() {
