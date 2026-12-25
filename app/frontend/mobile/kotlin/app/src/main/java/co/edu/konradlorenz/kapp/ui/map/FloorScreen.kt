@@ -39,6 +39,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -193,7 +194,7 @@ private fun UnplacedSpaces(spaces: List<FloorSpace>) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button) { open = true }
+            .clickable(onClickLabel = stringResource(R.string.map_unplaced_open), role = Role.Button) { open = true }
             .padding(horizontal = ScreenPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -203,7 +204,8 @@ private fun UnplacedSpaces(spaces: List<FloorSpace>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Only a sign for the eyes: TalkBack says what the row does (onClickLabel), not "greater than".
+        Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
     }
     if (open) {
         AlertDialog(
