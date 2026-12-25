@@ -28,8 +28,12 @@ public class TransactionRunner {
     }
 
     public <T> T run(Supplier<T> work) {
+        return run(work, MAX_ATTEMPTS);
+    }
+
+    public <T> T run(Supplier<T> work, int attempts) {
         RuntimeException last = null;
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= attempts; attempt++) {
             try {
                 return transaction.execute(status -> work.get());
             } catch (RuntimeException e) {

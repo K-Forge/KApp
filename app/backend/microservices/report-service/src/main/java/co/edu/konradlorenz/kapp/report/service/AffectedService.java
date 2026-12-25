@@ -43,6 +43,8 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 public class AffectedService {
 
     static final int MAX_CHANGES_PER_HOUR = 60;
+    /** A popular damage has many people writing one document; this operation is worth more tries than the rest. */
+    static final int ATTEMPTS = 20;
     static final Duration WINDOW = Duration.ofHours(1);
 
     private final MongoTemplate mongo;
@@ -87,8 +89,8 @@ public class AffectedService {
             if (!changed) {
                 return new AffectedDto(reportId, report.affectedCount(), joining);
             }
-            refuseTheSixtyFirstInAnHour(userId, now);
-            mongo.insert(new AffectedChange(changeId, userId, now));
+            // The report's own document is the one every person on it writes, so it is written first among the
+            // shared ones: a collision then costs one write of this person's own, not the whole transaction.
             StoredReport updated = mongo.findAndModify(
                     query(where("_id").is(reportId).and("status").in(ReportStatus.OPEN)),
                     new Update().inc("affectedCount", joining ? 1 : -1),
@@ -96,8 +98,10 @@ public class AffectedService {
             if (updated == null) {
                 throw frozen(); // it closed after it was read: the rollback takes the change back
             }
+            refuseTheSixtyFirstInAnHour(userId, now);
+            mongo.insert(new AffectedChange(changeId, userId, now));
             return new AffectedDto(reportId, updated.affectedCount(), joining);
-        });
+        }, ATTEMPTS);
     }
 
     /** Touching the person's quota document first is what makes two requests of one person queue up. */
