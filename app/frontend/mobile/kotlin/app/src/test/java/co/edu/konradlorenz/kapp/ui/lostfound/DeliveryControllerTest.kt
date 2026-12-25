@@ -160,11 +160,13 @@ class DeliveryControllerTest {
     fun `an old answer that comes after a new request does not count, only the new one`() {
         val first = CompletableDeferred<IssuedCode>()
         val second = CompletableDeferred<IssuedCode>()
-        val queue = ArrayDeque(listOf(first, second))
-        answer = { LostFoundResult.Ok(queue.removeFirst().await()) }
+        // Each call takes the answer of its own number: the first call is the one that is cleared.
+        val answers = listOf(first, second)
+        answer = { LostFoundResult.Ok(answers[asked - 1].await()) }
         val c = controller()
         c.request("c1")
-        wait { c.state == DeliveryState.Requesting }
+        // The first call must have gone out before clearing, or it never takes its place in the queue.
+        wait { asked == 1 }
         c.clear()
         c.request("c1")
         wait { asked == 2 }

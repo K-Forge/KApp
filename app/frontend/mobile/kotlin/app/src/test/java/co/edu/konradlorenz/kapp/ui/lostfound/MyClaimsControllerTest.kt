@@ -97,7 +97,8 @@ class MyClaimsControllerTest {
         c.start()
         wait { c.list is ClaimListState.Loaded }
         c.retire("a")
-        wait { (c.list as? ClaimListState.Loaded)?.claims?.first()?.status == "REJECTED" }
+        // The list and the note are set one after the other: wait for both, not for the first.
+        wait { (c.list as? ClaimListState.Loaded)?.claims?.first()?.status == "REJECTED" && c.cancelNote != null }
         assertEquals(CancelNote(LostFoundProblem.Conflict), c.cancelNote)
     }
 
