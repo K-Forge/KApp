@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Lost and Found API
-  version: 1.0.0
+  version: 1.0.1
   summary: Objects found on campus, handed in at Reception and claimed by their owners.
   description: |
     Lost and found for KApp, the mobile application of Fundación Universitaria Konrad Lorenz
@@ -80,6 +80,9 @@ info:
       gets **5 wrong codes in 15 minutes**, Reception entering a delivery code **10 in 10
       minutes**. After that the answer is `429` with `Retry-After`, **even for a right code**, until
       the window ends.
+    - **Busy.** Two requests that spend one code at the same instant are settled one after the other;
+      if they keep colliding, the answer is `503` with `Retry-After`, **never** a `403`, and the code is
+      not spent. The caller tries again.
     - **One answer for a wrong code, an expired one and one already used:** `403` with the same
       body, so nothing tells a client which it was. A code issued again for the same claim
       replaces the previous one, and the previous one then answers the same `403`.
@@ -344,6 +347,8 @@ paths:
           $ref: '#/components/responses/InvalidCodeOrForbidden'
         '429':
           $ref: '#/components/responses/TooManyAttempts'
+        '503':
+          $ref: '#/components/responses/Busy'
 
   /api/lost-and-found/me/handed-in:
     get:
@@ -959,6 +964,8 @@ paths:
           $ref: '#/components/responses/InvalidCodeOrForbidden'
         '429':
           $ref: '#/components/responses/TooManyAttempts'
+        '503':
+          $ref: '#/components/responses/Busy'
 
 components:
   securitySchemes:
@@ -1084,6 +1091,26 @@ components:
             error: Conflict
             message: Esta acción no es posible en el estado actual.
             path: /api/lost-and-found/reception/claims/b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30/confirm
+    Busy:
+      description: >-
+        Several requests collided on the same code and none could finish. The code is not spent:
+        try again after `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+            example: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-22T19:44:10Z'
+            status: 503
+            error: Service Unavailable
+            message: Estamos atendiendo muchas solicitudes. Vuelve a intentarlo en un momento.
+            path: /api/lost-and-found/items
     TooManyAttempts:
       description: >-
         Too many wrong codes. Nothing is accepted from this account, even a right code, until the
