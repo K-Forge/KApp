@@ -154,27 +154,69 @@ class ValidateTest extends AbstractReportTest {
         assertThat(outbox()).hasSize(1);
     }
 
-    @RepeatedTest(5)
-    void validatingAgainstDismissingOrWithdrawingLeavesAnEventOnlyIfItWonTheMove() throws Exception {
+    private List<String> historyOf(String id) {
+        List<String> types = new ArrayList<>();
+        mongoTemplate.getCollection("reportEvents").find(new Document("reportId", id))
+                .forEach(d -> types.add(d.getString("type")));
+        return types;
+    }
+
+    private long pointsOf(String id) {
+        return outbox().stream().filter(d -> id.equals(d.getString("reportId"))).count();
+    }
+
+    /**
+     * Validating and dismissing at once have two legal stories, and both end DISMISSED: validate won and the dismissal
+     * came after it ({@code VALIDATED} to {@code DISMISSED} is allowed), or dismiss won and validate found a closed
+     * report. The points event exists if and only if the history has {@code VALIDATED}, never deduced from the state.
+     */
+    @RepeatedTest(10)
+    void validatingAgainstDismissingHasTwoLegalStoriesAndPointsFollowTheHistory() throws Exception {
         cleanData();
         String id = sent(ANA, "LIGHTING");
-        String other = sent(ANA, "PLUMBING");
 
-        List<Integer> against = atOnce(List.of(() -> maint(id, "validate").getResponse().getStatus(),
+        List<Integer> answers = atOnce(List.of(() -> maint(id, "validate").getResponse().getStatus(),
                 () -> mockMvc.perform(post(BASE + "maintenance/reports/" + id + "/dismiss")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + REASON + "\"}")
                         .with(maintenance())).andReturn().getResponse().getStatus()));
-        Collections.sort(against);
-        assertThat(against).containsExactly(200, 409);
-        assertThat(outbox()).hasSize(stored(id).getString("status").equals("VALIDATED") ? 1 : 0);
 
-        List<Integer> withdrawn = atOnce(List.of(() -> maint(other, "validate").getResponse().getStatus(),
-                () -> mockMvc.perform(post(BASE + "reports/" + other + "/withdraw").with(student(ANA))).andReturn()
+        List<String> history = historyOf(id);
+        assertThat(stored(id).getString("status")).isEqualTo("DISMISSED");
+        assertThat(answers.get(1)).as("the dismissal always succeeds").isEqualTo(200);
+        if (history.contains("VALIDATED")) {
+            assertThat(answers).as("validate won, the dismissal came after").containsExactly(200, 200);
+            assertThat(history).containsExactlyInAnyOrder("REPORTED", "VALIDATED", "DISMISSED");
+        } else {
+            assertThat(answers).as("dismiss won, validate found a closed report").containsExactly(409, 200);
+            assertThat(history).containsExactlyInAnyOrder("REPORTED", "DISMISSED");
+        }
+        assertThat(pointsOf(id)).as("a point event if and only if there was a validation")
+                .isEqualTo(history.contains("VALIDATED") ? 1 : 0);
+        assertThat(open(ANA)).as("the dismissal freed the place once").isZero();
+    }
+
+    @RepeatedTest(10)
+    void validatingAgainstWithdrawingIsOneOrTheOtherAndPointsFollowTheHistory() throws Exception {
+        cleanData();
+        String id = sent(ANA, "LIGHTING");
+
+        List<Integer> answers = atOnce(List.of(() -> maint(id, "validate").getResponse().getStatus(),
+                () -> mockMvc.perform(post(BASE + "reports/" + id + "/withdraw").with(student(ANA))).andReturn()
                         .getResponse().getStatus()));
-        Collections.sort(withdrawn);
-        assertThat(withdrawn).containsExactly(200, 409);
-        long expected = outbox().stream().filter(d -> other.equals(d.getString("reportId"))).count();
-        assertThat(expected).isEqualTo(stored(other).getString("status").equals("VALIDATED") ? 1 : 0);
+
+        List<String> history = historyOf(id);
+        if (stored(id).getString("status").equals("VALIDATED")) {
+            assertThat(answers).containsExactly(200, 409);
+            assertThat(history).containsExactlyInAnyOrder("REPORTED", "VALIDATED");
+            assertThat(pointsOf(id)).isEqualTo(1);
+            assertThat(open(ANA)).isEqualTo(1);
+        } else {
+            assertThat(stored(id).getString("status")).isEqualTo("WITHDRAWN");
+            assertThat(answers).containsExactly(409, 200);
+            assertThat(history).containsExactlyInAnyOrder("REPORTED", "WITHDRAWN");
+            assertThat(pointsOf(id)).isZero();
+            assertThat(open(ANA)).isZero();
+        }
     }
 
     @Test

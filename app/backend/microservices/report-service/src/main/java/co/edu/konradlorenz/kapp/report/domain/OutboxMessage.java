@@ -10,6 +10,10 @@ import java.time.Instant;
  * delivers it (nobody yet: {@code points-service} does not exist). It never carries a text, an e-mail or a reason:
  * an account, a report, a kind and an amount, and nothing a person typed.
  *
+ * <p><b>For whoever builds {@code points-service}:</b> the points are earned by validating, once per report, and are
+ * kept if the report is dismissed afterwards ({@code VALIDATED} to {@code DISMISSED} is allowed). Nothing here takes
+ * them back, and no later event does either.
+ *
  * <p>The id is the kind and the report together, so the database itself keeps one points event per report.
  */
 @Document("reportOutbox")
