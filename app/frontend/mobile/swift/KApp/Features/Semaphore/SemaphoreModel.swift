@@ -298,6 +298,9 @@ final class SemaphoreModel: PlanStore {
     /// Chooses `code` for a slot of the plan shown, or takes it away (nil). The slot stays where it is.
     func chooseElective(_ code: String?, for slot: String) async {
         guard let plan = shownPlan, case .loaded(let data) = state, let item = data.item(slot) else { return }
+        // The plan may be the one shown by default, which Planear never began: Deshacer needs it.
+        painter.begin(plan.id)
+        undoSteps = painter.steps
         let result = await painter.choose(plan: plan.id, code: slot, elective: code)
         undoSteps = painter.steps
         switch result {
@@ -346,6 +349,7 @@ final class SemaphoreModel: PlanStore {
             if plansUnread {
                 planning = false
                 notice = .plansUnread
+                say(.plansUnread)
                 return
             }
         }
@@ -360,6 +364,7 @@ final class SemaphoreModel: PlanStore {
         }
         if let created = await createPlan(name: defaultName) {
             notice = .planCreated(created.name)
+            say(.planCreated(created.name))
         } else {
             planning = false
         }
@@ -451,6 +456,7 @@ final class SemaphoreModel: PlanStore {
             redraw()
             if plansUnread {
                 notice = .plansUnread
+                say(.plansUnread)
                 return nil
             }
         }
@@ -464,6 +470,7 @@ final class SemaphoreModel: PlanStore {
             return plan
         } catch {
             notice = .notSaved(WriteResult(error))
+            say(.notSaved(WriteResult(error)))
             return nil
         }
     }
@@ -479,6 +486,7 @@ final class SemaphoreModel: PlanStore {
             redraw()
         } catch {
             notice = .notSaved(WriteResult(error))
+            say(.notSaved(WriteResult(error)))
         }
     }
 
@@ -488,19 +496,16 @@ final class SemaphoreModel: PlanStore {
         source.map { PlanningSnapshot(pensum: $0.pensum, semaphore: $0.semaphore, eligible: $0.eligible, plans: plans) }
     }
 
-    func place(plan: String, course: PensumCourse, level: Int, elective: String?) async -> WriteResult {
+    func place(plan: String, course: PensumCourse, level: Int, elective: String?, offered known: Bool?) async -> WriteResult {
         do {
             _ = try await service.place(planId: plan, itemCode: course.pensumItemCode, level: level, electiveSinuCode: elective)
         } catch {
             return WriteResult(error)
         }
-        // Offered, as far as is known: from the bank if it was read; else what the plan said of the
-        // same choice, so moving a slot never forgets that its elective is no longer offered.
-        let before = plans.first { $0.id == plan }?.placements.first { $0.pensumItemCode == course.pensumItemCode }
+        // Offered, as far as is known: from the bank if it was read, else what the plan said.
         var offered: Bool?
         if let elective {
-            if let offerings = bank.offerings { offered = offerings.contains { $0.sinuCode == elective } }
-            else if before?.electiveSinuCode == elective { offered = before?.electiveOffered }
+            offered = bank.offerings.map { $0.contains { $0.sinuCode == elective } } ?? known
         }
         let placement = Placement(
             pensumItemCode: course.pensumItemCode, plannedLevel: level, electiveSinuCode: elective, electiveOffered: offered

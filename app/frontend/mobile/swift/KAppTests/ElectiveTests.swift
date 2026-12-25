@@ -13,7 +13,7 @@ final class ElectiveTests: XCTestCase {
         ElectiveOffering(sinuCode: code, name: "Electiva \(code)", credits: 3, weeklyHours: 3, slots: slots)
     }
 
-    private func start(placements: [Placement] = []) async {
+    private func start(placements: [Placement] = [], planning: Bool = true) async {
         stub.semaphore = .success(StudentSemaphore(
             programCode: "P", pensumCode: "T", currentLevel: 2, source: "TEST", readAt: "x",
             courses: [fixtureEntry("A", "PASSED", period: "20261")]
@@ -24,7 +24,7 @@ final class ElectiveTests: XCTestCase {
         stub.plans = .success([AcademicPlan(id: "p1", name: "Mi plan", pensumCode: "T", primary: true, placements: placements)])
         model = SemaphoreModel(service: stub)
         await model.load()
-        await model.startPlanning(defaultName: "Mi plan")
+        if planning { await model.startPlanning(defaultName: "Mi plan") }
     }
 
     private var data: SemaphoreData {
@@ -134,5 +134,59 @@ final class ElectiveTests: XCTestCase {
         model.dismissNotice()
         XCTAssertNil(model.electiveToChoose)
         XCTAssertEqual(slot?.plannedLevel, 6)
+    }
+
+    func testChoosingOutsidePlanearCanBeUndoneEvenIfPlanearWasNeverOn() async {
+        await start(planning: false)
+        XCTAssertFalse(model.planning)
+        stub.electiveBank = [offering("1")]
+        await model.loadBank()
+        await model.chooseElective("1", for: "S")
+        XCTAssertEqual(slot?.electiveSinuCode, "1")
+        XCTAssertEqual(model.undoSteps.count, 1, "the plan shown by default still keeps the step")
+        guard let notice = model.notice else { return XCTFail("no notice") }
+        XCTAssertTrue(notice.isElectiveChange)
+        await model.undoLast()
+        XCTAssertNil(slot)
+        XCTAssertTrue(model.undoSteps.isEmpty)
+    }
+
+    func testASaveThatFailsOutsidePlanearIsSaidOnceAndChangesNothing() async {
+        await start(planning: false)
+        stub.electiveBank = [offering("1")]
+        await model.loadBank()
+        stub.writeError = .offline
+        let before = model.announcement?.id ?? 0
+        await model.chooseElective("1", for: "S")
+        XCTAssertEqual(model.notice, .notSaved(.offline))
+        XCTAssertNil(slot)
+        XCTAssertEqual(model.announcement?.id, before + 1, "said once, not by the notice and again by the announcement")
+        XCTAssertTrue(model.undoSteps.isEmpty)
+    }
+
+    func testABankWithElectivesForOtherSlotsIsNotAnEmptyBank() async {
+        await start()
+        stub.electiveBank = [offering("3", slots: ["T"])]
+        await model.loadBank()
+        let item = data.item("S")!
+        XCTAssertEqual(data.noOfferingsText(for: item), "Ninguna electiva de este semestre va en «Course S».")
+        XCTAssertNil(data.noOfferingsText(for: data.item("T")!))
+        stub.electiveBank = []
+        model = nil
+        await start()
+        await model.loadBank()
+        XCTAssertEqual(data.noOfferingsText(for: data.item("S")!), "SINU todavía no ha publicado electivas para este semestre.")
+    }
+
+    func testDeshacerKeepsWhatWasKnownOfAChoiceNoLongerOfferedWithTheBankUnread() async {
+        await start(placements: [Placement(pensumItemCode: "S", plannedLevel: 5, electiveSinuCode: "9", electiveOffered: false)])
+        stub.bankError = .offline
+        await model.loadBank()
+        XCTAssertEqual(model.bank, .failed)
+        await model.chooseElective(nil, for: "S")
+        XCTAssertNil(slot?.electiveSinuCode)
+        await model.undoLast()
+        XCTAssertEqual(slot, Placement(pensumItemCode: "S", plannedLevel: 5, electiveSinuCode: "9", electiveOffered: false))
+        XCTAssertTrue(data.isNotOffered(data.item("S")!))
     }
 }

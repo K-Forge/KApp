@@ -30,7 +30,9 @@ struct PlanningSnapshot {
 @MainActor
 protocol PlanStore: AnyObject {
     var planningSnapshot: PlanningSnapshot? { get }
-    func place(plan: String, course: PensumCourse, level: Int, elective: String?) async -> WriteResult
+    /// `offered` is what was known of that same choice (a plan's own word that it is no longer in the
+    /// bank): it is kept while the bank has not been read, so a move or a Deshacer never forgets it.
+    func place(plan: String, course: PensumCourse, level: Int, elective: String?, offered: Bool?) async -> WriteResult
     func reset(plan: String, course: PensumCourse) async -> WriteResult
 }
 
@@ -106,7 +108,7 @@ final class PlanPainter {
             case .refused(let status): return .refused(status)
             case .place(let level):
                 let before = current.placements.first { $0.pensumItemCode == code }
-                let result = await store.place(plan: plan, course: item.course, level: level, elective: item.chosenElective?.sinuCode)
+                let result = await store.place(plan: plan, course: item.course, level: level, elective: item.chosenElective?.sinuCode, offered: item.chosenElective?.offered)
                 if result != .ok { return .notSaved(result) }
                 if planId == plan { steps.append(UndoStep(planId: plan, course: item.course, previous: before)) }
                 return .placed(noticeAfter(code: code, plan: plan))
@@ -128,7 +130,7 @@ final class PlanPainter {
             if elective == nil && item.movedFrom == nil {
                 result = await store.reset(plan: plan, course: item.course)
             } else {
-                result = await store.place(plan: plan, course: item.course, level: item.level, elective: elective)
+                result = await store.place(plan: plan, course: item.course, level: item.level, elective: elective, offered: nil)
             }
             if result != .ok { return .notSaved(result) }
             if planId == plan { steps.append(UndoStep(planId: plan, course: item.course, previous: before)) }
@@ -142,7 +144,7 @@ final class PlanPainter {
             guard let step = steps.last, step.planId == plan, planId == plan else { return nil }
             let result: WriteResult
             if let previous = step.previous {
-                result = await store.place(plan: plan, course: step.course, level: previous.plannedLevel, elective: previous.electiveSinuCode)
+                result = await store.place(plan: plan, course: step.course, level: previous.plannedLevel, elective: previous.electiveSinuCode, offered: previous.electiveOffered)
             } else {
                 result = await store.reset(plan: plan, course: step.course)
             }

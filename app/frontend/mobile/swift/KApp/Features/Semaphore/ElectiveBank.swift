@@ -25,6 +25,15 @@ extension SemaphoreData {
         bank.map { $0.filter { $0.slots.isEmpty || $0.slots.contains(slot) } }
     }
 
+    /// Why the picker has nothing to choose, or nil when it has something or the bank was not read:
+    /// SINU published none at all, or it published some and none goes in this slot.
+    func noOfferingsText(for item: SemaphoreItem) -> String? {
+        guard let bank, offerings(for: item.course.pensumItemCode)?.isEmpty == true else { return nil }
+        return bank.isEmpty
+            ? "SINU todavía no ha publicado electivas para este semestre."
+            : "Ninguna electiva de este semestre va en «\(item.displayName)»."
+    }
+
     func electiveName(_ sinuCode: String) -> String? { bank?.first { $0.sinuCode == sinuCode }?.name }
 
     /// The chosen elective is not in this semester's bank: the plan's own word, or the bank when read.
