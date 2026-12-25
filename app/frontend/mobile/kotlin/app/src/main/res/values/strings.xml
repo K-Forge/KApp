@@ -516,12 +516,15 @@
     <string name="lostfound_claim_note_confirmed">Ve a Recepción con tu carné o cédula y pide tu código cuando estés en el mostrador.</string>
     <string name="lostfound_claim_row_description">%1$s. %2$s. %3$s. Encontrado el %4$s.</string>
     <string name="lostfound_at_desk">Estoy en el mostrador</string>
-    <string name="lostfound_delivery_title">Tu código de entrega</string>
+    <string name="lostfound_delivery_title">Tu código</string>
     <string name="lostfound_delivery_asking">Pidiendo tu código…</string>
     <string name="lostfound_delivery_show">Muéstraselo a Recepción junto con tu carné o cédula.</string>
     <string name="lostfound_delivery_code_description">Código de entrega: %1$s</string>
     <string name="lostfound_delivery_left">Vence en %1$s</string>
-    <string name="lostfound_delivery_left_description">Vence en %1$d minutos o menos</string>
+    <plurals name="lostfound_delivery_left_description">
+        <item quantity="one">Vence en %1$d minuto o menos</item>
+        <item quantity="other">Vence en %1$d minutos o menos</item>
+    </plurals>
     <string name="lostfound_delivery_once">Sirve una sola vez. Si pides otro, este deja de servir.</string>
     <string name="lostfound_delivery_expired_title">El código venció</string>
     <string name="lostfound_delivery_expired_body">Pide otro cuando estés en el mostrador.</string>

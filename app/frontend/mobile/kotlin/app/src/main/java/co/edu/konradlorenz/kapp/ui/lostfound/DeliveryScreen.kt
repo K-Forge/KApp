@@ -27,7 +27,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -105,7 +107,7 @@ internal fun DeliveryScreen(claim: MyClaim, delivery: DeliveryController, onClos
                     stringResource(R.string.lostfound_delivery_asking),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                is DeliveryState.Shown -> Shown(state, delivery.secondsLeft() ?: 0)
+                is DeliveryState.Shown -> Shown(state, delivery.seconds)
                 DeliveryState.Expired -> Expired(onAsk = { delivery.request(claim.id) })
                 DeliveryState.NotConfirmed -> NotConfirmed(onClose)
                 is DeliveryState.Refused -> Unit
@@ -146,7 +148,8 @@ private fun Shown(state: DeliveryState.Shown, seconds: Long) {
             .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface)
             .padding(vertical = 22.dp, horizontal = 12.dp)
-            .semantics { contentDescription = spoken },
+            // One announcement, character by character; the text inside is not read again as a word.
+            .clearAndSetSemantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val style = MaterialTheme.typography.displaySmall.copy(
@@ -165,7 +168,7 @@ private fun Shown(state: DeliveryState.Shown, seconds: Long) {
     }
     // The minute count is the only thing TalkBack reads: a second-by-second change would be read all the time.
     val minutes = ((seconds + 59) / 60).toInt()
-    val leftDescription = stringResource(R.string.lostfound_delivery_left_description, minutes)
+    val leftDescription = pluralStringResource(R.plurals.lostfound_delivery_left_description, minutes, minutes)
     Text(
         text = stringResource(R.string.lostfound_delivery_left, "%d:%02d".format(seconds / 60, seconds % 60)),
         modifier = Modifier.semantics {
