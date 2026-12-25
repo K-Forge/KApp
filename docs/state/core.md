@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-25, `develop` at `6e6fc6c`.
+> Owner: Core. As of 2026-12-25, `develop` at `3bd4fe2`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -40,10 +40,10 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #314: the fixes from its comments are in (#364, #368, #373, #377). The four map points of its body are being checked and finished | #296 profile photo, then #379 lost objects in a new session |
-| Swift | #197 any floor from the map API, in small pull requests; the list for VoiceOver goes in before the tab is connected | Search and directions on iOS (no issue yet), #380 lost objects |
-| Portal (area Backend) | #381 Reception's desk for lost objects | Damage reports, contract first |
-| Backend | Nothing open. #256 (floor outlines) is paused until Brian downloads the photos of the plans | Damage reports |
+| Kotlin | #379 lost objects: mockup approved, in five pull requests (data, entry and search, claims, delivery code, hand-in) | #393 notices inbox |
+| Swift | #197 any floor from the map API, in small pull requests (#387 is in, the canvas is next); the list for VoiceOver goes in before the tab is connected | Search and directions on iOS (no issue yet), #380 lost objects |
+| Portal (area Backend) | #381 Reception's desk for lost objects: hand-in and claims are in (#385, #388, #390); delivery is in review (#391) | Damage reports, after their contract |
+| Backend | No session. #256 (floor outlines) is paused until Brian downloads the photos of the plans | #392 lift names, then damage reports, contract first |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. The engine for votes and
 comments is decided when damage reports start. Photos wait for the file storage.
@@ -77,7 +77,7 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
 
-On 2026-12-25: #364 to #368 and #370 to #378. Issues closed: #131, #301 and #369.
+On 2026-12-25: #364 to #368, #370 to #378 and #382 to #390. Issues closed: #131, #296, #301, #314 and #369.
 
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
@@ -90,8 +90,7 @@ On 2026-12-25: #364 to #368 and #370 to #378. Issues closed: #131, #301 and #369
 
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
-- **The lift next to the bathrooms on EC's floor 1:** "Ascensor central" or "Ascensores centrales". Backend then
-  renames it in the map data.
+- **The profile photo on a real Android phone** (#296, fixed in #389): the original failure was not reproduced.
 - **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
   right has to be seen in the building. Until then they carry no `verticalCode`.
 - **the-hive's compose**: the agent there never touches `/opt/kapp/compose.yaml`, so `KAPP_SEMAPHORE_SERVICE_URL`
