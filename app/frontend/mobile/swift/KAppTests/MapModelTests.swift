@@ -8,6 +8,8 @@ final class MapModelTests: XCTestCase {
         var buildingsAnswer: Result<[Building], APIError>
         var floors: [String: Result<Conditional<FloorPlan>, APIError>]
         var delays: [String: Duration] = [:]
+        var buildingsDelay: Duration?
+        private(set) var buildingsCalls = 0
         private(set) var asked: [String] = []
 
         init(_ buildings: Result<[Building], APIError>, floors: [String: Result<Conditional<FloorPlan>, APIError>] = [:]) {
@@ -15,7 +17,11 @@ final class MapModelTests: XCTestCase {
             self.floors = floors
         }
 
-        func buildings() async throws -> [Building] { try buildingsAnswer.get() }
+        func buildings() async throws -> [Building] {
+            buildingsCalls += 1
+            if let wait = buildingsDelay { try await Task.sleep(for: wait) }
+            return try buildingsAnswer.get()
+        }
         func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
             asked.append("\(building)/\(floor)")
             if let wait = delays["\(building)/\(floor)"] { try await Task.sleep(for: wait) }
@@ -259,5 +265,80 @@ final class MapModelTests: XCTestCase {
         XCTAssertNil(model.chosenMode, "the next floor opens as the reader had it")
         model.setMode(.canvas)
         XCTAssertEqual(model.chosenMode, .canvas)
+    }
+
+    func testAClassRoomOpensWhereTheMapSaysItIsThroughTheSameOpen() async {
+        let room = FloorSpace(code: "612", name: "Aula 612", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
+        let other = FloorSpace(code: "612", name: "Otra 612", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
+        let ec = building("EC", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P6", name: "Piso 6", level: 6)])
+        let mu = building("MU", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P6", name: "P6", level: 6)])
+        let map = Map(.success([ec, mu]), floors: [
+            "EC/P1": .success(.fresh(plan("P1"), etag: nil)), "EC/P6": .success(.fresh(plan("P6", spaces: [room]), etag: nil)),
+            "MU/P1": .success(.fresh(plan("P1"), etag: nil)), "MU/P6": .success(.fresh(plan("P6", spaces: [other]), etag: nil)),
+        ])
+        let model = MapModel(service: map)
+        await model.load()
+        let detail = ScheduleFixtures.space(building: "EC")
+        XCTAssertEqual(detail.target, SpaceTarget(buildingCode: "EC", floorCode: "P6", code: "612"))
+        await model.open(detail.target)
+        XCTAssertEqual(model.buildingCode, "EC")
+        XCTAssertEqual(model.floorCode, "P6")
+        XCTAssertEqual(model.space?.name, "Aula 612", "not the 612 of another building")
+        XCTAssertEqual(model.focus, "612")
+    }
+
+    // MARK: Opening before the buildings were ever read
+
+    private let wantedX = SpaceTarget(buildingCode: "B", floorCode: "P2", code: "x")
+
+    func testTheTabAppearingAndAnOpenAtTheSameTimeReadTheBuildingsOnceAndLandOnTheRoom() async {
+        for opensFirst in [true, false] {
+            let map = twoBuildings()
+            map.buildingsDelay = .milliseconds(80)
+            let model = MapModel(service: map)
+            if opensFirst {
+                async let opening: Void = model.open(wantedX)
+                try? await Task.sleep(for: .milliseconds(10))
+                async let appearing: Void = model.appeared()
+                _ = await (opening, appearing)
+            } else {
+                async let appearing: Void = model.appeared()
+                try? await Task.sleep(for: .milliseconds(10))
+                async let opening: Void = model.open(wantedX)
+                _ = await (appearing, opening)
+            }
+            XCTAssertEqual(map.buildingsCalls, 1, "one reading, shared (opens first: \(opensFirst))")
+            XCTAssertEqual(model.buildingCode, "B")
+            XCTAssertEqual(model.floorCode, "P2")
+            XCTAssertEqual(model.selected, "x", "the room is selected (opens first: \(opensFirst))")
+            XCTAssertEqual(map.asked, ["B/P2"], "straight to its floor, never the start floor first")
+        }
+    }
+
+    func testBuildingsThatCannotBeReadAreAFailureNotAPlaceThatIsGoneAndRetryOpensTheRoom() async {
+        let map = twoBuildings()
+        let good = map.buildingsAnswer
+        map.buildingsAnswer = .failure(.offline)
+        let model = MapModel(service: map)
+        await model.open(wantedX)
+        XCTAssertEqual(model.buildings, .failed(.offline))
+        XCTAssertNil(model.openNotice, "the map did not answer: that is not \"gone\"")
+        map.buildingsAnswer = good
+        await model.reload()
+        XCTAssertEqual(model.buildingCode, "B")
+        XCTAssertEqual(model.selected, "x")
+    }
+
+    func testWhatTheReaderChoosesBeforeRetryingDropsTheWaitingDestination() async {
+        let map = twoBuildings()
+        let good = map.buildingsAnswer
+        map.buildingsAnswer = .failure(.offline)
+        let model = MapModel(service: map)
+        await model.open(wantedX)
+        await model.choose(building: "A")
+        map.buildingsAnswer = good
+        await model.reload()
+        XCTAssertNil(model.selected)
+        XCTAssertEqual(model.buildingCode, "A", "the start of the first building with floors, not the dropped destination")
     }
 }

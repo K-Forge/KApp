@@ -186,6 +186,15 @@ final class Workspace {
     /// The tabs of this session's profile role, in bar order.
     var destinations: [KAppDestination] { KAppDestination.visible(to: session.profileRole) }
 
+    /// "Cómo llegar": the room of a class on Mapa, opened the same way as a search result.
+    func showOnMap(_ target: SpaceTarget) {
+        guard destinations.contains(.map) else { return }
+        schedule.close()
+        map.search.clear()
+        selectedTab = .map
+        Task { await map.open(target) }
+    }
+
     func open(_ destination: KAppDestination) {
         guard destinations.contains(destination) else { return }
         selectedTab = destination

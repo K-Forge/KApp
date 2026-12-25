@@ -16,6 +16,14 @@ enum MapMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// A space to open on Mapa, by where the map keeps it: its building, its floor and its code, which is
+/// only unique inside a building. A search result and a class's room open Mapa the same way, through this.
+struct SpaceTarget: Equatable {
+    let buildingCode: String
+    let floorCode: String
+    let code: String
+}
+
 /// What Mapa knows: the buildings, the one chosen and its floor. It says only what it read: a floor
 /// not read yet is loading or failed, never empty, and a `404` is not a network failure.
 @Observable
@@ -57,7 +65,7 @@ final class MapModel {
     /// Why a search result could not be opened, said as it is. Nil when there is nothing to say.
     private(set) var openNotice: String?
     /// The result being opened: its space is selected once its own floor has been read.
-    private var wanted: SearchResult?
+    private var wanted: SpaceTarget?
 
     /// The view the reader chose, or the Lista for a space that is not drawn.
     var chosenMode: MapMode? { openInList ? .list : preferredMode }
@@ -94,10 +102,21 @@ final class MapModel {
         return reading.plan.spaces.first { $0.code == selected }
     }
 
-    /// Reads the buildings the first time; a screen that already has them keeps them.
+    /// The first reading of the buildings, shared: whoever arrives while it is under way waits for it.
+    private var firstReading: Task<Void, Never>?
+    /// Where the reader asked to go before the buildings were known: opened the moment they are, and
+    /// dropped if they choose a building or floor of their own first.
+    private var pending: SpaceTarget?
+
+    /// Reads the buildings the first time; a screen that already has them keeps them. One reading at
+    /// a time: a second caller waits for the first instead of starting its own.
     func load() async {
         if case .loaded = buildings { return }
-        await reload()
+        if let firstReading { return await firstReading.value }
+        let task = Task { await self.reload() }
+        firstReading = task
+        await task.value
+        if firstReading == task { firstReading = nil }
     }
 
     /// What the screen does each time the tab shows: the first time it reads the buildings; later it
@@ -126,6 +145,12 @@ final class MapModel {
             let all = try await service.buildings()
             buildings = .loaded(all)
             buildingsStale = false
+            // Somewhere was asked for before the buildings were known: go straight to its floor.
+            if let target = pending {
+                pending = nil
+                await openKnown(target)
+                return
+            }
             let keep = all.first { $0.code == buildingCode } ?? all.first { $0.startFloor != nil } ?? all.first
             if let keep { await choose(building: keep.code, floor: keep.code == buildingCode ? floorCode : nil) }
         } catch {
@@ -134,6 +159,7 @@ final class MapModel {
     }
 
     func choose(building code: String, floor floorCode: String? = nil) async {
+        pending = nil
         guard case .loaded(let all) = buildings, let building = all.first(where: { $0.code == code }) else { return }
         buildingCode = code
         let wanted = building.floors.first { $0.code == floorCode } ?? building.startFloor
@@ -143,7 +169,8 @@ final class MapModel {
     /// Reads the floor again: what the retry button does.
     func choose(floor code: String?) async { await choose(floor: code, opening: nil) }
 
-    private func choose(floor code: String?, opening result: SearchResult?) async {
+    private func choose(floor code: String?, opening result: SpaceTarget?) async {
+        if result == nil { pending = nil }
         floorCode = code
         selected = nil
         focus = nil
@@ -167,8 +194,18 @@ final class MapModel {
     /// draws it, centred. Codes are only unique inside a building, so nothing is selected unless the
     /// floor read is the result's own building and floor and has the space; otherwise it says so.
     /// One the plan does not draw opens in the Lista, whose card says so.
-    func open(_ result: SearchResult) async {
-        await load()
+    func open(_ result: SearchResult) async { await open(result.target) }
+
+    func open(_ result: SpaceTarget) async {
+        if case .loaded = buildings { return await openKnown(result) }
+        // The buildings are not known yet, or could not be read: the destination waits for them. A
+        // failed reading is shown as a failure, never as a place that is gone, and Reintentar opens it.
+        pending = result
+        openNotice = nil
+        if case .failed = buildings { await reload() } else { await load() }
+    }
+
+    private func openKnown(_ result: SpaceTarget) async {
         guard case .loaded(let all) = buildings,
               let building = all.first(where: { $0.code == result.buildingCode }),
               building.floors.contains(where: { $0.code == result.floorCode })

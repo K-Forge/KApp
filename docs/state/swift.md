@@ -212,7 +212,7 @@ One purpose at a time, in this order:
    `CampusSearchModel` with a 350 ms pause, 2 characters, the older request cancelled, one state per ending;
    results by building and floor name, never `code`; shortcuts from `GET /api/map/space-types` by the types the
    style draws; a result opens its floor with the space selected and centred, or in the Lista when it is not drawn;
-   `MapModel.open`). 2. "Como llegar" from Inicio and Horario. 3. The directions screen. 4. When to leave.
+   `MapModel.open`). 2. "Como llegar" from Inicio and Horario (done in its PR: the class sheet's button opens the room the map answered, in Mapa, through `MapModel.open(SpaceTarget)`, the same call a search result uses; no room, a room the map does not have and a map that did not answer are three different sentences, the last with Reintentar). 3. The directions screen. 4. When to leave.
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
 
