@@ -112,7 +112,7 @@ public class ClaimService {
             }
 
             StoredClaim claim = claims.insert(new StoredClaim(claimId, itemId, me, email, description,
-                    ClaimStatus.PENDING, sentOnThisItem + 1, slot, now, now));
+                    ClaimStatus.PENDING, sentOnThisItem + 1, slot, now, now, null));
             events.insert(new StoredItemEvent(eventId, itemId, EventType.CLAIM_SUBMITTED, now, me, claimId, null));
             return ItemViews.myClaim(claim, item);
         });
@@ -145,7 +145,7 @@ public class ClaimService {
             StoredItem item = mongo.findById(claim.itemId(), StoredItem.class);
             return ItemViews.myClaim(new StoredClaim(before.id(), before.itemId(), before.claimantId(),
                     before.claimantEmail(), before.description(), ClaimStatus.CANCELLED, before.attempt(), null,
-                    before.createdAt(), now), item);
+                    before.createdAt(), now, null), item);
         });
     }
 }
