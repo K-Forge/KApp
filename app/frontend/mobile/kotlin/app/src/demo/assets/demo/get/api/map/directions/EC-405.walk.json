@@ -45,14 +45,14 @@
                 {
                     "verticalCode": "EC-ASC-BANOS",
                     "typeCode": "ELEVATOR",
-                    "name": "Ascensor central",
+                    "name": "Ascensor grande (junto a los baños)",
                     "fromSpaceCode": "P1-ASC-BANOS",
                     "toSpaceCode": "P4-ASC-BANOS"
                 },
                 {
                     "verticalCode": "EC-ASC-CENTRAL",
                     "typeCode": "ELEVATOR",
-                    "name": "Ascensores centrales",
+                    "name": "Ascensores pequeños (junto a las escaleras)",
                     "fromSpaceCode": "P1-ASC-CENTRAL",
                     "toSpaceCode": "P4-ASC-CENTRAL"
                 },
