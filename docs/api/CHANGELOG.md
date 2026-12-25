@@ -7,6 +7,13 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: lost-and-found 1.0.2 (additive, #61)
+
+- **`foundAt` up to 5 minutes in the future** is accepted, as a phone clock that runs fast, and kept as the
+  server's time. Further ahead is still `400`, and so is anything older than 30 days.
+
+**Migrating a client:** nothing breaks; a form that was `400` for a clock a few minutes ahead now goes through.
+
 ## December 2026: lost-and-found 1.0.1 (additive, #61)
 
 - **`503` with `Retry-After`** on the two operations that spend a code, `POST /items` and
