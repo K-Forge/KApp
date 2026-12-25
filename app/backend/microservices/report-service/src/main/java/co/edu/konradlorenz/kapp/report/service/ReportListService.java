@@ -4,6 +4,7 @@ import co.edu.konradlorenz.kapp.common.error.ApiError;
 import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import co.edu.konradlorenz.kapp.common.error.ResourceNotFoundException;
 import co.edu.konradlorenz.kapp.report.domain.ReportStatus;
+import co.edu.konradlorenz.kapp.report.domain.StoredAffected;
 import co.edu.konradlorenz.kapp.report.domain.StoredReport;
 import co.edu.konradlorenz.kapp.report.repository.ReportRepository;
 import co.edu.konradlorenz.kapp.report.web.dto.PageDto;
@@ -86,7 +87,7 @@ public class ReportListService {
         StoredReport found = reports.findById(id)
                 .filter(r -> r.reportedBy().equals(viewerId) || PUBLIC.contains(r.status()))
                 .orElseThrow(() -> new ResourceNotFoundException("Report", id));
-        return view(found, viewerId);
+        return view(found, viewerId, affectedAmong(viewerId, List.of(found)));
     }
 
     private PageDto<ReportDto> page(Criteria base, String rawFilters, int limit, String rawCursor, String viewerId) {
@@ -110,12 +111,23 @@ public class ReportListService {
             StoredReport last = items.get(items.size() - 1);
             next = PageCursor.of(last.reportedAt(), last.id(), filters).encode();
         }
-        return new PageDto<>(items.stream().map(r -> view(r, viewerId)).toList(), next);
+        Set<String> joined = affectedAmong(viewerId, items);
+        return new PageDto<>(items.stream().map(r -> view(r, viewerId, joined)).toList(), next);
     }
 
-    private static ReportDto view(StoredReport r, String viewerId) {
-        // Who else is on a report, and why one was dismissed, arrive with the parts that write them.
-        return ReportViews.forMember(r, viewerId, false, null);
+    private static ReportDto view(StoredReport r, String viewerId, Set<String> joined) {
+        // Why a report was dismissed arrives with the part that writes it.
+        return ReportViews.forMember(r, viewerId, joined.contains(r.id()), null);
+    }
+
+    /** Which of these reports the viewer has joined: one query by id for the whole page. */
+    private Set<String> affectedAmong(String viewerId, List<StoredReport> found) {
+        if (found.isEmpty()) {
+            return Set.of();
+        }
+        List<String> ids = found.stream().map(r -> StoredAffected.idOf(r.id(), viewerId)).toList();
+        return mongo.find(new Query(Criteria.where("_id").in(ids)), StoredAffected.class).stream()
+                .map(StoredAffected::reportId).collect(java.util.stream.Collectors.toSet());
     }
 
     private static ReportStatus publicStatus(String raw) {
