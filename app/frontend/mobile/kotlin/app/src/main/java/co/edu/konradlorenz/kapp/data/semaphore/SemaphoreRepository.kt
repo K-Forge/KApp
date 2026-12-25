@@ -82,7 +82,7 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
         current.value.takeIf { it is SemaphoreState.Ready && it.offlineSince == null && it.data.plansRead }?.let { return@withLock it }
         current.value = SemaphoreState.Loading
         current.value = try {
-            SemaphoreState.Ready(read().also { offline?.save(CACHE, SemaphoreData.serializer(), it) })
+            SemaphoreState.Ready(read().also { save(it) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
@@ -95,6 +95,31 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
             SemaphoreState.Failed
         }
         current.value
+    }
+
+    /**
+     * Keeps [data] as the offline copy. Plans that were not read must not replace the ones the copy
+     * holds: with no network later the student would lose sight of them. So the copy's plans stay when
+     * it is of the same pensum, and with another pensum nothing is saved.
+     */
+    private fun save(data: SemaphoreData) {
+        val cache = offline ?: return
+        if (data.plansRead) return cache.save(CACHE, SemaphoreData.serializer(), data)
+        val kept = cache.read(CACHE, SemaphoreData.serializer())?.value
+            ?.takeIf { it.pensum.pensumCode == data.pensum.pensumCode } ?: return
+        cache.save(CACHE, SemaphoreData.serializer(), data.copy(plans = kept.plans, plansRead = true))
+    }
+
+    /**
+     * Reads only the plans again, when they were not read: the semáforo stays as it is, never back to
+     * Loading. `true` when the plans are known (they already were, or now are).
+     */
+    suspend fun rereadPlans(): Boolean = loading.withLock {
+        val data = ready() ?: return@withLock false
+        if (data.plansRead) return@withLock true
+        val plans = attempt { api.myPlans() } ?: return@withLock false
+        update { it.copy(plans = plans, plansRead = true) }
+        true
     }
 
     /** The pensum code comes from the semáforo, so that one goes first and the rest together. */
@@ -203,7 +228,7 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
         current.update { state ->
             if (state is SemaphoreState.Ready) state.copy(data = change(state.data)) else state
         }
-        ready()?.let { offline?.save(CACHE, SemaphoreData.serializer(), it) }
+        ready()?.let { save(it) }
     }
 
     companion object {
