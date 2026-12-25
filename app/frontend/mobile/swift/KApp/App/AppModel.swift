@@ -54,10 +54,13 @@ final class AppModel {
         }
     }
 
-    /// The app as it runs on a phone.
-    static func live() -> AppModel {
-        let environment = APIEnvironment.fromLaunchConfiguration()
-        let client = APIClient(environment: environment)
+    /// The app as it runs on a phone. The demo build passes its own environment and a session that
+    /// answers from files: this is the one place the two differ.
+    static func live(
+        environment: APIEnvironment = .fromLaunchConfiguration(),
+        urlSession: URLSession = .shared
+    ) -> AppModel {
+        let client = APIClient(environment: environment, urlSession: urlSession)
         // Filled in below: the profile service asks the model which example to request.
         weak var model: AppModel?
         let services = Services(
