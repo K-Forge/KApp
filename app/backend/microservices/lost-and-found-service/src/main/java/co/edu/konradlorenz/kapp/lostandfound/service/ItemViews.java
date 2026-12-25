@@ -4,11 +4,16 @@ import co.edu.konradlorenz.kapp.lostandfound.domain.Category;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandedInItemDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.PlaceDto;
+import co.edu.konradlorenz.kapp.lostandfound.web.dto.PublicItemDto;
 
-/** The views of an object a member may see. None has the description, the e-mail or who handed it in but the person. */
+/** The views of an object a member may see. None of them has the description, the e-mail or who handed it in but the person. */
 final class ItemViews {
 
     private ItemViews() {
+    }
+
+    static PublicItemDto publicItem(StoredItem item) {
+        return new PublicItemDto(item.id(), item.categoryCode(), categoryName(item), place(item), item.foundOn());
     }
 
     static HandedInItemDto handedIn(StoredItem item) {
