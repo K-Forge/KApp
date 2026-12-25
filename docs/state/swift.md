@@ -169,17 +169,20 @@ One purpose at a time, in this order:
 2. **#197, the map, in five PRs** (Core approved the plan on 2026-12-25; the Lista comes before the tab is wired, so
    nobody on VoiceOver or large text gets a canvas they cannot read). Port of Kotlin #196, #200, #206, #217, #219 with
    the same test cases:
-   1. **Models, service and cache. Done in this PR:** `MapModels.swift` (`Building`, `FloorPlan`, `FloorSpace` and
-      the rest, in `Networking/Models/`), `MapService.buildings()` and `floor(...etag:)`, `APIClient.conditionalRequest`
-      (a `304` is `.notModified`, not an error) and `FloorRepository` in `Features/Map/`. A floor is held by its
-      `ETag`; offline shows the last copy read, marked with when it was read (`FloorReading.savedAt`); a `404` is
-      not found, forgets the copy and is never "offline"; a `500` is not passed off as a saved copy; a `304` with
-      nothing held is never an empty floor. Reading is forgiving: a space of a type, category or shape the client
-      does not know is kept, listed if it cannot be drawn, and never fails the floor. The copy lives in memory only,
-      as on Android (there is no offline file); "saved" means "read earlier in this run".
-   2. Pure functions and the style: `MapStyle` from `docs/design/map-style.json` (one source; the bundle copy fails
-      a test when it differs), labels, viewport, initial floor. Same cases as `FloorLabelsTest`,
-      `FloorViewportTest`, `FloorIconsTest`, `MapStyleTest`.
+   1. **Models, service and cache. Done (#383):** `MapModels.swift`, `MapService.buildings()` and `floor(...etag:)`,
+      `APIClient.conditionalRequest` (a `304` is `.notModified`, not an error) and `FloorRepository`. A floor is held
+      by its `ETag`; offline shows the last copy read, marked with when it was read (`FloorReading.savedAt`); a `404`
+      is not found and forgets the copy; a `500` is not passed off as a saved copy; a `304` with nothing held is never
+      an empty floor. Reading is forgiving: a space of a type, category or shape the client does not know is kept,
+      listed if it cannot be drawn, and never fails the floor. The copy lives in memory only, as the contract says the
+      map is read online: "saved" means "read earlier in this run". No copy on disk.
+   2. **The style and the pure functions. Done in this PR**, in `Features/Map/`: `MapStyle` (with its copy of
+      `docs/design/map-style.json` as a bundle resource; `MapStyleTests` fails when it differs from the original),
+      `FloorIcons` (the `sfSymbol` of `typeIcons`; a type with no entry, or a symbol this iOS lacks, draws no icon),
+      `FloorLabels` (text, anchor, size, placement without collisions), `FloorViewport` (fit, zoom, focus, double
+      tap) and `Building.startFloor`. Same cases as `MapStyleTest`, `FloorIconsTest`, `FloorLabelsTest` and
+      `FloorViewportTest`. Type names that SwiftUI also has (`StrokeStyle`) are `MapStroke` here. A read asked with
+      `If-None-Match` ignores the system's disk cache, so a copy the system saved never passes for freshly read.
    3. The floor canvas with zoom and drag, light and dark.
    4. The Lista for VoiceOver and large text.
    5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
