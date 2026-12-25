@@ -48,9 +48,26 @@ struct SemaphoreCanvasView: View {
             ZStack(alignment: .topLeading) {
                 // The canvas is far larger than the view; what the stack measures is the view.
                 canvas.frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .gesture(drag(frame).simultaneously(with: magnify(frame)))
+                    // A finger that only rests on the canvas stops a fling too, without moving 4 points.
+                    .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
+                    // A double tap zooms, so a single tap waits to be sure it is not the first of two.
+                    .gesture(
+                        SpatialTapGesture(count: 2).onEnded { tap in
+                            stopFling()
+                            viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
+                        }
+                        .exclusively(before: SpatialTapGesture(count: 1).onEnded { tap in
+                            stopFling()
+                            let box = viewport.boxAt(frame, boxes: data.boxes, x: tap.location.x, y: tap.location.y, minTouch: minTouch)
+                            onSelect(box?.code)
+                        })
+                    )
                 Headings(data: data, geometry: geometry, viewport: viewport, frame: frame, far: viewport.isFar)
                     .frame(height: headingHeight + 16)
                     .accessibilityHidden(true)
+                    .allowsHitTesting(false)
                 VStack(alignment: .trailing, spacing: 8) {
                     ZoomBar(
                         onIn: { stopFling(); viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
@@ -58,7 +75,11 @@ struct SemaphoreCanvasView: View {
                         onAll: { stopFling(); viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
                     )
                     if let selected, let item = data.item(selected) {
+                        // The card absorbs taps and drags: they must not reach the canvas under it.
                         ChainCardView(data: data, item: item) { onSelect(nil) }
+                            .contentShape(Rectangle())
+                            .onTapGesture {}
+                            .gesture(DragGesture(minimumDistance: 0))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -67,22 +88,6 @@ struct SemaphoreCanvasView: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .clipped()
-            .contentShape(Rectangle())
-            .gesture(drag(frame).simultaneously(with: magnify(frame)))
-            // A finger that only rests on the canvas stops a fling too, without moving 4 points.
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
-            // A double tap zooms, so a single tap waits to be sure it is not the first of two.
-            .gesture(
-                SpatialTapGesture(count: 2).onEnded { tap in
-                    stopFling()
-                    viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
-                }
-                .exclusively(before: SpatialTapGesture(count: 1).onEnded { tap in
-                    stopFling()
-                    let box = viewport.boxAt(frame, boxes: data.boxes, x: tap.location.x, y: tap.location.y, minTouch: minTouch)
-                    onSelect(box?.code)
-                })
-            )
             .onChange(of: proxy.size, initial: true) { place(makeFrame(proxy.size)) }
             .onChange(of: selected) { _, code in reveal(code, makeFrame(proxy.size)) }
             .onDisappear {
@@ -105,7 +110,8 @@ struct SemaphoreCanvasView: View {
                     CourseBoxView(
                         item: item, semester: semesters[box.code], colouring: colouring,
                         far: viewport.isFar, size: CGSize(width: box.width, height: box.height),
-                        dim: hot.map { !$0.contains(box.code) } ?? false, selected: selected == box.code
+                        dim: hot.map { !$0.contains(box.code) } ?? false, selected: selected == box.code,
+                        onSelect: { onSelect(box.code) }
                     )
                     .offset(x: box.left, y: box.top)
                 }
