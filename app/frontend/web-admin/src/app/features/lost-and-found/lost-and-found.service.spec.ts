@@ -22,6 +22,7 @@ describe('LostAndFoundService', () => {
     service.issueHandInCode().subscribe((answer) => (code = answer.code));
     const request = http.expectOne(`${base}/api/lost-and-found/reception/handin-codes`);
     expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
     request.flush({ code: 'K7QM2XRP', expiresAt: '2026-12-22T19:55:00Z' });
     expect(code).toBe('K7QM2XRP');
     http.verify();
