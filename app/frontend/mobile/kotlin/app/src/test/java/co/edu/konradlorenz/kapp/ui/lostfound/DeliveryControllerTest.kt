@@ -176,4 +176,18 @@ class DeliveryControllerTest {
         runBlocking { delay(150) }
         assertEquals("22222222", (c.state as DeliveryState.Shown).issued.code)
     }
+
+    @Test
+    fun `the seconds shown go down with each tick so the screen has something to recompose on`() {
+        val c = controller()
+        c.request("c1")
+        wait { c.state is DeliveryState.Shown }
+        assertEquals(600L, c.seconds)
+        now += TimeUnit.SECONDS.toNanos(1)
+        c.tick()
+        assertEquals(599L, c.seconds)
+        now += TimeUnit.SECONDS.toNanos(59)
+        c.tick()
+        assertEquals(540L, c.seconds)
+    }
 }

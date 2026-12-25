@@ -52,6 +52,13 @@ class DeliveryController(
     var state by mutableStateOf<DeliveryState>(DeliveryState.Idle)
         private set
 
+    /**
+     * Whole seconds left of the shown code, as state: [secondsLeft] reads a clock Compose cannot see,
+     * so the screen reads this one, which [tick] updates every second and makes it recompose.
+     */
+    var seconds by mutableStateOf(0L)
+        private set
+
     /** Asks for a code. A second tap while one is being asked for does nothing; asking again after one is shown issues a new one and the old one stops working. */
     fun request(claimId: String) {
         if (state == DeliveryState.Requesting) return
@@ -66,7 +73,7 @@ class DeliveryController(
                     issued = result.value,
                     leftOnArrivalNanos = DeliveryWindow.leftOnArrival(result.value.expiresAt, result.value.serverTime).toNanos(),
                     arrivedAtNanos = nanos(),
-                )
+                ).also { seconds = DeliveryWindow.leftOnArrival(result.value.expiresAt, result.value.serverTime).seconds }
                 is LostFoundResult.Failed ->
                     if (result.problem == LostFoundProblem.Conflict) DeliveryState.NotConfirmed
                     else DeliveryState.Refused(result.problem)
@@ -86,7 +93,10 @@ class DeliveryController(
 
     /** Called as the screen counts: when the time is up the code is dropped. */
     fun tick() {
-        if (state is DeliveryState.Shown && secondsLeft() == 0L) state = DeliveryState.Expired
+        if (state !is DeliveryState.Shown) return
+        val left = secondsLeft() ?: 0
+        seconds = left
+        if (left == 0L) state = DeliveryState.Expired
     }
 
     /**
