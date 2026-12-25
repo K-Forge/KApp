@@ -1,7 +1,9 @@
 package co.edu.konradlorenz.kapp.lostandfound.service;
 
 import co.edu.konradlorenz.kapp.lostandfound.domain.Category;
+import co.edu.konradlorenz.kapp.lostandfound.domain.StoredClaim;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem;
+import co.edu.konradlorenz.kapp.lostandfound.web.dto.MyClaimDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandedInItemDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.PlaceDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.PublicItemDto;
@@ -14,6 +16,10 @@ final class ItemViews {
 
     static PublicItemDto publicItem(StoredItem item) {
         return new PublicItemDto(item.id(), item.categoryCode(), categoryName(item), place(item), item.foundOn());
+    }
+
+    static MyClaimDto myClaim(StoredClaim claim, StoredItem item) {
+        return new MyClaimDto(claim.id(), claim.status().name(), publicItem(item), claim.createdAt(), claim.updatedAt());
     }
 
     static HandedInItemDto handedIn(StoredItem item) {
