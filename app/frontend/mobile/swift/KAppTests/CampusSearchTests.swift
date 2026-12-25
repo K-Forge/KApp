@@ -157,12 +157,15 @@ final class CampusSearchTests: XCTestCase {
         XCTAssertEqual(CampusSearch.normalise("  sala   de  sistemas "), "sala de sistemas")
         XCTAssertNil(CampusSearch.normalise(" a "))
         XCTAssertNil(CampusSearch.normalise(""))
+        XCTAssertEqual(CampusSearch.normalise(String(repeating: "a", count: 150))?.count, 100, "q takes at most 100 characters")
     }
 
     func testHitsDecodeWithoutAShapeAndSayTheyAreNotPlaced() throws {
         let json = #"{"content":[{"code":"1","name":"X","typeCode":"T","buildingCode":"A","floorCode":"P1"}],"page":0,"totalElements":1,"last":true}"#
         let page = try JSONDecoder().decode(SpacePage.self, from: Data(json.utf8))
         XCTAssertFalse(page.content[0].placed)
+        let box = #"{"content":[{"code":"1","typeCode":"T","buildingCode":"A","floorCode":"P1","bounds":{"x":0,"y":0,"width":5,"height":5}}],"page":0,"totalElements":1,"last":true}"#
+        XCTAssertFalse(try JSONDecoder().decode(SpacePage.self, from: Data(box.utf8)).content[0].placed, "the plan draws from three points, so does the result")
     }
 
     func testShortcutsAreTypesTheStyleDrawsWithoutPlacesToPassThrough() throws {

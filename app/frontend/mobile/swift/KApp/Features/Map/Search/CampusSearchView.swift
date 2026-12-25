@@ -25,7 +25,7 @@ struct CampusSearchField: View {
             }
             .padding(.leading, 14)
             .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
-            if !search.shortcuts.isEmpty {
+            if !search.shortcuts.isEmpty, focused || search.state != .idle {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(search.shortcuts) { shortcut in
@@ -62,7 +62,7 @@ struct CampusSearchResults: View {
         case .idle:
             EmptyView()
         case .tooShort:
-            message("Escribe al menos 2 letras para buscar.")
+            message("Escribe al menos 2 letras o números para buscar.")
         case .loading:
             ProgressView("Buscando…").frame(maxWidth: .infinity, maxHeight: .infinity)
         case .empty:
@@ -75,7 +75,7 @@ struct CampusSearchResults: View {
             List {
                 SwiftUI.Section {
                     ForEach(items) { item in
-                        Button { Task { await model.open(item); search.clear() } } label: { ResultRow(result: item) }
+                        Button { search.clear(); Task { await model.open(item) } } label: { ResultRow(result: item) }
                             .buttonStyle(.plain)
                             .onAppear { if item.id == items.last?.id, hasMore { search.loadMore() } }
                     }

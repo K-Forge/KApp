@@ -72,7 +72,7 @@ struct SpaceHit: Decodable, Equatable {
     }
 
     /// Whether the plan draws it, which is what lets the app point at it.
-    var placed: Bool { shape.count >= 3 || bounds != nil }
+    var placed: Bool { shape.count >= 3 }
 }
 
 /// One kind of space in the catalogue: `RESTROOM`, "Baño", `FACILITIES`.
@@ -124,6 +124,8 @@ final class CampusSearch {
     static let pageSize = 20
     /// The contract's `minLength` for `q`.
     static let minQuery = 2
+    /// The contract's `maxLength` for `q`.
+    static let maxQuery = 100
 
     private let map: MapService
     private var buildings: [String: Building]?
@@ -134,7 +136,9 @@ final class CampusSearch {
     /// is too short to ask: the API would answer `400`.
     nonisolated static func normalise(_ typed: String) -> String? {
         let words = typed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return words.count >= minQuery ? words : nil
+        // The contract takes at most 100 characters: a longer text is cut, never sent whole.
+        let cut = String(words.prefix(maxQuery)).trimmingCharacters(in: .whitespaces)
+        return cut.count >= minQuery ? cut : nil
     }
 
     /// Page `page` (from 0) of what `query` and/or `type` match. A `query` must already be at least
