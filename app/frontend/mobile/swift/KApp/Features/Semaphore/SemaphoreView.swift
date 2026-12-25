@@ -2,10 +2,13 @@ import SwiftUI
 
 /// Semáforo (#131), read-only from SINU: the pensum as a canvas the student moves and zooms, with
 /// each course painted by the semester it is taken in or by its status. KApp says only what it
-/// knows: a course SINU gives no period gets no semester, and a status it does not know is shown as
-/// SINU wrote it. While the university has not opened SINU the data is a test and the screen says so.
+/// knows: a course SINU gives no period gets no semester, and a status it does not know is said as
+/// SINU wrote it (`SemaphoreStyle.text`). The canvas is a picture, so with VoiceOver or text at an
+/// accessibility size the Lista opens instead; the student can switch whenever they want. While the university has not opened SINU the data is a test and the screen says so.
 struct SemaphoreView: View {
     @Bindable var model: SemaphoreModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         GeometryReader { proxy in
@@ -43,27 +46,45 @@ struct SemaphoreView: View {
         .refreshable { await model.reload() }
     }
 
+    @ViewBuilder
     private func loaded(_ data: SemaphoreData, bottomInset: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                if data.isTest {
-                    InlineMessage(
-                        kind: .info,
-                        text: "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
-                    )
-                }
+        let mode = SemaphoreMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver)
+        switch mode {
+        case .canvas:
+            VStack(spacing: 0) {
+                controls(data, mode)
+                    .padding(.horizontal, KMetrics.screenPadding)
+                    .padding(.vertical, 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                SemaphoreCanvasView(
+                    data: data, colouring: model.colouring,
+                    bottomInset: bottomInset, memory: $model.memory
+                )
+            }
+        case .list:
+            SemaphoreListView(data: data) { controls(data, mode) }
+        }
+    }
+
+    /// The test notice, the choice between canvas and list, and, for the canvas, what colours it.
+    private func controls(_ data: SemaphoreData, _ mode: SemaphoreMode) -> some View {
+        VStack(spacing: 8) {
+            if data.isTest {
+                InlineMessage(
+                    kind: .info,
+                    text: "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
+                )
+            }
+            Picker("Vista", selection: Binding(get: { mode }, set: { model.preferredMode = $0 })) {
+                ForEach(SemaphoreMode.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if mode == .canvas {
                 Picker("Colorear por", selection: $model.colouring) {
-                    ForEach(CanvasColouring.allCases) { Text($0.title).tag($0) }
+                    ForEach(CanvasColouring.allCases) { Text("Color: \($0.title.lowercased())").tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
-            .padding(.horizontal, KMetrics.screenPadding)
-            .padding(.vertical, 8)
-
-            SemaphoreCanvasView(
-                data: data, colouring: model.colouring,
-                bottomInset: bottomInset, memory: $model.memory
-            )
         }
     }
 }

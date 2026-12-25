@@ -6,7 +6,13 @@ import Observation
 struct SemaphoreData: Equatable {
     let semaphore: StudentSemaphore
     let pensum: Pensum
+    /// The semesters as drawn, each with its items in the pensum's order.
+    let levels: [SemaphoreLevel]
     let items: [SemaphoreItem]
+    private let byCode: [String: SemaphoreItem]
+    /// What each course asks for, by `pensumItemCode`, in the pensum's order. Only the pensum's own
+    /// prerequisites: nothing is inferred from a name or a code.
+    let requires: [String: [String]]
     let period: StudentPeriod
     let semesters: [String: Int]
     let layout: LaneLayout
@@ -20,7 +26,13 @@ struct SemaphoreData: Equatable {
         self.semaphore = semaphore
         self.pensum = pensum
         // The original semáforo: no plan moves anything yet. Planear joins it in its own pull request.
-        items = buildSemaphore(pensum: pensum, semaphore: semaphore, eligible: eligible, plan: nil).flatMap(\.items)
+        let levels = buildSemaphore(pensum: pensum, semaphore: semaphore, eligible: eligible, plan: nil)
+        self.levels = levels
+        let items = levels.flatMap(\.items)
+        self.items = items
+        byCode = Dictionary(items.map { ($0.course.pensumItemCode, $0) }, uniquingKeysWith: { first, _ in first })
+        let graph = PrerequisiteGraph(courses: pensum.courses)
+        requires = Dictionary(pensum.courses.map { ($0.pensumItemCode, graph.requires($0.pensumItemCode)) }, uniquingKeysWith: { first, _ in first })
         period = studentPeriod(pensum: pensum, semaphore: semaphore)
         semesters = semesterTaken(items: items, period: period)
         let layout = layoutLanes(pensum)
@@ -36,7 +48,7 @@ struct SemaphoreData: Equatable {
         }
     }
 
-    func item(_ code: String) -> SemaphoreItem? { items.first { $0.course.pensumItemCode == code } }
+    func item(_ code: String) -> SemaphoreItem? { byCode[code] }
 
     /// The credits of a semester column, from the pensum.
     func credits(level: Int) -> Int { pensum.courses.filter { $0.level == level }.reduce(0) { $0 + $1.credits } }
@@ -50,6 +62,21 @@ enum CanvasColouring: String, CaseIterable, Identifiable {
     var title: String { self == .semester ? "Semestre" : "Estado" }
 }
 
+/// How the semáforo is shown: the canvas, or the list of every semester.
+enum SemaphoreMode: String, CaseIterable, Identifiable {
+    case canvas, list
+
+    var id: Self { self }
+    var title: String { self == .canvas ? "Lienzo" : "Lista" }
+
+    /// What opens: the student's own choice once they made one, else the Lista when VoiceOver is
+    /// on or the text is at an accessibility size, since the canvas keeps one size of text and
+    /// reads as a picture. The canvas otherwise.
+    static func effective(preferred: SemaphoreMode?, accessibilitySize: Bool, voiceOver: Bool) -> SemaphoreMode {
+        preferred ?? (accessibilitySize || voiceOver ? .list : .canvas)
+    }
+}
+
 /// The semáforo (#131), read-only from SINU: the pensum, the student's statuses and which pending
 /// courses can be taken next. The student's plans are not read yet.
 @Observable
@@ -57,6 +84,8 @@ enum CanvasColouring: String, CaseIterable, Identifiable {
 final class SemaphoreModel {
     private(set) var state: Loadable<SemaphoreData> = .loading
     var colouring: CanvasColouring = .semester
+    /// What the student chose, nil until they do: then the screen picks by their accessibility settings.
+    var preferredMode: SemaphoreMode?
     /// Where the student was on the canvas, kept for the next time the tab opens.
     var memory: CanvasMemory?
 
