@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-25, `develop` at `ce164e6`.
+> Owner: Core. As of 2026-12-25, `develop` at `8ee348c`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -40,10 +40,10 @@ One worker per area, each with one purpose. In this order:
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #379 lost objects: the data layer and the mockup are in (#398); entry and search are next, then claims, delivery code and hand-in | #396 floor drag limit, #393 notices inbox |
-| Swift | #197 any floor from the map API: the canvas (#395) and the list for VoiceOver (#400) are in; the Mapa screen connected to the tab is next | Search and directions on iOS (no issue yet), #380 lost objects |
-| Backend | #397 damage reports: the contract is in review (#401), then the service in small pull requests, off on the dev server | #256 (floor outlines), paused until Brian downloads the photos of the plans |
-| Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | Maintenance's desk for damage reports, after the contract (no issue yet) |
+| Kotlin | #379 lost objects: the search (#403), claiming and Mis reclamos (#405, #408) and the logic of the delivery code (#413) are in; its screen is next, then the hand-in | #396 floor drag limit, #393 notices inbox, #416 damage reports |
+| Swift | #409 search and "Cómo llegar": the search is in (#410); "Cómo llegar" opening the class's room is next, then the directions screen and when to leave | #380 lost objects, #417 damage reports |
+| Backend | #397 damage reports: the contract (#401), the service's skeleton (#406) and sending a report (#411) are in, off on the dev server; the lists are next, then "also affects me", maintenance and the outbox | #57 the end-to-end journeys in CI, which unblocks #46, #47, #135 and #137. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
+| Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | #415 maintenance's desk for damage reports, once its routes are in `develop` |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
 "also affects me" and no shared engine for votes and comments yet (#397). Photos wait for the file storage.
@@ -55,6 +55,9 @@ page must say that the service is not available, never show an empty list.
 
 **The semáforo is complete on iOS** (#131 closed): canvas, Lista, Planear and electives (#367, #376). Not yet tried with
 fingers or VoiceOver on a real iPhone.
+
+**The map is complete on iOS** (#197 closed): any floor from the API, with gestures (#404), the list for VoiceOver and
+the search. Not yet tried on a real iPhone either.
 
 #311 is complete in `develop` and stays open until Brian tries Planear on a real phone.
 
@@ -77,9 +80,12 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
 
-On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395 and #398 to #400. Issues closed: #131, #296,
-#301, #314, #369, #381 and #392 (one name per central lift on every floor).
+On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408 and #410 to #414. Issues closed: #44, #45,
+#131, #194, #197, #296, #301, #314, #369, #381 and #392 (one name per central lift on every floor).
 
+- **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
+  code could change which resource map-service was asked for. Both services that name a place now accept only the map's
+  own kind of code and check that the answer is about what was asked (#411, #414).
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
 - **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
