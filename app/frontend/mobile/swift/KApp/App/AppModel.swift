@@ -160,6 +160,8 @@ final class Workspace {
     let home: HomeModel
     /// The semáforo's state, born with the workspace like Horario's.
     let semaphore: SemaphoreModel
+    /// Mapa's state: the buildings read and the floors kept, born with the workspace.
+    let map: MapModel
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -176,6 +178,7 @@ final class Workspace {
         schedule = ScheduleModel(service: services.schedule, map: services.map)
         home = HomeModel(service: services.schedule)
         semaphore = SemaphoreModel(service: services.semaphore)
+        map = MapModel(service: services.map)
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }

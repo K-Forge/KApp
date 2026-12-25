@@ -200,7 +200,14 @@ One purpose at a time, in this order:
       no esta dibujado en el plano"; a space not on the plan says only that). `FloorSpace.aliases` is read now.
       The search field is fixed under the title (it never floats over a row); a type that repeats the title or name is not said twice. Captures in `docs/screenshots/mapa/` (`piso-lista-*`, light, dark, large text and a typed search). Not on the tab yet.
       Pinch and drag now compose in `FloorViewport` (pure, tested in the three orders of ending): see PR 5a.
-   5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
+   5. **The Mapa screen. Done in this PR, and connected to the tab:** `MapModel` (buildings, building, floor, the space
+      whose card is open; states loading / failed / loaded for buildings and none / loading / loaded / notFound /
+      failed for the floor, so an unread floor is never "empty" and a `404` is not a connection failure; opens on
+      the first building with floors at its start floor; a slower answer for a floor already left is dropped),
+      `MapView` (building and floor menus, Plano / Lista switch with the Lista by default under VoiceOver or accessibility
+      text and when nothing is drawn, saved-copy note with its date, retry, space card that says when a space is not on
+      the plan) and `MapMode`. Captures `pantalla-mapa-*` in `docs/screenshots/mapa/`.
+      The map is read online; the only copy is the last floor read while the app runs (no disk copy).
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
 
