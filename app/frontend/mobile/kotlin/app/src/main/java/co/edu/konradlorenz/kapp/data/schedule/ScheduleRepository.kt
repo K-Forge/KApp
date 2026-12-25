@@ -130,6 +130,16 @@ class ScheduleRepository(
         return (space(room, building) as? RoomLookup.Found)?.space?.building?.name?.takeIf { it.isNotBlank() }
     }
 
+    /**
+     * The name the map gives the room of [occurrence] when SINU wrote it as a code (`P2-SALA-COMPUTO-1`),
+     * or `null`: a plain door number, a room the map does not know or name, no answer.
+     */
+    suspend fun roomNameOf(occurrence: ClassOccurrence): String? {
+        val room = occurrence.room ?: return null
+        val building = occurrence.buildingCode ?: return null
+        return mapRoomName(room, (space(room, building) as? RoomLookup.Found)?.space?.name)
+    }
+
     /** Forgets everything. Called when the session ends. */
     fun clear() {
         current.value = null
