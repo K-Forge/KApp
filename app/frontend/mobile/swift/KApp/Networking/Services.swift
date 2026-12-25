@@ -39,6 +39,11 @@ protocol MapService {
     /// `GET /api/map/buildings/{code}/floors/{floorCode}`, with `If-None-Match` when `etag` is the
     /// one of the copy held. `404` is a floor that does not exist, never a network failure.
     func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan>
+    /// `GET /api/map/spaces/search`: spaces matching `query` (at least 2 characters) and/or of one
+    /// `type`, page `page` from 0. An empty page is a normal answer. Open to every role.
+    func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage
+    /// `GET /api/map/space-types`: the catalogue, which the portal adds to.
+    func spaceTypes() async throws -> [SpaceType]
 }
 
 protocol SemaphoreService {
@@ -136,6 +141,18 @@ struct RemoteMapService: MapService {
 }
 
 extension RemoteMapService {
+    func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage {
+        let asked = [("q", query), ("type", type)].compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        return try await client.request(
+            .get, "api/map/spaces/search",
+            query: asked + [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "size", value: String(size))]
+        )
+    }
+
+    func spaceTypes() async throws -> [SpaceType] {
+        try await client.request(.get, "api/map/space-types")
+    }
+
     func buildings() async throws -> [Building] {
         try await client.request(.get, "api/map/buildings")
     }

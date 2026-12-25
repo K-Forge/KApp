@@ -208,6 +208,11 @@ One purpose at a time, in this order:
       text and when nothing is drawn, saved-copy note with its date, retry, space card that says when a space is not on
       the plan) and `MapMode`. Captures `pantalla-mapa-*` in `docs/screenshots/mapa/`.
       The map is read online; the only copy is the last floor read while the app runs (no disk copy).
+   **Search the campus and "Como llegar" (#409), four PRs in order:** 1. Search from Mapa (this PR: `CampusSearch`,
+   `CampusSearchModel` with a 350 ms pause, 2 characters, the older request cancelled, one state per ending;
+   results by building and floor name, never `code`; shortcuts from `GET /api/map/space-types` by the types the
+   style draws; a result opens its floor with the space selected and centred, or in the Lista when it is not drawn;
+   `MapModel.open`). 2. "Como llegar" from Inicio and Horario. 3. The directions screen. 4. When to leave.
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
 

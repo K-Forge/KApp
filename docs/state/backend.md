@@ -229,7 +229,10 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    gateway route `/api/damage-reports/**` (`KAPP_REPORT_SERVICE_URL`, default by name, so no
    existing service needs a new variable), and `GET /categories`. Off on the dev server. It joins `dev-images`'s
    `SERVICES` only when it is switched on there, as with notification and lost-and-found.
-2. Reports: create (place checked against map-service, `503` when it is down), the public list with the place
+2. **Create is done (PR 2a):** `POST /reports` with the place checked against map-service (`503` when it is down), the
+   open cap kept by a conditional increment of a per-account `reportQuota` document, "one open per category and
+   place" by the partial unique index on `openKey`, and 5 new in 24 h counted inside the same transaction. Closing a
+   report must `$unset` its `openKey` and decrement the quota in the same transaction. Next, the public list with the place
    filters, the author's own list. `description` is returned only to the author and maintenance until validated.
 3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those
    documents, never a read-modify-write. Closed reports are frozen.
