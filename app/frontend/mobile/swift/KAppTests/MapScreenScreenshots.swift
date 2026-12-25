@@ -16,6 +16,8 @@ final class MapScreenScreenshots: XCTestCase {
             .fresh(try JSONDecoder().decode(FloorPlan.self, from: MapFixtures.demo("buildings/\(building)/floors/\(floor).json")), etag: nil)
         }
         func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
+        func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
+        func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
     }
 
     private func capture(_ service: DemoMap, dark: Bool, typeSize: DynamicTypeSize) async throws -> UIImage {
