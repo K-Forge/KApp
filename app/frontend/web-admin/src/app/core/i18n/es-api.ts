@@ -1551,8 +1551,6 @@ export const ES_API: Record<string, string> = {
     'Los objetos que quien llama entregó, del más reciente al más antiguo, con el estado de cada uno. Solo los propios: la categoría, el lugar y el día, nunca la descripción que escribió otra persona.',
   'Claim an object':
     'Reclamar un objeto',
-  'The owner describes the object in their own words. Reception compares it with the\ndescription of the object and confirms or rejects the claim.\n\n`409` when the object is not `IN_STORAGE`, when the caller already has 3 open claims, or\nwhen they have already sent 2 claims on this object (see *A rejected claim does not say\nwhat failed*). The `404` for an id that is not listed is the same as for one that does not\nexist.':
-    'El dueño describe el objeto con sus propias palabras. Recepción compara eso con la descripción del objeto y confirma o rechaza el reclamo.\n\n`409` cuando el objeto no está `IN_STORAGE`, cuando quien llama ya tiene 3 reclamos abiertos, o cuando ya envió 2 reclamos sobre este objeto (véase *Un reclamo rechazado no dice qué falló*). El `404` para un id que no está listado es el mismo que para uno que no existe.',
   'The `id` of an object.':
     'El `id` de un objeto.',
   'A claim as its owner sees it: its status and the object\'s public data. A rejected claim carries no reason and no detail.':
@@ -1567,8 +1565,6 @@ export const ES_API: Record<string, string> = {
     'Los reclamos de quien llama, del más reciente al más antiguo, con el estado de cada uno. Un reclamo `REJECTED` solo dice eso: nunca por qué, ni qué detalle falló.',
   'Withdraw a claim':
     'Retirar un reclamo',
-  'Withdraws a `PENDING` or `CONFIRMED` claim. If it was the confirmed one, the object goes\nback to `IN_STORAGE` and is listed again. The claim stays in the history as `CANCELLED`:\nnothing is deleted. `409` when the claim is already final.':
-    'Retira un reclamo `PENDING` o `CONFIRMED`. Si era el confirmado, el objeto vuelve a `IN_STORAGE` y se lista de nuevo. El reclamo queda en el historial como `CANCELLED`: no se borra nada. `409` cuando el reclamo ya es final.',
   'The `id` of a claim.':
     'El `id` de un reclamo.',
   'Get the code to collect an object':
@@ -1609,8 +1605,6 @@ export const ES_API: Record<string, string> = {
     'La cuenta que lo hizo, un miembro o quien está en Recepción.',
   'The claim it is about, when there is one.':
     'El reclamo al que se refiere, cuando lo hay.',
-  'Reception\'s reason, only on `CLAIM_REJECTED`.':
-    'El motivo de Recepción, solo en `CLAIM_REJECTED`.',
   'List the claims, with both descriptions':
     'Listar los reclamos, con ambas descripciones',
   'The claims, oldest first when `status=PENDING` (the queue) and newest first otherwise,\neach with the owner\'s description next to the object\'s, so Reception can compare them.\nDefaults to `PENDING`.':
@@ -1627,18 +1621,34 @@ export const ES_API: Record<string, string> = {
     'Lo que escribió Recepción al rechazar el reclamo. Nulo en los demás casos. Nunca se envía al dueño.',
   'Confirm a claim':
     'Confirmar un reclamo',
-  'Reception judges that the description is the object\'s. The claim becomes `CONFIRMED` and\nthe object `RESERVED`, so it leaves the public list, and the owner is told. `409` when the\nclaim is not `PENDING` or the object already has a confirmed claim.':
-    'Recepción juzga que la descripción es la del objeto. El reclamo pasa a `CONFIRMED` y el objeto a `RESERVED`, así que sale de la lista pública, y se avisa al dueño. `409` cuando el reclamo no está `PENDING` o el objeto ya tiene un reclamo confirmado.',
   'Reject a claim':
     'Rechazar un reclamo',
-  'Reception judges that the description is not the object\'s, and says why in `reason`. The\nreason is kept in the history and shown to Reception only: **the owner is told the claim\nwas rejected, and nothing about which detail failed.** `409` when the claim is not\n`PENDING`.':
-    'Recepción juzga que la descripción no es la del objeto, y dice por qué en `reason`. El motivo queda en el historial y solo lo ve Recepción: **al dueño se le dice que el reclamo fue rechazado, y nada sobre qué detalle falló.** `409` cuando el reclamo no está `PENDING`.',
   'Enter the owner\'s code and close the delivery':
     'Ingresar el código del dueño y cerrar la entrega',
-  'Reception types the code the owner shows. A valid one, issued in the last 10 minutes and\nnot used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every\nother pending claim on it is closed as `CANCELLED`. The answer is *Entrega confirmada*\nwith what to hand over.\n\nA wrong, expired or used code is `403` with one body for all three, and the attempts are\nlimited (`429`), as the description of this API says.':
-    'Recepción escribe el código que muestra el dueño. Uno válido, emitido en los últimos 10 minutos y sin usar, cierra la entrega: el reclamo queda `COMPLETED`, el objeto `DELIVERED`, y cada otro reclamo pendiente sobre él se cierra como `CANCELLED`. La respuesta es *Entrega confirmada* con lo que hay que entregar.\n\nUn código equivocado, vencido o usado es `403` con un mismo cuerpo para los tres, y los intentos son limitados (`429`), como dice la descripción de esta API.',
   'The closed delivery, with what Reception hands over.':
     'La entrega cerrada, con lo que Recepción entrega.',
   'What the screen says once the delivery is closed.':
     'Lo que dice la pantalla cuando la entrega se cierra.',
+  'The owner describes the object in their own words. Reception compares it with the\ndescription of the object and confirms or rejects the claim.\n\n`409` when the object is not `IN_STORAGE`, when the caller already has 3 open claims, or\nwhen they have already sent 2 claims on this object (see *A rejected claim does not say\nwhat failed*), or when the caller is the one who handed the object in. The `404` for an id\nthat is not listed is the same as for one that does not exist.':
+    'El dueño describe el objeto con sus propias palabras. Recepción compara eso con la descripción del objeto y confirma o rechaza el reclamo.\n\n`409` cuando el objeto no está `IN_STORAGE`, cuando quien llama ya tiene 3 reclamos abiertos, cuando ya envió 2 reclamos sobre este objeto (véase *Un reclamo rechazado no dice qué falló*), o cuando quien llama es quien entregó el objeto. El `404` para un id que no está listado es el mismo que para uno que no existe.',
+  'Withdraws a `PENDING` or `CONFIRMED` claim. If it was the confirmed one, the object goes\nback to `IN_STORAGE` and is listed again, **and the delivery code it had, if one is alive,\nstops working**. The claim stays in the history as `CANCELLED`: nothing is deleted. `409`\nwhen the claim is already final.':
+    'Retira un reclamo `PENDING` o `CONFIRMED`. Si era el confirmado, el objeto vuelve a `IN_STORAGE` y se lista de nuevo, **y el código de entrega que tuviera, si hay uno vigente, deja de servir**. El reclamo queda en el historial como `CANCELLED`: no se borra nada. `409` cuando el reclamo ya es final.',
+  'The finder\'s institutional e-mail, copied from their token when the form was sent, so Reception can compare it with an identity card. Never shown to members nor in a notice.':
+    'El correo institucional de quien encontró el objeto, copiado de su token cuando se envió el formulario, para que Recepción lo compare con un carné. Nunca se muestra a los miembros ni en un aviso.',
+  'Reception\'s reason, only on `CLAIM_REJECTED` and `CLAIM_RELEASED`.':
+    'El motivo de Recepción, solo en `CLAIM_REJECTED` y `CLAIM_RELEASED`.',
+  'The owner\'s institutional e-mail, copied from their token when the claim was sent, so Reception can compare it with an identity card. Never shown to members nor in a notice.':
+    'El correo institucional del dueño, copiado de su token cuando se envió el reclamo, para que Recepción lo compare con un carné. Nunca se muestra a los miembros ni en un aviso.',
+  'Reception judges that the description is the object\'s. The claim becomes `CONFIRMED` and\nthe object `RESERVED`, so it leaves the public list, and the owner is told. `409` when the\nclaim is not `PENDING`, the object already has a confirmed claim, or the claim is the\ncaller\'s own.':
+    'Recepción juzga que la descripción es la del objeto. El reclamo pasa a `CONFIRMED` y el objeto a `RESERVED`, así que sale de la lista pública, y se avisa al dueño. `409` cuando el reclamo no está `PENDING`, el objeto ya tiene un reclamo confirmado, o el reclamo es del propio que llama.',
+  'Release a confirmed claim':
+    'Liberar un reclamo confirmado',
+  'For an owner who never comes, or a confirmation made by mistake: without this the object\nwould stay `RESERVED` for ever. The `CONFIRMED` claim becomes `CANCELLED`, the object goes\nback to `IN_STORAGE` and is listed again, and **any delivery code the claim had stops\nworking**. The `reason` is required, goes to the history as `CLAIM_RELEASED` and is shown to\nReception only: the owner is told the claim was cancelled, and not why. `409` when the claim\nis not `CONFIRMED`, or is the caller\'s own.':
+    'Para un dueño que nunca viene, o una confirmación hecha por error: sin esto el objeto quedaría `RESERVED` para siempre. El reclamo `CONFIRMED` pasa a `CANCELLED`, el objeto vuelve a `IN_STORAGE` y se lista de nuevo, y **cualquier código de entrega que tuviera el reclamo deja de servir**. El `reason` es obligatorio, queda en el historial como `CLAIM_RELEASED` y solo lo ve Recepción: al dueño se le dice que el reclamo se canceló, y no por qué. `409` cuando el reclamo no está `CONFIRMED`, o es del propio que llama.',
+  'Reception judges that the description is not the object\'s, and says why in `reason`. The\nreason is kept in the history and shown to Reception only: **the owner is told the claim\nwas rejected, and nothing about which detail failed.** `409` when the claim is not\n`PENDING`, or is the caller\'s own.':
+    'Recepción juzga que la descripción no es la del objeto, y dice por qué en `reason`. El motivo queda en el historial y solo lo ve Recepción: **al dueño se le dice que el reclamo fue rechazado, y nada sobre qué detalle falló.** `409` cuando el reclamo no está `PENDING`, o es del propio que llama.',
+  '**This closes the record; it is not the check.** Reception first compares the owner\'s\nidentity card with the `claimantEmail` it already sees in the queue of confirmed claims\n(`GET .../reception/claims?status=CONFIRMED`), and only then types the code the owner shows\nand hands the object over. The answer repeats `claimantEmail` as the last look at who\nreceives it. A valid code, issued in the last 10 minutes and not used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every\nother pending claim on it is closed as `CANCELLED`. The answer is *Entrega confirmada*\nwith what to hand over.\n\nA wrong, expired or used code is `403` with one body for all three, and the attempts are\nlimited (`429`), as the description of this API says. `409` when the claim is the caller\'s\nown, even with a right code.':
+    '**Esto cierra el registro; no es la comprobación.** Antes, Recepción compara el carné del dueño con el `claimantEmail` que ya ve en la cola de reclamos confirmados (`GET .../reception/claims?status=CONFIRMED`), y solo entonces escribe el código que muestra el dueño y entrega el objeto. La respuesta repite `claimantEmail` como última mirada a quién lo recibe. Un código válido, emitido en los últimos 10 minutos y sin usar, cierra la entrega: el reclamo queda `COMPLETED`, el objeto `DELIVERED`, y cada otro reclamo pendiente sobre él se cierra como `CANCELLED`. La respuesta es *Entrega confirmada* con lo que hay que entregar.\n\nUn código equivocado, vencido o usado es `403` con un mismo cuerpo para los tres, y los intentos son limitados (`429`), como dice la descripción de esta API. `409` cuando el reclamo es del propio que llama, incluso con un código correcto.',
+  'Who receives the object, by institutional e-mail: the last thing Reception checks against the identity card.':
+    'Quién recibe el objeto, por correo institucional: lo último que Recepción comprueba contra el carné.',
 };
