@@ -117,6 +117,17 @@ extension PlanNotice {
     /// What Planear says after a tap, in plain words. A server's own sentence is never shown.
     var text: String { text(canvas: true) }
 
+    /// What the panel shows: the same, but an order warning in two short lines. The long sentence
+    /// stays on the row of the Lista and in what VoiceOver is told.
+    func panelText(canvas: Bool) -> String {
+        let ending = canvas ? "La línea quedó en rojo." : "Esa fila quedó marcada."
+        return switch self {
+        case .order(.goesFirst(let first)): "«\(first.displayName)» la exige antes. \(ending)"
+        case .order(.tooEarly(let dependent)): "«\(dependent.displayName)» exige esta antes. \(ending)"
+        default: text(canvas: canvas)
+        }
+    }
+
     /// `canvas`: the lines exist only there. In the Lista the row itself is marked instead.
     func text(canvas: Bool) -> String {
         let ending = canvas ? "La línea quedó en rojo." : "Esa fila quedó marcada con un triángulo."
@@ -131,6 +142,10 @@ extension PlanNotice {
             "«\(dependent.displayName)» exige esta materia antes, y quedó en un semestre anterior o igual. \(ending)"
         case .planCreated(let name):
             "Creamos tu plan «\(name)». Elige un semestre y toca las materias."
+        case .placed(let name, let semester): "«\(name)» quedó en el semestre \(semester)."
+        case .same(let name): "«\(name)» ya está en ese semestre."
+        case .undone(let name, let semester?): "Deshecho: «\(name)» volvió al semestre \(semester)."
+        case .undone(let name, nil): "Deshecho: «\(name)» volvió a su lugar en el pensum."
         case .plansUnread: "No pudimos leer tus planes. Inténtalo otra vez."
         case .notSaved(.refused): "El servidor no aceptó el cambio. No cambió nada."
         case .notSaved(.offline): "Sin conexión: el cambio no se guardó."

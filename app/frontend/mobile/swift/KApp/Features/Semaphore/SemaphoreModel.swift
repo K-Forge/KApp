@@ -113,10 +113,16 @@ enum PlanSelection: Equatable {
     case plan(String)
 }
 
-/// A sentence for VoiceOver to say. `id` changes with every one.
+/// What VoiceOver is told after a tap. It holds what happened, not the words: the screen words it
+/// by the arrangement shown, since only the canvas has lines to turn red. `id` changes with every
+/// one, so the same sentence twice in a row is still said twice.
 struct PlanAnnouncement: Equatable {
     let id: Int
-    let text: String
+    let notices: [PlanNotice]
+
+    func text(canvas: Bool) -> String {
+        notices.map { $0.text(canvas: canvas) }.joined(separator: " ")
+    }
 }
 
 /// What Planear tells the student after a tap, in plain words. The screen turns it into text.
@@ -125,6 +131,12 @@ enum PlanNotice: Equatable {
     case order(OrderNotice)
     case notSaved(WriteResult)
     case planCreated(String)
+    /// A course went where it was told: its name and the semester it is in now.
+    case placed(name: String, semester: String)
+    /// The course was already in that semester.
+    case same(name: String)
+    /// A step was taken back. No semester when it came back to where the pensum has it.
+    case undone(name: String, semester: String?)
     /// The plans could not be read, so nothing was created or changed.
     case plansUnread
 }
@@ -163,8 +175,6 @@ final class SemaphoreModel: PlanStore {
     /// What VoiceOver is told after every tap in Planear, the good ones too. Each has its own `id`,
     /// so the same sentence twice in a row is still said twice.
     private(set) var announcement: PlanAnnouncement?
-    /// The course last painted: the Lista keeps it in view, since painting moves its row to another semester.
-    private(set) var lastPainted: String?
     private var announced = 0
 
     private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
@@ -308,9 +318,9 @@ final class SemaphoreModel: PlanStore {
 
     func dismissNotice() { notice = nil }
 
-    private func say(_ text: String) {
+    private func say(_ notices: PlanNotice...) {
         announced += 1
-        announcement = PlanAnnouncement(id: announced, text: text)
+        announcement = PlanAnnouncement(id: announced, notices: notices)
     }
 
     /// One tap in Planear: `code` to pensum level `level` of the plan shown. Taps queue: none is lost.
@@ -322,26 +332,48 @@ final class SemaphoreModel: PlanStore {
         let semester: String? = { if case .loaded(let data) = state { return data.semesters[code].map(romanSemester) }; return nil }()
         switch result {
         case .nothing:
-            if let name { say("«\(name)» ya está en ese semestre.") }
+            if let name {
+                notice = .same(name: name)
+                say(.same(name: name))
+            }
         case .refused(let status):
             notice = .refused(status)
-            say(PlanNotice.refused(status).text)
+            say(.refused(status))
         case .notSaved(let write):
             notice = .notSaved(write)
-            say(PlanNotice.notSaved(write).text)
+            say(.notSaved(write))
         case .placed(let order):
-            notice = order.map { .order($0) }
-            lastPainted = code
-            let placed = "«\(name ?? "La materia")» quedó en el semestre \(semester ?? romanSemester(level))."
-            say(order.map { placed + " " + PlanNotice.order($0).text(canvas: true) } ?? placed)
+            let placed = PlanNotice.placed(name: name ?? "La materia", semester: semester ?? romanSemester(level))
+            if let order {
+                // The panel is short: the line says where it went; the announcement says both.
+                notice = .order(order)
+                say(placed, .order(order))
+            } else {
+                notice = placed
+                say(placed)
+            }
         }
     }
 
     /// Takes back the last painted course.
     func undoLast() async {
-        guard let plan = shownPlan, let result = await painter.undo(plan: plan.id) else { return }
+        guard let plan = shownPlan, let taken = undoSteps.last?.course,
+              let result = await painter.undo(plan: plan.id) else { return }
         undoSteps = painter.steps
-        notice = result == .ok ? nil : .notSaved(result)
+        guard result == .ok else {
+            notice = .notSaved(result)
+            say(.notSaved(result))
+            return
+        }
+        var name = taken.name
+        var semester: String?
+        if case .loaded(let data) = state {
+            name = data.item(taken.pensumItemCode)?.displayName ?? name
+            semester = data.semesters[taken.pensumItemCode].map(romanSemester)
+        }
+        let undone = PlanNotice.undone(name: name, semester: semester)
+        notice = undone
+        say(undone)
     }
 
     /// A new plan, shown from now on; nil if it was refused. The notice says so then.

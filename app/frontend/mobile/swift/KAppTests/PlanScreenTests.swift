@@ -60,6 +60,17 @@ final class PlanScreenTests: XCTestCase {
         XCTAssertTrue(notice.text(canvas: false).contains("triángulo"))
     }
 
+    func testThePanelSaysAnOrderWarningInTwoShortLines() {
+        let item = data().item("a")!
+        for notice in [PlanNotice.order(.goesFirst(item)), .order(.tooEarly(dependent: item))] {
+            XCTAssertLessThan(notice.panelText(canvas: true).count, 80, notice.panelText(canvas: true))
+            XCTAssertTrue(notice.panelText(canvas: true).hasSuffix("La línea quedó en rojo."))
+            XCTAssertFalse(notice.panelText(canvas: false).contains("línea"))
+        }
+        XCTAssertEqual(PlanNotice.order(.goesFirst(item)).panelText(canvas: true), "«Course a» la exige antes. La línea quedó en rojo.")
+        XCTAssertEqual(PlanNotice.placed(name: "X", semester: "IX").panelText(canvas: true), "«X» quedó en el semestre IX.")
+    }
+
     func testOnlyAWriteThatDidNotGoThroughIsAFailure() {
         XCTAssertTrue(PlanNotice.notSaved(.offline).isFailure)
         XCTAssertTrue(PlanNotice.plansUnread.isFailure)
@@ -71,7 +82,8 @@ final class PlanScreenTests: XCTestCase {
         let item = data().item("a")!
         let notices: [PlanNotice] = [
             .refused(.passed), .refused(.failed), .order(.goesFirst(item)), .order(.tooEarly(dependent: item)),
-            .planCreated("Mi plan"), .plansUnread, .notSaved(.refused), .notSaved(.offline), .notSaved(.failed),
+            .planCreated("Mi plan"), .plansUnread, .placed(name: "X", semester: "IX"), .same(name: "X"),
+            .undone(name: "X", semester: "IX"), .undone(name: "X", semester: nil), .notSaved(.refused), .notSaved(.offline), .notSaved(.failed),
         ]
         for notice in notices {
             XCTAssertFalse(notice.text.isEmpty)
