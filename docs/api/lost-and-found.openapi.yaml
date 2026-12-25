@@ -1,0 +1,1520 @@
+openapi: 3.1.0
+
+info:
+  title: KApp Lost and Found API
+  version: 1.0.0
+  summary: Objects found on campus, handed in at Reception and claimed by their owners.
+  description: |
+    Lost and found for KApp, the mobile application of Fundación Universitaria Konrad Lorenz
+    built by the K-Forge club.
+
+    **Reception keeps the objects.** A person who finds one takes it to Reception and fills a
+    form in the app; the owner finds it in a list, describes it, and collects it at the desk.
+    Nothing travels without somebody at the desk seeing it: every handover is closed by a
+    one-time code that Reception enters.
+
+    ## How it works
+
+    1. **Hand-in.** The finder opens the form and says *what* it is (a category and a short
+       description), *where* (a place on the map) and *when*. **The form can only be sent with a
+       one-time code that Reception generates** (`POST /api/lost-and-found/reception/handin-codes`)
+       and gives to the finder at the desk. The code is valid for **15 minutes** and works once.
+       The object is then `IN_STORAGE`.
+    2. **The list.** Any member of KApp sees the objects in storage: **category, place and day,
+       and nothing else.** The description, the photo and who handed the object in are never in
+       the list, so a claim has to *describe* the object and cannot copy it from the screen.
+    3. **Claim.** The owner describes the object (`POST .../items/{itemId}/claims`). Reception
+       reads the claim next to the description of the object and **confirms or rejects** it.
+    4. **Collection.** Once a claim is `CONFIRMED`, the owner asks the app for a one-time code
+       (`POST .../me/claims/{claimId}/delivery-code`). **The server answers only for a confirmed
+       claim; the app never shows a code on its own.** The code is valid for **10 minutes** and
+       works once. At the desk Reception types it (`POST .../reception/deliveries`), sees
+       *Entrega confirmada*, and hands the object over. The claim is `COMPLETED` and the object
+       `DELIVERED`.
+
+    ## States and transitions
+
+    An object (`ItemStatus`):
+
+    | From | To | When |
+    |---|---|---|
+    | (hand-in) | `IN_STORAGE` | A hand-in form is sent with a valid code |
+    | `IN_STORAGE` | `RESERVED` | Reception confirms a claim on it |
+    | `RESERVED` | `IN_STORAGE` | The owner cancels the confirmed claim |
+    | `RESERVED` | `DELIVERED` | Reception enters the owner's delivery code |
+
+    A claim (`ClaimStatus`):
+
+    | From | To | When |
+    |---|---|---|
+    | (claim) | `PENDING` | The owner sends the claim on an object `IN_STORAGE` |
+    | `PENDING` | `CONFIRMED` | Reception confirms it. Every other pending claim on the object stays `PENDING` |
+    | `PENDING` | `REJECTED` | Reception rejects it, with a reason |
+    | `PENDING`, `CONFIRMED` | `CANCELLED` | The owner withdraws it |
+    | `CONFIRMED` | `COMPLETED` | Reception enters the delivery code |
+
+    `REJECTED`, `CANCELLED` and `COMPLETED` are final. **Any other move answers `409`**: confirming
+    a claim that is not pending, claiming an object that is not in storage, asking for a delivery
+    code for a claim that is not confirmed, cancelling a claim that is final, or confirming a second
+    claim on an object already `RESERVED`. A claim left `PENDING` when its object is delivered to
+    somebody else is closed as `CANCELLED` by the service, and the owner is told.
+
+    ## History: add only
+
+    Everything that happens to an object is an **event** appended to its history: hand-in, claims
+    sent, confirmed, rejected or cancelled, delivery codes issued, delivery. Events are never
+    changed and **no operation of this API deletes anything**, an object or an event, the
+    administrators' included. How long the history is kept is agreed with the university and is
+    not decided here. Reception reads it (`GET .../reception/items/{itemId}/history`).
+
+    ## One-time codes
+
+    Hand-in codes and delivery codes share these rules:
+
+    - Eight characters from an alphabet without lookalikes (no `0`, `O`, `1`, `I`, `L`), so a
+      person can read one aloud and type it.
+    - **Stored only as a hash.** The code is in the response that creates it and nowhere else.
+    - **Single use.** It is spent by the request that uses it, atomically: two requests with the
+      same code cannot both succeed.
+    - **Limited attempts.** Wrong codes are counted per account: a member sending a hand-in form
+      gets **5 wrong codes in 15 minutes**, Reception entering a delivery code **10 in 10
+      minutes**. After that the answer is `429` with `Retry-After`, **even for a right code**, until
+      the window ends.
+    - **One answer for a wrong code, an expired one and one already used:** `403` with the same
+      body, so nothing tells a client which it was. A code issued again for the same claim
+      replaces the previous one, and the previous one then answers the same `403`.
+
+    ## What each role sees
+
+    | | Member (student, professor, staff) | `ROLE_RECEPTION` |
+    |---|---|---|
+    | List of objects | category, place, day | category, place, day, **description**, status |
+    | Claims | their own, with the status | all, with **both descriptions**, to compare |
+    | Hand-ins | the ones they made | who handed it in, by account |
+    | Codes | the delivery code of their confirmed claim | generates hand-in codes, enters delivery codes |
+
+    - `ROLE_GUEST` (a visitor with a day pass) is refused with `403`: a visitor has no account.
+    - `ROLE_UNASSIGNED` sees the map and the profile only, so it is refused too, until an
+      administrator gives the member a role.
+    - Reception is `ROLE_RECEPTION` alone: `ROLE_ADMIN` administers accounts and does not read
+      descriptions of other people's objects. An id that is not the caller's, on a route of the
+      caller's own, answers `404`, the same as an id that does not exist.
+
+    ## A rejected claim does not say what failed
+
+    Reception writes a `reason` when it rejects a claim. It is kept in the history, for Reception
+    only. **The owner is told that the claim was rejected and nothing more**: no field, no detail,
+    and not the reason. A person who is told "the colour is wrong" could try again until the
+    description matches. To bound guessing, a person may send **2 claims per object**, and no more
+    than **3 open claims** (`PENDING` or `CONFIRMED`) at once; past either, `409`.
+
+    ## Categories and photos
+
+    `GET /api/lost-and-found/categories` lists them. **Documents, identity cards and bank cards
+    never take a photo** (`photoAllowed: false`), and Reception must not photograph them either.
+    **Photos are not part of this version**: nothing here uploads, stores or returns one. They
+    arrive with the file storage, as an addition, and only for the categories that allow them.
+    Until then every response has no photo field.
+
+    ## The place
+
+    A place is the map's own: a `buildingCode`, optionally a `floorCode`, optionally a `spaceCode`,
+    exactly as `GET /api/map/buildings` and its spaces give them. The service checks them against
+    the map and answers `400` for a code the map does not know. Responses add the names
+    (`buildingName`, `floorName`, `spaceName`) for the screen, so a client never has to show a code.
+
+    ## Notices
+
+    The owner is told when a claim is confirmed or rejected, and the finder when the object is
+    delivered, through `notification-service`. They carry no detail of the claim. This contract
+    adds no endpoint for it.
+
+    ## Conventions
+
+    - Ids are UUIDs, timestamps are UTC (`date-time`), a *day* is a calendar date in the campus's
+      time zone (`America/Bogota`).
+    - The lists are read newest first by **opaque cursor**, as the notifications are: send back
+      the `nextCursor` of the last page to go on, omit it for the first page, never build one. A
+      cursor bound to other filters than the request's answers `400`.
+    - An unknown `categoryCode`, `status` or event `type` in a response is not an error: new
+      values are added without a new version, so a client shows them as they arrive.
+    - Errors share the `ApiError` shape across every KApp service. The messages are in Spanish,
+      in the informal register the app uses.
+
+    ## Mocking
+
+    This document is served by Prism. An operation with more than one named example returns the
+    first one by default; ask for another with the `Prefer: example=<name>` request header.
+  contact:
+    name: K-Forge
+    url: https://github.com/K-Forge
+
+servers:
+  - url: http://localhost:8080
+    description: Local API gateway
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Objects
+    description: The objects in storage, as members see them.
+  - name: Hand-in
+    description: Handing an object in at Reception, with a code from Reception.
+  - name: Claims
+    description: Claiming an object and collecting it.
+  - name: Reception
+    description: What Reception does. Needs `ROLE_RECEPTION`.
+
+paths:
+  /api/lost-and-found/categories:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF, ROLE_RECEPTION]
+      operationId: listCategories
+      summary: List the categories of objects
+      description: |
+        Every category, with whether an object of it may carry a photo. Documents, identity
+        cards and bank cards never may. Small and near-static: a client may keep it for the
+        session.
+      tags: [Objects]
+      responses:
+        '200':
+          description: The categories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+              example:
+                items:
+                  - { code: DOCUMENT, name: Documento, photoAllowed: false }
+                  - { code: ID_CARD, name: Carné o cédula, photoAllowed: false }
+                  - { code: BANK_CARD, name: Tarjeta bancaria, photoAllowed: false }
+                  - { code: KEYS, name: Llaves, photoAllowed: true }
+                  - { code: ELECTRONICS, name: Electrónico, photoAllowed: true }
+                  - { code: BAG, name: Maleta o bolso, photoAllowed: true }
+                  - { code: CLOTHING, name: Ropa, photoAllowed: true }
+                  - { code: BOTTLE, name: Termo o botella, photoAllowed: true }
+                  - { code: STATIONERY, name: Libro o papelería, photoAllowed: true }
+                  - { code: ACCESSORY, name: Accesorio o joya, photoAllowed: true }
+                  - { code: OTHER, name: Otro, photoAllowed: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/items:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: listItems
+      summary: List the objects in storage
+      description: |
+        The public list for KApp's members: the objects `IN_STORAGE`, newest first, each with its
+        **category, its place and the day it was found, and nothing else**. Never the
+        description, the photo or who handed it in. An object stops being listed when a claim on
+        it is confirmed, and is listed again if that claim is cancelled.
+
+        An empty list is `200` with `items: []`.
+      tags: [Objects]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: categoryCode
+          in: query
+          required: false
+          description: Only the objects of this category.
+          schema:
+            type: string
+            maxLength: 30
+            example: KEYS
+        - name: buildingCode
+          in: query
+          required: false
+          description: Only the objects found in this building, by the map's code.
+          schema:
+            type: string
+            maxLength: 20
+            example: EC
+      responses:
+        '200':
+          description: One page of the list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicItemPage'
+              examples:
+                firstPage:
+                  summary: The first page, with more behind it
+                  value:
+                    items:
+                      - id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                        categoryCode: KEYS
+                        categoryName: Llaves
+                        place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                        foundOn: '2026-12-22'
+                      - id: 9d1b6e03-72a4-4c58-b3f9-6a0e8c5d2f71
+                        categoryCode: BOTTLE
+                        categoryName: Termo o botella
+                        place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
+                        foundOn: '2026-12-21'
+                    nextCursor: eyJ0IjoiMjAyNi0xMi0yMVQxNToxMDowMFoiLCJpIjoiOWQxYjZlMDMifQ
+                lastPage:
+                  summary: The last page
+                  value:
+                    items:
+                      - id: 2a8f5c14-90e7-4b36-a1d2-7c3e6b9f0d48
+                        categoryCode: ELECTRONICS
+                        categoryName: Electrónico
+                        place: { buildingCode: BI, buildingName: Bienestar Institucional, floorCode: P3, floorName: Piso 3, spaceCode: null, spaceName: null }
+                        foundOn: '2026-12-15'
+                    nextCursor: null
+                empty:
+                  summary: Nothing in storage
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: handIn
+      summary: Hand an object in
+      description: |
+        Sends the hand-in form. It is accepted only with a `handInCode` that Reception generated
+        in the last 15 minutes and that nobody has used; the code is spent by this request.
+        The object is then `IN_STORAGE`, and the finder has handed it to Reception at the same
+        time: this form records what Reception holds.
+
+        A wrong, expired or used code is `403` with one body for all three, and the attempts are
+        limited (`429`), as the description of this API says. A form with a code but also an
+        invalid field is `400` **and does not spend the code**.
+
+        `foundAt` cannot be in the future nor older than 30 days. Photos are not part of this
+        version.
+      tags: [Hand-in]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandInRequest'
+            example:
+              handInCode: K7QM2XRP
+              categoryCode: KEYS
+              description: Llavero azul con tres llaves y un muñeco de goma.
+              place: { buildingCode: EC, floorCode: P2, spaceCode: null }
+              foundAt: '2026-12-22T14:35:00-05:00'
+      responses:
+        '201':
+          description: The object is in storage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandedInItem'
+              example:
+                id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                status: IN_STORAGE
+                categoryCode: KEYS
+                categoryName: Llaves
+                place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                foundOn: '2026-12-22'
+                handedInAt: '2026-12-22T19:41:07Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InvalidCodeOrForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+  /api/lost-and-found/me/handed-in:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: listMyHandIns
+      summary: List what the caller has handed in
+      description: |
+        The objects the caller handed in, newest first, with where each stands. Only the caller's
+        own: the category, the place and the day, never the description anybody else wrote.
+      tags: [Hand-in]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the caller's hand-ins
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandedInItemPage'
+              example:
+                items:
+                  - id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                    status: IN_STORAGE
+                    categoryCode: KEYS
+                    categoryName: Llaves
+                    place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                    foundOn: '2026-12-22'
+                    handedInAt: '2026-12-22T19:41:07Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/items/{itemId}/claims:
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: claimItem
+      summary: Claim an object
+      description: |
+        The owner describes the object in their own words. Reception compares it with the
+        description of the object and confirms or rejects the claim.
+
+        `409` when the object is not `IN_STORAGE`, when the caller already has 3 open claims, or
+        when they have already sent 2 claims on this object (see *A rejected claim does not say
+        what failed*). The `404` for an id that is not listed is the same as for one that does not
+        exist.
+      tags: [Claims]
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+            example:
+              description: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+      responses:
+        '201':
+          description: The claim is pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyClaim'
+              example:
+                id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                status: PENDING
+                item:
+                  id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                  categoryCode: KEYS
+                  categoryName: Llaves
+                  place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                  foundOn: '2026-12-22'
+                createdAt: '2026-12-23T13:02:44Z'
+                updatedAt: '2026-12-23T13:02:44Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/me/claims:
+    get:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: listMyClaims
+      summary: List the caller's claims
+      description: |
+        The caller's claims, newest first, with the status of each. A `REJECTED` claim says only
+        that: never why, and never which detail failed.
+      tags: [Claims]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the caller's claims
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyClaimPage'
+              examples:
+                mixed:
+                  summary: One confirmed, one rejected
+                  value:
+                    items:
+                      - id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                        status: CONFIRMED
+                        item:
+                          id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                          categoryCode: KEYS
+                          categoryName: Llaves
+                          place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                          foundOn: '2026-12-22'
+                        createdAt: '2026-12-23T13:02:44Z'
+                        updatedAt: '2026-12-23T15:20:09Z'
+                      - id: 71c05e9a-d824-4b3f-96a1-e8b2f4d0c357
+                        status: REJECTED
+                        item:
+                          id: 9d1b6e03-72a4-4c58-b3f9-6a0e8c5d2f71
+                          categoryCode: BOTTLE
+                          categoryName: Termo o botella
+                          place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
+                          foundOn: '2026-12-21'
+                        createdAt: '2026-12-22T10:11:30Z'
+                        updatedAt: '2026-12-22T16:45:02Z'
+                    nextCursor: null
+                empty:
+                  summary: No claims
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/me/claims/{claimId}/cancel:
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: cancelMyClaim
+      summary: Withdraw a claim
+      description: |
+        Withdraws a `PENDING` or `CONFIRMED` claim. If it was the confirmed one, the object goes
+        back to `IN_STORAGE` and is listed again. The claim stays in the history as `CANCELLED`:
+        nothing is deleted. `409` when the claim is already final.
+      tags: [Claims]
+      parameters:
+        - $ref: '#/components/parameters/ClaimIdPath'
+      responses:
+        '200':
+          description: The claim, now cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyClaim'
+              example:
+                id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                status: CANCELLED
+                item:
+                  id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                  categoryCode: KEYS
+                  categoryName: Llaves
+                  place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                  foundOn: '2026-12-22'
+                createdAt: '2026-12-23T13:02:44Z'
+                updatedAt: '2026-12-23T17:05:51Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/me/claims/{claimId}/delivery-code:
+    post:
+      x-roles: [ROLE_STUDENT, ROLE_PROFESSOR, ROLE_STAFF]
+      operationId: issueDeliveryCode
+      summary: Get the code to collect an object
+      description: |
+        Answers only for a `CONFIRMED` claim of the caller, with a one-time code that is valid for
+        10 minutes. The app asks when the person is at the desk and shows the code **only when this
+        answers `201`**; for a claim in any other state it is `409` and the app shows no code. Asking
+        again issues a new code and the previous one stops working. The code is in this response
+        and nowhere else, and the service keeps only its hash.
+      tags: [Claims]
+      parameters:
+        - $ref: '#/components/parameters/ClaimIdPath'
+      responses:
+        '201':
+          description: The code, to show to Reception
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryCode'
+              example:
+                code: 6BTH4WNC
+                expiresAt: '2026-12-23T17:15:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/reception/handin-codes:
+    post:
+      x-roles: [ROLE_RECEPTION]
+      operationId: issueHandInCode
+      summary: Generate a hand-in code
+      description: |
+        Reception generates a one-time code for a person who is about to hand an object in. It is
+        valid for 15 minutes and works once. The code is in this response and nowhere else.
+      tags: [Reception]
+      responses:
+        '201':
+          description: The code, to give to the finder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandInCode'
+              example:
+                code: K7QM2XRP
+                expiresAt: '2026-12-22T19:55:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/reception/items:
+    get:
+      x-roles: [ROLE_RECEPTION]
+      operationId: listItemsForReception
+      summary: List the objects, with their descriptions
+      description: |
+        Every object, newest first, in any state, with its description and who handed it in
+        (by account). Filter by `status` to see only what is in storage, reserved or delivered.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: Only the objects in this state.
+          schema:
+            $ref: '#/components/schemas/ItemStatus'
+        - name: categoryCode
+          in: query
+          required: false
+          description: Only the objects of this category.
+          schema:
+            type: string
+            maxLength: 30
+            example: KEYS
+      responses:
+        '200':
+          description: One page of objects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptionItemPage'
+              example:
+                items:
+                  - id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                    status: IN_STORAGE
+                    categoryCode: KEYS
+                    categoryName: Llaves
+                    description: Llavero azul con tres llaves y un muñeco de goma.
+                    place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                    foundAt: '2026-12-22T19:35:00Z'
+                    handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                    handedInAt: '2026-12-22T19:41:07Z'
+                    pendingClaims: 1
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/reception/items/{itemId}/history:
+    get:
+      x-roles: [ROLE_RECEPTION]
+      operationId: getItemHistory
+      summary: Read an object's history
+      description: |
+        Everything that happened to the object, oldest first. The history only grows: there is no
+        way to change or delete an event.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '200':
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemHistory'
+              example:
+                itemId: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                events:
+                  - { id: e1a0c7b2-3d54-4f68-9b21-8c6d0e5a7f13, type: HANDED_IN, at: '2026-12-22T19:41:07Z', actorId: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73, claimId: null, reason: null }
+                  - { id: 5d92f0a8-c716-4b3e-a4d1-6e8b2c9f1075, type: CLAIM_SUBMITTED, at: '2026-12-23T13:02:44Z', actorId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f, claimId: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30, reason: null }
+                  - { id: a47c1e60-82d9-4f35-b0a2-3e6d9c8b5f21, type: CLAIM_CONFIRMED, at: '2026-12-23T15:20:09Z', actorId: 2b6d9e41-5c08-4a73-8f1e-7d3a0c4b9e62, claimId: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30, reason: null }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/lost-and-found/reception/claims:
+    get:
+      x-roles: [ROLE_RECEPTION]
+      operationId: listClaimsForReception
+      summary: List the claims, with both descriptions
+      description: |
+        The claims, oldest first when `status=PENDING` (the queue) and newest first otherwise,
+        each with the owner's description next to the object's, so Reception can compare them.
+        Defaults to `PENDING`.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          required: false
+          description: Only the claims in this state. `PENDING` when omitted.
+          schema:
+            $ref: '#/components/schemas/ClaimStatus'
+      responses:
+        '200':
+          description: One page of claims
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptionClaimPage'
+              example:
+                items:
+                  - id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                    status: PENDING
+                    claimDescription: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+                    claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                    item:
+                      id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                      status: IN_STORAGE
+                      categoryCode: KEYS
+                      categoryName: Llaves
+                      description: Llavero azul con tres llaves y un muñeco de goma.
+                      place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                      foundAt: '2026-12-22T19:35:00Z'
+                      handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                      handedInAt: '2026-12-22T19:41:07Z'
+                      pendingClaims: 1
+                    rejectionReason: null
+                    createdAt: '2026-12-23T13:02:44Z'
+                    updatedAt: '2026-12-23T13:02:44Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/lost-and-found/reception/claims/{claimId}/confirm:
+    post:
+      x-roles: [ROLE_RECEPTION]
+      operationId: confirmClaim
+      summary: Confirm a claim
+      description: |
+        Reception judges that the description is the object's. The claim becomes `CONFIRMED` and
+        the object `RESERVED`, so it leaves the public list, and the owner is told. `409` when the
+        claim is not `PENDING` or the object already has a confirmed claim.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/ClaimIdPath'
+      responses:
+        '200':
+          description: The claim, now confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptionClaim'
+              example:
+                id: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                status: CONFIRMED
+                claimDescription: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+                claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                item:
+                  id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                  status: RESERVED
+                  categoryCode: KEYS
+                  categoryName: Llaves
+                  description: Llavero azul con tres llaves y un muñeco de goma.
+                  place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                  foundAt: '2026-12-22T19:35:00Z'
+                  handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInAt: '2026-12-22T19:41:07Z'
+                  pendingClaims: 0
+                rejectionReason: null
+                createdAt: '2026-12-23T13:02:44Z'
+                updatedAt: '2026-12-23T15:20:09Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/reception/claims/{claimId}/reject:
+    post:
+      x-roles: [ROLE_RECEPTION]
+      operationId: rejectClaim
+      summary: Reject a claim
+      description: |
+        Reception judges that the description is not the object's, and says why in `reason`. The
+        reason is kept in the history and shown to Reception only: **the owner is told the claim
+        was rejected, and nothing about which detail failed.** `409` when the claim is not
+        `PENDING`.
+      tags: [Reception]
+      parameters:
+        - $ref: '#/components/parameters/ClaimIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+            example:
+              reason: Dice que el llavero es azul y el objeto es negro; no menciona el muñeco.
+      responses:
+        '200':
+          description: The claim, now rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptionClaim'
+              example:
+                id: 71c05e9a-d824-4b3f-96a1-e8b2f4d0c357
+                status: REJECTED
+                claimDescription: Un termo azul con una calcomanía.
+                claimantId: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+                item:
+                  id: 9d1b6e03-72a4-4c58-b3f9-6a0e8c5d2f71
+                  status: IN_STORAGE
+                  categoryCode: BOTTLE
+                  categoryName: Termo o botella
+                  description: Termo negro de acero con una abolladura en la base.
+                  place: { buildingCode: CPC1, buildingName: CPC 1, floorCode: P1, floorName: Piso 1, spaceCode: P1-CAFETERIA, spaceName: Cafetería }
+                  foundAt: '2026-12-21T20:10:00Z'
+                  handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInAt: '2026-12-21T20:18:30Z'
+                  pendingClaims: 0
+                rejectionReason: Dice que el termo es azul y es negro; no menciona la abolladura.
+                createdAt: '2026-12-22T10:11:30Z'
+                updatedAt: '2026-12-22T16:45:02Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/lost-and-found/reception/deliveries:
+    post:
+      x-roles: [ROLE_RECEPTION]
+      operationId: confirmDelivery
+      summary: Enter the owner's code and close the delivery
+      description: |
+        Reception types the code the owner shows. A valid one, issued in the last 10 minutes and
+        not used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every
+        other pending claim on it is closed as `CANCELLED`. The answer is *Entrega confirmada*
+        with what to hand over.
+
+        A wrong, expired or used code is `403` with one body for all three, and the attempts are
+        limited (`429`), as the description of this API says.
+      tags: [Reception]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryRequest'
+            example:
+              code: 6BTH4WNC
+      responses:
+        '200':
+          description: Entrega confirmada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+              example:
+                message: Entrega confirmada
+                claimId: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+                item:
+                  id: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+                  status: DELIVERED
+                  categoryCode: KEYS
+                  categoryName: Llaves
+                  description: Llavero azul con tres llaves y un muñeco de goma.
+                  place: { buildingCode: EC, buildingName: Edificio Central, floorCode: P2, floorName: Piso 2, spaceCode: null, spaceName: null }
+                  foundAt: '2026-12-22T19:35:00Z'
+                  handedInBy: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+                  handedInAt: '2026-12-22T19:41:07Z'
+                  pendingClaims: 0
+                deliveredAt: '2026-12-23T17:09:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InvalidCodeOrForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: How many entries a page holds at most.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: >-
+        The `nextCursor` of the previous page. Opaque: send it back exactly as it came. Omit it
+        for the first page.
+      schema:
+        type: string
+        maxLength: 200
+    ItemIdPath:
+      name: itemId
+      in: path
+      required: true
+      description: The `id` of an object.
+      schema:
+        type: string
+        format: uuid
+        example: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+    ClaimIdPath:
+      name: claimId
+      in: path
+      required: true
+      description: The `id` of a claim.
+      schema:
+        type: string
+        format: uuid
+        example: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+
+  responses:
+    BadRequest:
+      description: Validation failed, or a cursor that is not valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 400
+            error: Bad Request
+            message: La descripción debe tener entre 10 y 500 caracteres.
+            path: /api/lost-and-found/items/4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25/claims
+            details:
+              - { field: description, issue: size must be between 10 and 500 }
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 401
+            error: Unauthorized
+            message: Inicia sesión para continuar.
+            path: /api/lost-and-found/items
+    Forbidden:
+      description: The caller's role may not do this
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 403
+            error: Forbidden
+            message: No tienes permiso para esto.
+            path: /api/lost-and-found/reception/claims
+    InvalidCodeOrForbidden:
+      description: >-
+        The caller's role may not do this, or the code is wrong, expired or already used. The
+        three code cases have one body.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-22T19:44:10Z'
+            status: 403
+            error: Forbidden
+            message: El código no es válido.
+            path: /api/lost-and-found/items
+    NotFound:
+      description: No such id, or one that is not the caller's
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 404
+            error: Not Found
+            message: No encontramos lo que buscas.
+            path: /api/lost-and-found/me/claims/b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30/cancel
+    Conflict:
+      description: The move is not allowed from the state the object or the claim is in
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-23T13:02:44Z'
+            status: 409
+            error: Conflict
+            message: Esta acción no es posible en el estado actual.
+            path: /api/lost-and-found/reception/claims/b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30/confirm
+    TooManyAttempts:
+      description: >-
+        Too many wrong codes. Nothing is accepted from this account, even a right code, until the
+        window ends.
+      headers:
+        Retry-After:
+          description: Seconds until the window ends.
+          schema:
+            type: integer
+            example: 540
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            timestamp: '2026-12-22T19:46:00Z'
+            status: 429
+            error: Too Many Requests
+            message: Demasiados intentos. Vuelve a intentarlo en unos minutos.
+            path: /api/lost-and-found/items
+
+  schemas:
+    ApiError:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          description: >-
+            When the service produced this error, in UTC. Not when the request was sent.
+          type: string
+          format: date-time
+        status:
+          description: >-
+            The HTTP status, repeated in the body so a logged response is self-contained.
+          type: integer
+          example: 400
+        error:
+          description: >-
+            The status's standard name - `Bad Request`, `Conflict`. For developers, not for users.
+          type: string
+          example: Bad Request
+        message:
+          description: >-
+            One sentence a person can act on. This is the line worth surfacing in a UI.
+          type: string
+        path:
+          description: >-
+            The path that produced the error, so a log line identifies itself.
+          type: string
+        details:
+          description: >-
+            Field-by-field reasons, when there are any. `field` names what was wrong and `issue` says what
+            about it - this is what a form binds its per-field errors to.
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              issue: { type: string }
+
+    Category:
+      type: object
+      required: [code, name, photoAllowed]
+      properties:
+        code:
+          description: Stable identifier of the category. A client may meet one it does not know.
+          type: string
+          maxLength: 30
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          example: KEYS
+        name:
+          description: The category as the app shows it, in Spanish.
+          type: string
+          example: Llaves
+        photoAllowed:
+          description: >-
+            False for documents, identity cards and bank cards: an object of this category never
+            carries a photo.
+          type: boolean
+          example: true
+
+    CategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    ItemStatus:
+      type: string
+      description: Where an object stands. The transitions are in the description of this API.
+      enum: [IN_STORAGE, RESERVED, DELIVERED]
+      example: IN_STORAGE
+
+    ClaimStatus:
+      type: string
+      description: Where a claim stands. The transitions are in the description of this API.
+      enum: [PENDING, CONFIRMED, REJECTED, CANCELLED, COMPLETED]
+      example: PENDING
+
+    Place:
+      type: object
+      description: >-
+        A place on the map, by the map's own codes, with their names for the screen. Only the
+        building is required.
+      required: [buildingCode, buildingName]
+      properties:
+        buildingCode:
+          type: string
+          maxLength: 20
+          example: EC
+        buildingName:
+          type: string
+          example: Edificio Central
+        floorCode:
+          type: [string, 'null']
+          maxLength: 20
+          example: P2
+        floorName:
+          type: [string, 'null']
+          example: Piso 2
+        spaceCode:
+          type: [string, 'null']
+          maxLength: 40
+          example: null
+        spaceName:
+          type: [string, 'null']
+          example: null
+
+    PlaceRequest:
+      type: object
+      description: A place on the map, by the map's own codes. Only the building is required.
+      required: [buildingCode]
+      properties:
+        buildingCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: EC
+        floorCode:
+          type: [string, 'null']
+          maxLength: 20
+          example: P2
+        spaceCode:
+          description: Only with a `floorCode`, and a space of that floor.
+          type: [string, 'null']
+          maxLength: 40
+          example: null
+
+    PublicItem:
+      type: object
+      description: >-
+        An object as a member sees it in the list: its category, its place and the day, and
+        nothing else.
+      required: [id, categoryCode, categoryName, place, foundOn]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+        categoryCode:
+          type: string
+          example: KEYS
+        categoryName:
+          type: string
+          example: Llaves
+        place:
+          $ref: '#/components/schemas/Place'
+        foundOn:
+          description: The day it was found, in the campus's time zone.
+          type: string
+          format: date
+          example: '2026-12-22'
+
+    PublicItemPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicItem'
+        nextCursor:
+          description: Marks the end of this page. Null on the last one.
+          type: [string, 'null']
+
+    HandInRequest:
+      type: object
+      required: [handInCode, categoryCode, description, place, foundAt]
+      properties:
+        handInCode:
+          description: The one-time code Reception generated, valid for 15 minutes.
+          type: string
+          pattern: '^[A-HJ-KM-NP-Z2-9]{8}$'
+          example: K7QM2XRP
+        categoryCode:
+          description: One of `GET /api/lost-and-found/categories`.
+          type: string
+          maxLength: 30
+          example: KEYS
+        description:
+          description: >-
+            What it is, in the finder's words. Only Reception reads it. Do not write a name, a
+            number or anything printed on a document.
+          type: string
+          minLength: 5
+          maxLength: 300
+          example: Llavero azul con tres llaves y un muñeco de goma.
+        place:
+          $ref: '#/components/schemas/PlaceRequest'
+        foundAt:
+          description: When it was found. Not in the future, and not older than 30 days.
+          type: string
+          format: date-time
+          example: '2026-12-22T14:35:00-05:00'
+
+    HandedInItem:
+      type: object
+      description: An object the caller handed in, as the caller sees it.
+      required: [id, status, categoryCode, categoryName, place, foundOn, handedInAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+        categoryCode:
+          type: string
+          example: KEYS
+        categoryName:
+          type: string
+          example: Llaves
+        place:
+          $ref: '#/components/schemas/Place'
+        foundOn:
+          type: string
+          format: date
+          example: '2026-12-22'
+        handedInAt:
+          description: When the form was sent.
+          type: string
+          format: date-time
+          example: '2026-12-22T19:41:07Z'
+
+    HandedInItemPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandedInItem'
+        nextCursor:
+          type: [string, 'null']
+
+    ClaimRequest:
+      type: object
+      required: [description]
+      properties:
+        description:
+          description: >-
+            The object in the owner's words: colour, brand, marks, what is inside. Reception
+            compares it with what the finder wrote.
+          type: string
+          minLength: 10
+          maxLength: 500
+          example: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+
+    MyClaim:
+      type: object
+      description: >-
+        A claim as its owner sees it: its status and the object's public data. A rejected claim
+        carries no reason and no detail.
+      required: [id, status, item, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        item:
+          $ref: '#/components/schemas/PublicItem'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-23T13:02:44Z'
+        updatedAt:
+          description: When its status last changed.
+          type: string
+          format: date-time
+          example: '2026-12-23T15:20:09Z'
+
+    MyClaimPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyClaim'
+        nextCursor:
+          type: [string, 'null']
+
+    DeliveryCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          description: The one-time code to show at the desk. Valid for 10 minutes.
+          type: string
+          pattern: '^[A-HJ-KM-NP-Z2-9]{8}$'
+          example: 6BTH4WNC
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-23T17:15:00Z'
+
+    HandInCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          description: The one-time code for the finder. Valid for 15 minutes.
+          type: string
+          pattern: '^[A-HJ-KM-NP-Z2-9]{8}$'
+          example: K7QM2XRP
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-22T19:55:00Z'
+
+    ReceptionItem:
+      type: object
+      description: An object as Reception sees it, with its description and who handed it in.
+      required: [id, status, categoryCode, categoryName, description, place, foundAt, handedInBy, handedInAt, pendingClaims]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+        categoryCode:
+          type: string
+          example: KEYS
+        categoryName:
+          type: string
+          example: Llaves
+        description:
+          description: What the finder wrote. Never shown to members.
+          type: string
+          example: Llavero azul con tres llaves y un muñeco de goma.
+        place:
+          $ref: '#/components/schemas/Place'
+        foundAt:
+          type: string
+          format: date-time
+          example: '2026-12-22T19:35:00Z'
+        handedInBy:
+          description: The finder's account id. Never shown to members.
+          type: string
+          format: uuid
+          example: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+        handedInAt:
+          type: string
+          format: date-time
+          example: '2026-12-22T19:41:07Z'
+        pendingClaims:
+          description: How many claims wait for Reception on this object.
+          type: integer
+          minimum: 0
+          example: 1
+
+    ReceptionItemPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceptionItem'
+        nextCursor:
+          type: [string, 'null']
+
+    ReceptionClaim:
+      type: object
+      description: A claim as Reception sees it, next to the object it is about.
+      required: [id, status, claimDescription, claimantId, item, rejectionReason, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        claimDescription:
+          description: What the owner wrote.
+          type: string
+          example: Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.
+        claimantId:
+          description: The owner's account id.
+          type: string
+          format: uuid
+          example: 8e1c4f27-90ab-4d3e-b5f6-1a2b3c4d5e6f
+        item:
+          $ref: '#/components/schemas/ReceptionItem'
+        rejectionReason:
+          description: What Reception wrote when it rejected the claim. Null otherwise. Never sent to the owner.
+          type: [string, 'null']
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-23T13:02:44Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-23T13:02:44Z'
+
+    ReceptionClaimPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceptionClaim'
+        nextCursor:
+          type: [string, 'null']
+
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          description: >-
+            Why Reception rejects the claim, for the history. It is never sent to the owner.
+          type: string
+          minLength: 5
+          maxLength: 300
+          example: Dice que el llavero es azul y el objeto es negro; no menciona el muñeco.
+
+    DeliveryRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          description: The owner's one-time delivery code, as shown on their phone.
+          type: string
+          pattern: '^[A-HJ-KM-NP-Z2-9]{8}$'
+          example: 6BTH4WNC
+
+    Delivery:
+      type: object
+      description: The closed delivery, with what Reception hands over.
+      required: [message, claimId, item, deliveredAt]
+      properties:
+        message:
+          description: What the screen says once the delivery is closed.
+          type: string
+          example: Entrega confirmada
+        claimId:
+          type: string
+          format: uuid
+          example: b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+        item:
+          $ref: '#/components/schemas/ReceptionItem'
+        deliveredAt:
+          type: string
+          format: date-time
+          example: '2026-12-23T17:09:30Z'
+
+    EventType:
+      type: string
+      description: >-
+        What happened. A client may meet a type it does not know and shows it as it arrives.
+      enum: [HANDED_IN, CLAIM_SUBMITTED, CLAIM_CONFIRMED, CLAIM_REJECTED, CLAIM_CANCELLED, DELIVERY_CODE_ISSUED, DELIVERED]
+      example: HANDED_IN
+
+    HistoryEvent:
+      type: object
+      required: [id, type, at, actorId, claimId, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: e1a0c7b2-3d54-4f68-9b21-8c6d0e5a7f13
+        type:
+          $ref: '#/components/schemas/EventType'
+        at:
+          type: string
+          format: date-time
+          example: '2026-12-22T19:41:07Z'
+        actorId:
+          description: 'The account that did it, a member or the one in Reception.'
+          type: string
+          format: uuid
+          example: 3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73
+        claimId:
+          description: The claim it is about, when there is one.
+          type: [string, 'null']
+          format: uuid
+          example: null
+        reason:
+          description: Reception's reason, only on `CLAIM_REJECTED`.
+          type: [string, 'null']
+          example: null
+
+    ItemHistory:
+      type: object
+      description: An object's history, oldest first. It only grows.
+      required: [itemId, events]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+          example: 4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEvent'
