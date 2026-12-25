@@ -70,6 +70,8 @@ final class SemaphoreScreenshots: XCTestCase {
     func testChainLight() throws { try shot("cadena-claro", dark: false, mode: .canvas, select: "47022") }
     func testChainDark() throws { try shot("cadena-oscuro", colouring: .status, dark: true, mode: .canvas, select: "47022") }
     func testListCard() throws { try shot("lista-tarjeta-claro", dark: false, mode: .list, select: "47022") }
+    /// The card in the sheet with accessibility text: it scrolls instead of cutting.
+    func testListCardLargeText() throws { try shot("lista-tarjeta-texto-grande", dark: false, mode: .list, typeSize: .accessibility3, select: "47022") }
     func testListLight() throws { try shot("lista-claro", dark: false, mode: .list) }
     /// A tall one, to show rows with what they ask for.
     func testListTall() throws { try shot("lista-requisitos-claro", dark: false, mode: .list, size: CGSize(width: 393, height: 1500)) }
