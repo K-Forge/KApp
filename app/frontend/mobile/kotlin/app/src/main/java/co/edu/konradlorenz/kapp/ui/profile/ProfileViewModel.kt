@@ -14,9 +14,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.profile.LocalAvatar
+import co.edu.konradlorenz.kapp.data.profile.PictureProblem
+import co.edu.konradlorenz.kapp.data.profile.PictureResult
 import co.edu.konradlorenz.kapp.data.profile.ProfileRepository
 import co.edu.konradlorenz.kapp.data.profile.ProfileState
 import co.edu.konradlorenz.kapp.data.profile.cropPhoto
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -30,8 +34,14 @@ class ProfileViewModel(
     private val repository: ProfileRepository,
     private val signOutOfEverything: suspend () -> Unit,
     private val localAvatar: LocalAvatar? = null,
-    private val decodePicture: (Uri) -> Bitmap? = { null },
+    private val decodePicture: (Uri) -> PictureResult = { PictureResult.Problem(PictureProblem.Unreadable) },
+    /** Where the work runs; the view model's own scope unless a test brings one. */
+    private val scope: CoroutineScope? = null,
+    /** Where a picture is read; a test reads it where it stands. */
+    private val reading: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+
+    private val work: CoroutineScope get() = scope ?: viewModelScope
 
     val profile: StateFlow<ProfileState> = repository.state
 
@@ -43,8 +53,8 @@ class ProfileViewModel(
     var adjusting by mutableStateOf<Bitmap?>(null)
         private set
 
-    /** The last picked picture could not be read. Cleared by the next attempt. */
-    var pickFailed by mutableStateOf(false)
+    /** Why the last picked picture could not be used, so Perfil can say so. Cleared by the next attempt. */
+    var pickProblem by mutableStateOf<PictureProblem?>(null)
         private set
 
     private val userId: String?
@@ -52,7 +62,7 @@ class ProfileViewModel(
 
     init {
         // Whoever is signed in, their own photo: read again whenever the profile changes.
-        viewModelScope.launch {
+        work.launch {
             profile.collect { state ->
                 val id = (state as? ProfileState.Ready)?.profile?.id
                 localPhoto = id?.let { withContext(Dispatchers.IO) { localAvatar?.photo(it) }?.asImageBitmap() }
@@ -61,18 +71,23 @@ class ProfileViewModel(
     }
 
     /** A picture came back from the photo picker: Ajustar opens on it. */
-    fun onPicked(uri: Uri) {
-        pickFailed = false
-        viewModelScope.launch {
-            val picture = withContext(Dispatchers.IO) { decodePicture(uri) }
-            if (picture == null) pickFailed = true else adjusting = picture
+    fun onPicked(uri: Uri) = pick { decodePicture(uri) }
+
+    /** Reads a picked picture with [decode], off the main thread: Ajustar opens on it, or Perfil says what is wrong with it. */
+    internal fun pick(decode: () -> PictureResult) {
+        pickProblem = null
+        work.launch {
+            when (val result = withContext(reading) { decode() }) {
+                is PictureResult.Picture -> adjusting = result.bitmap
+                is PictureResult.Problem -> pickProblem = result.problem
+            }
         }
     }
 
     /** Ajustar again, from the whole picture the current photo was cropped from. */
     fun adjust() {
         val id = userId ?: return
-        viewModelScope.launch {
+        work.launch {
             adjusting = withContext(Dispatchers.IO) { localAvatar?.original(id) }
         }
     }
@@ -86,7 +101,7 @@ class ProfileViewModel(
         val id = userId ?: return
         val original = adjusting ?: return
         adjusting = null
-        viewModelScope.launch {
+        work.launch {
             val photo = withContext(Dispatchers.Default) { cropPhoto(original, crop.sourceSquare()) }
             withContext(Dispatchers.IO) { localAvatar?.save(id, photo, original) }
             localPhoto = photo.asImageBitmap()
@@ -113,14 +128,14 @@ class ProfileViewModel(
         private set
 
     fun retry() {
-        viewModelScope.launch { repository.load() }
+        work.launch { repository.load() }
     }
 
     fun removeAvatar() {
         if (removingAvatar) return
         removingAvatar = true
         avatarError = false
-        viewModelScope.launch {
+        work.launch {
             avatarError = !repository.removeAvatar()
             removingAvatar = false
         }
@@ -130,7 +145,7 @@ class ProfileViewModel(
     fun signOut() {
         if (signingOut) return
         signingOut = true
-        viewModelScope.launch { signOutOfEverything() }
+        work.launch { signOutOfEverything() }
     }
 
     companion object {

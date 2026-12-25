@@ -17,6 +17,7 @@ import co.edu.konradlorenz.kapp.data.network.NetworkStatus
 import co.edu.konradlorenz.kapp.data.profile.LocalAvatar
 import co.edu.konradlorenz.kapp.data.profile.MockProfilePreference
 import co.edu.konradlorenz.kapp.data.profile.ProfileRepository
+import co.edu.konradlorenz.kapp.data.profile.PictureResult
 import co.edu.konradlorenz.kapp.data.profile.decodePicture
 import co.edu.konradlorenz.kapp.data.schedule.RoomDirectionsLoader
 import co.edu.konradlorenz.kapp.data.schedule.PreferencesScheduleViewStore
@@ -94,7 +95,7 @@ class AppContainer(context: Context) {
     val scheduleView: ScheduleViewStore = PreferencesScheduleViewStore(context)
 
     /** Reads a picture the photo picker returned. */
-    val decodePicture: (Uri) -> Bitmap? = { decodePicture(context, it) }
+    val decodePicture: (Uri) -> PictureResult = { decodePicture(context, it) }
 
     /** A student's only: the tab and Inicio's semester card ask for it, nobody else does. */
     val semaphore = SemaphoreRepository(api.semaphore, offline)

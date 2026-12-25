@@ -85,6 +85,8 @@
     <string name="profile_pensum">Pensum</string>
     <string name="profile_remove_avatar">Quitar foto</string>
     <string name="profile_avatar_failed">No pudimos cambiar la foto. Inténtalo otra vez.</string>
+    <string name="profile_avatar_damaged">Esa foto está dañada o incompleta. Elige otra.</string>
+    <string name="profile_avatar_too_small">Esa foto es muy pequeña o muy angosta para usarla. Elige otra.</string>
     <string name="profile_edit_avatar">Cambiar foto de perfil</string>
     <string name="profile_avatar_pick">Agregar o cambiar foto</string>
     <string name="profile_avatar_adjust">Ajustar foto</string>

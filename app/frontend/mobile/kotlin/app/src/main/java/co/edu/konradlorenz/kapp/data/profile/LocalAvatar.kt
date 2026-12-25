@@ -64,19 +64,61 @@ class LocalAvatar(private val folder: File) {
     }
 }
 
+/** Why a picked picture cannot be used: what the person is told, so they can pick another. */
+enum class PictureProblem {
+    /** The file is cut short or its data is broken. */
+    Damaged,
+
+    /** Too thin or too small to make a photo from. */
+    TooSmall,
+
+    /** Anything else: the phone could not read it. Trying again may work. */
+    Unreadable,
+}
+
+/** What reading a picture the person picked came to. */
+sealed interface PictureResult {
+    class Picture(val bitmap: Bitmap) : PictureResult
+    data class Problem(val problem: PictureProblem) : PictureResult
+}
+
+/** The shortest side, in pixels, of a picture worth cropping a photo from. */
+const val MIN_PICTURE_SIDE = 64
+
 /**
  * A picture the person picked, at most [maxSide] pixels on its longer side - plenty for a 512-pixel
  * photo, and small enough to keep in memory while it is adjusted. Software-backed, so it can be
- * drawn onto a Bitmap's canvas when cropped. `null` if it cannot be read.
+ * drawn onto a Bitmap's canvas when cropped. When it cannot be used, which problem it has; the
+ * exception is logged by type and reason, never with the picture's address.
  */
-fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = try {
+fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): PictureResult = try {
+    val bitmap = decodeBitmap(context, uri, maxSide)
+    when {
+        bitmap == null -> PictureResult.Problem(PictureProblem.Unreadable)
+        minOf(bitmap.width, bitmap.height) < MIN_PICTURE_SIDE -> PictureResult.Problem(PictureProblem.TooSmall)
+        else -> PictureResult.Picture(bitmap)
+    }
+} catch (e: Exception) {
+    Log.w(TAG, "Picking a photo failed: ${describeDecodeFailure(e, uri)}")
+    PictureResult.Problem(problemOf(e))
+}
+
+/**
+ * The size to decode a [width] x [height] picture at so its longer side is at most [maxSide], or
+ * null when it already fits. Never under one pixel on a side: a very thin picture rounds to
+ * nothing there, which the decoder refuses (#296).
+ */
+fun pictureTargetSize(width: Int, height: Int, maxSide: Int): Pair<Int, Int>? {
+    val longest = max(width, height)
+    if (longest <= maxSide) return null
+    val ratio = maxSide.toFloat() / longest
+    return (width * ratio).toInt().coerceAtLeast(1) to (height * ratio).toInt().coerceAtLeast(1)
+}
+
+private fun decodeBitmap(context: Context, uri: Uri, maxSide: Int): Bitmap? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-            val longest = max(info.size.width, info.size.height)
-            if (longest > maxSide) {
-                val ratio = maxSide.toFloat() / longest
-                decoder.setTargetSize((info.size.width * ratio).toInt(), (info.size.height * ratio).toInt())
-            }
+            pictureTargetSize(info.size.width, info.size.height, maxSide)?.let { (w, h) -> decoder.setTargetSize(w, h) }
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
     } else {
@@ -88,10 +130,12 @@ fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = tr
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }
-} catch (e: Exception) {
-    Log.w(TAG, "Picking a photo failed: ${describeDecodeFailure(e, uri)}")
-    null
-}
+
+/** A file cut short or with broken data is [PictureProblem.Damaged]; the rest, the phone could not read. */
+private fun problemOf(e: Exception): PictureProblem =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && e is ImageDecoder.DecodeException &&
+        (e.error == ImageDecoder.DecodeException.SOURCE_INCOMPLETE || e.error == ImageDecoder.DecodeException.SOURCE_MALFORMED_DATA)
+    ) PictureProblem.Damaged else PictureProblem.Unreadable
 
 private const val TAG = "KAppAvatar"
 
