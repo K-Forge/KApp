@@ -430,7 +430,7 @@
     <string name="lostfound_entry_title">Objetos perdidos</string>
     <string name="lostfound_entry_body">Busca lo que perdiste</string>
     <string name="lostfound_more_heading">Más</string>
-    <string name="lostfound_intro">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción.</string>
+    <string name="lostfound_intro">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.</string>
     <string name="lostfound_filter_category">Categoría</string>
     <string name="lostfound_filter_building">Edificio</string>
     <string name="lostfound_filter_category_all">Todas</string>
@@ -465,4 +465,57 @@
     <string name="lostfound_forbidden_body">Si crees que es un error, escribe a TI.</string>
     <string name="lostfound_failed_title">No pudimos leerlo</string>
     <string name="lostfound_failed_body">Algo falló de nuestro lado. Puedes intentarlo otra vez.</string>
+
+    <!-- Reclamar y Mis reclamos (#379) -->
+    <string name="lostfound_tab_search">Buscar</string>
+    <string name="lostfound_tab_claims">Mis reclamos</string>
+    <string name="lostfound_item_claim_action">Reclamar</string>
+    <string name="lostfound_claim_title">Reclamar un objeto</string>
+    <string name="lostfound_claim_close">Cerrar</string>
+    <string name="lostfound_claim_hint">No mostramos más datos del objeto a propósito. Descríbelo como lo recuerdas: color, marca, marcas y qué tiene. Recepción lo compara.</string>
+    <string name="lostfound_claim_field">Descríbelo con tus palabras</string>
+    <string name="lostfound_claim_counter">%1$d de %2$d</string>
+    <string name="lostfound_claim_send">Enviar reclamo</string>
+    <string name="lostfound_claim_sending">Enviando…</string>
+    <string name="lostfound_claim_resend">Enviar otra vez</string>
+    <string name="lostfound_claim_too_short">Cuéntanos un poco más: escribe al menos %1$d caracteres (llevas %2$d).</string>
+    <string name="lostfound_claim_too_long">Son demasiados caracteres: el máximo es %1$d.</string>
+    <string name="lostfound_claim_checking">Estamos revisando si tu reclamo llegó…</string>
+    <string name="lostfound_claim_sent_title">Reclamo enviado</string>
+    <string name="lostfound_claim_sent_body">Recepción lo va a revisar. Mira aquí cómo va en Mis reclamos.</string>
+    <string name="lostfound_claim_not_sent">Tu reclamo no llegó. Lo que escribiste sigue aquí: puedes enviarlo otra vez.</string>
+    <string name="lostfound_claim_unsure">No pudimos saber si tu reclamo llegó. Mira Mis reclamos antes de enviarlo otra vez.</string>
+    <string name="lostfound_claim_already">Ya tienes un reclamo sobre este objeto. Míralo en Mis reclamos.</string>
+    <string name="lostfound_claim_conflict">No pudimos enviar este reclamo. Puede que el objeto ya no esté disponible o que ya hayas enviado los reclamos que se permiten. Mira Mis reclamos para ver los tuyos.</string>
+    <string name="lostfound_claim_not_found">Este objeto ya no está en la lista.</string>
+    <string name="lostfound_claim_failed">No pudimos enviar tu reclamo. Puedes intentarlo otra vez.</string>
+    <string name="lostfound_claim_see_mine">Ver mis reclamos</string>
+    <plurals name="lostfound_claim_busy">
+        <item quantity="one">El servicio está ocupado. Vuelve a intentarlo en %1$d segundo.</item>
+        <item quantity="other">El servicio está ocupado. Vuelve a intentarlo en %1$d segundos.</item>
+    </plurals>
+    <string name="lostfound_claims_loading">Leyendo tus reclamos…</string>
+    <string name="lostfound_claims_empty_title">No tienes reclamos</string>
+    <string name="lostfound_claims_empty_body">Cuando reclames un objeto, lo ves aquí con su estado.</string>
+    <string name="lostfound_claims_stale">No pudimos actualizar tus reclamos. Lo que ves puede estar desactualizado.</string>
+    <string name="lostfound_claims_more_failed">No pudimos leer más reclamos. Lo que ves sigue ahí.</string>
+    <string name="lostfound_claim_state_pending">En revisión</string>
+    <string name="lostfound_claim_state_confirmed">Confirmado</string>
+    <string name="lostfound_claim_state_rejected">Rechazado</string>
+    <string name="lostfound_claim_state_cancelled">Retirado</string>
+    <string name="lostfound_claim_state_completed">Recogido</string>
+    <string name="lostfound_claim_state_unknown">Estado sin leer</string>
+    <string name="lostfound_claim_note_pending">Recepción lo está revisando. Mira aquí el estado.</string>
+    <string name="lostfound_claim_note_confirmed">Recepción confirmó tu reclamo.</string>
+    <string name="lostfound_claim_row_description">%1$s. %2$s. %3$s. Encontrado el %4$s.</string>
+    <string name="lostfound_retire">Retirar reclamo</string>
+    <string name="lostfound_retiring">Retirando…</string>
+    <string name="lostfound_retire_title">¿Retirar tu reclamo de «%1$s»?</string>
+    <string name="lostfound_retire_body_pending">El reclamo queda retirado en tu historial.</string>
+    <string name="lostfound_retire_body_confirmed">El objeto vuelve a la lista y, si ya tenías un código, deja de servir. El reclamo queda en tu historial como retirado.</string>
+    <string name="lostfound_retire_keep">No, dejarlo</string>
+    <string name="lostfound_retire_note_conflict">Este reclamo ya no se podía retirar. Mira cómo quedó.</string>
+    <string name="lostfound_retire_note_unsure">No pudimos confirmar si se retiró. Esto es lo último que pudimos leer.</string>
+    <string name="lostfound_retire_note_failed">No pudimos retirar el reclamo. Puedes intentarlo otra vez.</string>
+    <string name="lostfound_note_dismiss">Entendido</string>
 </resources>
