@@ -177,6 +177,8 @@ struct FloorSpace: Decodable, Equatable {
     let typeCode: String
     let doorCode: String?
     let typeName: String?
+    /// Other names people use for the space: what a search by name also matches.
+    let aliases: [String]
     /// One of the contract's closed list. A value this client does not know is drawn as `OTHER`.
     let category: String?
     /// The corners in order. Empty while the space is inventoried but not drawn.
@@ -188,7 +190,7 @@ struct FloorSpace: Decodable, Equatable {
 
     init(
         code: String, name: String, typeCode: String, doorCode: String? = nil, typeName: String? = nil,
-        category: String? = nil, shape: [MapPoint] = [], bounds: MapBounds? = nil, doors: [SpaceDoor] = [],
+        aliases: [String] = [], category: String? = nil, shape: [MapPoint] = [], bounds: MapBounds? = nil, doors: [SpaceDoor] = [],
         labelPoint: MapPoint? = nil
     ) {
         self.code = code
@@ -196,6 +198,7 @@ struct FloorSpace: Decodable, Equatable {
         self.typeCode = typeCode
         self.doorCode = doorCode
         self.typeName = typeName
+        self.aliases = aliases
         self.category = category
         self.shape = shape
         self.bounds = bounds
@@ -210,6 +213,7 @@ struct FloorSpace: Decodable, Equatable {
         typeCode = try values.decodeIfPresent(String.self, forKey: .typeCode) ?? ""
         doorCode = try? values.decodeIfPresent(String.self, forKey: .doorCode)
         typeName = try? values.decodeIfPresent(String.self, forKey: .typeName)
+        aliases = (try? values.decodeIfPresent([String].self, forKey: .aliases)) ?? []
         category = try? values.decodeIfPresent(String.self, forKey: .category)
         shape = (try? values.decodeIfPresent([MapPoint].self, forKey: .shape)) ?? []
         bounds = try? values.decodeIfPresent(MapBounds.self, forKey: .bounds)
@@ -218,7 +222,7 @@ struct FloorSpace: Decodable, Equatable {
     }
 
     private enum Keys: String, CodingKey {
-        case code, name, typeCode, doorCode, typeName, category, shape, bounds, doors, labelPoint
+        case code, name, typeCode, doorCode, typeName, aliases, category, shape, bounds, doors, labelPoint
     }
 
     /// Whether the drawing point (`x`, `y`) is inside `shape`, by even-odd ray casting.
