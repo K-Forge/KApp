@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>KApp · Objetos perdidos en Android (#379)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Claro: Tokens.dc.html. Oscuro: ui/theme/Theme.kt (los grises del mapa). Nada se inventa aparte. */
+  .light { --bg:#F7F4F8; --surface:#FFFFFF; --text:#1C1420; --soft:#6B6472; --border:#E7E2EA; --quiet:#EFEBF1;
+           --action:#D51A65; --onaction:#FFFFFF; --brand:#522567; --brandtext:#522567; --ok:#3E823E; --err:#B62325;
+           --lime:#C9D329; --onlime:#522567; --placeholder:#A29BA9; --shadow:0 2px 10px rgba(82,37,103,.07); }
+  .dark  { --bg:#1C2128; --surface:#2A2F36; --text:#F1F3F5; --soft:#9AA4B0; --border:#353B43; --quiet:#30363E;
+           --action:#F06A9E; --onaction:#1C2128; --brand:#522567; --brandtext:#D9C8E3; --ok:#9CC79C; --err:#DB9192;
+           --lime:#C9D329; --onlime:#F1F3F5; --placeholder:#8E97A2; --shadow:none; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#E9E4EC; font-family: Roboto, "Helvetica Neue", system-ui, sans-serif; color:#1C1420; -webkit-font-smoothing:antialiased; }
+  header.top { padding:28px 40px 6px; }
+  header.top h1 { margin:0; font-size:26px; letter-spacing:-.4px; }
+  header.top p { margin:6px 0 0; max-width:980px; color:#4b4452; font-size:14px; line-height:20px; }
+  section.sheet { margin:28px 40px 0; padding:22px 24px 26px; background:#fff; border-radius:18px; width:max-content; max-width:calc(100vw - 80px); }
+  section.sheet h2 { margin:0 0 4px; font-size:19px; }
+  section.sheet .note { margin:0 0 16px; max-width:1100px; font-size:13px; line-height:19px; color:#4b4452; }
+  .row { display:flex; gap:24px; margin-top:14px; }
+  .row .tag { writing-mode:vertical-rl; transform:rotate(180deg); font-size:11px; font-weight:700; letter-spacing:.6px; color:#6B6472; align-self:center; }
+  .cell { display:flex; flex-direction:column; gap:8px; }
+  .cap { font-size:12px; line-height:16px; color:#4b4452; width:360px; }
+  .cap b { color:#1C1420; }
+
+  /* El teléfono */
+  .phone { width:360px; height:800px; position:relative; overflow:hidden; background:var(--bg); color:var(--text); border-radius:6px; border:1px solid #cfc8d4; }
+  .band { height:104px; background:var(--brand); padding:36px 8px 0 4px; display:flex; align-items:center; gap:2px; color:#fff; flex-shrink:0; }
+  .band .back { width:48px; height:48px; display:flex; align-items:center; justify-content:center; }
+  .band .t { font-size:22px; font-weight:700; letter-spacing:-.3px; flex:1; }
+  .band .act { min-width:48px; height:48px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:600; padding:0 10px; }
+  .body { padding:14px 16px 24px; display:flex; flex-direction:column; gap:10px; position:absolute; top:104px; bottom:0; left:0; right:0; overflow:hidden; }
+  .seg { display:flex; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:3px; gap:2px; }
+  .seg div { flex:1; height:42px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:600; color:var(--soft); text-align:center; }
+  .seg div.on { background:var(--brand); color:#fff; }
+  .chips { display:flex; gap:8px; overflow:hidden; }
+  .chip { height:48px; padding:0 14px; border-radius:14px; border:1px solid var(--border); background:var(--surface); display:flex; align-items:center; gap:6px; font-size:14px; white-space:nowrap; flex-shrink:0; }
+  .chip.on { border-color:var(--action); color:var(--action); font-weight:600; }
+  .card { background:var(--surface); border-radius:16px; box-shadow:var(--shadow); border:1px solid var(--quiet); padding:14px; display:flex; flex-direction:column; gap:6px; }
+  .card.row-item, .row-item { min-height:72px; display:flex; flex-direction:row; gap:12px; align-items:center; }
+  .dark .ico { background:color-mix(in srgb, #A892B3 28%, transparent); }
+  .ico { width:44px; height:44px; border-radius:13px; background:color-mix(in srgb, var(--brand) 14%, transparent); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ico svg, .sv { stroke:var(--brandtext); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .h { font-size:15px; line-height:20px; font-weight:600; }
+  .s { font-size:13px; line-height:18px; color:var(--soft); }
+  .m { font-size:12px; line-height:16px; color:var(--soft); }
+  .sec { font-size:17px; font-weight:600; margin-top:6px; }
+  .grow { flex:1; min-width:0; }
+  .btn { height:52px; border-radius:14px; background:var(--action); color:var(--onaction); font-size:16px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .btn.off { background:var(--border); color:var(--soft); }
+  .btn.alt { background:transparent; border:1.5px solid var(--action); color:var(--action); }
+  .btn.sm { height:48px; }
+  .link { height:48px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; color:var(--action); }
+  .status { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:9px; font-size:12px; font-weight:700; gap:6px; }
+  .st-pending { background:color-mix(in srgb, var(--lime) 30%, transparent); color:var(--onlime); }
+  .st-ok { background:color-mix(in srgb, var(--ok) 20%, transparent); color:var(--ok); }
+  .light .st-ok { color:#2F6A2F; }
+  .st-err { background:color-mix(in srgb, var(--err) 16%, transparent); color:var(--err); }
+  .st-off { background:var(--quiet); color:var(--soft); }
+  label.f { font-size:13px; font-weight:600; }
+  .field { min-height:52px; border-radius:12px; background:var(--surface); border:1px solid var(--border); padding:0 14px; display:flex; align-items:center; font-size:15px; justify-content:space-between; }
+  .field.area { align-items:flex-start; padding:12px 14px; min-height:112px; line-height:21px; }
+  .field.bad { border:2px solid var(--err); }
+  .field .ph { color:var(--placeholder); }
+  .err { color:var(--err); font-size:13px; line-height:18px; font-weight:500; display:flex; gap:6px; }
+  .light .err { color:#B62325; }
+  .banner { border-radius:14px; padding:12px 14px; display:flex; gap:10px; font-size:14px; line-height:20px; }
+  .banner.err { background:color-mix(in srgb, var(--err) 12%, var(--surface)); border:1px solid color-mix(in srgb, var(--err) 40%, transparent); color:var(--text); font-weight:400; }
+  .banner.info { background:var(--surface); border:1px solid var(--border); }
+  .banner.warn { background:color-mix(in srgb, var(--lime) 22%, var(--surface)); border:1px solid color-mix(in srgb, var(--lime) 60%, transparent); }
+  .center { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:10px; padding:0 14px; }
+  .center .big { width:72px; height:72px; border-radius:36px; background:color-mix(in srgb, var(--brand) 14%, transparent); display:flex; align-items:center; justify-content:center; }
+  .center .big svg { stroke:var(--brandtext); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .code { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; font-size:34px; line-height:44px; font-weight:700; letter-spacing:2px; text-align:center; padding:22px 0; background:var(--surface); border-radius:18px; border:2px solid var(--brand); color:var(--text); }
+  .bar { height:8px; border-radius:4px; background:var(--border); overflow:hidden; } .bar i { display:block; height:100%; background:var(--lime); }
+  .skel { background:var(--border); border-radius:8px; height:14px; }
+  .skelcard { height:76px; border-radius:16px; background:var(--surface); border:1px solid var(--quiet); padding:14px; display:flex; gap:12px; align-items:center; }
+  .entry { display:flex; align-items:center; gap:14px; min-height:72px; }
+  .home-card { background:var(--surface); border-radius:18px; padding:14px; box-shadow:var(--shadow); border:1px solid var(--quiet); }
+  .dim { opacity:.55; }
+  .tbar { position:absolute; left:16px; right:16px; bottom:24px; height:62px; border-radius:22px; background:var(--surface); border:1px solid var(--quiet); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:var(--soft); box-shadow:0 8px 26px rgba(82,37,103,.2); }
+  .tbar div { display:flex; flex-direction:column; align-items:center; gap:3px; } .tbar .on { color:var(--action); font-weight:700; }
+  .kb { position:absolute; left:0; right:0; bottom:0; height:0; }
+  .ol { display:flex; gap:8px; align-items:flex-start; }
+  .callout { outline:2.5px dashed #D51A65; outline-offset:3px; border-radius:16px; }
+  table.t { border-collapse:collapse; font-size:13px; } table.t td, table.t th { border:1px solid #E7E2EA; padding:6px 10px; text-align:left; vertical-align:top; } table.t th { background:#F7F4F8; }
+  .plan { max-width:1100px; font-size:13.5px; line-height:21px; } .plan code { background:#F1EDF3; padding:1px 5px; border-radius:5px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Objetos perdidos en Android · maqueta (#379)</h1>
+  <p>Maqueta estática, sin código de la app. Cada lámina se ve en claro y en oscuro (los grises oscuros son los de <code>Theme.kt</code>). Todo lo que dice el contrato <code>lost-and-found 1.0.3</code> está aquí; lo que el contrato no da, se dice en la nota de cada lámina. Los textos son de «tú». Los datos son inventados.</p>
+</header>
+<div id="app"></div>
+
+<script>
+// ---------- iconos (trazo, 24x24) ----------
+const I = {
+  back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  search: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  key: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>',
+  bag: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="13" rx="3"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  bottle: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><path d="M10 2h4v4l2 3v11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3z"/></svg>',
+  phone: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+  doc: '<svg class="sv" width="24" height="24" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 13h7M9 17h7"/></svg>',
+  chev: '<svg class="sv" width="20" height="20" viewBox="0 0 24 24" style="stroke:var(--soft)"><path d="M9 5l7 7-7 7"/></svg>',
+  down: '<svg class="sv" width="18" height="18" viewBox="0 0 24 24" style="stroke:var(--soft)"><path d="M6 9l6 6 6-6"/></svg>',
+  pin: '<svg class="sv" width="16" height="16" viewBox="0 0 24 24" style="stroke:var(--soft)"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+  plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  wifi: '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>',
+  off: '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>',
+  lock: '<svg width="34" height="34" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  clock: '<svg width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  box: '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+  check: '<svg width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>',
+  warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>',
+  info: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  home: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>',
+};
+const catIcon = { Llaves: I.key, 'Termo o botella': I.bottle, Electrónico: I.phone, 'Maleta o bolso': I.bag, Documento: I.doc };
+
+// ---------- piezas ----------
+const band = (t, act = '') => `<div class="band"><div class="back">${I.back}</div><div class="t">${t}</div>${act}</div>`;
+const seg = (on) => `<div class="seg">${['Buscar', 'Mis reclamos', 'Entregados'].map((x, i) => `<div class="${i === on ? 'on' : ''}">${x}</div>`).join('')}</div>`;
+const item = (cat, place, day, extra = '') => `<div class="card row-item">
+  <div class="ico">${catIcon[cat] || I.box}</div><div class="grow"><div class="h">${cat}</div><div class="s">${place}</div><div class="m">Encontrado el ${day}</div></div>${extra || I.chev}</div>`;
+const banner = (kind, text, icon = I.warn) => `<div class="banner ${kind}">${icon}<div>${text}</div></div>`;
+const phone = (inner, tabbar = false) => `<div class="phone">${inner}${tabbar ? `<div class="tbar"><div>${I.home}Perfil</div><div>${I.home}Semáforo</div><div class="on">${I.home}Inicio</div><div>${I.home}Mapa</div><div>${I.home}Horario</div></div>` : ''}</div>`;
+const screen = (title, body, act = '') => phone(band(title, act) + `<div class="body">${body}</div>`);
+const center = (icon, h, s, btns = '') => `<div class="center"><div class="big">${icon}</div><div class="h" style="font-size:18px;line-height:24px">${h}</div><div class="s" style="font-size:14px;line-height:20px">${s}</div><div style="width:100%;margin-top:8px;display:flex;flex-direction:column;gap:2px">${btns}</div></div>`;
+const btn = (t, c = '') => `<div class="btn ${c}">${t}</div>`;
+
+// ---------- pantallas ----------
+const S = {};
+
+S.inicio = () => phone(`
+  <div style="height:120px;background:var(--brand);padding:40px 16px 0"><div style="display:flex;align-items:center;gap:12px;height:44px"><div style="width:40px;height:40px;border-radius:12px;background:#fff"></div><div style="flex:1;font-size:26px;font-weight:700;color:#fff;letter-spacing:-.4px">Hola, Pepe</div><div style="width:34px;height:34px;border-radius:17px;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">PP</div></div></div>
+  <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;margin-top:-24px">
+    <div class="home-card" style="height:130px"><div class="m" style="letter-spacing:.9px;font-weight:600">AHORA</div><div class="h" style="font-size:20px;line-height:28px;margin-top:6px">Bases de Datos</div><div class="s">Hasta las 10:00 · Salón 401 · Edificio Central</div></div>
+    <div class="sec" style="margin-top:8px">Tu día</div>
+    <div class="card" style="min-height:58px;flex-direction:row;align-items:center;gap:14px;padding:10px 14px"><div><div class="h" style="font-size:13px;line-height:16px">11:00</div><div class="m">13:00</div></div><div><div class="h">Arquitectura de SW</div><div class="s" style="font-size:12px">Salón 302 · Edificio Central</div></div></div>
+    <div class="sec" style="margin-top:8px">Más</div>
+    <div class="card callout entry" style="flex-direction:row;padding:10px 14px">
+      <div class="ico">${I.search}</div>
+      <div class="grow"><div class="h">Objetos perdidos</div><div class="s">Busca lo que perdiste o entrega lo que encontraste</div></div>${I.chev}
+    </div>
+  </div>`, true);
+
+S.inicioSinHorario = () => phone(`
+  <div style="height:120px;background:var(--brand);padding:40px 16px 0"><div style="display:flex;align-items:center;gap:12px;height:44px"><div style="width:40px;height:40px;border-radius:12px;background:#fff"></div><div style="flex:1;font-size:26px;font-weight:700;color:#fff;letter-spacing:-.4px">Hola, Pepe</div></div></div>
+  <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;margin-top:-24px">
+    <div class="home-card" style="height:100px"><div class="h" style="font-size:18px;line-height:24px">No pudimos leer tu horario</div><div class="s">Inténtalo de nuevo en un momento.</div></div>
+    <div class="sec" style="margin-top:8px">Más</div>
+    <div class="card entry" style="flex-direction:row;padding:10px 14px">
+      <div class="ico">${I.search}</div>
+      <div class="grow"><div class="h">Objetos perdidos</div><div class="s">Busca lo que perdiste o entrega lo que encontraste</div></div>${I.chev}
+    </div>
+  </div>`, true);
+
+S.inicioSinEntrada = () => phone(`
+  <div style="height:120px;background:var(--brand);padding:40px 16px 0"><div style="display:flex;align-items:center;gap:12px;height:44px"><div style="width:40px;height:40px;border-radius:12px;background:#fff"></div><div style="flex:1;font-size:26px;font-weight:700;color:#fff;letter-spacing:-.4px">Hola, Pepe</div></div></div>
+  <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;margin-top:-24px">
+    <div class="home-card" style="height:100px"><div class="h" style="font-size:18px;line-height:24px">Tu cuenta aún no tiene rol</div><div class="s">Escribe a TI para que te lo asignen. Mientras tanto ves el mapa y tu perfil.</div></div>
+    <div class="banner info">${I.info}<div>Sin rol: Inicio no muestra «Objetos perdidos». Un visitante solo ve el mapa, así que nunca llega a Inicio.</div></div>
+  </div>`, true);
+
+S.buscar = () => screen('Objetos perdidos', `
+  ${seg(0)}
+  <div class="chips"><div class="chip on">Llaves ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>
+  <div class="m" style="margin:-2px 2px 0">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.</div>
+  ${item('Llaves', 'Edificio Central · Piso 2', '22 de dic.')}
+  ${item('Termo o botella', 'CPC 1 · Piso 1 · Cafetería', '21 de dic.')}
+  ${item('Electrónico', 'Bienestar Institucional · Piso 3', '15 de dic.')}
+  ${item('Maleta o bolso', 'Edificio Central · Piso 4', '12 de dic.')}
+  <div class="link">Ver más</div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px;box-shadow:0 8px 20px rgba(0,0,0,.18)">${I.plus} Encontré un objeto</div>`);
+
+S.filtros = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(0)}<div class="chips"><div class="chip on">Llaves ${I.down}</div></div></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 28px;box-shadow:0 -10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:4px">
+    <div style="width:36px;height:4px;border-radius:2px;background:var(--border);align-self:center;margin-bottom:8px"></div>
+    <div class="h" style="font-size:17px;margin-bottom:4px">Categoría</div>
+    ${['Todas', 'Documento', 'Carné o cédula', 'Tarjeta bancaria', 'Llaves', 'Electrónico', 'Maleta o bolso'].map((x) => `<div style="min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;${x === 'Llaves' ? 'font-weight:700;color:var(--action)' : ''}">${x}${x === 'Llaves' ? '<span>&#10003;</span>' : ''}</div>`).join('')}
+  </div>`);
+
+S.detalle = () => screen('Reclamar un objeto', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div><div class="m">Encontrado el 22 de diciembre</div></div></div>
+  <div class="banner info">${I.info}<div>No mostramos más datos del objeto a propósito. Descríbelo como lo recuerdas: color, marca, marcas y qué tiene. Recepción lo compara.</div></div>
+  <label class="f">Descríbelo con tus palabras</label>
+  <div class="field area"><span>Es mío, un llavero azul con tres llaves, una de ellas plateada y pequeña, y un muñeco de goma verde.</span></div>
+  <div class="m" style="text-align:right">101 de 500</div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Enviar reclamo</div>`);
+
+S.detalleError = () => screen('Reclamar un objeto', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
+  <label class="f">Descríbelo con tus palabras</label>
+  <div class="field area bad"><span>Es mío</span></div>
+  <div class="err">${I.warn.replace('currentColor', 'currentColor')}<span>Cuéntanos un poco más: escribe al menos 10 caracteres (llevas 5).</span></div>
+  <div class="btn off" style="position:absolute;left:16px;right:16px;bottom:24px">Enviar reclamo</div>`);
+
+S.reclamoConflicto = () => screen('Reclamar un objeto', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
+  ${banner('err', '<b>No pudimos enviar este reclamo.</b> Puede que el objeto ya no esté disponible o que ya hayas enviado los reclamos que se permiten. Mira «Mis reclamos» para ver los tuyos.')}
+  <div class="field area"><span>Es mío, un llavero azul con tres llaves…</span></div>
+  <div class="btn alt sm">Ver mis reclamos</div>
+`);
+
+S.misReclamos = () => screen('Objetos perdidos', `
+  ${seg(1)}
+  <div class="card" style="gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Llaves</div><span class="status st-ok">Confirmado</span></div>
+    <div class="s">Edificio Central · Piso 2 · Encontrado el 22 de dic.</div>
+    <div class="s" style="color:var(--text)">Ve a Recepción con tu carné o cédula y pide tu código cuando estés en el mostrador.</div>
+    <div class="btn sm">Estoy en el mostrador</div>
+    <div class="link" style="height:44px">Retirar reclamo</div>
+  </div>
+  <div class="card" style="gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Maleta o bolso</div><span class="status st-pending">En revisión</span></div>
+    <div class="s">Edificio Central · Piso 4 · Encontrado el 12 de dic.</div>
+    <div class="s">Recepción lo está revisando. Mira aquí el estado.</div>
+    <div class="link" style="height:44px;justify-content:flex-start">Retirar reclamo</div>
+  </div>
+  <div class="card" style="gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Termo o botella</div><span class="status st-err">Rechazado</span></div>
+    <div class="s">CPC 1 · Piso 1 · Cafetería · Encontrado el 21 de dic.</div>
+  </div>
+  <div class="card" style="gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Recogido</span></div>
+    <div class="s">Bienestar Institucional · Piso 3 · Encontrado el 15 de dic.</div>
+  </div>`);
+
+S.retirarPendiente = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(1)}<div class="card"><div class="h">Maleta o bolso</div></div></div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:28px">
+    <div style="background:var(--surface);border-radius:24px;padding:22px 22px 12px;width:100%">
+      <div class="h" style="font-size:19px;line-height:26px">¿Retirar tu reclamo de «Maleta o bolso»?</div>
+      <div class="s" style="font-size:14px;line-height:20px;margin-top:8px">El reclamo queda retirado en tu historial.</div>
+      <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:10px"><div class="link" style="padding:0 14px">No, dejarlo</div><div class="link" style="padding:0 14px;color:var(--err)">Retirar</div></div>
+    </div></div>`);
+S.retirar = () => phone(band('Objetos perdidos') + `<div class="body dim">${seg(1)}<div class="card"><div class="h">Llaves</div></div></div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:28px">
+    <div style="background:var(--surface);border-radius:24px;padding:22px 22px 12px;width:100%">
+      <div class="h" style="font-size:19px;line-height:26px">¿Retirar tu reclamo de «Llaves»?</div>
+      <div class="s" style="font-size:14px;line-height:20px;margin-top:8px">El objeto vuelve a la lista y, si ya tenías un código, deja de servir. El reclamo queda en tu historial como retirado.</div>
+      <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:10px"><div class="link" style="padding:0 14px">No, dejarlo</div><div class="link" style="padding:0 14px;color:var(--err)">Retirar</div></div>
+    </div></div>`);
+
+S.pedirCodigo = () => screen('Tu código de entrega', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
+  ${banner('warn', '<b>Pídelo solo cuando estés frente a Recepción.</b> Dura 10 minutos y sirve una sola vez. Pedir otro hace que el anterior deje de servir.', I.clock.replace('width="34" height="34"', 'width="20" height="20"').replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '))}
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Mostrar mi código</div>`);
+
+S.codigo = () => screen('Tu código de entrega', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
+  <div class="code">6BTH 4WNC</div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="h" style="font-size:20px">Vence en 9:41</div><div class="m">Sirve una sola vez</div></div>
+  <div class="bar"><i style="width:96%"></i></div>
+  <div class="s" style="font-size:14px;line-height:20px;color:var(--text)">Muéstraselo a Recepción o díselo en voz alta. Esta pantalla no se puede capturar y el código no se copia ni se guarda.</div>
+  <div class="btn alt sm" style="margin-top:6px">Pedir otro código</div>
+  <div class="link">Listo</div>`);
+
+S.codigoVencido = () => screen('Tu código de entrega', `
+  <div class="card row-item"><div class="ico">${I.key}</div><div class="grow"><div class="h">Llaves</div><div class="s">Edificio Central · Piso 2</div></div></div>
+  ${center(I.clock, 'El código venció', 'Ya no se muestra. Si sigues en el mostrador, pide uno nuevo.', btn('Pedir otro código'))}`);
+
+S.codigo409 = () => screen('Tu código de entrega', `
+  ${center(I.lock, 'Este reclamo ya no está confirmado', 'Por eso no hay código. Mira el estado de tu reclamo.', btn('Ver mis reclamos'))}`);
+
+S.entregar = () => screen('Encontré un objeto', `
+  <div class="banner info">${I.info}<div>Primero llena esto. Al final te pedirán el <b>código que te da Recepción</b>: dura 15 minutos, así que pídelo cuando ya estés listo.</div></div>
+  <label class="f">¿Qué es?</label>
+  <div class="field"><span>Llaves</span>${I.down}</div>
+  <label class="f">Descripción</label>
+  <div class="field area" style="min-height:84px"><span>Llavero azul con tres llaves y un muñeco de goma.</span></div>
+  <div class="m" style="margin-top:-4px">Solo la ve Recepción. No escribas nombres ni números.</div>
+  <label class="f">¿Dónde lo encontraste?</label>
+  <div class="field"><span>Edificio Central</span>${I.down}</div>
+  <div style="display:flex;gap:8px"><div class="field grow"><span>Piso 2</span>${I.down}</div><div class="field grow"><span class="ph">Espacio</span>${I.down}</div></div>
+  <label class="f">¿Cuándo?</label>
+  <div style="display:flex;gap:8px"><div class="field grow"><span>22 dic. 2026</span></div><div class="field grow"><span>2:35 p. m.</span></div></div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Continuar</div>`);
+
+S.categorias = () => phone(band('Encontré un objeto') + `<div class="body dim"><label class="f">¿Qué es?</label><div class="field"><span>Llaves</span></div></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 28px;box-shadow:0 -10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column">
+    <div style="width:36px;height:4px;border-radius:2px;background:var(--border);align-self:center;margin-bottom:8px"></div>
+    <div class="h" style="font-size:17px;margin-bottom:2px">¿Qué es?</div>
+    ${['Documento','Carné o cédula','Tarjeta bancaria','Llaves','Electrónico','Maleta o bolso','Ropa','Termo o botella','Libro o papelería','Accesorio o joya','Otro'].map((x) => `<div style="min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;${x === 'Llaves' ? 'font-weight:700;color:var(--action)' : ''}">${x}${x === 'Llaves' ? '<span>&#10003;</span>' : ''}</div>`).join('')}
+  </div>`);
+S.entregarCodigo = () => screen('Encontré un objeto', `
+  <div class="card" style="gap:4px"><div class="h">Llaves · Edificio Central, Piso 2</div><div class="s">22 dic. 2026, 2:35 p. m.</div><div class="s">Llavero azul con tres llaves y un muñeco de goma.</div></div>
+  <label class="f">Código de Recepción</label>
+  <div class="field" style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:24px;font-weight:700;letter-spacing:3px;min-height:60px"><span>K7QM 2XRP</span></div>
+  <div class="m">8 letras y números. Sirve una vez y dura 15 minutos. Se escribe en mayúsculas solo.</div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Entregar</div>`);
+
+S.entregar403 = () => screen('Encontré un objeto', `
+  ${banner('err', '<b>Ese código no sirve.</b> Revísalo o pídele uno nuevo a Recepción.')}
+  <div class="card" style="gap:4px"><div class="h">Llaves · Edificio Central, Piso 2</div><div class="s">22 dic. 2026, 2:35 p. m.</div></div>
+  <label class="f">Código de Recepción</label>
+  <div class="field bad" style="font-family:'Roboto Mono',ui-monospace,monospace;font-size:24px;font-weight:700;letter-spacing:3px;min-height:60px"><span>K7QM 2XRQ</span></div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Entregar</div>`);
+
+S.entregar400 = () => screen('Encontré un objeto', `
+  <label class="f">¿Dónde lo encontraste?</label>
+  <div class="field bad"><span>Edificio Central</span>${I.down}</div>
+  <div class="field bad"><span>Piso 12</span>${I.down}</div>
+  <div class="err">${I.warn}<span>Ese piso no está en el mapa de este edificio. Elige uno de la lista.</span></div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">Continuar</div>`);
+
+S.entregarOk = () => screen('Encontré un objeto', `
+  ${center(I.check, 'Listo, Recepción tiene tu objeto', 'Llaves · Edificio Central, Piso 2. Lo puedes seguir en «Entregados». Gracias por entregarlo.', btn('Ver lo que entregué') + '<div class="link">Entregar otro</div>')}`);
+
+S.entregados = () => screen('Objetos perdidos', `
+  ${seg(2)}
+  <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Llaves</div><span class="status st-pending">En el mostrador</span></div><div class="s">Edificio Central · Piso 2 · Entregado el 22 de dic.</div></div>
+  <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Termo o botella</div><span class="status st-ok">Reservado</span></div><div class="s">CPC 1 · Piso 1 · Cafetería · Entregado el 21 de dic.</div><div class="m">Ya hay un reclamo confirmado. Falta que lo recojan.</div></div>
+  <div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Electrónico</div><span class="status st-off">Recogido</span></div><div class="s">Bienestar Institucional · Piso 3 · Entregado el 15 de dic.</div><div class="m">Llegó a quien lo reclamó.</div></div>
+  <div class="btn" style="position:absolute;left:16px;right:16px;bottom:24px">${I.plus} Encontré un objeto</div>`);
+
+// ---- estados ----
+S.cargando = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip">Categoría ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>${[0, 1, 2, 3].map(() => `<div class="skelcard"><div class="ico" style="background:var(--border)"></div><div class="grow" style="display:flex;flex-direction:column;gap:8px"><div class="skel" style="width:40%"></div><div class="skel" style="width:75%"></div></div></div>`).join('')}<div class="m" style="text-align:center">Leyendo lo que hay guardado…</div>`);
+S.vacio = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip">Categoría ${I.down}</div><div class="chip">Edificio ${I.down}</div></div>${center(I.box, 'No hay objetos por reclamar', 'Cuando Recepción reciba algo, aparece aquí.', '')}`);
+S.vacioFiltro = () => screen('Objetos perdidos', `${seg(0)}<div class="chips"><div class="chip on">Llaves ${I.down}</div><div class="chip on">CPC 1 ${I.down}</div></div>${center(I.search, 'No hay llaves por reclamar encontradas en CPC 1', 'Prueba con otro edificio o quita el filtro.', btn('Quitar filtros', 'alt sm'))}`);
+S.sinConexion = () => screen('Objetos perdidos', `${seg(0)}${center(I.wifi.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Sin conexión', 'No pudimos leer los objetos. Revisa tu conexión y vuelve a intentarlo.', btn('Reintentar', 'sm'))}`);
+S.noDisponible = () => screen('Objetos perdidos', `${seg(0)}${center(I.off.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Objetos perdidos no está disponible', 'Por ahora no podemos saber qué hay guardado. Eso no significa que no haya nada. Vuelve a intentarlo más tarde.', btn('Reintentar', 'sm'))}`);
+S.ocupado = () => screen('Objetos perdidos', `${seg(0)}${center(I.clock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'El servicio está ocupado', 'Vuelve a intentarlo en 3 segundos. No se perdió nada.', btn('Reintentar', 'sm'))}`);
+S.falla = () => screen('Objetos perdidos', `${seg(0)}${center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No pudimos leerlo', 'Algo falló de nuestro lado. Puedes intentarlo otra vez.', btn('Reintentar', 'sm'))}`);
+S.sinPermiso = () => screen('Objetos perdidos', `${center(I.lock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'Tu cuenta no puede usar objetos perdidos', 'Si crees que es un error, escribe a TI.', btn('Volver', 'alt sm'))}`);
+S.bloqueado = () => screen('Encontré un objeto', `
+  ${banner('err', '<b>Demasiados intentos.</b> Por seguridad esperamos un rato, incluso si el código es el correcto. Podrás intentarlo de nuevo en <b>9 min 40 s</b>.', I.lock.replace('width="34" height="34"', 'width="20" height="20"').replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '))}
+  <div class="card" style="gap:4px"><div class="h">Llaves · Edificio Central, Piso 2</div><div class="s">22 dic. 2026, 2:35 p. m.</div></div>
+  <label class="f">Código de Recepción</label>
+  <div class="field" style="font-family:'Roboto Mono',monospace;font-size:24px;font-weight:700;letter-spacing:3px;min-height:60px"><span>K7QM 2XRP</span></div>
+  <div class="btn off" style="position:absolute;left:16px;right:16px;bottom:24px">Entregar · espera 9:40</div>
+`);
+
+S.comprobando = () => screen('Encontré un objeto', `
+  ${center(I.clock.replace('<svg ', '<svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '), 'No supimos si se envió', 'Se cortó la conexión antes de la respuesta. Estamos revisando «Entregados» para saber qué pasó. No lo envíes otra vez todavía.', '<div class="s" style="padding:14px">Comprobando…</div>')}`);
+S.siSeEnvio = () => screen('Encontré un objeto', `
+  ${center(I.check, 'Sí se envió', 'Apareció tu entrega en «Entregados». No hace falta repetir nada.', btn('Ver lo que entregué'))}`);
+S.noSeVe = () => screen('Encontré un objeto', `
+  ${center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No vemos tu entrega', 'No aparece en «Entregados». Puedes intentarlo otra vez; si el código ya no sirve, pídele uno nuevo a Recepción.', btn('Intentar otra vez', 'sm') + '<div class="link">Comprobar de nuevo</div>')}`);
+S.noPudoComprobar = () => screen('Encontré un objeto', `
+  ${center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No pudimos comprobarlo', 'Tampoco logramos leer «Entregados». No sabemos si se envió, así que no te ofrecemos repetirlo.', btn('Comprobar de nuevo', 'sm'))}`);
+
+// ---------- láminas ----------
+const sheets = [
+  { id: 'a', title: 'A · La entrada: una fila en Inicio, no una pestaña', note: 'Una fila al final de Inicio («Más»), debajo de «Tu día». Abre una pantalla con flecha atrás, no una pestaña. Solo estudiante, profesor y personal la ven; un visitante (solo mapa) y una cuenta sin rol, no. El porqué está en el plan, al final.', cells: [['inicio', 'Estudiante, profesor o personal: la fila (recuadro).'], ['inicioSinHorario', 'El horario no se pudo leer: la fila sigue ahí.'], ['inicioSinEntrada', 'Sin rol: no hay fila.']] },
+  { id: 'b', title: 'B · Buscar', note: 'Tres vistas en una pantalla: Buscar, Mis reclamos y Entregados. «Encontré un objeto» es una acción fija, porque entregar y buscar son dos tareas. Categorías y edificios vienen de la API (<code>/categories</code> y el mapa). La lista pagina con el cursor tal como llega; al cambiar un filtro empieza de nuevo. La lista nunca muestra descripción, foto ni quién lo entregó.', cells: [['buscar', 'Lista, con el filtro de categoría puesto.'], ['filtros', 'Hoja inferior, filas de 48 dp. Las categorías las manda la API; al cambiar un filtro la lista empieza de nuevo.']] },
+  { id: 'c', title: 'C · Detalle y reclamo', note: 'El contrato no tiene un GET de un objeto: el «detalle» es la fila de la lista que se tocó, con lo mismo que ya se ve. El reclamo pide de 10 a 500 caracteres contados sin espacios de los extremos. Un doble toque envía una sola vez. Nunca se llama «dueño» a quien reclama.', cells: [['detalle', 'Formulario de reclamo.'], ['detalleError', 'Validación antes de enviar: el botón no envía hasta que el texto sirva (se cuenta sin espacios de los extremos).'], ['reclamoConflicto', '409: un solo mensaje para las tres causas; el texto escrito se conserva.']] },
+  { id: 'd', title: 'D · Mis reclamos', note: 'Más reciente primero. «Rechazado» muestra el estado y nada más: sin motivo, sin qué detalle falló, y por supuesto nada de otra persona. «Confirmado» es el único que ofrece pedir el código. El estado siempre lleva texto, no solo color.', cells: [['misReclamos', 'Confirmado, en revisión, rechazado y recogido.'], ['retirar', 'Retirar un reclamo confirmado: el objeto vuelve a la lista y el código deja de servir.'], ['retirarPendiente', 'Retirar uno en revisión: solo queda retirado en el historial.']] },
+  { id: 'e', title: 'E · Código de entrega (pantalla protegida)', note: 'Se pide solo en el mostrador. El código aparece <b>solo tras un 201</b>, con cuenta atrás según <code>expiresAt</code>. FLAG_SECURE en esta pantalla: no hay capturas ni vista previa en recientes. No va al registro, al estado guardado ni al portapapeles; se borra al vencer, al salir de la pantalla o al pasar la app a segundo plano. Un 409 no muestra ningún código. TalkBack lo lee una vez; la cuenta atrás no se anuncia cada segundo.', cells: [['pedirCodigo', 'Antes: pide el código solo en el mostrador.'], ['codigo', 'Tras el 201: código y cuenta atrás.'], ['codigoVencido', 'Venció: se borra.'], ['codigo409', '409: sin código.']] },
+  { id: 'f', title: 'F · Encontré un objeto (entregar)', note: 'Primero el formulario y <b>al final el código</b>, porque el código dura 15 minutos desde que Recepción lo genera. Se valida todo antes de enviar (un 400 no gasta el código); la fecha y la hora no pueden ser futuras ni de hace más de 30 días. Un código rechazado es un solo mensaje. No hay campo de foto: el contrato 1.0.3 no tiene fotos. Edificio, piso y espacio salen del mapa; categorías, de la API.', cells: [['entregar', 'Paso 1: qué, dónde, cuándo.'], ['categorias', 'Todas las categorías, como las manda la API.'], ['entregarCodigo', 'Paso 2: el código de Recepción.'], ['entregar403', '403: un solo mensaje, sea cual sea la causa (no se dice si era erróneo, vencido o usado).'], ['entregar400', '400 con campo: se pinta en ese campo y no gasta el código (vale para edificio, piso y espacio).'], ['entregarOk', '201: listo.']] },
+  { id: 'g', title: 'G · Lo que entregué', note: 'De <code>GET /me/handed-in</code>. El estado dice dónde está el objeto, sin llamar «dueño» a nadie: «Reservado» (hay un reclamo confirmado) y «Recogido» (llegó a quien lo reclamó). Nunca se ve la descripción de otra persona.', cells: [['entregados', 'En el mostrador, reservado, entregado.']] },
+  { id: 'h', title: 'H · Estados al leer', note: 'Regla: la app dice solo lo que sabe; desconocido no es vacío. <b>No disponible</b> es un 502, un 504 o un 503 sin <code>Retry-After</code> (el del gateway). Un 503 <i>con</i> <code>Retry-After</code> es «ocupado» y no se gastó nada. Una lista vacía solo sale de un 200 con <code>items: []</code>.', cells: [['cargando', 'Cargando'], ['vacio', 'Vacío: un 200 sin objetos'], ['vacioFiltro', 'Vacío con filtro'], ['sinConexion', 'Sin conexión'], ['noDisponible', 'No disponible (502 / 504 / 503 sin Retry-After)'], ['ocupado', 'Ocupado (503 con Retry-After)'], ['falla', 'Falla (500)'], ['sinPermiso', 'Sin permiso (403)']] },
+  { id: 'i', title: 'I · Bloqueado y envío sin respuesta', note: '<b>Bloqueado</b>: 429 con <code>Retry-After</code>; el botón espera y el texto dice cuánto falta. <b>Sin respuesta</b>: si la respuesta de un envío se pierde, no se da por hecho que se aplicó ni que falló. Antes de enviar se guardan los ids ya leídos. Después se vuelve a leer: «sí se envió» solo si aparece un id que no estaba (entrega: <code>/me/handed-in</code>) o un reclamo abierto sobre ese objeto (<code>/me/claims</code>). Un objeto parecido no es prueba. Si no se pudieron leer los ids de antes, no se afirma nada. Solo si no se ve se ofrece repetir. Si ni siquiera se puede leer, no se ofrece repetir.', cells: [['bloqueado', 'Bloqueado (429). La cuenta atrás se ve cada segundo; TalkBack la anuncia una vez y al terminar.'], ['comprobando', 'Respuesta perdida: comprobando'], ['siSeEnvio', 'Se ve: sí se envió'], ['noSeVe', 'No se ve: se ofrece repetir'], ['noPudoComprobar', 'No se pudo leer: no se ofrece repetir']] },
+];
+
+const app = document.getElementById('app');
+for (const sh of sheets) {
+  const el = document.createElement('section');
+  el.className = 'sheet'; el.id = 'sheet-' + sh.id;
+  const rows = ['light', 'dark'].map((th) => `<div class="row"><div class="tag">${th === 'light' ? 'CLARO' : 'OSCURO'}</div>${sh.cells.map(([k, cap]) => `<div class="cell"><div class="${th}">${S[k]()}</div><div class="cap">${cap}</div></div>`).join('')}</div>`).join('');
+  el.innerHTML = `<h2>${sh.title}</h2><p class="note">${sh.note}</p>${rows}`;
+  app.appendChild(el);
+}
+
+// ---------- plan (tablas, sin pantallas) ----------
+const plan = document.createElement('section');
+plan.className = 'sheet'; plan.id = 'sheet-plan';
+plan.innerHTML = `<h2>Plan: entrada, contrato y corte en PRs</h2><div class="plan">
+<p><b>Entrada.</b> Una fila «Objetos perdidos» al final de Inicio (bajo «Tu día»), no una sexta pestaña. Es una tarea que se hace de vez en cuando, no un lugar al que se vuelve cada día; la barra tiene cinco destinos y cada uno es de uso diario. Perfil es la identidad de la persona, no un menú de tareas. Visible para <code>Student</code>, <code>Professor</code> y <code>Staff</code> (los tres que el contrato admite); oculta para <code>Guest</code> (solo mapa), <code>Unassigned</code> y un rol desconocido. La fila no lee nada del servicio: no muestra contadores ni «tienes un reclamo confirmado», así que con el servicio apagado Inicio no se ensucia.</p>
+<table class="t"><tr><th>PR</th><th>Qué es una sola cosa</th><th>Líneas aprox.</th></tr>
+<tr><td>1</td><td>Capa de datos: <code>LostAndFoundApi</code>, modelos, un resultado que separa vacío / no disponible / ocupado / bloqueado / sin conexión, categorías y cursor; contra el mock Prism y el demo. Pruebas de cada estado. Sin pantallas.</td><td>~350</td></tr>
+<tr><td>2</td><td>La entrada y Buscar: fila en Inicio por rol, pantalla con las tres vistas (solo Buscar viva), filtros de categoría y edificio, paginación, estados de lectura.</td><td>~400</td></tr>
+<tr><td>3</td><td>Reclamar: detalle, formulario, 409 de un mensaje, doble toque, respuesta perdida (releer <code>/me/claims</code>), Mis reclamos y retirar.</td><td>~400</td></tr>
+<tr><td>4</td><td>Código de entrega: pedir, mostrar tras el 201, cuenta atrás, FLAG_SECURE, borrado al vencer / salir / segundo plano, 409 sin código.</td><td>~300</td></tr>
+<tr><td>5</td><td>Encontré un objeto: formulario con lugar del mapa, validación previa, 403 de un mensaje, 429 con cuenta atrás, 400 con campo, respuesta perdida (releer <code>/me/handed-in</code>), y Entregados.</td><td>~400</td></tr>
+<tr><td>6</td><td>Avisos (ver abajo): solo si Core decide hacerlos.</td><td>—</td></tr></table>
+<p>Cada PR actualiza <code>docs/state/kotlin.md</code>, lleva capturas en claro y oscuro (también a 1,5x) y se ve contra el mock y el modo demo. Sin Docker.</p>
+<p><b>Lo que el contrato no da (no lo cambio, te lo digo):</b></p>
+<ol>
+<li><b>Android no tiene avisos.</b> No existe bandeja, ni pantalla de preferencias, ni push (ni FCM). La parte «Notices» del issue (el tema <code>LOST_AND_FOUND</code> en ajustes, los destinos <code>CLAIM</code> y <code>HANDED_IN_ITEM</code>) no se puede hacer sin construir antes eso. Es otra tarea grande (notification 1.0.1, #60). Propongo dejarla fuera de #379 y abrir un issue aparte.</li>
+<li><b>No hay GET de un objeto ni de un reclamo.</b> El detalle sale de la fila de la lista. Si en el futuro un aviso abre un reclamo concreto, hay que paginar <code>/me/claims</code> hasta hallarlo.</li>
+<li><b>La lista pública no dice si ya reclamé un objeto ni si lo entregué yo.</b> Solo se sabe al enviar (el 409). La app no inventa una marca para eso.</li>
+<li><b>Fotos:</b> el contrato 1.0.3 no tiene. No hay campo de foto aunque la categoría lo permita.</li>
+<li>El servicio está apagado en el servidor de desarrollo y sigue así: todo se prueba contra Prism y el demo (un <code>DemoBackend</code> con rutas de objetos perdidos).</li>
+</ol></div>`;
+app.appendChild(plan);
+
+// ?only=b muestra una sola lámina (para las capturas)
+const only = new URLSearchParams(location.search).get('only');
+if (only) {
+  document.querySelector('header.top').style.display = 'none';
+  document.body.style.background = '#fff';
+  document.querySelectorAll('section.sheet').forEach((x) => { x.style.display = x.id === 'sheet-' + only ? '' : 'none'; x.style.margin = '0'; });
+}
+</script>
+</body>
+</html>

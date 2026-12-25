@@ -1,0 +1,19 @@
+{
+    "items": [
+        {
+            "id": "2a8f5c14-90e7-4b36-a1d2-7c3e6b9f0d48",
+            "categoryCode": "ELECTRONICS",
+            "categoryName": "Electrónico",
+            "place": {
+                "buildingCode": "BI",
+                "buildingName": "Bienestar Institucional",
+                "floorCode": "P3",
+                "floorName": "Piso 3",
+                "spaceCode": null,
+                "spaceName": null
+            },
+            "foundOn": "2026-12-15"
+        }
+    ],
+    "nextCursor": null
+}
