@@ -20,6 +20,11 @@ public class FeignMapPort implements MapPort {
     @Override
     public ResolvedPlace resolve(String buildingCode, String floorCode, String spaceCode) {
         MapBuildingView building = ask("place.buildingCode", () -> map.building(buildingCode));
+        // The map must answer about what was asked. Another building coming back means the request was not
+        // the one sent, or the map is not the one expected: the place is not accepted on that.
+        if (building.code() == null || !building.code().equalsIgnoreCase(buildingCode)) {
+            throw new MapUnavailableException(new IllegalStateException("the map answered another building"));
+        }
         if (floorCode == null) {
             return new ResolvedPlace(building.code(), building.name(), null, null, null, null);
         }
@@ -30,6 +35,10 @@ public class FeignMapPort implements MapPort {
             return new ResolvedPlace(building.code(), building.name(), floor.code(), floor.name(), null, null);
         }
         MapSpaceView space = ask("place.spaceCode", () -> map.space(spaceCode, building.code()));
+        if (space.code() == null || !space.code().equalsIgnoreCase(spaceCode) || space.buildingCode() == null
+                || !space.buildingCode().equalsIgnoreCase(building.code())) {
+            throw new MapUnavailableException(new IllegalStateException("the map answered another space"));
+        }
         if (!floor.code().equals(space.floorCode())) {
             throw new UnknownPlaceException("place.spaceCode", "the space is not on that floor");
         }
