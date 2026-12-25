@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The plan being looked at and the button that starts Planear. While painting, Deshacer, Listo and
-/// what a tap came to move to `PlanPanel`, which stays on screen however far the Lista is scrolled.
+/// The plan being looked at and the button that starts Planear. While painting on the canvas,
+/// Deshacer and Listo sit on this row, where nothing scrolls away; in the Lista they are in
+/// `PlanPanel`, which stays on screen however far the list is scrolled.
 struct PlanBar: View {
     @Bindable var model: SemaphoreModel
+    let canvas: Bool
     @State private var naming = false
     @State private var name = ""
     @State private var deleting = false
@@ -50,6 +52,9 @@ struct PlanBar: View {
             Button("Planear") { Task { await model.startPlanning(defaultName: "Mi plan") } }
                 .buttonStyle(.borderedProminent).tint(KColor.actionFill)
                 .frame(minHeight: 44)
+        } else if canvas {
+            Spacer(minLength: 0)
+            PlanActions(model: model)
         }
     }
 
@@ -80,6 +85,22 @@ struct PlanBar: View {
         }
         .accessibilityLabel("Plan que se muestra")
         .accessibilityValue(model.shownPlan?.name ?? "Pensum")
+    }
+}
+
+/// Deshacer and Listo, with the room the student needs to hit them.
+struct PlanActions: View {
+    @Bindable var model: SemaphoreModel
+
+    var body: some View {
+        Button("Deshacer") { Task { await model.undoLast() } }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(KColor.action)
+            .frame(minHeight: 44)
+            .disabled(model.undoSteps.isEmpty)
+        Button("Listo") { model.stopPlanning() }
+            .buttonStyle(.borderedProminent).tint(KColor.actionFill)
+            .frame(minHeight: 44)
     }
 }
 
@@ -127,8 +148,8 @@ struct PlanPalette: View {
     }
 }
 
-/// What floats at the bottom while Planear is on: what the last tap came to, Deshacer and Listo, and
-/// the palette. Opaque, so the rows behind it do not read between its buttons, and it reports its
+/// What floats at the bottom while Planear is on: what the last tap came to (or what to do, before
+/// the first), Deshacer and Listo in the Lista, and the palette. Opaque, so the rows behind it do not read between its buttons, and it reports its
 /// height so the canvas and the Lista leave exactly that much room.
 struct PlanPanel: View {
     @Bindable var model: SemaphoreModel
@@ -142,11 +163,19 @@ struct PlanPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let notice = model.notice {
-                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: canvas)) { model.dismissNotice() }
+                InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.panelText(canvas: canvas)) { model.dismissNotice() }
+            } else if model.undoSteps.isEmpty {
+                // Until the first tap: what to do. It goes with it.
+                Text("Elige un semestre y toca las materias para ponerlas ahí.")
+                    .font(.footnote)
+                    .foregroundStyle(KColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { buttons }
-                VStack(alignment: .leading, spacing: 4) { buttons }
+            if !canvas {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { buttons }
+                    VStack(alignment: .leading, spacing: 4) { buttons }
+                }
             }
             PlanPalette(entries: entries, pen: pen) { model.choosePen($0) }
         }

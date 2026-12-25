@@ -12,17 +12,13 @@ struct SemaphoreListView<Header: View>: View {
     var hint = "Muestra lo que exige y lo que abre"
     /// Room at the bottom for what floats over the list, like Planear's palette.
     var bottomExtra: CGFloat = 0
-    /// A course to keep in view: painting moves its row to another semester.
-    var reveal: String?
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
 
     var body: some View {
-        ScrollViewReader { scroller in
         ScrollView {
-            // Not lazy: the course painted last is scrolled to by its id, which a lazy stack may not know yet.
-            VStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: 20) {
                 header()
                 ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
@@ -33,7 +29,6 @@ struct SemaphoreListView<Header: View>: View {
                         ForEach(level.items, id: \.course.pensumItemCode) { item in
                             Button { onSelect(item.course.pensumItemCode) } label: {
                                 Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
-                                    .id(item.course.pensumItemCode)
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(hint)
@@ -44,12 +39,6 @@ struct SemaphoreListView<Header: View>: View {
             .padding(.horizontal, KMetrics.screenPadding)
             .padding(.top, 4)
             .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
-        }
-        .task(id: reveal) {
-            guard let code = reveal else { return }
-            try? await Task.sleep(for: .milliseconds(80))
-            withAnimation { scroller.scrollTo(code, anchor: UnitPoint(x: 0.5, y: 0.3)) }
-        }
         }
     }
 

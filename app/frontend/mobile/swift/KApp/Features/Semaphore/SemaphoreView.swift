@@ -58,7 +58,7 @@ struct SemaphoreView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 8) {
                         controls(data, mode)
-                        PlanBar(model: model)
+                        PlanBar(model: model, canvas: true)
                     }
                     .padding(.horizontal, KMetrics.screenPadding)
                     .padding(.vertical, 8)
@@ -73,10 +73,10 @@ struct SemaphoreView: View {
                 SemaphoreListView(
                     data: data, onSelect: { tapped($0, data) },
                     hint: model.planning ? "Pone esta materia en el semestre elegido" : "Muestra lo que exige y lo que abre",
-                    bottomExtra: max(reserve - bottomInset, 0), reveal: model.lastPainted
+                    bottomExtra: max(reserve - bottomInset, 0)
                 ) {
                     controls(data, mode)
-                    PlanBar(model: model)
+                    PlanBar(model: model, canvas: false)
                 }
                 .sheet(item: Binding(
                     get: { model.selected.flatMap(data.item) },
@@ -103,11 +103,10 @@ struct SemaphoreView: View {
         // Every tap in Planear is said to VoiceOver, the good ones too; each has its own id, so a
         // repeated sentence is said again.
         .onChange(of: model.announcement) { _, said in
-            if let said { UIAccessibility.post(notification: .announcement, argument: said.text) }
+            // The words depend on the arrangement: only the canvas has a line to turn red.
+            if let said { UIAccessibility.post(notification: .announcement, argument: said.text(canvas: mode == .canvas)) }
         }
     }
-
-    /// What the palette and the hint take above the floating bar.
 
     /// The semester being painted: the one chosen, else the first the palette offers.
     private func pen(_ data: SemaphoreData) -> Int? {
@@ -125,9 +124,12 @@ struct SemaphoreView: View {
     private func controls(_ data: SemaphoreData, _ mode: SemaphoreMode) -> some View {
         VStack(spacing: 8) {
             if data.isTest {
+                // One line while painting: the room is the canvas's.
                 InlineMessage(
                     kind: .info,
-                    text: "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
+                    text: model.planning
+                        ? "Datos de prueba: no es tu historia real."
+                        : "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
                 )
             }
             Picker("Vista", selection: Binding(get: { mode }, set: { model.preferredMode = $0 })) {
