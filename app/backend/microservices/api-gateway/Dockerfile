@@ -21,6 +21,7 @@ COPY schedule-service/pom.xml schedule-service/
 COPY map-service/pom.xml map-service/
 COPY notification-service/pom.xml notification-service/
 COPY lost-and-found-service/pom.xml lost-and-found-service/
+COPY report-service/pom.xml report-service/
 
 RUN ./mvnw -B -ntp -pl api-gateway -am dependency:go-offline -DskipTests || true
 

@@ -28,6 +28,7 @@
         <module>map-service</module>
         <module>notification-service</module>
         <module>lost-and-found-service</module>
+        <module>report-service</module>
     </modules>
 
     <properties>

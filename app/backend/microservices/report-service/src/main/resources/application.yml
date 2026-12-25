@@ -1,0 +1,45 @@
+server:
+  port: ${SERVER_PORT:8088}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: report-service
+
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/kapp_report}
+      auto-index-creation: false   # indexes are declared in Mongock change units
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # MUST be jwk-set-uri, never issuer-uri: issuer-uri performs OIDC discovery while the
+          # bean is created, so the service would refuse to start unless auth-service were up.
+          jwk-set-uri: ${KAPP_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+mongock:
+  migration-scan-package: co.edu.konradlorenz.kapp.report.migration
+  transactional: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    co.edu.konradlorenz.kapp: ${KAPP_LOG_LEVEL:INFO}
