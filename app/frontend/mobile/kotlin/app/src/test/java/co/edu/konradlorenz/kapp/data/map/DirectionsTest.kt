@@ -49,8 +49,8 @@ class DirectionsTest {
         val text = directions.steps.map { DirectionsText.step(it, directions) }
 
         assertEquals("Camina hasta Edificio Central, Cra. 9 Bis # 62-43.", text[0])
-        assertEquals("Entra por Entrada norte y Entrada sur (Piso 1).", text[1])
-        assertEquals("Ve de Piso 1 a Piso 4. Puedes usar: Ascensor central y Escalera principal.", text[2])
+        assertEquals("Entra por Entrada norte o Entrada sur (Piso 1).", text[1])
+        assertEquals("Ve de Piso 1 a Piso 4. Puedes usar: Ascensor central o Escalera principal.", text[2])
         assertEquals("El salón 405 está en Piso 4, ala C. El mapa aún no sabe su lugar exacto.", text[3])
     }
 
@@ -60,6 +60,16 @@ class DirectionsTest {
         val text = DirectionsText.step(DirectionStep.Enter("Piso 1", emptyList()), directions)
 
         assertEquals("Entra al edificio. El mapa aún no tiene registrada su entrada.", text)
+    }
+
+    @Test
+    fun `alternatives take u before a name that starts with o`() {
+        val directions = parse(wing)
+        val step = DirectionStep.Enter(null, listOf(Entrance("Entrada norte"), Entrance("Oriental"), Entrance("Hall")))
+
+        assertEquals("Entra por Entrada norte, Oriental o Hall.", DirectionsText.step(step, directions))
+        assertEquals("Entra por Entrada norte u Oriental.", DirectionsText.step(DirectionStep.Enter(null, listOf(Entrance("Entrada norte"), Entrance("Oriental"))), directions))
+        assertEquals("Entra por Entrada norte u Hotel.", DirectionsText.step(DirectionStep.Enter(null, listOf(Entrance("Entrada norte"), Entrance("Hotel"))), directions))
     }
 
     @Test
@@ -78,7 +88,7 @@ class DirectionsTest {
 
         assertEquals("Busca el salón 405 en Piso 4, ala C.", find(Precision.Room, "C", "Piso 4"))
         assertEquals("El salón 405 está en Piso 4, ala C. El mapa aún no sabe su lugar exacto.", find(Precision.Wing, "C", "Piso 4"))
-        assertEquals("El salón 405 está en Piso 4. El mapa aún no sabe en qué ala ni su lugar exacto.", find(Precision.Floor, null, "Piso 4"))
+        assertEquals("El salón 405 está en Piso 4. El mapa aún no sabe su lugar exacto.", find(Precision.Floor, null, "Piso 4"))
         assertEquals("El salón 405 está en Edificio Central. El mapa aún no sabe en qué piso.", find(Precision.Building, null, null))
         Precision.entries.forEach { assertTrue(DirectionsText.precision(it).isNotBlank()) }
     }
@@ -89,7 +99,7 @@ class DirectionsTest {
         val noDoor = base.copy(destination = base.destination.copy(doorCode = null, name = "Sala de cómputo 1"))
 
         assertEquals("Busca Sala de cómputo 1 en Piso 4.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Room)))
-        assertEquals("Sala de cómputo 1 está en Piso 4. El mapa aún no sabe en qué ala ni su lugar exacto.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Floor)))
+        assertEquals("Sala de cómputo 1 está en Piso 4. El mapa aún no sabe su lugar exacto.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Floor)))
     }
 
     @Test

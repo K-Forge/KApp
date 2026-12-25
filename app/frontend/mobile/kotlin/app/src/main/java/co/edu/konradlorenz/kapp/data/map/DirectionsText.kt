@@ -28,7 +28,7 @@ object DirectionsText {
         val floor = step.floorName?.let { " ($it)" }.orEmpty()
         return when (step.entrances.size) {
             0 -> "Entra al edificio. El mapa aún no tiene registrada su entrada."
-            else -> "Entra por ${list(step.entrances.map { it.name })}$floor."
+            else -> "Entra por ${alternatives(step.entrances.map { it.name })}$floor."
         }
     }
 
@@ -38,7 +38,7 @@ object DirectionsText {
         } else {
             "Cambia de piso."
         }
-        return "$route Puedes usar: ${list(step.options.map { it.name })}."
+        return "$route Puedes usar: ${alternatives(step.options.map { it.name })}."
     }
 
     private fun findSpace(step: DirectionStep.FindSpace, directions: Directions): String {
@@ -49,7 +49,7 @@ object DirectionsText {
         return when (directions.precision) {
             Precision.Room -> "Busca ${roomLabel(directions.destination)} en ${floor ?: building}$wing."
             Precision.Wing -> "$room está en ${floor ?: building}$wing. El mapa aún no sabe su lugar exacto."
-            Precision.Floor -> "$room está en ${floor ?: building}. El mapa aún no sabe en qué ala ni su lugar exacto."
+            Precision.Floor -> "$room está en ${floor ?: building}. El mapa aún no sabe su lugar exacto."
             Precision.Building -> "$room está en $building. El mapa aún no sabe en qué piso."
         }
     }
@@ -58,7 +58,7 @@ object DirectionsText {
     fun precision(precision: Precision) = when (precision) {
         Precision.Room -> "El salón está ubicado en el plano."
         Precision.Wing -> "Sabemos el piso y el ala, pero no el lugar exacto del salón."
-        Precision.Floor -> "Sabemos el piso, pero no el ala ni el lugar exacto del salón."
+        Precision.Floor -> "Sabemos el piso, pero no el lugar exacto del salón."
         Precision.Building -> "Solo sabemos el edificio, no el piso ni el lugar del salón."
     }
 
@@ -72,10 +72,11 @@ object DirectionsText {
         StepFree.Unknown -> "Aún no se sabe si hay un camino sin escaleras."
     }
 
-    /** "a", "a y b", "a, b y c". */
-    private fun list(items: List<String>) = when (items.size) {
-        0 -> ""
-        1 -> items[0]
-        else -> items.dropLast(1).joinToString(", ") + " y " + items.last()
+    /** Alternatives, not a checklist: "a", "a o b", "a, b o c"; "u" before a name that starts with o or ho. */
+    private fun alternatives(items: List<String>): String {
+        if (items.size < 2) return items.firstOrNull().orEmpty()
+        val last = items.last()
+        val or = if (last.lowercase().let { it.startsWith("o") || it.startsWith("ho") }) "u" else "o"
+        return items.dropLast(1).joinToString(", ") + " $or " + last
     }
 }
