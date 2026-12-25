@@ -6,6 +6,8 @@ import Observation
 struct SemaphoreData: Equatable {
     let semaphore: StudentSemaphore
     let pensum: Pensum
+    /// The plan these levels are drawn with, nil for the pensum as published.
+    let plan: AcademicPlan?
     /// The semesters as drawn, each with its items in the pensum's order.
     let levels: [SemaphoreLevel]
     let items: [SemaphoreItem]
@@ -23,11 +25,15 @@ struct SemaphoreData: Equatable {
     /// `source == "TEST"`: the university has not opened SINU, and the app says none of this is real.
     var isTest: Bool { semaphore.isTest }
 
-    init(semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>, geometry: CanvasGeometry = CanvasGeometry()) {
+    init(
+        semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>, plan: AcademicPlan? = nil,
+        geometry: CanvasGeometry = CanvasGeometry()
+    ) {
         self.semaphore = semaphore
         self.pensum = pensum
-        // The original semáforo: no plan moves anything yet. Planear joins it in its own pull request.
-        let levels = buildSemaphore(pensum: pensum, semaphore: semaphore, eligible: eligible, plan: nil)
+        // With a plan, what it moved is drawn at its level; without one, the original semáforo.
+        let levels = buildSemaphore(pensum: pensum, semaphore: semaphore, eligible: eligible, plan: plan)
+        self.plan = plan
         self.levels = levels
         let items = levels.flatMap(\.items)
         self.items = items
@@ -91,11 +97,34 @@ enum SemaphoreMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// The semáforo (#131), read-only from SINU: the pensum, the student's statuses and which pending
-/// courses can be taken next. The student's plans are not read yet.
+/// Which arrangement the grid shows.
+enum PlanSelection: Equatable {
+    /// The primary plan if there is one, as the contract says the app opens on; else the pensum.
+    case standard
+    /// The pensum as published: the *Semáforo Original*.
+    case original
+    case plan(String)
+}
+
+/// What Planear tells the student after a tap, in plain words. The screen turns it into text.
+enum PlanNotice: Equatable {
+    case refused(DrawnStatus)
+    case order(OrderNotice)
+    case notSaved(WriteResult)
+    case planCreated(String)
+}
+
+/// The semáforo (#131): the pensum, the student's statuses and which pending courses can be taken
+/// next, all read-only from SINU, and the one thing the student writes: their plans. Nothing here
+/// changes a status or a grade, because the contract has none: those are SINU's.
+///
+/// **Plans are applied here, not taken from the answer.** A placement the server accepted is
+/// written into the plan already held, which is what a real server answers and the only way a move
+/// shows up against mocks that store nothing. A write that fails changes nothing: the screen stays
+/// on what was saved, and says so.
 @Observable
 @MainActor
-final class SemaphoreModel {
+final class SemaphoreModel: PlanStore {
     private(set) var state: Loadable<SemaphoreData> = .loading
     var colouring: CanvasColouring = .semester
     /// What the student chose, nil until they do: then the screen picks by their accessibility settings.
@@ -105,10 +134,22 @@ final class SemaphoreModel {
     /// Where the student was on the canvas, kept for the next time the tab opens.
     var memory: CanvasMemory?
 
+    private(set) var plans: [AcademicPlan] = []
+    private(set) var selection: PlanSelection = .standard
+    /// Planear: tapping a course paints it with `pen` instead of selecting it.
+    private(set) var planning = false
+    /// The pensum level being painted, nil for the first one the palette offers.
+    private(set) var pen: Int?
+    private(set) var undoSteps: [UndoStep] = []
+    private(set) var notice: PlanNotice?
+
+    private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
     private let service: SemaphoreService
+    private var painter: PlanPainter!
 
     init(service: SemaphoreService) {
         self.service = service
+        painter = PlanPainter(store: self)
     }
 
     /// Taps a course, or nothing (empty canvas, the card's close button) to let go.
@@ -132,13 +173,13 @@ final class SemaphoreModel {
             let semaphore = try await service.mySemaphore()
             async let pensum = service.pensum(code: semaphore.pensumCode)
             async let eligible = service.myEligible()
-            let data = SemaphoreData(
-                semaphore: semaphore, pensum: try await pensum,
-                eligible: Set(try await eligible.map(\.pensumItemCode))
-            )
-            state = .loaded(data)
+            async let myPlans = service.myPlans()
+            source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
+            plans = try await myPlans
+            if case .plan(let id) = selection, !plans.contains(where: { $0.id == id }) { selection = .standard }
+            redraw()
             // What was tapped may not be in what was just read.
-            if let selected, data.item(selected) == nil { self.selected = nil }
+            if let selected, case .loaded(let data) = state, data.item(selected) == nil { self.selected = nil }
         } catch APIError.notFound {
             state = .none
         } catch let error as APIError {
@@ -148,5 +189,163 @@ final class SemaphoreModel {
             if keepingWhatIsShown, case .loaded = state { return }
             state = .failed(.unreadableResponse)
         }
+    }
+
+    // MARK: Which plan
+
+    /// The plan the grid is drawn with under `selection`, nil for the pensum as published.
+    var shownPlan: AcademicPlan? {
+        switch selection {
+        case .standard: plans.first(where: \.primary) ?? plans.first
+        case .original: nil
+        case .plan(let id): plans.first { $0.id == id }
+        }
+    }
+
+    private func redraw() {
+        guard let source else { return }
+        state = .loaded(SemaphoreData(
+            semaphore: source.semaphore, pensum: source.pensum, eligible: source.eligible, plan: shownPlan
+        ))
+    }
+
+    func showOriginal() {
+        selection = .original
+        stopPlanning()
+        painter.begin(nil)
+        redraw()
+    }
+
+    func showPlan(_ id: String) {
+        selection = .plan(id)
+        painter.begin(id)
+        undoSteps = painter.steps
+        redraw()
+    }
+
+    // MARK: Planear
+
+    /// Starts Planear. It paints on a plan, so with none shown the first plan is, and with no plan
+    /// at all one is created, named `defaultName`: the first use creates it. If that cannot be done
+    /// the student is not left in Planear: the screen says why.
+    func startPlanning(defaultName: String) async {
+        planning = true
+        selected = nil
+        notice = nil
+        if let plan = shownPlan {
+            painter.begin(plan.id)
+            undoSteps = painter.steps
+            return
+        }
+        if let existing = plans.first(where: \.primary) ?? plans.first {
+            showPlan(existing.id)
+            return
+        }
+        if let created = await createPlan(name: defaultName) {
+            notice = .planCreated(created.name)
+        } else {
+            planning = false
+        }
+    }
+
+    func stopPlanning() {
+        planning = false
+        painter.clear()
+        undoSteps = painter.steps
+        notice = nil
+    }
+
+    func choosePen(_ level: Int) { pen = level }
+
+    func dismissNotice() { notice = nil }
+
+    /// One tap in Planear: `code` to pensum level `level` of the plan shown. Taps queue: none is lost.
+    func paint(_ code: String, level: Int) async {
+        guard let plan = shownPlan else { return }
+        let result = await painter.paint(plan: plan.id, code: code, level: level)
+        undoSteps = painter.steps
+        switch result {
+        case .nothing: break
+        case .refused(let status): notice = .refused(status)
+        case .notSaved(let write): notice = .notSaved(write)
+        case .placed(let order): notice = order.map { .order($0) }
+        }
+    }
+
+    /// Takes back the last painted course.
+    func undoLast() async {
+        guard let plan = shownPlan, let result = await painter.undo(plan: plan.id) else { return }
+        undoSteps = painter.steps
+        notice = result == .ok ? nil : .notSaved(result)
+    }
+
+    /// A new plan, shown from now on; nil if it was refused. The notice says so then.
+    @discardableResult
+    func createPlan(name: String) async -> AcademicPlan? {
+        guard let source else { return nil }
+        do {
+            let created = try await service.createPlan(name: name.trimmingCharacters(in: .whitespaces), pensumCode: source.pensum.pensumCode)
+            // As the request asked: a new plan has this name and no placements. Mocks answer a
+            // fixed example, which is why it replaces by id.
+            let plan = AcademicPlan(id: created.id, name: name.trimmingCharacters(in: .whitespaces), pensumCode: created.pensumCode, primary: created.primary, placements: [])
+            plans = plans.filter { $0.id != plan.id } + [plan]
+            showPlan(plan.id)
+            return plan
+        } catch {
+            notice = .notSaved(.failed)
+            return nil
+        }
+    }
+
+    func deletePlan(_ id: String) async {
+        do {
+            try await service.deletePlan(id: id)
+            plans = plans.filter { $0.id != id }
+            selection = .standard
+            planning = false
+            painter.begin(nil)
+            undoSteps = painter.steps
+            redraw()
+        } catch {
+            notice = .notSaved(.failed)
+        }
+    }
+
+    // MARK: PlanStore
+
+    var planningSnapshot: PlanningSnapshot? {
+        source.map { PlanningSnapshot(pensum: $0.pensum, semaphore: $0.semaphore, eligible: $0.eligible, plans: plans) }
+    }
+
+    func place(plan: String, course: PensumCourse, level: Int, elective: String?) async -> WriteResult {
+        do {
+            _ = try await service.place(planId: plan, itemCode: course.pensumItemCode, level: level, electiveSinuCode: elective)
+        } catch {
+            return WriteResult(error)
+        }
+        let placement = Placement(
+            pensumItemCode: course.pensumItemCode, plannedLevel: level, electiveSinuCode: elective, electiveOffered: nil
+        )
+        apply(to: plan) { $0.filter { $0.pensumItemCode != course.pensumItemCode } + [placement] }
+        return .ok
+    }
+
+    func reset(plan: String, course: PensumCourse) async -> WriteResult {
+        do {
+            _ = try await service.resetPlacement(planId: plan, itemCode: course.pensumItemCode)
+        } catch {
+            return WriteResult(error)
+        }
+        apply(to: plan) { $0.filter { $0.pensumItemCode != course.pensumItemCode } }
+        return .ok
+    }
+
+    private func apply(to planId: String, _ change: ([Placement]) -> [Placement]) {
+        plans = plans.map {
+            $0.id == planId
+                ? AcademicPlan(id: $0.id, name: $0.name, pensumCode: $0.pensumCode, primary: $0.primary, placements: change($0.placements))
+                : $0
+        }
+        redraw()
     }
 }
