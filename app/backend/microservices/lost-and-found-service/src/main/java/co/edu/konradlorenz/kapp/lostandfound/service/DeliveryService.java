@@ -107,7 +107,7 @@ public class DeliveryService {
                 outbox.add(cancelledId, other.claimantId(), Notices.claimCancelled(other.id()));
             }
             return new DeliveryDto("Entrega confirmada", claim.id(), claim.claimantEmail(),
-                    ItemViews.reception(mongo.findById(claim.itemId(), StoredItem.class), 0), now);
+                    ItemViews.reception(item, 0), now);
         });
     }
 

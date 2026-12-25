@@ -31,7 +31,8 @@ import java.util.Map;
  * <p>Every attempt for one message is the same call with the same idempotency key. A 400 is the other service
  * refusing the message itself, which no retry changes: it is kept as {@code DEAD}. A 5xx, a 401 (a token not yet
  * configured over there) and a network error are retried, each wait longer than the last, up to an hour. The log names
- * the message id and type and the answer, never a person or the text.
+ * the message id and type and the answer, never a person or the text. Whatever else goes wrong with one message
+ * (a damaged one) is retried the same way and never stops the rest of the pass.
  */
 @Component
 public class NotificationDispatcher {
@@ -113,6 +114,10 @@ public class NotificationDispatcher {
             }
         } catch (ResourceAccessException unreachable) {
             retryLater(message, now, "unreachable");
+        } catch (RuntimeException broken) {
+            // A damaged message (or any other failure of the call) must not stop the ones behind it: it waits, and the
+            // pass goes on. Only its class is logged: the exception's own text may carry data.
+            retryLater(message, now, "failed with " + broken.getClass().getSimpleName());
         }
         return false;
     }

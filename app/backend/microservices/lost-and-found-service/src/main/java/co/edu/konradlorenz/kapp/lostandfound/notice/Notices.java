@@ -12,7 +12,7 @@ public final class Notices {
 
     public static Notice claimConfirmed(String claimId) {
         return new Notice("CLAIM_CONFIRMED", "Tu reclamo fue confirmado",
-                "Pasa por Recepción con tu documento para recoger tu objeto.", "CLAIM", claimId);
+                "Genera tu código de entrega en la aplicación y muéstralo en Recepción.", "CLAIM", claimId);
     }
 
     public static Notice claimRejected(String claimId) {
