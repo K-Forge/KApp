@@ -8,6 +8,8 @@ import SwiftUI
 struct SemaphoreView: View {
     @Bindable var model: SemaphoreModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The height of Planear's panel, measured: the canvas and the Lista leave exactly that much room.
+    @State private var panelHeight: CGFloat = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
@@ -49,21 +51,33 @@ struct SemaphoreView: View {
     @ViewBuilder
     private func loaded(_ data: SemaphoreData, bottomInset: CGFloat) -> some View {
         let mode = SemaphoreMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver)
-        switch mode {
-        case .canvas:
-            VStack(spacing: 0) {
-                controls(data, mode)
+        let reserve = model.planning ? panelHeight : 0
+        Group {
+            switch mode {
+            case .canvas:
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        controls(data, mode)
+                        PlanBar(model: model, canvas: true)
+                    }
                     .padding(.horizontal, KMetrics.screenPadding)
                     .padding(.vertical, 8)
                     .fixedSize(horizontal: false, vertical: true)
-                SemaphoreCanvasView(
-                    data: data, colouring: model.colouring,
-                    bottomInset: bottomInset, memory: $model.memory,
-                    selected: model.selected, onSelect: { model.select($0) }
-                )
-            }
-        case .list:
-            SemaphoreListView(data: data, onSelect: { model.select($0) }) { controls(data, mode) }
+                    SemaphoreCanvasView(
+                        data: data, colouring: model.colouring,
+                        bottomInset: reserve > 0 ? reserve : bottomInset, memory: $model.memory,
+                        selected: model.selected, onSelect: { tapped($0, data) }, warnings: data.warnings
+                    )
+                }
+            case .list:
+                SemaphoreListView(
+                    data: data, onSelect: { tapped($0, data) },
+                    hint: model.planning ? "Pone esta materia en el semestre elegido" : "Muestra lo que exige y lo que abre",
+                    bottomExtra: max(reserve - bottomInset, 0)
+                ) {
+                    controls(data, mode)
+                    PlanBar(model: model, canvas: false)
+                }
                 .sheet(item: Binding(
                     get: { model.selected.flatMap(data.item) },
                     set: { if $0 == nil { model.select(nil) } }
@@ -75,26 +89,54 @@ struct SemaphoreView: View {
                             .padding(.vertical, 20)
                     }
                     .dynamicTypeSize(typeSize)
-                        .presentationDetents([.fraction(0.4), .large])
-                        .presentationBackground(KColor.surface)
+                    .presentationDetents([.fraction(0.4), .large])
+                    .presentationBackground(KColor.surface)
                 }
+            }
         }
+        .overlay(alignment: .bottom) {
+            if model.planning, let pen = pen(data) {
+                PlanPanel(model: model, entries: data.palette, pen: pen, canvas: mode == .canvas, barInset: bottomInset)
+            }
+        }
+        .onPreferenceChange(PanelHeight.self) { panelHeight = $0 }
+        // Every tap in Planear is said to VoiceOver, the good ones too; each has its own id, so a
+        // repeated sentence is said again.
+        .onChange(of: model.announcement) { _, said in
+            // The words depend on the arrangement: only the canvas has a line to turn red.
+            if let said { UIAccessibility.post(notification: .announcement, argument: said.text(canvas: mode == .canvas)) }
+        }
+    }
+
+    /// The semester being painted: the one chosen, else the first the palette offers.
+    private func pen(_ data: SemaphoreData) -> Int? {
+        data.palette.first { $0.level == model.pen }?.level ?? data.palette.first?.level
+    }
+
+    /// A tap on the canvas or a row of the Lista: with Planear on it paints the course, otherwise it selects it.
+    private func tapped(_ code: String?, _ data: SemaphoreData) {
+        guard model.planning else { model.select(code); return }
+        guard let code, let level = pen(data) else { return }
+        Task { await model.paint(code, level: level) }
     }
 
     /// The test notice, the choice between canvas and list, and, for the canvas, what colours it.
     private func controls(_ data: SemaphoreData, _ mode: SemaphoreMode) -> some View {
         VStack(spacing: 8) {
             if data.isTest {
+                // One line while painting: the room is the canvas's.
                 InlineMessage(
                     kind: .info,
-                    text: "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
+                    text: model.planning
+                        ? "Datos de prueba: no es tu historia real."
+                        : "Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real."
                 )
             }
             Picker("Vista", selection: Binding(get: { mode }, set: { model.preferredMode = $0 })) {
                 ForEach(SemaphoreMode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            if mode == .canvas {
+            if mode == .canvas && !model.planning {
                 Picker("Colorear por", selection: $model.colouring) {
                     ForEach(CanvasColouring.allCases) { Text("Color: \($0.title.lowercased())").tag($0) }
                 }

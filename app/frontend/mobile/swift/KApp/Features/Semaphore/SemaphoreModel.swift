@@ -21,6 +21,10 @@ struct SemaphoreData: Equatable {
     let layout: LaneLayout
     let links: [CanvasLink]
     let boxes: [CanvasBox]
+    /// Lines the plan left in the wrong order. A warning, never a block: the server's rules decide.
+    let warnings: [CanvasLink]
+    /// The semesters Planear paints with, each with the credits it holds in this plan.
+    let palette: [PaletteEntry]
 
     /// `source == "TEST"`: the university has not opened SINU, and the app says none of this is real.
     var isTest: Bool { semaphore.isTest }
@@ -45,7 +49,10 @@ struct SemaphoreData: Equatable {
         semesters = semesterTaken(items: items, period: period)
         let layout = layoutLanes(pensum)
         self.layout = layout
-        links = canvasLinks(pensum)
+        let links = canvasLinks(pensum)
+        self.links = links
+        warnings = orderWarnings(items: items, links: links, period: period)
+        palette = planPalette(items: items, period: period, pensumLevels: pensum.levels, plan: plan)
         // A column is the pensum's own level, never a plan's, so a box does not change column.
         boxes = pensum.courses.map {
             CanvasBox(
@@ -106,12 +113,30 @@ enum PlanSelection: Equatable {
     case plan(String)
 }
 
+/// What VoiceOver is told after a tap. It holds what happened, not the words: the screen words it
+/// by the arrangement shown, since only the canvas has lines to turn red. `id` changes with every
+/// one, so the same sentence twice in a row is still said twice.
+struct PlanAnnouncement: Equatable {
+    let id: Int
+    let notices: [PlanNotice]
+
+    func text(canvas: Bool) -> String {
+        notices.map { $0.text(canvas: canvas) }.joined(separator: " ")
+    }
+}
+
 /// What Planear tells the student after a tap, in plain words. The screen turns it into text.
 enum PlanNotice: Equatable {
     case refused(DrawnStatus)
     case order(OrderNotice)
     case notSaved(WriteResult)
     case planCreated(String)
+    /// A course went where it was told: its name and the semester it is in now.
+    case placed(name: String, semester: String)
+    /// The course was already in that semester.
+    case same(name: String)
+    /// A step was taken back. No semester when it came back to where the pensum has it.
+    case undone(name: String, semester: String?)
     /// The plans could not be read, so nothing was created or changed.
     case plansUnread
 }
@@ -147,6 +172,10 @@ final class SemaphoreModel: PlanStore {
     private(set) var pen: Int?
     private(set) var undoSteps: [UndoStep] = []
     private(set) var notice: PlanNotice?
+    /// What VoiceOver is told after every tap in Planear, the good ones too. Each has its own `id`,
+    /// so the same sentence twice in a row is still said twice.
+    private(set) var announcement: PlanAnnouncement?
+    private var announced = 0
 
     private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
     private let service: SemaphoreService
@@ -175,10 +204,16 @@ final class SemaphoreModel: PlanStore {
     private func read(keepingWhatIsShown: Bool = false) async {
         if !keepingWhatIsShown { state = .loading }
         do {
+            // Only the 404 of the semáforo itself means there is no semáforo (SINU has no record).
             let semaphore = try await service.mySemaphore()
-            async let pensum = service.pensum(code: semaphore.pensumCode)
-            async let eligible = service.myEligible()
-            source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
+            do {
+                async let pensum = service.pensum(code: semaphore.pensumCode)
+                async let eligible = service.myEligible()
+                source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
+            } catch APIError.notFound {
+                // The pensum or the eligible list missing is a failure that can be retried, not "no semáforo".
+                throw APIError.server(status: 404)
+            }
             await readPlans()
             if case .plan(let id) = selection, !plans.contains(where: { $0.id == id }) { selection = .standard }
             redraw()
@@ -283,24 +318,62 @@ final class SemaphoreModel: PlanStore {
 
     func dismissNotice() { notice = nil }
 
+    private func say(_ notices: PlanNotice...) {
+        announced += 1
+        announcement = PlanAnnouncement(id: announced, notices: notices)
+    }
+
     /// One tap in Planear: `code` to pensum level `level` of the plan shown. Taps queue: none is lost.
     func paint(_ code: String, level: Int) async {
         guard let plan = shownPlan else { return }
         let result = await painter.paint(plan: plan.id, code: code, level: level)
         undoSteps = painter.steps
+        let name: String? = { if case .loaded(let data) = state { return data.item(code)?.displayName }; return nil }()
+        let semester: String? = { if case .loaded(let data) = state { return data.semesters[code].map(romanSemester) }; return nil }()
         switch result {
-        case .nothing: break
-        case .refused(let status): notice = .refused(status)
-        case .notSaved(let write): notice = .notSaved(write)
-        case .placed(let order): notice = order.map { .order($0) }
+        case .nothing:
+            if let name {
+                notice = .same(name: name)
+                say(.same(name: name))
+            }
+        case .refused(let status):
+            notice = .refused(status)
+            say(.refused(status))
+        case .notSaved(let write):
+            notice = .notSaved(write)
+            say(.notSaved(write))
+        case .placed(let order):
+            let placed = PlanNotice.placed(name: name ?? "La materia", semester: semester ?? romanSemester(level))
+            if let order {
+                // The panel is short: the line says where it went; the announcement says both.
+                notice = .order(order)
+                say(placed, .order(order))
+            } else {
+                notice = placed
+                say(placed)
+            }
         }
     }
 
     /// Takes back the last painted course.
     func undoLast() async {
-        guard let plan = shownPlan, let result = await painter.undo(plan: plan.id) else { return }
+        guard let plan = shownPlan, let taken = undoSteps.last?.course,
+              let result = await painter.undo(plan: plan.id) else { return }
         undoSteps = painter.steps
-        notice = result == .ok ? nil : .notSaved(result)
+        guard result == .ok else {
+            notice = .notSaved(result)
+            say(.notSaved(result))
+            return
+        }
+        var name = taken.name
+        var semester: String?
+        if case .loaded(let data) = state {
+            name = data.item(taken.pensumItemCode)?.displayName ?? name
+            semester = data.semesters[taken.pensumItemCode].map(romanSemester)
+        }
+        let undone = PlanNotice.undone(name: name, semester: semester)
+        notice = undone
+        say(undone)
     }
 
     /// A new plan, shown from now on; nil if it was refused. The notice says so then.

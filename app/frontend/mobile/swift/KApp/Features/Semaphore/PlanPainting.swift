@@ -69,3 +69,27 @@ func allowedLevels(status: DrawnStatus, currentLevel: Int, pensumLevels: Int, pl
     guard status.plannable else { return [] }
     return plannableLevels(pensumLevels: pensumLevels, plan: plan).filter { $0 >= currentLevel }
 }
+
+/// A semester the palette offers: its pensum level, the number it is for the student, and the credits
+/// it holds right now, the plan's moves included.
+struct PaletteEntry: Equatable, Identifiable {
+    let level: Int
+    let semester: Int?
+    let credits: Int
+
+    var id: Int { level }
+}
+
+/// The semesters to paint with: from the student's next one to the one after the furthest the plan
+/// uses, each with its live credits. `items` are the drawn ones, so the credits follow the plan.
+func planPalette(items: [SemaphoreItem], period: StudentPeriod, pensumLevels: Int, plan: AcademicPlan?) -> [PaletteEntry] {
+    let range = plannableLevels(pensumLevels: pensumLevels, plan: plan)
+    let first = max(period.next, range.lowerBound)
+    guard first <= range.upperBound else { return [] }
+    return (first...range.upperBound).map { level in
+        PaletteEntry(
+            level: level, semester: semesterOfLevel(items: items, period: period, level: level),
+            credits: items.filter { $0.level == level }.reduce(0) { $0 + $1.course.credits }
+        )
+    }
+}

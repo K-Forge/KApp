@@ -14,6 +14,8 @@ struct SemaphoreCanvasView: View {
     /// The course tapped, if any: its chain is lit and its card is open.
     let selected: String?
     let onSelect: (String?) -> Void
+    /// Lines a plan left in the wrong order: drawn solid, red and thicker, with a mark on them.
+    var warnings: [CanvasLink] = []
 
     private let geometry = CanvasGeometry()
     private let headingHeight: CGFloat = 56
@@ -104,7 +106,7 @@ struct SemaphoreCanvasView: View {
         let semesters = data.semesters
         let hot = selected.map { data.chain($0) }
         return ZStack(alignment: .topLeading) {
-            Links(data: data, geometry: geometry, dark: scheme == .dark, hot: hot)
+            Links(data: data, geometry: geometry, dark: scheme == .dark, hot: hot, warned: Set(warnings))
             ForEach(data.boxes, id: \.code) { box in
                 if let item = itemOf[box.code] {
                     CourseBoxView(
@@ -237,28 +239,57 @@ private struct Links: View {
     let dark: Bool
     /// The tapped course's chain: only the lines inside it stay lit.
     let hot: Set<String>?
+    let warned: Set<CanvasLink>
 
     var body: some View {
         let levels = Dictionary(data.pensum.courses.map { ($0.pensumItemCode, $0.level) }, uniquingKeysWith: { first, _ in first })
         Canvas { context, _ in
             let colour = dark ? Color.white : Color(hex: 0x3B3142)
-            for link in data.links {
+            func path(of link: CanvasLink) -> (Path, [(x: Double, y: Double)])? {
                 guard let from = levels[link.from], let to = levels[link.to],
-                      let fromRow = data.layout.rows[link.from], let toRow = data.layout.rows[link.to] else { continue }
+                      let fromRow = data.layout.rows[link.from], let toRow = data.layout.rows[link.to] else { return nil }
                 let points = geometry.elbow(fromLevel: from, fromRow: fromRow, toLevel: to, toRow: toRow)
                 var path = Path()
                 path.move(to: CGPoint(x: points[0].x, y: points[0].y))
                 for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.x, y: point.y)) }
+                return (path, points.map { (x: $0.x, y: $0.y) })
+            }
+            for link in data.links where !warned.contains(link) {
+                guard let (path, _) = path(of: link) else { continue }
                 let lit = hot.map { $0.contains(link.from) && $0.contains(link.to) } ?? true
                 context.stroke(
                     path, with: .color(colour.opacity(lit ? 0.85 : 0.12)),
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
             }
+            // A line left in the wrong order: solid, red and thicker, with a mark on it, so it is
+            // told apart by shape as well as colour. Never dashed.
+            for link in data.links where warned.contains(link) {
+                guard let (path, points) = path(of: link) else { continue }
+                context.stroke(path, with: .color(KColor.error), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                let a = points[(points.count - 1) / 2], b = points[points.count / 2]
+                warningMark(context, at: CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), radius: 11)
+            }
         }
         .frame(width: geometry.width(levels: data.pensum.levels), height: geometry.height(data.layout))
         .allowsHitTesting(false)
     }
+}
+
+/// A triangle with an exclamation mark, centred on `at`: the mark a line out of order carries.
+private func warningMark(_ context: GraphicsContext, at: CGPoint, radius r: Double) {
+    var triangle = Path()
+    triangle.move(to: CGPoint(x: at.x, y: at.y - r))
+    triangle.addLine(to: CGPoint(x: at.x + r * 1.1, y: at.y + r * 0.8))
+    triangle.addLine(to: CGPoint(x: at.x - r * 1.1, y: at.y + r * 0.8))
+    triangle.closeSubpath()
+    context.stroke(triangle, with: .color(.white), style: StrokeStyle(lineWidth: r * 0.5, lineJoin: .round))
+    context.fill(triangle, with: .color(KColor.error))
+    var stem = Path()
+    stem.move(to: CGPoint(x: at.x, y: at.y - r * 0.35))
+    stem.addLine(to: CGPoint(x: at.x, y: at.y + r * 0.2))
+    context.stroke(stem, with: .color(.white), style: StrokeStyle(lineWidth: r * 0.28, lineCap: .round))
+    context.fill(Path(ellipseIn: CGRect(x: at.x - r * 0.15, y: at.y + r * 0.5 - r * 0.15, width: r * 0.3, height: r * 0.3)), with: .color(.white))
 }
 
 /// The semesters' names and credits, fixed at the top while the canvas moves under them, each

@@ -8,6 +8,10 @@ import SwiftUI
 struct SemaphoreListView<Header: View>: View {
     let data: SemaphoreData
     let onSelect: (String) -> Void
+    /// What a row does when pressed, read by VoiceOver: it shows the card, or in Planear it moves the course.
+    var hint = "Muestra lo que exige y lo que abre"
+    /// Room at the bottom for what floats over the list, like Planear's palette.
+    var bottomExtra: CGFloat = 0
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -27,14 +31,14 @@ struct SemaphoreListView<Header: View>: View {
                                 Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityHint("Muestra lo que exige y lo que abre")
+                            .accessibilityHint(hint)
                         }
                     }
                 }
             }
             .padding(.horizontal, KMetrics.screenPadding)
             .padding(.top, 4)
-            .padding(.bottom, KMetrics.barContentPadding)
+            .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
         }
     }
 
@@ -43,6 +47,8 @@ struct SemaphoreListView<Header: View>: View {
         let semester: Int?
         let data: SemaphoreData
         @Environment(\.colorScheme) private var scheme
+
+        private var warnings: [String] { SemaphoreStyle.orderWarnings(item.course.pensumItemCode, in: data) }
 
         private var requires: [String] {
             (data.requires[item.course.pensumItemCode] ?? []).compactMap { data.item($0)?.displayName }
@@ -81,6 +87,13 @@ struct SemaphoreListView<Header: View>: View {
                         .font(KType.meta)
                         .foregroundStyle(KColor.textSoft)
                         .fixedSize(horizontal: false, vertical: true)
+                    // A line out of order has no line to turn red here: the row says it, with the mark.
+                    ForEach(warnings, id: \.self) { warning in
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(KType.meta)
+                            .foregroundStyle(KColor.error)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if !requires.isEmpty {
                         Text("Exige antes: \(requires.joined(separator: ", "))")
                             .font(KType.meta)
@@ -94,7 +107,7 @@ struct SemaphoreListView<Header: View>: View {
             .kCard(radius: KMetrics.rowRadius)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))"))
+            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))") + warnings.map { ". Atención: \($0)" }.joined())
         }
 
         private var details: String {

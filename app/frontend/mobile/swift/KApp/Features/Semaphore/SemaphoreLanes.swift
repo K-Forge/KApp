@@ -1,7 +1,7 @@
 import Foundation
 
 /// One line of the canvas: `to` asks for `from`.
-struct CanvasLink: Equatable {
+struct CanvasLink: Hashable {
     let from: String
     let to: String
 }

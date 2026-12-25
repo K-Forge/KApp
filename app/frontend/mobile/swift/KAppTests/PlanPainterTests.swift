@@ -56,7 +56,7 @@ final class PlanPainterTests: XCTestCase {
         XCTAssertEqual(model.notice, .refused(.inProgress))
         model.dismissNotice()
         await model.paint("F", level: 3)
-        XCTAssertNil(model.notice)
+        XCTAssertEqual(model.notice, .same(name: "Course F"))
         XCTAssertEqual(stub.writes, [])
         XCTAssertTrue(model.undoSteps.isEmpty)
     }
@@ -124,6 +124,45 @@ final class PlanPainterTests: XCTestCase {
         XCTAssertEqual(placements, [placement("G", 3)])
         guard case .order(.goesFirst(let first)) = model.notice else { return XCTFail("\(String(describing: model.notice))") }
         XCTAssertEqual(first.course.pensumItemCode, "F")
+    }
+
+    func testEveryTapIsAnnouncedTheGoodOnesAndARepeatedOneAgain() async {
+        await model.paint("F", level: 5)
+        let placed = model.announcement
+        XCTAssertTrue(placed?.text(canvas: true).contains("«Course F» quedó en el semestre") == true, "\(String(describing: placed))")
+        await model.paint("A", level: 5)
+        let first = model.announcement
+        await model.paint("A", level: 5)
+        let second = model.announcement
+        XCTAssertEqual(first?.text(canvas: true), second?.text(canvas: true))
+        XCTAssertNotEqual(first?.id, second?.id)
+        await model.paint("F", level: 5)
+        XCTAssertTrue(model.announcement?.text(canvas: true).contains("ya está en ese semestre") == true)
+        XCTAssertEqual(model.notice, .same(name: "Course F"))
+    }
+
+    /// The model does not decide the words: the same announcement says the line is red on the canvas
+    /// and the row is marked in the Lista, which is where VoiceOver opens.
+    func testAnOrderWarningIsWordedByTheArrangementAndNeverClaimsALineInTheLista() async throws {
+        await model.paint("G", level: 3)
+        let said = try XCTUnwrap(model.announcement)
+        XCTAssertTrue(said.text(canvas: true).contains("línea quedó en rojo"))
+        XCTAssertFalse(said.text(canvas: false).contains("línea"))
+        XCTAssertTrue(said.text(canvas: false).contains("triángulo"))
+        XCTAssertTrue(said.text(canvas: false).contains("quedó en el semestre"))
+    }
+
+    func testTheGoodNoticeIsShownAndUndoIsAnnounced() async throws {
+        await model.paint("F", level: 1)
+        guard case .placed(let name, _) = model.notice else { return XCTFail("\(String(describing: model.notice))") }
+        XCTAssertEqual(name, "Course F")
+        let before = model.announcement?.id
+        await model.undoLast()
+        guard case .undone(let undone, _) = model.notice else { return XCTFail("\(String(describing: model.notice))") }
+        XCTAssertEqual(undone, "Course F")
+        let said = try XCTUnwrap(model.announcement)
+        XCTAssertNotEqual(said.id, before)
+        XCTAssertTrue(said.text(canvas: false).hasPrefix("Deshecho: «Course F» volvió"), said.text(canvas: false))
     }
 
     func testTheFirstUseCreatesThePlan() async {
