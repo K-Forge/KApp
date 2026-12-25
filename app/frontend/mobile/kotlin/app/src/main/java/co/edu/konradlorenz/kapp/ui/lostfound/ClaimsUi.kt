@@ -278,7 +278,7 @@ private fun claimProblemText(problem: LostFoundProblem): String = when (problem)
 
 /** Mis reclamos. A list it could not read is a message, never "no claims". */
 @Composable
-internal fun MyClaims(claims: MyClaimsController) {
+internal fun MyClaims(claims: MyClaimsController, onAtDesk: (MyClaim) -> Unit) {
     var retiring by rememberSaveable { mutableStateOf<String?>(null) }
     when (val list = claims.list) {
         ClaimListState.Loading -> Loading(stringResource(R.string.lostfound_claims_loading))
@@ -294,7 +294,7 @@ internal fun MyClaims(claims: MyClaimsController) {
                 {},
             )
         } else {
-            ClaimList(claims, list, onRetire = { retiring = it })
+            ClaimList(claims, list, onRetire = { retiring = it }, onAtDesk = onAtDesk)
         }
     }
     val target = (claims.list as? ClaimListState.Loaded)?.claims?.firstOrNull { it.id == retiring }
@@ -308,7 +308,7 @@ internal fun MyClaims(claims: MyClaimsController) {
 }
 
 @Composable
-private fun ClaimList(claims: MyClaimsController, list: ClaimListState.Loaded, onRetire: (String) -> Unit) {
+private fun ClaimList(claims: MyClaimsController, list: ClaimListState.Loaded, onRetire: (String) -> Unit, onAtDesk: (MyClaim) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -325,7 +325,7 @@ private fun ClaimList(claims: MyClaimsController, list: ClaimListState.Loaded, o
             item { Banner(stringResource(R.string.lostfound_claims_stale), actionLabel = stringResource(R.string.lostfound_retry), onAction = claims::retry) }
         }
         items(list.claims, key = { it.id }) { claim ->
-            ClaimRow(claim, working = claim.id in claims.retiring, onRetire = { onRetire(claim.id) })
+            ClaimRow(claim, working = claim.id in claims.retiring, onRetire = { onRetire(claim.id) }, onAtDesk = { onAtDesk(claim) })
         }
         item {
             when {
@@ -396,7 +396,7 @@ private fun stateLabel(state: ClaimState) = stringResource(
  * nothing more: the API sends no reason, and nobody sees another person's anything.
  */
 @Composable
-private fun ClaimRow(claim: MyClaim, working: Boolean, onRetire: () -> Unit) {
+private fun ClaimRow(claim: MyClaim, working: Boolean, onRetire: () -> Unit, onAtDesk: () -> Unit) {
     val state = claim.state
     val place = claim.item.place.text()
     val day = foundOnText(claim.item.foundOn)
@@ -427,6 +427,12 @@ private fun ClaimRow(claim: MyClaim, working: Boolean, onRetire: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (note != null) Text(note, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+        }
+        // Only a confirmed claim may ask for the code.
+        if (state == ClaimState.Confirmed) {
+            Button(onClick = onAtDesk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.lostfound_at_desk))
+            }
         }
         if (state.open) {
             OutlinedButton(

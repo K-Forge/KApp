@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.lostfound.LostFoundRepository
+import co.edu.konradlorenz.kapp.data.lostfound.MyClaim
 import co.edu.konradlorenz.kapp.data.lostfound.PublicItem
 import co.edu.konradlorenz.kapp.data.map.Building
 
@@ -40,6 +41,29 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
 
     var claimForm by mutableStateOf<ClaimController?>(null)
         private set
+
+    /** The claim whose delivery code is open, and its controller. The code lives only in the controller. */
+    var delivering by mutableStateOf<MyClaim?>(null)
+        private set
+
+    var delivery by mutableStateOf<DeliveryController?>(null)
+        private set
+
+    fun openDelivery(claim: MyClaim) {
+        delivery?.clear()
+        delivering = claim
+        delivery = DeliveryController(viewModelScope, { id -> repository.deliveryCode(id) }).also { it.request(claim.id) }
+    }
+
+    fun closeDelivery() {
+        delivery?.clear()
+        delivery = null
+        delivering = null
+    }
+
+    override fun onCleared() {
+        delivery?.clear()
+    }
 
     fun showSearch() {
         tab = 0
