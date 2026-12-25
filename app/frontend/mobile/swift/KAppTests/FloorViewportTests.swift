@@ -92,4 +92,56 @@ final class FloorViewportTests: XCTestCase {
         let focused = fit.focused(on: MapBounds(x: 10, y: 10, width: 1, height: 1), viewWidth: 1080, viewHeight: 1920)
         XCTAssertEqual(focused.zoom, FloorViewport.maxZoom, accuracy: delta)
     }
+
+    // MARK: Never lost, never out of reach
+
+    private let floor = MapBounds(x: 0, y: 0, width: 400, height: 240)
+    private let view = (width: 1080.0, height: 1920.0)
+
+    private func middleIsOverTheFloor(_ v: FloorViewport, file: StaticString = #filePath, line: UInt = #line) {
+        let x = v.drawingX(view.width / 2), y = v.drawingY(view.height / 2)
+        XCTAssertTrue((0...400).contains(x) && (0...240).contains(y), "middle at \(x), \(y)", file: file, line: line)
+    }
+
+    func testAtFourAndEightTimesEveryCornerOfTheFloorCanBeInTheMiddleOfTheView() {
+        for zoom in [4.0, 8.0] {
+            for corner in [(0.0, 0.0), (400, 0), (0, 240), (400, 240)] {
+                let zoomed = fit.zoomed(zoom, pivotX: view.width / 2, pivotY: view.height / 2)
+                // Dragged until the corner is where the middle of the view is.
+                let dragged = zoomed.panned(dx: view.width / 2 - zoomed.screenX(corner.0), dy: view.height / 2 - zoomed.screenY(corner.1))
+                let kept = dragged.kept(floor, viewWidth: view.width, viewHeight: view.height)
+                XCTAssertEqual(kept.screenX(corner.0), view.width / 2, accuracy: delta, "zoom \(zoom) corner \(corner)")
+                XCTAssertEqual(kept.screenY(corner.1), view.height / 2, accuracy: delta, "zoom \(zoom) corner \(corner)")
+            }
+        }
+    }
+
+    func testAnEnormousDragInAnyDirectionLeavesTheMiddleOfTheViewOverTheFloor() {
+        for zoom in [1.0, 4.0, 8.0] {
+            for (dx, dy) in [(90_000.0, 0.0), (-90_000, 0), (0, 90_000), (0, -90_000), (90_000, -90_000), (-90_000, 90_000)] {
+                let dragged = fit.zoomed(zoom, pivotX: 300, pivotY: 900).panned(dx: dx, dy: dy)
+                middleIsOverTheFloor(dragged.kept(floor, viewWidth: view.width, viewHeight: view.height))
+            }
+        }
+    }
+
+    func testTheInitialFitMovesNothing() {
+        XCTAssertEqual(fit.kept(floor, viewWidth: view.width, viewHeight: view.height), fit)
+    }
+
+    func testAFocusedSpaceOpensWhereTheRuleAlreadyHolds() {
+        let room = MapBounds(x: 300, y: 100, width: 40, height: 20)
+        let focused = fit.focused(on: room, viewWidth: view.width, viewHeight: view.height)
+        XCTAssertEqual(focused.kept(floor, viewWidth: view.width, viewHeight: view.height), focused)
+    }
+
+    func testADoubleTapFarFromTheFloorIsBroughtBackOverIt() {
+        let tapped = fit.doubleTapped(x: 5, y: 1900, fit: fit)
+        middleIsOverTheFloor(tapped.kept(floor, viewWidth: view.width, viewHeight: view.height))
+    }
+
+    func testKeepingTheMiddleNeverChangesTheScale() {
+        let dragged = fit.zoomed(4, pivotX: 0, pivotY: 0).panned(dx: 50_000, dy: -80_000)
+        XCTAssertEqual(dragged.kept(floor, viewWidth: view.width, viewHeight: view.height).scale, dragged.scale)
+    }
 }
