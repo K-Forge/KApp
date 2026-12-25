@@ -5,12 +5,13 @@ import scheduleSpec from './generated/schedule.json';
 import mapSpec from './generated/map.json';
 import notificationSpec from './generated/notification.json';
 import lostAndFoundSpec from './generated/lost-and-found.json';
+import damageReportsSpec from './generated/damage-reports.json';
 import type { OpenApiDocument } from './openapi.types';
 
 export interface ServiceDescriptor {
   id: string;
   label: string;
-  /** Prism mock port from docker-compose.yml's `mock` profile (auth 4010 .. lost-and-found 4016). */
+  /** Prism mock port from docker-compose.yml's `mock` profile (auth 4010 .. damage-reports 4017). */
   mockPort: number;
   doc: OpenApiDocument;
 }
@@ -26,4 +27,5 @@ export const SERVICES: ServiceDescriptor[] = [
   { id: 'map', label: /* i18n */ 'Map', mockPort: 4014, doc: mapSpec as unknown as OpenApiDocument },
   { id: 'notification', label: /* i18n */ 'Notification', mockPort: 4015, doc: notificationSpec as unknown as OpenApiDocument },
   { id: 'lost-and-found', label: /* i18n */ 'Lost and found', mockPort: 4016, doc: lostAndFoundSpec as unknown as OpenApiDocument },
+  { id: 'damage-reports', label: /* i18n */ 'Damage reports', mockPort: 4017, doc: damageReportsSpec as unknown as OpenApiDocument },
 ];

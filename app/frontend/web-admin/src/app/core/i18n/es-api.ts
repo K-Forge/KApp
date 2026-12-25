@@ -1651,4 +1651,114 @@ export const ES_API: Record<string, string> = {
     '**Esto cierra el registro; no es la comprobación.** Antes, Recepción compara el carné del dueño con el `claimantEmail` que ya ve en la cola de reclamos confirmados (`GET .../reception/claims?status=CONFIRMED`), y solo entonces escribe el código que muestra el dueño y entrega el objeto. La respuesta repite `claimantEmail` como última mirada a quién lo recibe. Un código válido, emitido en los últimos 10 minutos y sin usar, cierra la entrega: el reclamo queda `COMPLETED`, el objeto `DELIVERED`, y cada otro reclamo pendiente sobre él se cierra como `CANCELLED`. La respuesta es *Entrega confirmada* con lo que hay que entregar.\n\nUn código equivocado, vencido o usado es `403` con un mismo cuerpo para los tres, y los intentos son limitados (`429`), como dice la descripción de esta API. `409` cuando el reclamo es del propio que llama, incluso con un código correcto.',
   'Who receives the object, by institutional e-mail: the last thing Reception checks against the identity card.':
     'Quién recibe el objeto, por correo institucional: lo último que Recepción comprueba contra el carné.',
+  'List the categories of damage':
+    'Listar las categorías de daño',
+  'Every category a report may have. Small and near-static: a client may keep it for the\nsession.':
+    'Cada categoría que puede tener un reporte. Es pequeña y casi estática: un cliente puede conservarla durante la sesión.',
+  'List the reports everybody can see':
+    'Listar los reportes que todos pueden ver',
+  'The reports of the community, newest first. By default the **open** ones (`REPORTED`,\n`VALIDATED`, `IN_PROGRESS`); `status=RESOLVED` lists the fixed ones. A `DISMISSED` or\n`WITHDRAWN` report is never listed here.\n\nEach report has its **category, its place, the day, its state and how many people are\naffected**. `description` is `null` while the report is `REPORTED`: it is read by its\nauthor and by maintenance only, until maintenance validates it. The caller\'s own reports\ncarry their text, and `mine` and `affectedByMe` say which the caller sent or joined.\n\nThis is the list the app shows **before sending**: pass the place of the form as\n`buildingCode`, `floorCode` and `spaceCode`, and offer *Esto también me afecta* on the one\nthat matches. The place filters return the reports at or below the place asked.\n\nAn empty list is `200` with `items: []`.':
+    'Los reportes de la comunidad, del más reciente al más antiguo. Por defecto los **abiertos** (`REPORTED`, `VALIDATED`, `IN_PROGRESS`); `status=RESOLVED` lista los arreglados. Un reporte `DISMISSED` o `WITHDRAWN` nunca se lista aquí.\n\nCada reporte trae su **categoría, su lugar, el día, su estado y cuántas personas están afectadas**. `description` es `null` mientras el reporte está `REPORTED`: solo lo leen su autor y mantenimiento, hasta que mantenimiento lo valida. Los reportes propios de quien llama traen su texto, y `mine` y `affectedByMe` dicen cuáles envió o a cuáles se sumó.\n\nEsta es la lista que la app muestra **antes de enviar**: se pasa el lugar del formulario como `buildingCode`, `floorCode` y `spaceCode`, y se ofrece *Esto también me afecta* en el que coincida. Los filtros de lugar devuelven los reportes en el lugar pedido o debajo de él.\n\nUna lista vacía es `200` con `items: []`.',
+  'Only the reports in this state. Without it, the open ones. `DISMISSED` and `WITHDRAWN` are not here: they are not public.':
+    'Solo los reportes en este estado. Sin él, los abiertos. `DISMISSED` y `WITHDRAWN` no están aquí: no son públicos.',
+  'Only the reports of this category.':
+    'Solo los reportes de esta categoría.',
+  'Only the reports in this building, by the map\'s code.':
+    'Solo los reportes de este edificio, según el código del mapa.',
+  'Only the reports on this floor. Needs `buildingCode`.':
+    'Solo los reportes de este piso. Necesita `buildingCode`.',
+  'Only the reports in this space. Needs `floorCode`.':
+    'Solo los reportes de este espacio. Necesita `floorCode`.',
+  'A report as a member sees it: its category, its place, the day, its state and how many people are affected. The text is there for its author and, once validated, for everybody.':
+    'Un reporte como lo ve un miembro: su categoría, su lugar, el día, su estado y cuántas personas están afectadas. El texto está para su autor y, una vez validado, para todos.',
+  'Where a report stands. The transitions are in the description of this API.':
+    'En qué estado está un reporte. Las transiciones están en la descripción de esta API.',
+  'The day it was sent, in the campus\'s time zone.':
+    'El día en que se envió, en la zona horaria del campus.',
+  'How many different people are affected, the author included. Frozen once the report is final.':
+    'Cuántas personas distintas están afectadas, el autor incluido. Se congela cuando el reporte es final.',
+  'True when the caller is the author.':
+    'Verdadero cuando quien llama es el autor.',
+  'True when the caller is on the report, as its author or by joining.':
+    'Verdadero cuando quien llama está en el reporte, como autor o por haberse sumado.',
+  'The text. **`null` for everybody but its author while the report is `REPORTED`**, because it can name people. Present for everybody from `VALIDATED` on.':
+    'El texto. **`null` para todos menos su autor mientras el reporte está `REPORTED`**, porque puede nombrar personas. Presente para todos desde `VALIDATED`.',
+  'Why maintenance dismissed it. Only on the author\'s own dismissed report; `null` for everybody else.':
+    'Por qué mantenimiento lo descartó. Solo en el reporte descartado del propio autor; `null` para todos los demás.',
+  'Send a report':
+    'Enviar un reporte',
+  'Sends a new report: a category, a text and a place. It is `REPORTED`, the caller is its\nauthor and the first person affected, and **its text is read only by the caller and\nmaintenance** until maintenance validates it.\n\n`400` for an invalid field, for a place the map does not know, or for a `spaceCode` that\nis not on the `floorCode`. When the map cannot answer, `503` with `Retry-After`, and\nnothing is stored. `409` when the caller already has 10 open reports, or an open one of\nthe same category in the same place. `429` with `Retry-After` past 5 new reports in 24\nhours. A refused form does not spend one of the five.\n\nThe text cannot be empty, nor made of spaces. Photos are not part of this version.':
+    'Envía un reporte nuevo: una categoría, un texto y un lugar. Queda `REPORTED`, quien llama es su autor y la primera persona afectada, y **su texto lo leen solo quien llama y mantenimiento** hasta que mantenimiento lo valida.\n\n`400` para un campo inválido, para un lugar que el mapa no conoce o para un `spaceCode` que no es del `floorCode`. Cuando el mapa no puede responder, `503` con `Retry-After`, y no se guarda nada. `409` cuando quien llama ya tiene 10 reportes abiertos, o uno abierto de la misma categoría en el mismo lugar. `429` con `Retry-After` pasados 5 reportes nuevos en 24 horas. Un formulario rechazado no gasta uno de los cinco.\n\nEl texto no puede estar vacío ni ser solo espacios. Las fotos no hacen parte de esta versión.',
+  'Read one report':
+    'Leer un reporte',
+  'A report as the caller sees it, with the same fields and the same rules as the list. The\ncaller\'s own report carries its text and, if it was dismissed, the reason. A report that\nis `DISMISSED` or `WITHDRAWN` and is not the caller\'s answers `404`, the same as an id\nthat does not exist.':
+    'Un reporte como lo ve quien llama, con los mismos campos y las mismas reglas que la lista. El reporte propio trae su texto y, si fue descartado, el motivo. Un reporte `DISMISSED` o `WITHDRAWN` que no es de quien llama responde `404`, igual que un id que no existe.',
+  'The `id` of a report.':
+    'El `id` de un reporte.',
+  'This also affects me':
+    'Esto también me afecta',
+  'Adds the caller to the report\'s people affected. **Idempotent**: asking twice is the same\nas asking once, answers `200` both times and counts the caller once. Two people asking at\nthe same instant both succeed.\n\n`409` on a report that is final (its count is frozen) and on the caller\'s own report (the\nauthor is already counted). `404` for a report the caller cannot see. `429` with\n`Retry-After` past 60 changes an hour; a repeat that changes nothing does not count.':
+    'Agrega a quien llama a las personas afectadas por el reporte. **Idempotente**: pedirlo dos veces es lo mismo que pedirlo una, responde `200` las dos veces y cuenta a quien llama una sola vez. Dos personas que lo piden al mismo instante lo logran las dos.\n\n`409` en un reporte final (su conteo está congelado) y en el reporte propio de quien llama (el autor ya está contado). `404` para un reporte que quien llama no puede ver. `429` con `Retry-After` pasados 60 cambios por hora; una repetición que no cambia nada no cuenta.',
+  'Where a report stands for the caller after adding or taking themselves off it.':
+    'Cómo queda un reporte para quien llama después de sumarse o de quitarse.',
+  'Take myself off a report':
+    'Quitarme de un reporte',
+  'Takes the caller off the report\'s people affected. **Idempotent**: when the caller is not\non it, nothing changes and the answer is `200` all the same. The same `409`, `404` and\n`429` as adding oneself. This deletes nothing but the caller\'s own mark.':
+    'Quita a quien llama de las personas afectadas por el reporte. **Idempotente**: cuando quien llama no está en él, no cambia nada y la respuesta es `200` igual. Los mismos `409`, `404` y `429` que al sumarse. No borra nada más que la marca propia de quien llama.',
+  'List the reports the caller sent':
+    'Listar los reportes que quien llama envió',
+  'The caller\'s own reports, in any state, newest first. Each carries its text, and a\ndismissed one the **reason** maintenance wrote, which only its author and maintenance read.\nThis is the one place a `DISMISSED` or `WITHDRAWN` report is listed to a member.':
+    'Los reportes propios de quien llama, en cualquier estado, del más reciente al más antiguo. Cada uno trae su texto y, el descartado, el **motivo** que escribió mantenimiento, que solo leen su autor y mantenimiento. Es el único lugar donde un reporte `DISMISSED` o `WITHDRAWN` se lista a un miembro.',
+  'Only the caller\'s reports in this state.':
+    'Solo los reportes de quien llama en este estado.',
+  'Take a report back':
+    'Retirar un reporte',
+  'The author withdraws a report of theirs. Only while it is `REPORTED` and nobody else has\njoined it; otherwise `409`. The report becomes `WITHDRAWN`, leaves every list but the\nauthor\'s own, and **nothing is deleted**: the text and the move stay in the history that\nmaintenance reads.\n\nA report that is not the caller\'s answers `404`, the same as an id that does not exist.':
+    'El autor retira un reporte suyo. Solo mientras está `REPORTED` y nadie más se ha sumado; en otro caso `409`. El reporte pasa a `WITHDRAWN`, sale de todas las listas menos la del propio autor, y **no se borra nada**: el texto y el movimiento quedan en el historial que lee mantenimiento.\n\nUn reporte que no es de quien llama responde `404`, igual que un id que no existe.',
+  'List every report, with its text and who sent it':
+    'Listar todos los reportes, con su texto y quién los envió',
+  'Every report in any state, with its **text**, the **institutional e-mail** of its author\nand the reason of a dismissal. Oldest first when `status=REPORTED` (the queue to validate)\nand newest first otherwise. The filters of the public list apply, and `status` accepts\nevery state.':
+    'Todos los reportes en cualquier estado, con su **texto**, el **correo institucional** de su autor y el motivo de un descarte. Del más antiguo al más reciente cuando `status=REPORTED` (la cola por validar) y del más reciente al más antiguo en los demás casos. Se aplican los filtros de la lista pública, y `status` acepta todos los estados.',
+  'Only the reports in this state.':
+    'Solo los reportes en este estado.',
+  'A report as maintenance sees it: the text always, who sent it and the reason of a dismissal. Never in a member\'s route.':
+    'Un reporte como lo ve mantenimiento: siempre el texto, quién lo envió y el motivo de un descarte. Nunca en una ruta de miembros.',
+  'When the report last moved. The same as `reportedAt` until it does.':
+    'Cuándo se movió el reporte por última vez. Igual a `reportedAt` hasta que se mueva.',
+  'The author\'s account.':
+    'La cuenta del autor.',
+  'The author\'s institutional e-mail, copied from the token when the report was sent. In maintenance\'s routes only: never in a member\'s, and never in a notice.':
+    'El correo institucional del autor, copiado del token cuando se envió el reporte. Solo en las rutas de mantenimiento: nunca en las de un miembro, y nunca en un aviso.',
+  'Read one report, with its text and who sent it':
+    'Leer un reporte, con su texto y quién lo envió',
+  'One report in any state, as maintenance sees it. `404` for an id that does not exist.':
+    'Un reporte en cualquier estado, como lo ve mantenimiento. `404` para un id que no existe.',
+  'Read a report\'s history':
+    'Leer el historial de un reporte',
+  'Every move of the report, oldest first. The history only grows: there is no way to change\nor delete an event. Joining and leaving are not in it.':
+    'Cada movimiento del reporte, del más antiguo al más reciente. El historial solo crece: no hay forma de cambiar ni borrar un evento. Sumarse y quitarse no están en él.',
+  'A report\'s history, oldest first. It only grows.':
+    'El historial de un reporte, del más antiguo al más reciente. Solo crece.',
+  'The account that did it, the author or somebody from maintenance.':
+    'La cuenta que lo hizo: el autor o alguien de mantenimiento.',
+  'The state before. Null on the first event.':
+    'El estado anterior. Nulo en el primer evento.',
+  'Maintenance\'s reason, only on `DISMISSED`.':
+    'El motivo de mantenimiento, solo en `DISMISSED`.',
+  'Validate a report':
+    'Validar un reporte',
+  '`REPORTED` to `VALIDATED`. The text becomes visible to every member, so maintenance reads\nit first: if it names a person, it dismisses the report instead. The author earns their\npoints through the outbox. `409` when the report is not `REPORTED`, and when the caller\nis the report\'s author.':
+    '`REPORTED` a `VALIDATED`. El texto pasa a ser visible para todos los miembros, así que mantenimiento lo lee antes: si nombra a una persona, descarta el reporte en su lugar. El autor gana sus puntos a través del outbox. `409` cuando el reporte no está `REPORTED`, y cuando quien llama es el autor del reporte.',
+  'Start the work on a report':
+    'Empezar el trabajo en un reporte',
+  '`VALIDATED` to `IN_PROGRESS`. `409` when the report is not `VALIDATED`.':
+    '`VALIDATED` a `IN_PROGRESS`. `409` cuando el reporte no está `VALIDATED`.',
+  'Resolve a report':
+    'Resolver un reporte',
+  '`VALIDATED` or `IN_PROGRESS` to `RESOLVED`: a quick fix does not have to be started first.\nThe count of people affected stops changing. `409` when the report is in any other state.':
+    '`VALIDATED` o `IN_PROGRESS` a `RESOLVED`: un arreglo rápido no tiene que empezarse antes. El conteo de personas afectadas deja de cambiar. `409` cuando el reporte está en cualquier otro estado.',
+  'Dismiss a report, with a reason':
+    'Descartar un reporte, con un motivo',
+  '`REPORTED`, `VALIDATED` or `IN_PROGRESS` to `DISMISSED`. The `reason` is **required**, is\nkept in the history, and **its author reads it** in `/me/reports`; nobody else does. Write\nit so the author can act on it (for example, send the report again without a name).\n`409` when the report is final, and when the caller is the report\'s author. Dismissing\ndeletes nothing.':
+    '`REPORTED`, `VALIDATED` o `IN_PROGRESS` a `DISMISSED`. El `reason` es **obligatorio**, se guarda en el historial y **su autor lo lee** en `/me/reports`; nadie más. Se escribe de modo que el autor pueda actuar (por ejemplo, enviar el reporte de nuevo sin un nombre). `409` cuando el reporte es final, y cuando quien llama es el autor del reporte. Descartar no borra nada.',
 };
