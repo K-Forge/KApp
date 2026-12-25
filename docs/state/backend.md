@@ -166,6 +166,19 @@
   delivery does not undo the count nor keep the code spent. In one transaction: claim `CONFIRMED`→`COMPLETED`, object
   `RESERVED`→`DELIVERED`, every other pending claim `CANCELLED`, all through `ClaimTransitions` (places given back), one
   event each. Reception cannot deliver its own claim (409, code not spent). Next: notices by outbox (step 8).
+- **#61, step 8b (notices by outbox):** what a change owes is saved in the same transaction (`notificationOutbox`; the
+  message's id is the history event's id, so one event leaves at most one notice and the idempotency key is
+  `lost-and-found:<eventId>`), and `NotificationDispatcher` sends it later, outside every transaction, with growing waits
+  up to an hour: a notification-service that is down delays a notice and never blocks or undoes a change. A sent
+  message becomes `SENT` and a TTL on `sentAt` drops it after 7 days (no other collection has a TTL, and the code never
+  deletes); a 400 stays `DEAD`, with a log of id and type only. Who is told: the owner when Reception confirms or
+  rejects the claim, releases it, or the object goes to somebody else; whoever handed the object in, when it is
+  delivered. The owner's own withdrawal tells nobody. The texts are in `Notices`, in «tú», with no description, reason,
+  e-mail, object or actor. **Off by default:** with `KAPP_NOTIFICATION_SERVICE_URL` empty nothing is written and no queue
+  grows, so **when it is switched on, no notice goes out for what happened before**. Set the same `KAPP_INTERNAL_TOKEN`
+  as notification-service, which must already have the `LOST_AND_FOUND` topic (notification 1.0.1), or its types are
+  refused with 400 and kept `DEAD`. Step 7 (history) was written with each step: events in the same transaction, and
+  `NothingIsEverDeletedTest`. Next: the issues for the Kotlin, Swift and portal clients (step 9).
 
 ### lost-and-found-service: the plan, in small pull requests
 
