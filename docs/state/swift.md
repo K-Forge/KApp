@@ -188,7 +188,7 @@ One purpose at a time, in this order:
       and `FloorCanvasView` (SwiftUI `Canvas`: drag, pinch, double tap, + and - of 44 points, a tap hands the space
       under it to `onSelect`, `focus` opens on a space). Labels follow Dynamic Type up to 1.6x; past that the Lista
       (PR 4) is the way to read. The canvas is one VoiceOver element ("Plano de ..."). **A drag can no longer lose the
-      floor** (`FloorViewport.kept`: the middle of what is drawn stays on screen). Android's `panned` has no limit:
+      floor** (`FloorViewport.kept`: the middle of the view stays over what is drawn, so every corner can be reached). Android's `panned` has no limit:
       proposed to Core for both. Captures of EC P1 (traced outline), EC P3 (none) and MU P1, light and dark, fitted
       and zoomed, in `docs/screenshots/mapa/`; `MapScreenshots` also checks the pixels (category fills, no box on
       a background when there is no outline). Not connected to the Mapa tab: that waits for the Lista.
