@@ -264,7 +264,7 @@ private fun Block(
     val description = if (room == null) {
         stringResource(R.string.schedule_class_description_no_room, occurrence.courseName, occurrence.startTime, occurrence.endTime)
     } else {
-        stringResource(R.string.schedule_class_description, occurrence.courseName, occurrence.startTime, occurrence.endTime, room)
+        stringResource(R.string.schedule_class_description, occurrence.courseName, occurrence.startTime, occurrence.endTime, roomName ?: room)
     }
     val open = stringResource(R.string.schedule_open_class)
     Row(
