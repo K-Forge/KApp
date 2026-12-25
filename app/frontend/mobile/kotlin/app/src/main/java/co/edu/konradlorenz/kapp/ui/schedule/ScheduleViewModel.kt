@@ -21,6 +21,9 @@ import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.dayAfterClock
 import co.edu.konradlorenz.kapp.data.schedule.isOnToday
+import co.edu.konradlorenz.kapp.data.schedule.previousInOtherBuilding
+import co.edu.konradlorenz.kapp.data.schedule.walkKey
+import co.edu.konradlorenz.kapp.data.schedule.walkMinutes
 import co.edu.konradlorenz.kapp.data.schedule.weekStartOf
 import java.time.LocalDate
 import java.time.LocalTime
@@ -60,6 +63,8 @@ class ScheduleViewModel(
     private val todayOf: () -> LocalDate = LocalDate::now,
     private val nowOf: () -> LocalTime = LocalTime::now,
     private val viewStore: ScheduleViewStore? = null,
+    /** The map's walk in minutes between two classes' buildings, or `null` when it cannot say. */
+    private val walk: suspend (ClassOccurrence, ClassOccurrence) -> Int? = { _, _ -> null },
 ) : ViewModel() {
 
     /** The whole schedule: what says whether the data is `TEST`. */
@@ -83,6 +88,9 @@ class ScheduleViewModel(
     var nowMinute by mutableStateOf(minuteNow())
         private set
 
+    /** The minute of the day if [date] is today, else null: only today has classes that already started. */
+    fun nowIfToday(date: LocalDate): Int? = if (date == today) nowMinute else null
+
     /** 0 is Monday. Starts on today. */
     var selectedDay by mutableStateOf(today.dayOfWeek.value - 1)
         private set
@@ -103,6 +111,12 @@ class ScheduleViewModel(
 
     private val buildingsAsked = mutableSetOf<String>()
 
+    /** The walk the map gave between two buildings, by [walkKey]. A walk it did not give is absent. */
+    var walks by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+
+    private val walksAsked = mutableSetOf<String>()
+
     var openClass by mutableStateOf<ClassOccurrence?>(null)
         private set
 
@@ -118,6 +132,7 @@ class ScheduleViewModel(
 
     fun retry() {
         buildingsAsked.clear()
+        walksAsked.clear()
         viewModelScope.launch { repository.loadSchedule() }
         loadWeek()
     }
@@ -176,6 +191,25 @@ class ScheduleViewModel(
                     RoomLookup.NotOnMap -> Unit
                     // No network, or the map failed: the next time the day is drawn it is asked again.
                     RoomLookup.Offline, RoomLookup.Failed -> buildingsAsked.remove(key)
+                }
+            }
+        }
+    }
+
+    /**
+     * Asks the map once for the walk to each class that comes after one in another building, in each of
+     * [days]: Horario warns when the gap between them is shorter. What it cannot answer is asked again
+     * the next time the day is drawn; a building with no footprint has no walk and stays unsaid.
+     */
+    fun resolveWalks(days: List<List<ClassOccurrence>>) {
+        days.forEach { classes ->
+            classes.forEach { target ->
+                val previous = previousInOtherBuilding(classes, target) ?: return@forEach
+                val key = walkKey(previous, target) ?: return@forEach
+                if (!walksAsked.add(key)) return@forEach
+                viewModelScope.launch {
+                    val minutes = walk(previous, target)
+                    if (minutes == null) walksAsked.remove(key) else walks = walks + (key to minutes)
                 }
             }
         }
@@ -263,7 +297,13 @@ class ScheduleViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as KAppApplication).container
-                ScheduleViewModel(container.schedule, container.today, container.now, container.scheduleView)
+                ScheduleViewModel(
+                    container.schedule,
+                    container.today,
+                    container.now,
+                    container.scheduleView,
+                    { previous, target -> walkMinutes(container.directions, previous, target) },
+                )
             }
         }
     }

@@ -63,7 +63,7 @@ class LeaveTest {
         val advice = leaveAdvice(first, tight, walkMinutes = 15, nowMinute = 8 * 60) as LeaveAdvice.NotEnoughTime
 
         assertEquals(10, advice.gapMinutes)
-        assertEquals("Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: no alcanzas a llegar a tiempo.", leaveText(advice))
+        assertEquals("Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: es probable que llegues tarde.", leaveText(advice))
     }
 
     @Test
@@ -81,5 +81,46 @@ class LeaveTest {
     @Test
     fun `a time that is not a time says nothing`() {
         assertNull(leaveAdvice(first.copy(endTime = "soon"), second, 6, 0))
+    }
+
+    private val walks = mapOf("BI>EC/405" to 15)
+
+    @Test
+    fun `a walk longer than the gap warns on the class that follows`() {
+        val tight = c("2", "09:10", "11:00", building = "EC", room = "405")
+        val warnings = walkWarnings(listOf(first, tight), walks)
+
+        assertEquals(listOf(WalkWarning(tight, LeaveAdvice.NotEnoughTime(10, 15))), warnings)
+    }
+
+    @Test
+    fun `today, a class that already started gets no warning`() {
+        val tight = c("2", "09:10", "11:00", building = "EC", room = "405")
+        // 09:00 is the minute 540, 09:10 is 550.
+        assertEquals(1, walkWarnings(listOf(first, tight), walks, nowMinute = 545).size)
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight), walks, nowMinute = 550))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight), walks, nowMinute = 600))
+    }
+
+    @Test
+    fun `a gap as long or longer than the walk says nothing, since the way inside is not known`() {
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, c("2", "09:15", "11:00", building = "EC", room = "405")), walks))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, second), walks))
+    }
+
+    @Test
+    fun `no walk read, no previous class, the same building or no room say nothing`() {
+        val tight = c("2", "09:10", "11:00", building = "EC", room = "405")
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight), emptyMap()))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(tight), walks))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first.copy(buildingCode = "EC"), tight), walks))
+        assertEquals(emptyList<WalkWarning>(), walkWarnings(listOf(first, tight.copy(room = null)), walks))
+        assertNull(walkKey(first, tight.copy(room = null)))
+    }
+
+    @Test
+    fun `the same two buildings and room share one walk on any day`() {
+        assertEquals("BI>EC/405", walkKey(first, second))
+        assertEquals(walkKey(first, second), walkKey(first.copy(sectionCode = "9"), second.copy(sectionCode = "8")))
     }
 }

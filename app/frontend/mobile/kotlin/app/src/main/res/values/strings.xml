@@ -216,6 +216,7 @@
     <string name="schedule_none">SINU no tiene un horario para ti en este periodo.</string>
     <string name="schedule_failed">No pudimos cargar tu horario</string>
     <string name="schedule_retry">Reintentar</string>
+    <string name="schedule_walk_warning">Antes de %1$s: %2$s</string>
     <string name="schedule_test_notice">Datos de prueba: la universidad todavía no ha conectado SINU, así que este no es tu horario real.</string>
     <!-- Course code and group: "59035 · grupo 51". -->
     <string name="schedule_code_group">%1$s · grupo %2$s</string>
