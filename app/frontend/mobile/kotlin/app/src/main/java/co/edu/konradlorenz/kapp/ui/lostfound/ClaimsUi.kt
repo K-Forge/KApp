@@ -32,10 +32,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,9 +107,51 @@ internal fun Tabs(selected: Int, onSelect: (Int) -> Unit) {
 internal fun ClaimSheet(item: PublicItem, form: ClaimController, onClose: (seeClaims: Boolean) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val state = form.state
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // While a send or its check runs the person must see how it ends: the sheet does not close,
+    // or they could open it again and spend the second of the two claims an object allows.
+    val busy = state == ClaimFormState.Sending || state == ClaimFormState.Checking
+    val typed = text.isNotBlank() && (state is ClaimFormState.Editing || state == ClaimFormState.NotSent)
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val finished = state is ClaimFormState.Sent || state is ClaimFormState.Unsure || state is ClaimFormState.AlreadyClaimed
+    val busyNow by rememberUpdatedState(busy)
+    val typedNow by rememberUpdatedState(typed)
+    val requestClose = {
+        when {
+            busy -> Unit
+            typed -> asking = true
+            else -> onClose(finished)
+        }
+    }
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target != SheetValue.Hidden) {
+                true
+            } else {
+                if (!busyNow && typedNow) asking = true
+                !busyNow && !typedNow
+            }
+        },
+    )
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.lostfound_claim_discard_title)) },
+            text = { Text(stringResource(R.string.lostfound_claim_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = { asking = false; onClose(false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.lostfound_claim_discard), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.lostfound_claim_keep))
+                }
+            },
+        )
+    }
     ModalBottomSheet(
-        onDismissRequest = { onClose(state is ClaimFormState.Sent || state is ClaimFormState.Unsure || state is ClaimFormState.AlreadyClaimed) },
+        onDismissRequest = requestClose,
         sheetState = sheet,
     ) {
         Column(
@@ -226,6 +270,9 @@ private fun claimProblemText(problem: LostFoundProblem): String = when (problem)
     LostFoundProblem.NotFound -> stringResource(R.string.lostfound_claim_not_found)
     is LostFoundProblem.Busy ->
         pluralStringResource(R.plurals.lostfound_claim_busy, problem.retryAfterSeconds, problem.retryAfterSeconds)
+    LostFoundProblem.Forbidden -> stringResource(R.string.lostfound_claim_forbidden)
+    LostFoundProblem.SignedOut -> stringResource(R.string.lostfound_claim_signed_out)
+    is LostFoundProblem.Invalid -> problem.message ?: stringResource(R.string.lostfound_claim_invalid)
     else -> stringResource(R.string.lostfound_claim_failed)
 }
 
@@ -236,7 +283,10 @@ internal fun MyClaims(claims: MyClaimsController) {
     when (val list = claims.list) {
         ClaimListState.Loading -> Loading(stringResource(R.string.lostfound_claims_loading))
         is ClaimListState.Failed -> Problem(list.problem, onRetry = claims::retry)
-        is ClaimListState.Loaded -> if (list.claims.isEmpty()) {
+        is ClaimListState.Loaded -> if (list.unreadable) {
+            // Not knowing is not "no claims": say why and offer to read again.
+            Problem(list.staleProblem ?: LostFoundProblem.Failed, onRetry = claims::retry)
+        } else if (list.claims.isEmpty()) {
             Notice(
                 stringResource(R.string.lostfound_claims_empty_title),
                 stringResource(R.string.lostfound_claims_empty_body),
