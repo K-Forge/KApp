@@ -26,6 +26,16 @@ public class MaintenanceController {
         this.moves = moves;
     }
 
+    @PostMapping("/reports/{reportId}/validate")
+    public MaintenanceReportDto validate(@PathVariable @Size(max = 64) String reportId) {
+        return moves.validate(reportId);
+    }
+
+    @PostMapping("/reports/{reportId}/start")
+    public MaintenanceReportDto start(@PathVariable @Size(max = 64) String reportId) {
+        return moves.start(reportId);
+    }
+
     @PostMapping("/reports/{reportId}/resolve")
     public MaintenanceReportDto resolve(@PathVariable @Size(max = 64) String reportId) {
         return moves.resolve(reportId);
