@@ -486,6 +486,23 @@ describe('ClaimsPanelComponent', () => {
     http.match((r) => r.url === `${base}/claims`).forEach((r) => r.flush({ items: [], nextCursor: null }));
   });
 
+  it('says in the panel, naming the claim, that nothing was delivered when a refusal arrives after the form is gone', () => {
+    const { fixture, http, base, el, startFirst } = atConfirmed();
+    startFirst();
+    const request = http.expectOne(`${base}/deliveries`);
+    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+    filter.value = 'PENDING';
+    filter.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    request.flush({ timestamp: 't', status: 403, error: 'e', message: 'm', path: '/p' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    const text = el.querySelector('section > p.problem[role=alert]')?.textContent ?? '';
+    expect(text).toContain('was not made');
+    expect(text).toContain('ana.gomez@konradlorenz.edu.co');
+    expect(text).toContain('The code is not valid');
+  });
+
   it('shows the answer when it arrives after the e-mail typed left the claim out of the list', () => {
     const { fixture, http, base, el, startFirst, type } = atConfirmed();
     startFirst();

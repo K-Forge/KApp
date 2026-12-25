@@ -80,8 +80,8 @@ const UNKNOWN_LOCK_SECONDS = 60;
         } @else {
           <!-- The code closed another claim than the one chosen: nothing here says the chosen one was delivered. -->
           <div class="mismatch" role="alert" tabindex="-1" #resultBox>
-            <h3>{{ 'Do not hand over anything yet' | t }}</h3>
-            <p class="warning">
+            <h3 class="mismatch-title">{{ 'Do not hand over anything yet' | t }}</h3>
+            <p class="mismatch-text">
               {{ 'This code was for the claim of {email}. Compare that e-mail with the identity card. Hand over the object below only if it matches. If it does not, keep it and tell whoever administers the portal, because the record is already marked as delivered. The claim you chose is still not delivered.' | t: { email: done.delivery.claimantEmail } }}
             </p>
             <p>{{ 'Object of that claim: {object}' | t: { object: done.delivery.item.categoryName } }}</p>
@@ -95,6 +95,12 @@ const UNKNOWN_LOCK_SECONDS = 60;
       <p class="sr-only" role="status">{{ notice() }}</p>
       @if (notice()) {
         <p class="notice" aria-hidden="true">{{ notice() }}</p>
+      }
+      @if (deliveryError(); as refused) {
+        @if (!formShown(refused.claimId)) {
+          <!-- The form of that claim is not on the screen: this is the only place that says the object was not handed over. -->
+          <p class="problem" role="alert">{{ 'The delivery of {claim} was not made. {reason}' | t: { claim: refused.name, reason: refused.text } }}</p>
+        }
       }
       @for (alert of alerts(); track $index) {
         <p class="problem" role="alert">{{ alert.text }}</p>
@@ -289,6 +295,15 @@ const UNKNOWN_LOCK_SECONDS = 60;
       background: var(--success-bg);
       color: var(--success-strong);
     }
+    .mismatch-title {
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--danger-strong);
+    }
+    .mismatch-text {
+      font-size: 1rem;
+    }
     .mismatch {
       display: grid;
       gap: 0.5rem;
@@ -360,7 +375,7 @@ export class ClaimsPanelComponent {
   readonly lockKnown = signal(true);
   /** The delivery request is the panel's, so it survives the form closing; one at a time. */
   readonly deliveryBusy = signal(false);
-  readonly deliveryError = signal<{ claimId: string; text: string } | null>(null);
+  readonly deliveryError = signal<{ claimId: string; name: string; text: string } | null>(null);
   readonly emailFilter = signal('');
   private readonly clock = inject(ClockService);
   private readonly emailBox = viewChild<ElementRef<HTMLInputElement>>('emailBox');
@@ -599,6 +614,8 @@ export class ClaimsPanelComponent {
   private deliveryFailed(claim: ReceptionClaim, problem: DeskProblem): void {
     if (problem.kind === 'throttled') {
       this.lock(problem.seconds ?? null);
+      // With the form on the screen its lock text says it; without it, the panel says nothing was delivered.
+      if (!this.formShown(claim.id)) this.deliveryError.set({ claimId: claim.id, name: this.claimName(claim), text: deskMessage(problem, 'delivery') });
       return;
     }
     if (problem.kind === 'conflict' || problem.kind === 'notFound') {
@@ -610,7 +627,12 @@ export class ClaimsPanelComponent {
       this.deliveryLost(claim);
       return;
     }
-    this.deliveryError.set({ claimId: claim.id, text: deskMessage(problem, 'delivery') });
+    this.deliveryError.set({ claimId: claim.id, name: this.claimName(claim), text: deskMessage(problem, 'delivery') });
+  }
+
+  /** Whether the delivery form of that claim is on the screen: open, and its row listed. */
+  formShown(claimId: string): boolean {
+    return this.delivering() === claimId && this.visible().some((c) => c.id === claimId);
   }
 
   private closeDeliveryOf(claim: ReceptionClaim): void {

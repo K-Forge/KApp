@@ -1465,6 +1465,7 @@ export const ES: Record<string, string> = {
   'Delivery confirmed: {claim}.': 'Entrega confirmada: {claim}.',
   'Do not hand over anything yet': 'No entregue nada todavía',
   'This code was for the claim of {email}. Compare that e-mail with the identity card. Hand over the object below only if it matches. If it does not, keep it and tell whoever administers the portal, because the record is already marked as delivered. The claim you chose is still not delivered.': 'Este código era del reclamo de {email}. Compare ese correo con el carné. Entregue el objeto de abajo solo si coincide. Si no coincide, guárdelo y avise a quien administra el portal, porque el registro ya quedó como entregado. El reclamo que usted eligió sigue sin entregar.',
+  'The delivery of {claim} was not made. {reason}': 'La entrega de {claim} no se hizo. {reason}',
   'Object of that claim: {object}': 'Objeto de ese reclamo: {object}',
   'We do not know if the desk is open again. You can try again; if it is still locked, wait a few minutes.': 'No sabemos si el mostrador ya está abierto. Puede volver a intentar; si sigue bloqueado, espere unos minutos.',
   'Hand over: {object}': 'Entregue: {object}',
