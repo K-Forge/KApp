@@ -70,6 +70,15 @@ struct FloorViewport: Equatable {
         return focused
     }
 
+    /// This viewport moved back, if it must be, so the middle of what is drawn (`bounds`) is still
+    /// in the view: a drag can take the floor to a corner, never out of sight.
+    func kept(_ bounds: MapBounds, viewWidth: Double, viewHeight: Double) -> FloorViewport {
+        var kept = self
+        kept.offsetX += min(max(screenX(bounds.centreX), 0), viewWidth) - screenX(bounds.centreX)
+        kept.offsetY += min(max(screenY(bounds.centreY), 0), viewHeight) - screenY(bounds.centreY)
+        return kept
+    }
+
     /// A double tap: twice as close around that point, or back to `fit` once it is as close as it
     /// goes, so double taps alone can always get back out.
     func doubleTapped(x: Double, y: Double, fit: FloorViewport) -> FloorViewport {

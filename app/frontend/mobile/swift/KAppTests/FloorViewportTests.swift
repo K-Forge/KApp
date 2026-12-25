@@ -92,4 +92,18 @@ final class FloorViewportTests: XCTestCase {
         let focused = fit.focused(on: MapBounds(x: 10, y: 10, width: 1, height: 1), viewWidth: 1080, viewHeight: 1920)
         XCTAssertEqual(focused.zoom, FloorViewport.maxZoom, accuracy: delta)
     }
+
+    func testADragCannotTakeTheFloorOutOfSight() {
+        let bounds = MapBounds(x: 0, y: 0, width: 400, height: 240)
+        let gone = fit.panned(dx: 50_000, dy: -80_000)
+        XCTAssertGreaterThan(gone.screenX(bounds.centreX), 1080, "without the limit the floor is lost")
+        let kept = gone.kept(bounds, viewWidth: 1080, viewHeight: 1920)
+        XCTAssertEqual(kept.screenX(bounds.centreX), 1080, accuracy: delta)
+        XCTAssertEqual(kept.screenY(bounds.centreY), 0, accuracy: delta)
+        XCTAssertEqual(kept.scale, gone.scale)
+    }
+
+    func testAFloorAlreadyInViewIsLeftWhereItIs() {
+        XCTAssertEqual(fit.kept(MapBounds(x: 0, y: 0, width: 400, height: 240), viewWidth: 1080, viewHeight: 1920), fit)
+    }
 }
