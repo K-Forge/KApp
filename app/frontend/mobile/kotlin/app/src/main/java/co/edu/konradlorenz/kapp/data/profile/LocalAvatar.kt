@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,7 +69,7 @@ class LocalAvatar(private val folder: File) {
  * photo, and small enough to keep in memory while it is adjusted. Software-backed, so it can be
  * drawn onto a Bitmap's canvas when cropped. `null` if it cannot be read.
  */
-fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = runCatching {
+fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             val longest = max(info.size.width, info.size.height)
@@ -87,7 +88,12 @@ fun decodePicture(context: Context, uri: Uri, maxSide: Int = 1600): Bitmap? = ru
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }
-}.getOrNull()
+} catch (e: Exception) {
+    Log.w(TAG, "Picking a photo failed: ${describeDecodeFailure(e, uri)}")
+    null
+}
+
+private const val TAG = "KAppAvatar"
 
 /** The square [square] (left, top, side) of [original], as a [size]-pixel photo. */
 fun cropPhoto(original: Bitmap, square: Triple<Int, Int, Int>, size: Int = 512): Bitmap {
@@ -100,4 +106,16 @@ fun cropPhoto(original: Bitmap, square: Triple<Int, Int, Int>, size: Int = 512):
         Paint(Paint.FILTER_BITMAP_FLAG),
     )
     return photo
+}
+
+/**
+ * What went wrong decoding a picture, fit for the log: the exception's type, its reason when the
+ * decoder gives one and its message with the picture's address taken out. Never the address
+ * itself, which names a file on the person's phone, nor any of the picture.
+ */
+fun describeDecodeFailure(e: Exception, uri: Uri): String {
+    val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && e is ImageDecoder.DecodeException) " (error ${e.error})" else ""
+    val path = uri.path?.takeIf { it.isNotEmpty() }
+    val message = e.message?.replace(uri.toString(), "<uri>")?.let { if (path != null) it.replace(path, "<path>") else it }
+    return "${e.javaClass.name}$reason${message?.let { ": $it" }.orEmpty()}"
 }
