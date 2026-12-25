@@ -4,9 +4,10 @@ import com.mongodb.MongoException;
 
 /**
  * Two transactions that touch one document do not wait for each other in MongoDB: the second one fails with a
- * write conflict, a transient error. For the code, the claim and the delivery, that is the answer "somebody else
- * got there first", and so is a duplicate key on a unique index that another request filled a moment before (the
- * claim limits rely on it): run again, and the second one then sees what the first left. The callers turn it into the same answer as a state that no longer matches.
+ * write conflict, a transient error. For a report, that is "somebody else got there first": two requests of one
+ * person that raise the same counter, or two people joining the same report. So is a duplicate key on the unique
+ * index of open reports that another request filled a moment before. Run again, and the second one then sees
+ * what the first left, and answers as the state it finds (a 409 for the same damage, for example).
  */
 public final class WriteConflicts {
 

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.List;
 
-/** The map could not answer: 503 with {@code Retry-After}. Nothing was spent. */
+/** The map could not answer: 503 with {@code Retry-After}. The report was not stored. */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class MapErrorHandler {
