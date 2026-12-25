@@ -90,7 +90,20 @@ One purpose at a time, in this order:
       opens it as a sheet. `SemaphoreModel.selected` is kept until the student lets go or a refresh no longer
       has the course. Not ported: Kotlin's "Ver detalle" button, since iOS has no detail sheet yet. "1 crédito"
       is singular everywhere (`SemaphoreStyle.credits`).
-   6. Planear: palette, painting, undo, warning on a prerequisite, one `PUT .../placements/{item}` per tap.
+   6. Planear: palette, painting, undo, warning on a prerequisite, one `PUT .../placements/{item}` per tap. In two PRs:
+      - **6a, the model (this PR, no screen yet):** `PlanPainting` (`paintOutcome`, `orderWarnings`, `orderNotice`,
+        `plannableLevels`, `allowedLevels`) and `PlanPainter`, the same cases as Android's tests. Taps go through one
+        first-in-first-out queue, and Deshacer is in that queue too, so two quick taps never read the same old plan
+        and two undos never take back the same step. One write per tap, in order. `SemaphoreModel` now reads the
+        plans and applies a write only after the server accepted it, so a failed write (`WriteResult`: refused, no
+        network, failed) leaves the screen on what was saved and says so in `notice`. A passed, current or failed
+        course never moves (`refused`); an order warning warns and never blocks. The first use creates the plan.
+        A plans read that fails (offline, 404, anything) leaves the original semáforo and sets `plansUnread`,
+        which is not "no plans": Planear reads them again and, if that fails too, says so and creates nothing.
+        Only the 404 of `mySemaphore` means there is no semáforo. Creating and deleting a plan say what happened.
+        `SemaphoreData(plan:)` draws a plan; `showOriginal()` draws the pensum as published.
+      - **6b, the screen (next):** palette with live credits, painting on the canvas and the Lista, Deshacer, the
+        red thick line with a warning mark for a wrong order, captures in light and dark.
 
    Read before PR 2 (Kotlin, `data/semaphore/`):
    - `PrerequisiteGraph` reads only the pensum's own `prerequisites`. It drops codes that are not in the pensum and
