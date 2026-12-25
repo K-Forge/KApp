@@ -1,10 +1,7 @@
-import { HttpHeaders, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClockService } from '../../core/clock/clock.service';
-import { ApiConfigService } from '../../core/config/api-config.service';
 import { DeliveryFormComponent } from './delivery-form.component';
 
 const NOW = Date.parse('2026-12-23T17:00:00Z');
@@ -21,19 +18,17 @@ const CLAIM = {
 };
 const CODE = '6BTH4WNC';
 
-function open(lockedUntil: number | null = null) {
+function open(lockedUntil: number | null = null, lockKnown = true) {
   const now = signal(NOW);
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ClockService, useValue: { now: now.asReadonly() } }] });
-  const http = TestBed.inject(HttpTestingController);
-  const url = `${TestBed.inject(ApiConfigService).baseUrl()}/api/lost-and-found/reception/deliveries`;
+  TestBed.configureTestingModule({ providers: [{ provide: ClockService, useValue: { now: now.asReadonly() } }] });
   const fixture = TestBed.createComponent(DeliveryFormComponent);
   fixture.componentRef.setInput('claim', CLAIM);
   fixture.componentRef.setInput('lockedUntil', lockedUntil);
-  const events = { delivered: vi.fn(), lost: vi.fn(), conflict: vi.fn(), throttled: vi.fn() };
-  fixture.componentInstance.delivered.subscribe(events.delivered);
-  fixture.componentInstance.lost.subscribe(events.lost);
-  fixture.componentInstance.conflict.subscribe(events.conflict);
-  fixture.componentInstance.throttled.subscribe(events.throttled);
+  fixture.componentRef.setInput('lockKnown', lockKnown);
+  const sent = vi.fn();
+  const cancelled = vi.fn();
+  fixture.componentInstance.send.subscribe(sent);
+  fixture.componentInstance.cancelled.subscribe(cancelled);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const toCode = () => {
@@ -45,14 +40,13 @@ function open(lockedUntil: number | null = null) {
     input.value = text;
     input.dispatchEvent(new Event('input'));
   };
-  const send = () => {
+  const submit = () => {
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   };
-  return { fixture, el, http, url, now, events, toCode, type, send };
+  const live = () => [...el.querySelectorAll('[role=alert],[role=status]')].map((n) => `${n.getAttribute('role')}:${n.textContent}`);
+  return { fixture, el, now, sent, cancelled, toCode, type, submit, live };
 }
-
-const body = (status: number, message = 'm') => ({ timestamp: 't', status, error: 'e', message, path: '/p' });
 
 describe('DeliveryFormComponent', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -66,84 +60,81 @@ describe('DeliveryFormComponent', () => {
   });
 
   it('turns what is typed into the code\'s alphabet, and does not send a code that cannot be one', () => {
-    const { fixture, el, http, url, toCode, type, send } = open();
+    const { el, sent, toCode, type, submit } = open();
     toCode();
     type('6bth 4wn-c');
     expect(el.querySelector('input')!.value).toBe(CODE);
     type('6BTH4W0C');
-    send();
-    http.expectNone(url);
+    submit();
+    expect(sent).not.toHaveBeenCalled();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('That is not a code');
-    fixture.detectChanges();
   });
 
-  it('sends the code in the body only, empties the field whatever the answer, and keeps it out of everything else', () => {
+  it('hands the code up once, empties the field at once, and keeps it out of everything else', () => {
     const logs = ['log', 'info', 'warn', 'error', 'debug'].map((m) => vi.spyOn(console, m as 'log').mockImplementation(() => undefined));
-    const { fixture, el, http, url, events, toCode, type, send } = open();
+    const { fixture, el, sent, toCode, type, submit } = open();
     toCode();
     type(CODE);
-    send();
-    const request = http.expectOne(url);
-    expect(request.request.url).not.toContain(CODE);
-    expect(request.request.body).toEqual({ code: CODE });
+    submit();
+    expect(sent).toHaveBeenCalledExactlyOnceWith(CODE);
     expect(el.querySelector('input')!.value).toBe('');
-    request.flush({ message: 'Entrega confirmada', claimId: 'c1', claimantEmail: CLAIM.claimantEmail, item: {}, deliveredAt: 't' });
     fixture.detectChanges();
-    expect(events.delivered).toHaveBeenCalledOnce();
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(CODE);
     expect(location.href).not.toContain(CODE);
     expect(el.textContent).not.toContain(CODE);
     for (const log of logs) expect(JSON.stringify(log.mock.calls)).not.toContain(CODE);
   });
 
-  it('gives a wrong, an expired and a used code one message that names none of them, and an empty field', () => {
-    const { fixture, el, http, url, toCode, type, send } = open();
+  it('sends nothing while a request is out, and does not close under it', () => {
+    const { fixture, el, sent, cancelled, toCode, type, submit } = open();
     toCode();
-    type(CODE);
-    send();
-    http.expectOne(url).flush(body(403, 'El código no es válido.'), { status: 403, statusText: 'Forbidden' });
+    fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
-    const text = el.querySelector('[role=alert]')?.textContent ?? '';
-    expect(text).toContain('The code is not valid');
-    expect(text).not.toMatch(/expired|already used|wrong code/i);
-    expect(el.querySelector('input')!.value).toBe('');
+    type(CODE);
+    submit();
+    expect(sent).not.toHaveBeenCalled();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Cancel'))!.click();
+    expect(cancelled).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Cancel'))!.click();
+    expect(cancelled).toHaveBeenCalledOnce();
   });
 
-  it('sends one request for a double Enter', () => {
-    const { http, url, toCode, type, send } = open();
+  it('shows what the panel says about the last attempt', () => {
+    const { fixture, el, toCode } = open();
     toCode();
-    type(CODE);
-    send();
-    type(CODE);
-    send();
-    http.expectOne(url);
+    fixture.componentRef.setInput('error', 'The code is not valid');
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('The code is not valid');
+    expect(el.querySelector('input')?.getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('on a 429 asks the desk to lock for the seconds the server gave', () => {
-    const { http, url, events, toCode, type, send } = open();
-    toCode();
-    type(CODE);
-    send();
-    http.expectOne(url).flush(body(429), { status: 429, statusText: 'Too Many Requests', headers: new HttpHeaders({ 'Retry-After': '540' }) });
-    expect(events.throttled).toHaveBeenCalledWith(540);
-  });
-
-  it('while locked, counts down to the time the server gave, offers no retry, and sends nothing even for a right code', () => {
-    const { fixture, el, http, url, now, toCode, type, send } = open(NOW + 540_000);
+  it('while locked, counts down to the time the server gave and sends nothing even for a right code', () => {
+    const { fixture, el, sent, now, toCode, type, submit } = open(NOW + 540_000);
     toCode();
     expect(el.textContent).toContain('9 min');
     now.set(NOW + 300_000);
     fixture.detectChanges();
     expect(el.textContent).toContain('4 min');
     type(CODE);
-    send();
-    http.expectNone(url);
+    submit();
+    expect(sent).not.toHaveBeenCalled();
     expect(el.querySelector('button[type=submit]')?.getAttribute('aria-disabled')).toBe('true');
-    // The countdown is not announced second by second: the live region only changes when the lock starts and ends.
-    const status = el.querySelector('[role=status]')?.textContent;
-    now.set(NOW + 301_000);
-    fixture.detectChanges();
-    expect(el.querySelector('[role=status]')?.textContent).toBe(status);
+  });
+
+  it('keeps the time left out of every live region: only the start and the end are announced', () => {
+    const { fixture, el, now, toCode, live } = open(NOW + 540_000);
+    toCode();
+    const before = live();
+    expect(before.join('|')).not.toContain('min');
+    expect(before.some((t) => t.startsWith('status:') && t.includes('locked'))).toBe(true);
+    for (const seconds of [1, 2, 61, 301]) {
+      now.set(NOW + seconds * 1000);
+      fixture.detectChanges();
+      expect(live()).toEqual(before);
+    }
+    expect(el.textContent).toContain('3 min');
   });
 
   it('opens again when the lock ends, and says so once', () => {
@@ -155,34 +146,16 @@ describe('DeliveryFormComponent', () => {
     expect(el.querySelector('button[type=submit]')?.getAttribute('aria-disabled')).toBe('false');
   });
 
-  it('when the answer never comes, says nothing failed and hands the question to the list', () => {
-    const { fixture, el, http, url, events, toCode, type, send } = open();
+  it('when the time was not known, does not say the desk is open again at the end of the guess: it says to try, and that it may still be locked', () => {
+    const { fixture, el, now, toCode } = open(NOW + 60_000, false);
     toCode();
-    type(CODE);
-    send();
-    http.expectOne(url).error(new ProgressEvent('error'));
+    expect(el.textContent).not.toMatch(/\d+ min/);
+    now.set(NOW + 61_000);
     fixture.detectChanges();
-    expect(events.lost).toHaveBeenCalledOnce();
-    expect(el.querySelector('[role=alert]')).toBeNull();
-  });
-
-  it('on a busy 503 says nothing was spent and does not treat the delivery as lost', () => {
-    const { fixture, el, http, url, events, toCode, type, send } = open();
-    toCode();
-    type(CODE);
-    send();
-    http.expectOne(url).flush(body(503, 'Estamos atendiendo muchas solicitudes.'), { status: 503, statusText: 'x', headers: new HttpHeaders({ 'Retry-After': '1' }) });
-    fixture.detectChanges();
-    expect(events.lost).not.toHaveBeenCalled();
-    expect(el.querySelector('[role=alert]')?.textContent).toContain('Nothing was spent');
-  });
-
-  it('hands a 409 on up, without naming a cause', () => {
-    const { http, url, events, toCode, type, send } = open();
-    toCode();
-    type(CODE);
-    send();
-    http.expectOne(url).flush(body(409), { status: 409, statusText: 'Conflict' });
-    expect(events.conflict).toHaveBeenCalledOnce();
+    const text = el.textContent ?? '';
+    expect(text).not.toContain('The desk is open again');
+    expect(text).toContain('We do not know if the desk is open again');
+    expect(text).toContain('You can try again');
+    expect(el.querySelector('[role=status]')?.textContent).toContain('You can try again');
   });
 });

@@ -1,12 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { ClockService } from '../../core/clock/clock.service';
-import { AppHttpError } from '../../core/http/api-http-error';
 import { t } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { type DeskProblem, deskMessage, deskProblem, outcomeUnknown, waitText } from './desk-problem';
-import type { Delivery, ReceptionClaim } from './lost-and-found.model';
-import { LostAndFoundService } from './lost-and-found.service';
+import { deskMessage, waitText } from './desk-problem';
+import type { ReceptionClaim } from './lost-and-found.model';
 
 /** Eight characters from the alphabet without lookalikes (no 0, O, 1, I, L), as the contract has them. */
 const CODE_SHAPE = /^[A-HJ-KM-NP-Z2-9]{8}$/;
@@ -21,8 +18,9 @@ const CODE_SHAPE = /^[A-HJ-KM-NP-Z2-9]{8}$/;
  * Ten wrong codes lock the desk's account (`429`, even for a right code): the form stays shut until
  * the time the server gave, with no offer to try before then.
  *
- * <p>When the answer never comes the code may have been spent and the object handed over, so this
- * does not say it failed: it hands the question to whoever owns the list, which reads it again.
+ * <p>The request does not live here: the form only hands the code up, and the panel sends it and shows
+ * the answer wherever the person is by then. A form that is closed, filtered away or re-rendered must
+ * not cancel a request that may already have handed an object over.
  */
 @Component({
   selector: 'app-delivery-form',
@@ -36,13 +34,16 @@ const CODE_SHAPE = /^[A-HJ-KM-NP-Z2-9]{8}$/;
         <p class="text-muted">{{ 'Compare this e-mail with the identity card of the person at the desk. Ask for the code only if it matches.' | t }}</p>
         <div class="actions">
           <button #next type="button" class="btn btn-primary" (click)="toCode()">{{ 'It matches: ask for the code' | t }}</button>
-          <button type="button" class="btn" (click)="cancelled.emit()">{{ 'Cancel' | t }}</button>
+          <button type="button" class="btn" (click)="cancel()">{{ 'Cancel' | t }}</button>
         </div>
       } @else {
         <h3 [id]="'delivery-title-' + claim().id">{{ 'Code the person shows' | t }}</h3>
         <p class="text-muted who-small">{{ 'Delivering to {email}' | t: { email: claim().claimantEmail } }}</p>
         @if (lockText(); as text) {
-          <p class="problem" role="alert">{{ text }}</p>
+          <!-- Not a live region: the time left changes every second and is not to be read out each time. -->
+          <p class="problem">{{ text }}</p>
+        } @else if (reopenText(); as text) {
+          <p class="text-muted" aria-hidden="true">{{ text }}</p>
         }
         <p class="sr-only" role="status">{{ announcement() }}</p>
         <form (submit)="submit($event)" novalidate class="stack">
@@ -60,19 +61,19 @@ const CODE_SHAPE = /^[A-HJ-KM-NP-Z2-9]{8}$/;
             maxlength="16"
             [readOnly]="locked()"
             [attr.aria-disabled]="locked() || busy()"
-            [attr.aria-invalid]="error() ? 'true' : null"
-            [attr.aria-describedby]="error() ? 'delivery-error-' + claim().id : null"
+            [attr.aria-invalid]="shown() ? 'true' : null"
+            [attr.aria-describedby]="shown() ? 'delivery-error-' + claim().id : null"
             [value]="code()"
             (input)="onInput($event)"
           />
-          @if (error(); as text) {
+          @if (shown(); as text) {
             <p class="problem" [id]="'delivery-error-' + claim().id" role="alert">{{ text }}</p>
           }
           <div class="actions">
             <button type="submit" class="btn btn-primary" [attr.aria-disabled]="locked() || busy()">
               {{ busy() ? ('Closing…' | t) : ('Close the delivery' | t) }}
             </button>
-            <button type="button" class="btn" (click)="cancelled.emit()">{{ 'Cancel' | t }}</button>
+            <button type="button" class="btn" [attr.aria-disabled]="busy()" (click)="cancel()">{{ 'Cancel' | t }}</button>
           </div>
         </form>
       }
@@ -122,9 +123,7 @@ const CODE_SHAPE = /^[A-HJ-KM-NP-Z2-9]{8}$/;
   `,
 })
 export class DeliveryFormComponent {
-  private readonly service = inject(LostAndFoundService);
   private readonly clock = inject(ClockService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly codeBox = viewChild<ElementRef<HTMLInputElement>>('codeBox');
 
   readonly claim = input.required<ReceptionClaim>();
@@ -133,18 +132,30 @@ export class DeliveryFormComponent {
   /** The seconds the server asked to wait, when the browser could read them. */
   readonly lockKnown = input(true);
 
-  readonly delivered = output<Delivery>();
-  /** The answer never came: whether the object was handed over is for a read of the list to say. */
-  readonly lost = output<void>();
-  readonly conflict = output<DeskProblem>();
-  /** Too many wrong codes: the seconds to wait, or null. */
-  readonly throttled = output<number | null>();
+  /** A request is out (the panel's): nothing more is sent and the form cannot be closed. */
+  readonly busy = input(false);
+  /** What the panel has to say about the last attempt, when it is one the person can act on here. */
+  readonly error = input('');
+
+  /** The code, once, in the body of the request the panel sends. */
+  readonly send = output<string>();
   readonly cancelled = output<void>();
 
   readonly step = signal<'identity' | 'code'>('identity');
   readonly code = signal('');
-  readonly error = signal('');
-  readonly busy = signal(false);
+  private sent = false;
+  private readonly localError = signal('');
+  readonly shown = computed(() => this.localError() || this.error());
+
+  constructor() {
+    // When the answer is in, the cursor goes back to the empty field.
+    effect(() => {
+      if (!this.busy() && untracked(() => this.sent)) {
+        this.sent = false;
+        this.refocus();
+      }
+    });
+  }
 
   readonly locked = computed(() => {
     const until = this.lockedUntil();
@@ -164,10 +175,19 @@ export class DeliveryFormComponent {
       : t('Too many wrong codes. This desk is locked for a few minutes, even for a right code. Wait before trying again.');
   });
 
-  /** Said once when the lock starts and once when it ends, not every second. */
-  readonly announcement = computed(() =>
-    this.lockedUntil() === null ? '' : this.locked() ? t('The desk is locked for too many wrong codes.') : t('The desk is open again. You can enter a code.'),
+  /** When the time was not known, the end of the guess is not "open again": it may last longer. */
+  readonly reopenText = computed(() =>
+    this.lockedUntil() !== null && !this.locked() && !this.lockKnown()
+      ? t('We do not know if the desk is open again. You can try again; if it is still locked, wait a few minutes.')
+      : '',
   );
+
+  /** Said once when the lock starts and once when it ends, not every second. */
+  readonly announcement = computed(() => {
+    if (this.lockedUntil() === null) return '';
+    if (this.locked()) return t('The desk is locked for too many wrong codes.');
+    return this.lockKnown() ? t('The desk is open again. You can enter a code.') : this.reopenText();
+  });
 
   whoLabel(): string {
     return t('E-mail of the person who claims: {email}', { email: this.claim().claimantEmail });
@@ -184,7 +204,13 @@ export class DeliveryFormComponent {
     const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     input.value = code;
     this.code.set(code);
-    if (this.error()) this.error.set('');
+    if (this.localError()) this.localError.set('');
+  }
+
+  cancel(): void {
+    // While the request is out the form stays: its answer decides what comes next.
+    if (this.busy()) return;
+    this.cancelled.emit();
   }
 
   submit(event: Event): void {
@@ -193,46 +219,15 @@ export class DeliveryFormComponent {
     if (this.busy() || this.locked()) return;
     const code = this.code();
     if (!CODE_SHAPE.test(code)) {
-      this.error.set(deskMessage({ kind: 'invalid', message: '' }, 'delivery'));
+      this.localError.set(deskMessage({ kind: 'invalid', message: '' }, 'delivery'));
       this.refocus();
       return;
     }
-    this.busy.set(true);
-    this.error.set('');
+    this.localError.set('');
+    this.sent = true;
     // The code leaves the field now, whatever the answer: it is not kept to be tried again.
     this.empty();
-    this.service
-      .deliver(code)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (delivery) => {
-          this.busy.set(false);
-          this.delivered.emit(delivery);
-        },
-        error: (err: unknown) => {
-          this.busy.set(false);
-          this.failed(deskProblem(err instanceof AppHttpError ? err.apiError : null));
-        },
-      });
-  }
-
-  private failed(problem: DeskProblem): void {
-    if (problem.kind === 'throttled') {
-      this.throttled.emit(problem.seconds ?? null);
-      this.refocus();
-      return;
-    }
-    if (problem.kind === 'conflict' || problem.kind === 'notFound') {
-      this.conflict.emit(problem);
-      return;
-    }
-    // A busy answer says the code was not spent; any other that never arrived may have closed the delivery.
-    if (problem.kind !== 'busy' && outcomeUnknown(problem)) {
-      this.lost.emit();
-      return;
-    }
-    this.error.set(deskMessage(problem, 'delivery'));
-    this.refocus();
+    this.send.emit(code);
   }
 
   private empty(): void {

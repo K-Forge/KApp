@@ -326,14 +326,49 @@ describe('ClaimsPanelComponent', () => {
     list().flush({ items: [claim('c3', 'CONFIRMED')], nextCursor: null });
   });
 
-  it('warns in large letters, and shows the object of the answer, when the code closed another claim than the one chosen', () => {
+  it('when the code closed another claim, says it in a warning that is not green, and never says the chosen one was delivered', () => {
     const { fixture, http, base, el, send } = atDelivery();
     send();
     http.expectOne(`${base}/deliveries`).flush(delivery('c3', 'otra.persona@konradlorenz.edu.co'));
     fixture.detectChanges();
-    expect(el.querySelector('.warning[role=alert]')?.textContent).toContain('closed a different delivery from the one you chose');
-    expect(el.querySelector('.result')?.textContent).toContain('otra.persona@konradlorenz.edu.co');
-    expect(el.querySelector('.result')?.textContent).toContain('Termo negro de acero.');
+    const card = el.querySelector('.mismatch[role=alert]')?.textContent ?? '';
+    expect(card).toContain('Do not hand over anything yet');
+    expect(card).toContain('This code was for the claim of otra.persona@konradlorenz.edu.co');
+    expect(card).toContain('keep it and tell whoever administers the portal');
+    expect(card).toContain('still not delivered');
+    expect(card).toContain('Termo negro de acero.');
+    expect(el.querySelector('.result')).toBeNull();
+    expect(el.textContent).not.toContain('Delivery confirmed');
+    // The e-mail that was chosen is not said to be delivered in any text of the result or the notices.
+    const said = [card, ...[...el.querySelectorAll('[role=status], .notice')].map((n) => n.textContent ?? '')].join(' ');
+    expect(said).not.toContain('pepito.perez@konradlorenz.edu.co');
+    expect(el.querySelector('.notice')).toBeNull();
+  });
+
+  it('locks every delivery form when the desk is locked, for the seconds the server gave', () => {
+    const { fixture, http, base, el, send } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).flush(
+      { timestamp: 't', status: 429, error: 'e', message: 'm', path: '/p' },
+      { status: 429, statusText: 'x', headers: { 'Retry-After': '540' } },
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('app-delivery-form .problem')?.textContent).toContain('9 min');
+    expect(el.querySelector('app-delivery-form button[type=submit]')?.getAttribute('aria-disabled')).toBe('true');
+    // The countdown is in no live region.
+    expect([...el.querySelectorAll('[role=alert]')].map((n) => n.textContent).join('')).not.toContain('min');
+  });
+
+  it('clears the green notice of the last delivery when another one starts', () => {
+    const { fixture, http, base, el, send, list } = atDelivery();
+    send();
+    http.expectOne(`${base}/deliveries`).flush(delivery('c2'));
+    list().flush({ items: [claim('c3', 'CONFIRMED')], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('.notice')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('#act-deliver-c3')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.notice')).toBeNull();
   });
 
   it('when a delivery\'s answer is lost, does not say it failed nor ask for another code before reading the list', () => {
@@ -367,30 +402,116 @@ describe('ClaimsPanelComponent', () => {
     expect(el.querySelector('p.problem[role=alert]')?.textContent).toContain('we do not know if the object was handed over');
   });
 
-  it('locks every delivery form when the desk is locked, for the seconds the server gave', () => {
-    const { fixture, http, base, el, send } = atDelivery();
-    send();
-    http.expectOne(`${base}/deliveries`).flush(
-      { timestamp: 't', status: 429, error: 'e', message: 'm', path: '/p' },
-      { status: 429, statusText: 'x', headers: { 'Retry-After': '540' } },
-    );
-    fixture.detectChanges();
-    expect(el.querySelector('app-delivery-form [role=alert]')?.textContent).toContain('9 min');
-    expect(el.querySelector('app-delivery-form button[type=submit]')?.getAttribute('aria-disabled')).toBe('true');
-  });
-
-  it('finds the claim to deliver by the e-mail typed, among those already read', () => {
-    const a = { ...claim('c2', 'CONFIRMED'), claimantEmail: 'ana.gomez@konradlorenz.edu.co' };
-    const b = { ...claim('c3', 'CONFIRMED'), claimantEmail: 'luis.rojas@konradlorenz.edu.co' };
-    const { fixture, el } = open([a, b]);
-    const box = el.querySelector<HTMLInputElement>('#claims-email-filter');
-    expect(box).toBeNull();
-    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+  /** The panel on the confirmed list (two claims), the delivery of the first one open on its code step. */
+  function atConfirmed(next: string | null = null) {
+    const o = open([]);
+    const filter = o.el.querySelector<HTMLSelectElement>('#claims-filter')!;
     filter.value = 'CONFIRMED';
     filter.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(el.querySelector('#claims-email-filter')).not.toBeNull();
+    o.http.expectOne((r) => r.url === `${o.base}/claims`).flush({
+      items: [
+        { ...claim('c2', 'CONFIRMED'), claimantEmail: 'ana.gomez@konradlorenz.edu.co' },
+        { ...claim('c3', 'CONFIRMED'), claimantEmail: 'luis.rojas@konradlorenz.edu.co' },
+      ],
+      nextCursor: next,
+    });
+    o.fixture.detectChanges();
+    const type = (text: string) => {
+      const box = o.el.querySelector<HTMLInputElement>('#claims-email-filter')!;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      o.fixture.detectChanges();
+    };
+    const rows = () => [...o.el.querySelectorAll('.claim')].map((r) => r.textContent ?? '');
+    const startFirst = () => {
+      o.el.querySelector<HTMLButtonElement>('#act-deliver-c2')!.click();
+      o.fixture.detectChanges();
+      [...o.el.querySelectorAll('button')].find((b) => b.textContent?.includes('It matches'))!.click();
+      o.fixture.detectChanges();
+      const input = o.el.querySelector<HTMLInputElement>('input.code-input')!;
+      input.value = '6BTH4WNC';
+      input.dispatchEvent(new Event('input'));
+      o.el.querySelector('form')!.dispatchEvent(new Event('submit'));
+      o.fixture.detectChanges();
+    };
+    return { ...o, type, rows, startFirst };
+  }
+
+  it('finds the claim to deliver by the e-mail typed, among those already read', () => {
+    const { el, type, rows } = atConfirmed();
     expect(el.querySelector('label[for=claims-email-filter]')?.textContent).not.toContain('{{');
+    expect(rows()).toHaveLength(2);
+    type('LUIS');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('luis.rojas@konradlorenz.edu.co');
+    type('');
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('with nothing matching, says so only of what was read and offers the next page when there is one', () => {
+    const { el, type, rows } = atConfirmed('older');
+    type('zzz');
+    expect(rows()).toHaveLength(0);
+    expect(el.textContent).toContain('No claim read so far matches that e-mail.');
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Show more')).toBe(true);
+  });
+
+  it('shows the answer of a delivery sent before the form was cancelled: Cancel does nothing while the request is out', () => {
+    const { fixture, http, base, el, startFirst } = atConfirmed();
+    startFirst();
+    [...el.querySelectorAll('app-delivery-form button')].find((b) => b.textContent?.includes('Cancel'))!.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    expect(el.querySelector('app-delivery-form')).not.toBeNull();
+    const request = http.expectOne(`${base}/deliveries`);
+    expect(request.cancelled).toBe(false);
+    request.flush(delivery('c2', 'ana.gomez@konradlorenz.edu.co'));
+    fixture.detectChanges();
+    expect(el.querySelector('.result')?.textContent).toContain('Delivery confirmed');
+  });
+
+  it('shows the answer when it arrives after the filter was changed', () => {
+    const { fixture, http, base, el, startFirst } = atConfirmed();
+    startFirst();
+    const request = http.expectOne(`${base}/deliveries`);
+    const filter = el.querySelector<HTMLSelectElement>('#claims-filter')!;
+    filter.value = 'PENDING';
+    filter.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('app-delivery-form')).toBeNull();
+    expect(request.cancelled).toBe(false);
+    request.flush(delivery('c2', 'ana.gomez@konradlorenz.edu.co'));
+    fixture.detectChanges();
+    expect(el.querySelector('.result')?.textContent).toContain('Delivery confirmed');
+    http.match((r) => r.url === `${base}/claims`).forEach((r) => r.flush({ items: [], nextCursor: null }));
+  });
+
+  it('shows the answer when it arrives after the e-mail typed left the claim out of the list', () => {
+    const { fixture, http, base, el, startFirst, type } = atConfirmed();
+    startFirst();
+    const request = http.expectOne(`${base}/deliveries`);
+    type('luis');
+    expect(el.querySelector('app-delivery-form')).toBeNull();
+    expect(request.cancelled).toBe(false);
+    request.flush(delivery('c2', 'ana.gomez@konradlorenz.edu.co'));
+    fixture.detectChanges();
+    expect(el.querySelector('.result')?.textContent).toContain('Delivery confirmed');
+    http.match((r) => r.url === `${base}/claims`).forEach((r) => r.flush({ items: [], nextCursor: null }));
+  });
+
+  it('shows the answer when it arrives after a refresh that no longer brings the claim', () => {
+    const { fixture, http, base, el, startFirst } = atConfirmed();
+    startFirst();
+    const request = http.expectOne(`${base}/deliveries`);
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    http.expectOne((r) => r.url === `${base}/claims`).flush({ items: [{ ...claim('c3', 'CONFIRMED') }], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('app-delivery-form')).toBeNull();
+    expect(request.cancelled).toBe(false);
+    request.flush(delivery('c2', 'ana.gomez@konradlorenz.edu.co'));
+    fixture.detectChanges();
+    expect(el.querySelector('.result')?.textContent).toContain('Delivery confirmed');
+    http.match((r) => r.url === `${base}/claims`).forEach((r) => r.flush({ items: [], nextCursor: null }));
   });
 
   it('keeps the filter a decision was taken in: a late answer after switching lists does not drop a claim from the other list', () => {

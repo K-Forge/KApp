@@ -68,19 +68,28 @@ const UNKNOWN_LOCK_SECONDS = 60;
       }
 
       @if (result(); as done) {
-        <div class="result" role="status" tabindex="-1" #resultBox>
-          <h3>{{ 'Delivery confirmed' | t }}</h3>
-          @if (done.delivery.claimId !== done.chosen.id) {
-            <p class="warning" role="alert">
-              {{ 'Attention: this code closed a different delivery from the one you chose. The object and the person below are the ones that were delivered: check that they are the ones at the desk.' | t }}
+        @if (done.delivery.claimId === done.chosen.id) {
+          <div class="result" role="status" tabindex="-1" #resultBox>
+            <h3>{{ 'Delivery confirmed' | t }}</h3>
+            <p>{{ 'Hand over: {object}' | t: { object: done.delivery.item.categoryName } }}</p>
+            <p class="text">{{ done.delivery.item.description }}</p>
+            <p class="text-muted">{{ place(done.delivery.item.place) }}</p>
+            <p>{{ 'Delivered to {email}' | t: { email: done.delivery.claimantEmail } }}</p>
+            <div><button type="button" class="btn" (click)="closeResult()">{{ 'Done' | t }}</button></div>
+          </div>
+        } @else {
+          <!-- The code closed another claim than the one chosen: nothing here says the chosen one was delivered. -->
+          <div class="mismatch" role="alert" tabindex="-1" #resultBox>
+            <h3>{{ 'Do not hand over anything yet' | t }}</h3>
+            <p class="warning">
+              {{ 'This code was for the claim of {email}. Compare that e-mail with the identity card. Hand over the object below only if it matches. If it does not, keep it and tell whoever administers the portal, because the record is already marked as delivered. The claim you chose is still not delivered.' | t: { email: done.delivery.claimantEmail } }}
             </p>
-          }
-          <p>{{ 'Hand over: {object}' | t: { object: done.delivery.item.categoryName } }}</p>
-          <p class="text">{{ done.delivery.item.description }}</p>
-          <p class="text-muted">{{ place(done.delivery.item.place) }}</p>
-          <p>{{ 'Delivered to {email}' | t: { email: done.delivery.claimantEmail } }}</p>
-          <div><button type="button" class="btn" (click)="closeResult()">{{ 'Done' | t }}</button></div>
-        </div>
+            <p>{{ 'Object of that claim: {object}' | t: { object: done.delivery.item.categoryName } }}</p>
+            <p class="text">{{ done.delivery.item.description }}</p>
+            <p class="text-muted">{{ place(done.delivery.item.place) }}</p>
+            <div><button type="button" class="btn" (click)="closeResult()">{{ 'Done' | t }}</button></div>
+          </div>
+        }
       }
 
       <p class="sr-only" role="status">{{ notice() }}</p>
@@ -144,10 +153,9 @@ const UNKNOWN_LOCK_SECONDS = 60;
                   [claim]="claim"
                   [lockedUntil]="lockedUntil()"
                   [lockKnown]="lockKnown()"
-                  (delivered)="delivered($event, claim)"
-                  (lost)="deliveryLost(claim)"
-                  (conflict)="deliveryConflict(claim, $event)"
-                  (throttled)="lock($event)"
+                  [busy]="deliveryBusy()"
+                  [error]="deliveryError()?.claimId === claim.id ? deliveryError()!.text : ''"
+                  (send)="sendCode($event, claim)"
                   (cancelled)="cancelDelivery(claim)"
                 />
               } @else if (form()?.claimId === claim.id) {
@@ -281,6 +289,13 @@ const UNKNOWN_LOCK_SECONDS = 60;
       background: var(--success-bg);
       color: var(--success-strong);
     }
+    .mismatch {
+      display: grid;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border: 3px solid var(--danger);
+      border-radius: 0.75rem;
+    }
     .warning {
       padding: 0.75rem 1rem;
       border: 3px solid var(--danger);
@@ -343,6 +358,9 @@ export class ClaimsPanelComponent {
   /** The desk's lock for too many wrong codes: account-wide, so it is here and not in a claim's form. */
   readonly lockedUntil = signal<number | null>(null);
   readonly lockKnown = signal(true);
+  /** The delivery request is the panel's, so it survives the form closing; one at a time. */
+  readonly deliveryBusy = signal(false);
+  readonly deliveryError = signal<{ claimId: string; text: string } | null>(null);
   readonly emailFilter = signal('');
   private readonly clock = inject(ClockService);
   private readonly emailBox = viewChild<ElementRef<HTMLInputElement>>('emailBox');
@@ -542,19 +560,69 @@ export class ClaimsPanelComponent {
   startDelivery(claim: ReceptionClaim): void {
     this.form.set(null);
     this.result.set(null);
+    // What the last delivery said is not about this one.
+    this.notice.set('');
+    if (!this.deliveryBusy()) this.deliveryError.set(null);
     this.delivering.set(claim.id);
   }
 
   cancelDelivery(claim: ReceptionClaim): void {
+    // With the request out the answer decides what comes next: the form is not closed under it.
+    if (this.deliveryBusy()) return;
     this.delivering.set(null);
     setTimeout(() => (document.getElementById(`act-deliver-${claim.id}`) ?? document.getElementById('claims-title'))?.focus());
   }
 
+  /** Sends the code the form handed up. The request lives here and is answered wherever the person is by then. */
+  sendCode(code: string, claim: ReceptionClaim): void {
+    if (this.deliveryBusy()) return;
+    const until = this.lockedUntil();
+    if (until !== null && this.clock.now() < until) return;
+    this.deliveryBusy.set(true);
+    this.deliveryError.set(null);
+    this.notice.set('');
+    this.service
+      .deliver(code)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (delivery) => {
+          this.deliveryBusy.set(false);
+          this.delivered(delivery, claim);
+        },
+        error: (err: unknown) => {
+          this.deliveryBusy.set(false);
+          this.deliveryFailed(claim, deskProblem(err instanceof AppHttpError ? err.apiError : null));
+        },
+      });
+  }
+
+  private deliveryFailed(claim: ReceptionClaim, problem: DeskProblem): void {
+    if (problem.kind === 'throttled') {
+      this.lock(problem.seconds ?? null);
+      return;
+    }
+    if (problem.kind === 'conflict' || problem.kind === 'notFound') {
+      this.deliveryConflict(claim, problem);
+      return;
+    }
+    // A busy answer says the code was not spent; any other that never arrived may have closed the delivery.
+    if (problem.kind !== 'busy' && outcomeUnknown(problem)) {
+      this.deliveryLost(claim);
+      return;
+    }
+    this.deliveryError.set({ claimId: claim.id, text: deskMessage(problem, 'delivery') });
+  }
+
+  private closeDeliveryOf(claim: ReceptionClaim): void {
+    if (this.delivering() === claim.id) this.delivering.set(null);
+  }
+
   delivered(delivery: Delivery, chosen: ReceptionClaim): void {
-    this.delivering.set(null);
+    this.closeDeliveryOf(chosen);
     // The code decides which delivery closed, not the claim that was chosen: the screen shows what the answer says.
     this.result.set({ delivery, chosen });
-    this.notice.set(t('Delivery confirmed: {claim}.', { claim: this.claimName(chosen) }));
+    // Only a delivery of the chosen claim is said to be done; otherwise the warning card speaks, and nothing green.
+    this.notice.set(delivery.claimId === chosen.id ? t('Delivery confirmed: {claim}.', { claim: this.claimName(chosen) }) : '');
     if (this.loading()) this.readAgain = true;
     else this.fetch(null, true);
     this.decided.emit();
@@ -567,13 +635,13 @@ export class ClaimsPanelComponent {
   }
 
   deliveryLost(claim: ReceptionClaim): void {
-    this.delivering.set(null);
+    this.closeDeliveryOf(claim);
     this.checks.push({ claim, filter: this.filter(), problem: { kind: 'failed' }, delivery: true });
     this.fetch(null, true);
   }
 
   deliveryConflict(claim: ReceptionClaim, problem: DeskProblem): void {
-    this.delivering.set(null);
+    this.closeDeliveryOf(claim);
     this.checks.push({ claim, filter: this.filter(), problem, delivery: true });
     this.fetch(null, true);
   }
