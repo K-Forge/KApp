@@ -140,4 +140,38 @@ class DeliveryControllerTest {
         assertEquals(2, asked)
         assertEquals(600L, c.secondsLeft())
     }
+
+    @Test
+    fun `leaving while the code is being asked for drops the answer that arrives later`() {
+        val gate = CompletableDeferred<Unit>()
+        answer = { gate.await(); LostFoundResult.Ok(IssuedCode("6BTH4WNC", serverNow.plus(Duration.ofMinutes(10)), serverNow)) }
+        val c = controller()
+        c.request("c1")
+        wait { c.state == DeliveryState.Requesting }
+        c.clear()
+        assertEquals(DeliveryState.Idle, c.state)
+        gate.complete(Unit)
+        runBlocking { delay(150) }
+        assertEquals(DeliveryState.Idle, c.state)
+        assertNull(c.secondsLeft())
+    }
+
+    @Test
+    fun `an old answer that comes after a new request does not count, only the new one`() {
+        val first = CompletableDeferred<IssuedCode>()
+        val second = CompletableDeferred<IssuedCode>()
+        val queue = ArrayDeque(listOf(first, second))
+        answer = { LostFoundResult.Ok(queue.removeFirst().await()) }
+        val c = controller()
+        c.request("c1")
+        wait { c.state == DeliveryState.Requesting }
+        c.clear()
+        c.request("c1")
+        wait { asked == 2 }
+        second.complete(IssuedCode("22222222", serverNow.plus(Duration.ofMinutes(10)), serverNow))
+        wait { c.state is DeliveryState.Shown }
+        first.complete(IssuedCode("11111111", serverNow.plus(Duration.ofMinutes(10)), serverNow))
+        runBlocking { delay(150) }
+        assertEquals("22222222", (c.state as DeliveryState.Shown).issued.code)
+    }
 }
