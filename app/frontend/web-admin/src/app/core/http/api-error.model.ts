@@ -15,4 +15,10 @@ export interface ApiError {
   message: string;
   path: string;
   details?: ApiErrorDetail[];
+  /**
+   * Seconds the server asks to wait, from the `Retry-After` header of a `429` or a `503`. Not part
+   * of the body: absent when the header is missing or the browser may not read it (a gateway on
+   * another origin has to expose it).
+   */
+  retryAfterSeconds?: number;
 }

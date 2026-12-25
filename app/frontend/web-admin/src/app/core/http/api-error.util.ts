@@ -11,6 +11,18 @@ import { t } from '../i18n/i18n.service';
  * didn't even answer".
  */
 export function parseApiError(err: unknown): ApiError {
+  const parsed = parse(err);
+  const retryAfterSeconds = err instanceof HttpErrorResponse ? retryAfterOf(err) : undefined;
+  return retryAfterSeconds === undefined ? parsed : { ...parsed, retryAfterSeconds };
+}
+
+/** `Retry-After` as whole seconds; the date form is not used by KApp and reads as absent. */
+function retryAfterOf(err: HttpErrorResponse): number | undefined {
+  const raw = err.headers?.get('Retry-After')?.trim();
+  return raw && /^\d{1,6}$/.test(raw) ? Number(raw) : undefined;
+}
+
+function parse(err: unknown): ApiError {
   const timestamp = new Date().toISOString();
 
   if (err instanceof HttpErrorResponse) {
