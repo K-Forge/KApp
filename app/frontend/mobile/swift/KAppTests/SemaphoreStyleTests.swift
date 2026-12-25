@@ -68,4 +68,21 @@ final class SemaphoreStyleTests: XCTestCase {
     func testEveryStatusHasItsOwnSymbolInTheList() {
         XCTAssertEqual(Set(all.map(SemaphoreStyle.listSymbol)).count, all.count)
     }
+
+    func testOneCreditIsSingular() {
+        XCTAssertEqual(SemaphoreStyle.credits(1), "1 crédito")
+        XCTAssertEqual(SemaphoreStyle.credits(0), "0 créditos")
+        XCTAssertEqual(SemaphoreStyle.credits(3), "3 créditos")
+    }
+
+    func testVoiceOverSaysOneCreditInTheSingular() {
+        let course = PensumCourse(
+            pensumItemCode: "i", sinuCode: nil, name: "Cátedra", level: 1, credits: 1, weeklyHours: 1,
+            totalHours: 16, area: "A", isElectiveSlot: false, prerequisites: []
+        )
+        let item = SemaphoreItem(
+            course: course, entry: nil, status: .passed, level: 1, movedFrom: nil, chosenElective: nil, areaColor: nil
+        )
+        XCTAssertEqual(SemaphoreStyle.accessibilityLabel(item, semester: nil), "Cátedra, Aprobada, 1 crédito")
+    }
 }

@@ -7,6 +7,7 @@ import SwiftUI
 /// is the pensum's own prerequisites.
 struct SemaphoreListView<Header: View>: View {
     let data: SemaphoreData
+    let onSelect: (String) -> Void
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -17,12 +18,16 @@ struct SemaphoreListView<Header: View>: View {
                 header()
                 ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Semestre \(romanSemester(level.level)) · \(level.credits) créditos")
+                        Text("Semestre \(romanSemester(level.level)) · \(SemaphoreStyle.credits(level.credits))")
                             .font(KType.section)
                             .foregroundStyle(KColor.text)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(level.items, id: \.course.pensumItemCode) { item in
-                            Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                            Button { onSelect(item.course.pensumItemCode) } label: {
+                                Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Muestra lo que exige y lo que abre")
                         }
                     }
                 }
@@ -88,11 +93,12 @@ struct SemaphoreListView<Header: View>: View {
             .padding(12)
             .kCard(radius: KMetrics.rowRadius)
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))"))
         }
 
         private var details: String {
-            var parts = ["\(item.course.credits) créditos"]
+            var parts = [SemaphoreStyle.credits(item.course.credits)]
             if let semester { parts.append("semestre \(romanSemester(semester))") }
             return parts.joined(separator: " · ")
         }

@@ -16,7 +16,7 @@ The iOS client lives in `app/frontend/mobile/swift/` (SwiftUI, iOS 17, Xcode 27.
 | #287 | Sign-in through the fake OIDC server of the local stack (PKCE S256, client `kapp-app-dev`), session in the Keychain, renewal two minutes early, "Tu sesión expiró" on a refused refresh token, sign-out through `POST /auth/logout` |
 | #290 | Horario, read-only, from `GET /api/schedule/me` and `/week`: day, two days, week and month, and a class's room from `GET /api/map/spaces/{room}` (`404` is "not on the map yet") |
 
-226 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
+236 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
 archive: never merge it, never rewrite it.
 
 **Not yet tried on a running app:** #283 as professor and staff against the mocks, and #287 end to end against
@@ -82,7 +82,14 @@ One purpose at a time, in this order:
         after a cancel.
       - Captures: `SemaphoreScreenshots` draws the screen from Kotlin's invented demo student on the real 1015
         pensum, with `TEST_RUNNER_KAPP_SCREENSHOT_DIR=<dir>`; without it the tests skip.
-   5. Tap a card, light its chain, "Abre N materias".
+   5. Tap a card, light its chain, "Abre N materias". Done in the next PR: a tap on the canvas selects the course
+      under it (`boxAt`, 44 pt minimum touch; empty canvas lets go), a double tap still zooms (the single tap waits
+      for it), everything outside the chain fades to 16% and only the lines inside it stay lit, and the canvas
+      glides so the course is not left under the card. `ChainCardView` says name, status, credits and semester,
+      "Exige antes", and "Abre N materias" (singular for 1, "No abre otras materias" for 0); on the Lista a row
+      opens it as a sheet. `SemaphoreModel.selected` is kept until the student lets go or a refresh no longer
+      has the course. Not ported: Kotlin's "Ver detalle" button, since iOS has no detail sheet yet. "1 crédito"
+      is singular everywhere (`SemaphoreStyle.credits`).
    6. Planear: palette, painting, undo, warning on a prerequisite, one `PUT .../placements/{item}` per tap.
 
    Read before PR 2 (Kotlin, `data/semaphore/`):

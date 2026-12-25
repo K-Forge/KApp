@@ -103,4 +103,55 @@ final class SemaphoreModelTests: XCTestCase {
         XCTAssertEqual(SemaphoreMode.effective(preferred: .canvas, accessibilitySize: true, voiceOver: true), .canvas)
         XCTAssertEqual(SemaphoreMode.effective(preferred: .list, accessibilitySize: false, voiceOver: false), .list)
     }
+
+    // MARK: What a tap lights
+
+    func testTappingACourseLightsItsChainAndCountsWhatItOpens() async {
+        let m = model(semaphore: .success(student()))
+        await m.load()
+        guard case .loaded(let data) = m.state else { return XCTFail() }
+        XCTAssertEqual(data.chain("b"), ["a", "b", "c"])
+        XCTAssertEqual(data.opens("a"), 2)
+        XCTAssertEqual(data.opens("c"), 0)
+        XCTAssertEqual(data.requiredNames("c"), ["Course b"])
+        XCTAssertEqual(data.requiredNames("a"), [])
+    }
+
+    func testASelectionIsKeptUntilLetGo() async {
+        let m = model(semaphore: .success(student()))
+        await m.load()
+        m.select("b")
+        XCTAssertEqual(m.selected, "b")
+        m.select(nil)
+        XCTAssertNil(m.selected)
+    }
+
+    func testARefreshThatNoLongerHasTheCourseLetsItGo() async {
+        let stub = StubSemaphore()
+        stub.semaphore = .success(student())
+        stub.pensums["T"] = fixturePensum(fixtureCourse("a", 1), fixtureCourse("b", 2))
+        let m = SemaphoreModel(service: stub)
+        await m.load()
+        m.select("b")
+        stub.pensums["T"] = fixturePensum(fixtureCourse("a", 1))
+        await m.reload()
+        XCTAssertNil(m.selected)
+    }
+
+    func testTheCardSaysWhatItOpensAndWhatItAsksFor() {
+        XCTAssertEqual(SemaphoreStyle.opens(0), "No abre otras materias")
+        XCTAssertEqual(SemaphoreStyle.opens(1), "Abre 1 materia")
+        XCTAssertEqual(SemaphoreStyle.opens(7), "Abre 7 materias")
+        XCTAssertEqual(SemaphoreStyle.requires([]), "No exige otra materia antes")
+        XCTAssertEqual(SemaphoreStyle.requires(["Cálculo I", "Física"]), "Exige antes: Cálculo I, Física")
+    }
+
+    func testTheCardSummaryHasNoSemesterWhenSinuGaveNone() {
+        let item = SemaphoreItem(
+            course: fixtureCourse("a", 1), entry: nil, status: .blocked, level: 1, movedFrom: nil,
+            chosenElective: nil, areaColor: nil
+        )
+        XCTAssertEqual(SemaphoreStyle.summary(item, semester: nil), "Bloqueada · 3 créditos")
+        XCTAssertEqual(SemaphoreStyle.summary(item, semester: 5), "Bloqueada · 3 créditos · semestre V")
+    }
 }

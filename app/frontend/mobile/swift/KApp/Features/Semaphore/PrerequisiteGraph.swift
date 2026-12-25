@@ -4,7 +4,7 @@ import Foundation
 /// own `prerequisites`: no course code or name is written in the client. A prerequisite that is not
 /// in the pensum is ignored, and a cycle in the data is survived, never looped on. An elective slot
 /// is a normal node, named by its `pensumItemCode`.
-struct PrerequisiteGraph {
+struct PrerequisiteGraph: Equatable {
     private let before: [String: [String]]
     private let after: [String: [String]]
 

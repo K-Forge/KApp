@@ -11,9 +11,16 @@ struct SemaphoreCanvasView: View {
     /// What the floating tab bar takes at the bottom.
     let bottomInset: CGFloat
     @Binding var memory: CanvasMemory?
+    /// The course tapped, if any: its chain is lit and its card is open.
+    let selected: String?
+    let onSelect: (String?) -> Void
 
     private let geometry = CanvasGeometry()
     private let headingHeight: CGFloat = 56
+    /// What the card takes at the bottom, so a tapped course is never left under it.
+    private let cardReserve: CGFloat = 170
+    /// A box smaller than this on screen is still this big to a finger.
+    private let minTouch: Double = 44
 
     @State private var viewport = CanvasViewport(zoom: 1, offsetX: 0, offsetY: 0)
     @State private var placedIn: CanvasViewport.Frame?
@@ -41,29 +48,48 @@ struct SemaphoreCanvasView: View {
             ZStack(alignment: .topLeading) {
                 // The canvas is far larger than the view; what the stack measures is the view.
                 canvas.frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .gesture(drag(frame).simultaneously(with: magnify(frame)))
+                    // A finger that only rests on the canvas stops a fling too, without moving 4 points.
+                    .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
+                    // A double tap zooms, so a single tap waits to be sure it is not the first of two.
+                    .gesture(
+                        SpatialTapGesture(count: 2).onEnded { tap in
+                            stopFling()
+                            viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
+                        }
+                        .exclusively(before: SpatialTapGesture(count: 1).onEnded { tap in
+                            stopFling()
+                            let box = viewport.boxAt(frame, boxes: data.boxes, x: tap.location.x, y: tap.location.y, minTouch: minTouch)
+                            onSelect(box?.code)
+                        })
+                    )
                 Headings(data: data, geometry: geometry, viewport: viewport, frame: frame, far: viewport.isFar)
                     .frame(height: headingHeight + 16)
                     .accessibilityHidden(true)
-                ZoomBar(
-                    onIn: { stopFling(); viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
-                    onOut: { stopFling(); viewport = viewport.zoomed(frame, factor: 1 / CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
-                    onAll: { stopFling(); viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
-                )
+                    .allowsHitTesting(false)
+                VStack(alignment: .trailing, spacing: 8) {
+                    ZoomBar(
+                        onIn: { stopFling(); viewport = viewport.zoomed(frame, factor: CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                        onOut: { stopFling(); viewport = viewport.zoomed(frame, factor: 1 / CanvasViewport.buttonZoom, px: frame.viewWidth / 2, py: frame.viewHeight / 2) },
+                        onAll: { stopFling(); viewport = viewport.isOverview(frame) ? opening(frame) : CanvasViewport.fitAll(frame) }
+                    )
+                    if let selected, let item = data.item(selected) {
+                        // The card absorbs taps and drags: they must not reach the canvas under it.
+                        ChainCardView(data: data, item: item) { onSelect(nil) }
+                            .contentShape(Rectangle())
+                            .onTapGesture {}
+                            .gesture(DragGesture(minimumDistance: 0))
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(.trailing, 12)
+                .padding(.horizontal, 12)
                 .padding(.bottom, bottomInset + 8)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .clipped()
-            .contentShape(Rectangle())
-            .gesture(drag(frame).simultaneously(with: magnify(frame)))
-            // A finger that only rests on the canvas stops a fling too, without moving 4 points.
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
-            .gesture(SpatialTapGesture(count: 2).onEnded { tap in
-                stopFling()
-                viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)
-            })
             .onChange(of: proxy.size, initial: true) { place(makeFrame(proxy.size)) }
+            .onChange(of: selected) { _, code in reveal(code, makeFrame(proxy.size)) }
             .onDisappear {
                 stopFling()
                 if let placedIn { memory = viewport.memory(placedIn) }
@@ -76,13 +102,16 @@ struct SemaphoreCanvasView: View {
     private var canvas: some View {
         let itemOf = Dictionary(data.items.map { ($0.course.pensumItemCode, $0) }, uniquingKeysWith: { first, _ in first })
         let semesters = data.semesters
+        let hot = selected.map { data.chain($0) }
         return ZStack(alignment: .topLeading) {
-            Links(data: data, geometry: geometry, dark: scheme == .dark)
+            Links(data: data, geometry: geometry, dark: scheme == .dark, hot: hot)
             ForEach(data.boxes, id: \.code) { box in
                 if let item = itemOf[box.code] {
                     CourseBoxView(
                         item: item, semester: semesters[box.code], colouring: colouring,
-                        far: viewport.isFar, size: CGSize(width: box.width, height: box.height)
+                        far: viewport.isFar, size: CGSize(width: box.width, height: box.height),
+                        dim: hot.map { !$0.contains(box.code) } ?? false, selected: selected == box.code,
+                        onSelect: { onSelect(box.code) }
                     )
                     .offset(x: box.left, y: box.top)
                 }
@@ -112,6 +141,29 @@ struct SemaphoreCanvasView: View {
             viewport = opening(new)
         }
         placedIn = new
+    }
+
+    /// A tapped course must not end up under its own card: it is brought into what is left free,
+    /// with a short glide. One already in plain sight is left where it is.
+    private func reveal(_ code: String?, _ frame: CanvasViewport.Frame) {
+        guard let code, let box = data.boxes.first(where: { $0.code == code }) else { return }
+        let from = viewport
+        let to = from.revealed(frame, box: box, bottomReserve: frame.bottomInset + cardReserve)
+        guard to != from else { return }
+        stopFling()
+        fling = Task { @MainActor in
+            for step in 1...12 {
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+                let t = Double(step) / 12
+                let eased = t * t * (3 - 2 * t)
+                viewport = CanvasViewport(
+                    zoom: from.zoom,
+                    offsetX: from.offsetX + (to.offsetX - from.offsetX) * eased,
+                    offsetY: from.offsetY + (to.offsetY - from.offsetY) * eased
+                )
+            }
+        }
     }
 
     // MARK: Gestures
@@ -153,13 +205,13 @@ struct SemaphoreCanvasView: View {
             }
     }
 
-    /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
-    /// reaches an edge.
     private func stopFling() {
         fling?.cancel()
         fling = nil
     }
 
+    /// The canvas keeps moving at the speed the finger left with, slowing down until it stops or
+    /// reaches an edge.
     private func startFling(_ speed: (x: Double, y: Double), _ frame: CanvasViewport.Frame) {
         stopFling()
         fling = Task { @MainActor in
@@ -183,6 +235,8 @@ private struct Links: View {
     let data: SemaphoreData
     let geometry: CanvasGeometry
     let dark: Bool
+    /// The tapped course's chain: only the lines inside it stay lit.
+    let hot: Set<String>?
 
     var body: some View {
         let levels = Dictionary(data.pensum.courses.map { ($0.pensumItemCode, $0.level) }, uniquingKeysWith: { first, _ in first })
@@ -195,8 +249,9 @@ private struct Links: View {
                 var path = Path()
                 path.move(to: CGPoint(x: points[0].x, y: points[0].y))
                 for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.x, y: point.y)) }
+                let lit = hot.map { $0.contains(link.from) && $0.contains(link.to) } ?? true
                 context.stroke(
-                    path, with: .color(colour.opacity(0.85)),
+                    path, with: .color(colour.opacity(lit ? 0.85 : 0.12)),
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
             }
@@ -233,7 +288,7 @@ private struct Headings: View {
                         .padding(.vertical, 2)
                         .background(Color(rgb: colour.fill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     if !far {
-                        Text("\(data.credits(level: level)) créditos")
+                        Text(SemaphoreStyle.credits(data.credits(level: level)))
                             .font(.system(size: 11))
                             .foregroundStyle(KColor.textSoft)
                             .lineLimit(1)

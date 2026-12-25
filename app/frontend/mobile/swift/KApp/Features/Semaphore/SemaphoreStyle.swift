@@ -17,6 +17,30 @@ enum SemaphoreStyle {
         }
     }
 
+    /// "1 crédito", "3 créditos": the singular when it is one.
+    static func credits(_ count: Int) -> String { count == 1 ? "1 crédito" : "\(count) créditos" }
+
+    /// "Abre 3 materias", "Abre 1 materia", or that it opens nothing.
+    static func opens(_ count: Int) -> String {
+        switch count {
+        case 0: "No abre otras materias"
+        case 1: "Abre 1 materia"
+        default: "Abre \(count) materias"
+        }
+    }
+
+    /// What a course asks for before it, by name, or that it asks for nothing.
+    static func requires(_ names: [String]) -> String {
+        names.isEmpty ? "No exige otra materia antes" : "Exige antes: \(names.joined(separator: ", "))"
+    }
+
+    /// The line under a tapped course's name: status, credits and, when SINU lets it be known, semester.
+    static func summary(_ item: SemaphoreItem, semester: Int?) -> String {
+        var parts = [text(item), credits(item.course.credits)]
+        if let semester { parts.append("semestre \(romanSemester(semester))") }
+        return parts.joined(separator: " · ")
+    }
+
     /// What a card, a row or VoiceOver says of an item's status. A status this build does not know
     /// is said as SINU wrote it, which is what the contract asks; "Otro estado" only when SINU
     /// gave no text either.
@@ -71,7 +95,7 @@ enum SemaphoreStyle {
 
     /// What VoiceOver reads for a box.
     static func accessibilityLabel(_ item: SemaphoreItem, semester: Int?) -> String {
-        var parts = [item.displayName, text(item), "\(item.course.credits) créditos"]
+        var parts = [item.displayName, text(item), SemaphoreStyle.credits(item.course.credits)]
         if let semester { parts.append("semestre \(romanSemester(semester))") }
         return parts.joined(separator: ", ")
     }

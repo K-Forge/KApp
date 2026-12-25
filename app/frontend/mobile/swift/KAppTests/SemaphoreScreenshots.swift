@@ -29,7 +29,7 @@ final class SemaphoreScreenshots: XCTestCase {
 
     private func shot(
         _ name: String, colouring: CanvasColouring = .semester, dark: Bool, mode: SemaphoreMode? = nil,
-        typeSize: DynamicTypeSize? = nil, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
+        typeSize: DynamicTypeSize? = nil, select: String? = nil, size: CGSize = CGSize(width: 393, height: 852), test: Bool = true
     ) throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else {
             throw XCTSkip("KAPP_SCREENSHOT_DIR is not set")
@@ -52,7 +52,7 @@ final class SemaphoreScreenshots: XCTestCase {
         host.view.frame = window.bounds
         defer { window.isHidden = true }
         let loaded = expectation(description: "loaded")
-        Task { await model.load(); try? await Task.sleep(for: .milliseconds(600)); loaded.fulfill() }
+        Task { await model.load(); model.select(select); try? await Task.sleep(for: .milliseconds(600)); loaded.fulfill() }
         wait(for: [loaded], timeout: 10)
         host.view.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -66,6 +66,12 @@ final class SemaphoreScreenshots: XCTestCase {
     func testDarkBySemester() throws { try shot("lienzo-semestre-oscuro", colouring: .semester, dark: true) }
     func testLightByStatus() throws { try shot("lienzo-estado-claro", colouring: .status, dark: false) }
     func testDarkByStatus() throws { try shot("lienzo-estado-oscuro", colouring: .status, dark: true) }
+    /// Ingeniería de Software I (level 6): it asks for one course and opens two, so its chain stays lit.
+    func testChainLight() throws { try shot("cadena-claro", dark: false, mode: .canvas, select: "47022") }
+    func testChainDark() throws { try shot("cadena-oscuro", colouring: .status, dark: true, mode: .canvas, select: "47022") }
+    func testListCard() throws { try shot("lista-tarjeta-claro", dark: false, mode: .list, select: "47022") }
+    /// The card in the sheet with accessibility text: it scrolls instead of cutting.
+    func testListCardLargeText() throws { try shot("lista-tarjeta-texto-grande", dark: false, mode: .list, typeSize: .accessibility3, select: "47022") }
     func testListLight() throws { try shot("lista-claro", dark: false, mode: .list) }
     /// A tall one, to show rows with what they ask for.
     func testListTall() throws { try shot("lista-requisitos-claro", dark: false, mode: .list, size: CGSize(width: 393, height: 1500)) }
