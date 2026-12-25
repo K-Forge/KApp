@@ -71,6 +71,9 @@ final class ScheduleModel {
     let calendar: ScheduleCalendar
     private let service: ScheduleService
     private let map: MapService
+    /// The walks between buildings, for Horario's warning.
+    let walks: Walks
+    private let clock: () -> Date
     private let defaults: UserDefaults
     static let viewKey = "schedule.view"
     private var weeks: [String: WeekAgenda] = [:]
@@ -79,12 +82,16 @@ final class ScheduleModel {
     init(
         service: ScheduleService,
         map: MapService,
+        walks: Walks? = nil,
         today: Date = Date(),
         calendar: ScheduleCalendar = ScheduleCalendar(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        clock: @escaping () -> Date = Date.init
     ) {
+        self.clock = clock
         self.service = service
         self.map = map
+        self.walks = walks ?? Walks(map: map)
         self.defaults = defaults
         view = defaults.string(forKey: Self.viewKey).flatMap(ScheduleViewKind.init(rawValue:)) ?? .day
         self.calendar = calendar
@@ -246,6 +253,14 @@ final class ScheduleModel {
     }
 
     /// The classes of the weekday at `index` of the week on screen.
+    /// The minute of the day when `index` is today, else nil: a class that already started has nothing to warn about.
+    func nowMinute(onWeekday index: Int) -> Int? {
+        let now = clock()
+        guard calendar.isSameDay(calendar.adding(days: index, to: weekStart), today) else { return nil }
+        let parts = calendar.calendar.dateComponents([.hour, .minute], from: now)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
     func classes(onWeekday index: Int) -> [ClassOccurrence] {
         guard case .loaded(let agenda) = week else { return [] }
         return agenda.classes(onWeekday: index)
