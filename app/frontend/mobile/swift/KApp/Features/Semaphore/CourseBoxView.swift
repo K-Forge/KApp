@@ -14,6 +14,8 @@ struct CourseBoxView: View {
     var dim = false
     /// The course tapped: a ring in the action colour, since tapping is what the student does to it.
     var selected = false
+    /// Said after the rest: which elective a slot has, and that it is no longer offered.
+    var spoken = ""
     /// What VoiceOver's default action does: it cannot tap at a coordinate.
     var onSelect: () -> Void = {}
     @Environment(\.colorScheme) private var scheme
@@ -92,7 +94,7 @@ struct CourseBoxView: View {
         }
         .opacity(dim ? 0.16 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester))
+        .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + spoken)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onSelect() }
     }

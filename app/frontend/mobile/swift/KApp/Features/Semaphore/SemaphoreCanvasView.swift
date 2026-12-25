@@ -14,6 +14,8 @@ struct SemaphoreCanvasView: View {
     /// The course tapped, if any: its chain is lit and its card is open.
     let selected: String?
     let onSelect: (String?) -> Void
+    var canChoose = false
+    var onElective: (String) -> Void = { _ in }
     /// Lines a plan left in the wrong order: drawn solid, red and thicker, with a mark on them.
     var warnings: [CanvasLink] = []
 
@@ -78,7 +80,7 @@ struct SemaphoreCanvasView: View {
                     )
                     if let selected, let item = data.item(selected) {
                         // The card absorbs taps and drags: they must not reach the canvas under it.
-                        ChainCardView(data: data, item: item) { onSelect(nil) }
+                        ChainCardView(data: data, item: item, canChoose: canChoose, onElective: onElective) { onSelect(nil) }
                             .contentShape(Rectangle())
                             .onTapGesture {}
                             .gesture(DragGesture(minimumDistance: 0))
@@ -113,7 +115,7 @@ struct SemaphoreCanvasView: View {
                         item: item, semester: semesters[box.code], colouring: colouring,
                         far: viewport.isFar, size: CGSize(width: box.width, height: box.height),
                         dim: hot.map { !$0.contains(box.code) } ?? false, selected: selected == box.code,
-                        onSelect: { onSelect(box.code) }
+                        spoken: data.electiveSpeech(item), onSelect: { onSelect(box.code) }
                     )
                     .offset(x: box.left, y: box.top)
                 }

@@ -94,6 +94,18 @@ struct SemaphoreListView<Header: View>: View {
                             .foregroundStyle(KColor.error)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let elective = data.electiveText(item) {
+                        Text("Electiva elegida: \(elective)")
+                            .font(KType.meta)
+                            .foregroundStyle(KColor.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if data.isNotOffered(item) {
+                            Label(SemaphoreStyle.notOffered, systemImage: "exclamationmark.triangle.fill")
+                                .font(KType.meta)
+                                .foregroundStyle(KColor.error)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if !requires.isEmpty {
                         Text("Exige antes: \(requires.joined(separator: ", "))")
                             .font(KType.meta)
@@ -107,7 +119,7 @@ struct SemaphoreListView<Header: View>: View {
             .kCard(radius: KMetrics.rowRadius)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))") + warnings.map { ". Atención: \($0)" }.joined())
+            .accessibilityLabel(SemaphoreStyle.accessibilityLabel(item, semester: semester) + data.electiveSpeech(item) + (requires.isEmpty ? "" : ", exige antes: \(requires.joined(separator: ", "))") + warnings.map { ". Atención: \($0)" }.joined())
         }
 
         private var details: String {

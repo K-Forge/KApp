@@ -66,7 +66,8 @@ struct SemaphoreView: View {
                     SemaphoreCanvasView(
                         data: data, colouring: model.colouring,
                         bottomInset: reserve > 0 ? reserve : bottomInset, memory: $model.memory,
-                        selected: model.selected, onSelect: { tapped($0, data) }, warnings: data.warnings
+                        selected: model.selected, onSelect: { tapped($0, data) }, canChoose: model.shownPlan != nil,
+                        onElective: { slot in model.select(nil); model.openElectivePicker(slot) }, warnings: data.warnings
                     )
                 }
             case .list:
@@ -84,13 +85,18 @@ struct SemaphoreView: View {
                 )) { item in
                     // Scrolls: with large type and several prerequisites the card is taller than the sheet.
                     ScrollView {
-                        ChainCardView(data: data, item: item, framed: false) { model.select(nil) }
+                        ChainCardView(
+                            data: data, item: item, framed: false, canChoose: model.shownPlan != nil,
+                            onElective: { model.openElectivePicker($0) }
+                        ) { model.select(nil) }
                             .padding(.horizontal, KMetrics.screenPadding)
                             .padding(.vertical, 20)
                     }
                     .dynamicTypeSize(typeSize)
                     .presentationDetents([.fraction(0.4), .large])
                     .presentationBackground(KColor.surface)
+                    // The Lista's card is itself a sheet: its picker opens over it.
+                    .sheet(isPresented: pickerShown(data, over: true)) { picker(data) }
                 }
             }
         }
@@ -99,12 +105,28 @@ struct SemaphoreView: View {
                 PlanPanel(model: model, entries: data.palette, pen: pen, canvas: mode == .canvas, barInset: bottomInset)
             }
         }
+        .sheet(isPresented: pickerShown(data, over: false)) { picker(data) }
         .onPreferenceChange(PanelHeight.self) { panelHeight = $0 }
         // Every tap in Planear is said to VoiceOver, the good ones too; each has its own id, so a
         // repeated sentence is said again.
         .onChange(of: model.announcement) { _, said in
             // The words depend on the arrangement: only the canvas has a line to turn red.
             if let said { UIAccessibility.post(notification: .announcement, argument: said.text(canvas: mode == .canvas)) }
+        }
+    }
+
+    /// The picker opens over the Lista's card when that is up, else over the screen.
+    private func pickerShown(_ data: SemaphoreData, over card: Bool) -> Binding<Bool> {
+        Binding(
+            get: { model.electivePicker.flatMap(data.item) != nil && (model.selected != nil) == card },
+            set: { if !$0 { model.electivePicker = nil } }
+        )
+    }
+
+    @ViewBuilder
+    private func picker(_ data: SemaphoreData) -> some View {
+        if let slot = model.electivePicker.flatMap(data.item) {
+            ElectivePickerView(model: model, data: data, slot: slot)
         }
     }
 

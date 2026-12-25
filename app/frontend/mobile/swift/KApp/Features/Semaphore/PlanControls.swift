@@ -171,6 +171,12 @@ struct PlanPanel: View {
                     .foregroundStyle(KColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let slot = model.electiveToChoose, case .loaded(let data) = model.state, let item = data.item(slot) {
+                // Never forced: the slot is already where the student put it.
+                Button("Elegir la electiva de «\(item.displayName)»") { model.openElectivePicker(slot) }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
             if !canvas {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { buttons }
