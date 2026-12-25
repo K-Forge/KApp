@@ -16,7 +16,7 @@ The iOS client lives in `app/frontend/mobile/swift/` (SwiftUI, iOS 17, Xcode 27.
 | #287 | Sign-in through the fake OIDC server of the local stack (PKCE S256, client `kapp-app-dev`), session in the Keychain, renewal two minutes early, "Tu sesión expiró" on a refused refresh token, sign-out through `POST /auth/logout` |
 | #290 | Horario, read-only, from `GET /api/schedule/me` and `/week`: day, two days, week and month, and a class's room from `GET /api/map/spaces/{room}` (`404` is "not on the map yet") |
 
-172 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
+199 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
 archive: never merge it, never rewrite it.
 
 **Not yet tried on a running app:** #283 as professor and staff against the mocks, and #287 end to end against
@@ -58,7 +58,12 @@ One purpose at a time, in this order:
       `canvasLinks` and `CanvasGeometry`, `buildSemaphore` with `studentPeriod`, and `semesterTaken`. The status a
       card is drawn with is `DrawnStatus` (eligible and blocked split `PENDING`); `CourseStatus` stays what the API
       says. The real 1015 pensum test reads Kotlin's demo asset by path, so both clients lay out the same file.
-   3. Viewport (pan, zoom, "Todo", fling) and semester colours, pure and tested.
+   3. Viewport (pan, zoom, "Todo", fling) and semester colours, pure and tested. Done in this PR:
+      `CanvasViewport` (with `CanvasMemory`, `CanvasBox` and `boxAt`) and `FlingTracker` in
+      `Features/Semaphore/`, `SemesterColors` (ten pairs light and dark, the same as Kotlin's, neutral for an
+      unknown semester) and `romanSemester` in `DesignSystem/`. Units are points: the SwiftUI canvas uses
+      `density = 1`. Colours are `0xRRGGBB` numbers until the canvas draws them; the dark values of the semáforo
+      states are still PR 4's.
    4. The SwiftUI canvas: fixed semester columns, lines, boxes by zoom level, and a Lista for VoiceOver and large
       text. Dark values for the semáforo states are chosen here.
    5. Tap a card, light its chain, "Abre N materias".
