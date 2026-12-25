@@ -1,7 +1,8 @@
 # API contracts
 
 One OpenAPI document per service: [auth](auth.openapi.yaml), [user](user.openapi.yaml),
-[semaphore](semaphore.openapi.yaml), [schedule](schedule.openapi.yaml) and [map](map.openapi.yaml).
+[semaphore](semaphore.openapi.yaml), [schedule](schedule.openapi.yaml), [map](map.openapi.yaml),
+[notification](notification.openapi.yaml) and [lost-and-found](lost-and-found.openapi.yaml).
 Each is the source of truth for its service; [CHANGELOG.md](CHANGELOG.md) says what changed in each
 version. This page holds what they all share.
 

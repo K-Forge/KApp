@@ -1507,4 +1507,148 @@ export const ES_API: Record<string, string> = {
     'Dejar una notificación en la bandeja de una persona',
   'Service-to-service endpoint. A service that has something to tell a person calls it (the\nfirst one is User API, when a profile\'s role or permissions change), through its\ntransactional outbox, which retries until it gets an answer.\n\n**Not reachable from outside.** The API gateway does not route `/internal/**`; the path\nexists only on the notification-service port inside the Docker network. A request arriving\nat the gateway for this path gets a `404` from the gateway itself and never reaches this\nservice. Do not build any client against it.\n\n**Access: `X-Internal-Token` header only.** No bearer token is involved and no user role\napplies. A missing or wrong token gives `401`, compared in constant time. **The endpoint\nis closed, and answers `401` to everyone, while the service has no token configured.**\n\n**Idempotent by `idempotencyKey`.** The first call with a key creates the notification and\nanswers `201`; every later call with the same key answers `200` with the notification\nalready created, and creates nothing, whatever the rest of its body says. The outbox may\ntherefore deliver a message twice after a crash and the person still gets one notice.\nA `type` the service does not know answers `400` and stores nothing, since the `topic`\ncomes from it. The producer treats a `400` as final: it does not retry it forever, it sets\nthe message aside and logs it **without the text of the notice**. A `5xx`, a `401` and a\nnetwork error are retried, with a growing wait between attempts.\n\n`createdAt` is set by this service when it receives the call, not by the producer.\n\nA key is up to 100 characters; the producer builds it from the fact it reports (for\nexample the change\'s id), so the same fact always has the same key.\n\nThe notification is left in the inbox of `userId`, the account id (the `sub` of the\nperson\'s tokens), and pushed to that person\'s devices unless they turned the topic off.\nAn id that matches no account still creates the notification: the service keeps no\ndirectory, and the person may sign in later.':
     'Endpoint entre servicios. Un servicio que tiene algo que decirle a una persona lo llama (el primero es la API de usuarios, cuando cambian el rol o los permisos de un perfil), a través de su outbox transaccional, que reintenta hasta obtener una respuesta.\n\n**No es alcanzable desde afuera.** El API gateway no enruta `/internal/**`; la ruta existe solo en el puerto de notification-service dentro de la red de Docker. Una solicitud que llegue al gateway por esta ruta recibe un `404` del propio gateway y nunca llega a este servicio. No construya ningún cliente contra ella.\n\n**Acceso: solo el encabezado `X-Internal-Token`.** No interviene ningún token bearer y no se aplica ningún rol de usuario. Un token ausente o incorrecto da `401`, comparado en tiempo constante. **El endpoint está cerrado, y responde `401` a todos, mientras el servicio no tenga un token configurado.**\n\n**Idempotente por `idempotencyKey`.** La primera llamada con una clave crea la notificación y responde `201`; toda llamada posterior con la misma clave responde `200` con la notificación ya creada, y no crea nada, diga lo que diga el resto de su cuerpo. Por eso el outbox puede entregar un mensaje dos veces tras una caída y la persona igual recibe un solo aviso.\nUn `type` que el servicio no conoce responde `400` y no guarda nada, porque de él sale el `topic`. El productor trata un `400` como definitivo: no lo reintenta sin fin, aparta el mensaje y lo registra **sin el texto del aviso**. Un `5xx`, un `401` y un error de red sí se reintentan, con una espera creciente entre intentos.\n\n`createdAt` lo fija este servicio al recibir la llamada, no el productor.\n\nUna clave tiene hasta 100 caracteres; el productor la construye a partir del hecho que informa (por ejemplo el id del cambio), de modo que el mismo hecho siempre tenga la misma clave.\n\nLa notificación se deja en la bandeja de `userId`, el id de la cuenta (el `sub` de los tokens de la persona), y se envía como push a los dispositivos de esa persona salvo que haya desactivado el tema. Un id que no corresponde a ninguna cuenta igual crea la notificación: el servicio no guarda un directorio, y la persona puede iniciar sesión más tarde.',
+  'List the categories of objects':
+    'Listar las categorías de objetos',
+  'Every category, with whether an object of it may carry a photo. Documents, identity\ncards and bank cards never may. Small and near-static: a client may keep it for the\nsession.':
+    'Cada categoría, con si un objeto de ella puede llevar foto. Los documentos, los carnés y las tarjetas bancarias nunca. Es pequeña y casi estática: un cliente puede conservarla durante la sesión.',
+  'Stable identifier of the category. A client may meet one it does not know.':
+    'Identificador estable de la categoría. Un cliente puede encontrar una que no conoce.',
+  'The category as the app shows it, in Spanish.':
+    'La categoría como la muestra la app, en español.',
+  'False for documents, identity cards and bank cards: an object of this category never carries a photo.':
+    'Falso para documentos, carnés y tarjetas bancarias: un objeto de esta categoría nunca lleva foto.',
+  'List the objects in storage':
+    'Listar los objetos guardados',
+  'The public list for KApp\'s members: the objects `IN_STORAGE`, newest first, each with its\n**category, its place and the day it was found, and nothing else**. Never the\ndescription, the photo or who handed it in. An object stops being listed when a claim on\nit is confirmed, and is listed again if that claim is cancelled.\n\nAn empty list is `200` with `items: []`.':
+    'La lista pública para los miembros de KApp: los objetos `IN_STORAGE`, del más reciente al más antiguo, cada uno con su **categoría, su lugar y el día en que se encontró, y nada más**. Nunca la descripción, la foto ni quién lo entregó. Un objeto deja de listarse cuando se confirma un reclamo sobre él, y vuelve a listarse si ese reclamo se cancela.\n\nUna lista vacía es `200` con `items: []`.',
+  'How many entries a page holds at most.':
+    'Cuántas entradas trae una página como máximo.',
+  'Only the objects of this category.':
+    'Solo los objetos de esta categoría.',
+  'Only the objects found in this building, by the map\'s code.':
+    'Solo los objetos encontrados en este edificio, según el código del mapa.',
+  'An object as a member sees it in the list: its category, its place and the day, and nothing else.':
+    'Un objeto como lo ve un miembro en la lista: su categoría, su lugar y el día, y nada más.',
+  'A place on the map, by the map\'s own codes, with their names for the screen. Only the building is required.':
+    'Un lugar del mapa, con los códigos del propio mapa y sus nombres para la pantalla. Solo el edificio es obligatorio.',
+  'The day it was found, in the campus\'s time zone.':
+    'El día en que se encontró, en la zona horaria del campus.',
+  'Marks the end of this page. Null on the last one.':
+    'Marca el final de esta página. Es nulo en la última.',
+  'Hand an object in':
+    'Entregar un objeto',
+  'Sends the hand-in form. It is accepted only with a `handInCode` that Reception generated\nin the last 15 minutes and that nobody has used; the code is spent by this request.\nThe object is then `IN_STORAGE`, and the finder has handed it to Reception at the same\ntime: this form records what Reception holds.\n\nA wrong, expired or used code is `403` with one body for all three, and the attempts are\nlimited (`429`), as the description of this API says. A form with a code but also an\ninvalid field is `400` **and does not spend the code**.\n\n`foundAt` cannot be in the future nor older than 30 days. Photos are not part of this\nversion.':
+    'Envía el formulario de entrega. Solo se acepta con un `handInCode` que Recepción generó en los últimos 15 minutos y que nadie ha usado; esta solicitud lo gasta. El objeto queda `IN_STORAGE`, y quien lo encontró se lo entrega a Recepción al mismo tiempo: este formulario registra lo que Recepción guarda.\n\nUn código equivocado, vencido o usado es `403` con un mismo cuerpo para los tres, y los intentos son limitados (`429`), como dice la descripción de esta API. Un formulario con código pero con un campo inválido es `400` **y no gasta el código**.\n\n`foundAt` no puede estar en el futuro ni tener más de 30 días. Las fotos no hacen parte de esta versión.',
+  'An object the caller handed in, as the caller sees it.':
+    'Un objeto que quien llama entregó, como lo ve quien llama.',
+  'Where an object stands. The transitions are in the description of this API.':
+    'En qué estado está un objeto. Las transiciones están en la descripción de esta API.',
+  'When the form was sent.':
+    'Cuándo se envió el formulario.',
+  'List what the caller has handed in':
+    'Listar lo que quien llama ha entregado',
+  'The objects the caller handed in, newest first, with where each stands. Only the caller\'s\nown: the category, the place and the day, never the description anybody else wrote.':
+    'Los objetos que quien llama entregó, del más reciente al más antiguo, con el estado de cada uno. Solo los propios: la categoría, el lugar y el día, nunca la descripción que escribió otra persona.',
+  'Claim an object':
+    'Reclamar un objeto',
+  'The `id` of an object.':
+    'El `id` de un objeto.',
+  'A claim as its owner sees it: its status and the object\'s public data. A rejected claim carries no reason and no detail.':
+    'Un reclamo como lo ve su dueño: su estado y los datos públicos del objeto. Un reclamo rechazado no lleva motivo ni detalle.',
+  'Where a claim stands. The transitions are in the description of this API.':
+    'En qué estado está un reclamo. Las transiciones están en la descripción de esta API.',
+  'When its status last changed.':
+    'Cuándo cambió su estado por última vez.',
+  'List the caller\'s claims':
+    'Listar los reclamos de quien llama',
+  'The caller\'s claims, newest first, with the status of each. A `REJECTED` claim says only\nthat: never why, and never which detail failed.':
+    'Los reclamos de quien llama, del más reciente al más antiguo, con el estado de cada uno. Un reclamo `REJECTED` solo dice eso: nunca por qué, ni qué detalle falló.',
+  'Withdraw a claim':
+    'Retirar un reclamo',
+  'The `id` of a claim.':
+    'El `id` de un reclamo.',
+  'Get the code to collect an object':
+    'Obtener el código para recoger un objeto',
+  'Answers only for a `CONFIRMED` claim of the caller, with a one-time code that is valid for\n10 minutes. The app asks when the person is at the desk and shows the code **only when this\nanswers `201`**; for a claim in any other state it is `409` and the app shows no code. Asking\nagain issues a new code and the previous one stops working. The code is in this response\nand nowhere else, and the service keeps only its hash.':
+    'Responde solo para un reclamo `CONFIRMED` de quien llama, con un código de un solo uso válido por 10 minutos. La app lo pide cuando la persona está en el mostrador y muestra el código **solo cuando esto responde `201`**; para un reclamo en cualquier otro estado es `409` y la app no muestra ningún código. Pedirlo otra vez genera un código nuevo y el anterior deja de servir. El código está en esta respuesta y en ningún otro lugar, y el servicio guarda solo su hash.',
+  'The one-time code to show at the desk. Valid for 10 minutes.':
+    'El código de un solo uso para mostrar en el mostrador. Válido por 10 minutos.',
+  'Generate a hand-in code':
+    'Generar un código de entrega',
+  'Reception generates a one-time code for a person who is about to hand an object in. It is\nvalid for 15 minutes and works once. The code is in this response and nowhere else.':
+    'Recepción genera un código de un solo uso para una persona que va a entregar un objeto. Es válido por 15 minutos y sirve una vez. El código está en esta respuesta y en ningún otro lugar.',
+  'The one-time code for the finder. Valid for 15 minutes.':
+    'El código de un solo uso para quien encontró el objeto. Válido por 15 minutos.',
+  'List the objects, with their descriptions':
+    'Listar los objetos, con sus descripciones',
+  'Every object, newest first, in any state, with its description and who handed it in\n(by account). Filter by `status` to see only what is in storage, reserved or delivered.':
+    'Todos los objetos, del más reciente al más antiguo, en cualquier estado, con su descripción y quién los entregó (por cuenta). Filtre por `status` para ver solo lo que está guardado, reservado o entregado.',
+  'Only the objects in this state.':
+    'Solo los objetos en este estado.',
+  'An object as Reception sees it, with its description and who handed it in.':
+    'Un objeto como lo ve Recepción, con su descripción y quién lo entregó.',
+  'What the finder wrote. Never shown to members.':
+    'Lo que escribió quien lo encontró. Nunca se muestra a los miembros.',
+  'The finder\'s account id. Never shown to members.':
+    'El id de la cuenta de quien lo encontró. Nunca se muestra a los miembros.',
+  'How many claims wait for Reception on this object.':
+    'Cuántos reclamos esperan a Recepción sobre este objeto.',
+  'Read an object\'s history':
+    'Leer el historial de un objeto',
+  'Everything that happened to the object, oldest first. The history only grows: there is no\nway to change or delete an event.':
+    'Todo lo que le pasó al objeto, del más antiguo al más reciente. El historial solo crece: no hay forma de cambiar ni de borrar un evento.',
+  'An object\'s history, oldest first. It only grows.':
+    'El historial de un objeto, del más antiguo al más reciente. Solo crece.',
+  'What happened. A client may meet a type it does not know and shows it as it arrives.':
+    'Qué pasó. Un cliente puede encontrar un tipo que no conoce y lo muestra tal como llega.',
+  'The account that did it, a member or the one in Reception.':
+    'La cuenta que lo hizo, un miembro o quien está en Recepción.',
+  'The claim it is about, when there is one.':
+    'El reclamo al que se refiere, cuando lo hay.',
+  'List the claims, with both descriptions':
+    'Listar los reclamos, con ambas descripciones',
+  'The claims, oldest first when `status=PENDING` (the queue) and newest first otherwise,\neach with the owner\'s description next to the object\'s, so Reception can compare them.\nDefaults to `PENDING`.':
+    'Los reclamos, del más antiguo al más reciente cuando `status=PENDING` (la cola) y del más reciente al más antiguo en los demás casos, cada uno con la descripción del dueño junto a la del objeto, para que Recepción los compare. Por defecto es `PENDING`.',
+  'Only the claims in this state. `PENDING` when omitted.':
+    'Solo los reclamos en este estado. `PENDING` si se omite.',
+  'A claim as Reception sees it, next to the object it is about.':
+    'Un reclamo como lo ve Recepción, junto al objeto al que se refiere.',
+  'What the owner wrote.':
+    'Lo que escribió el dueño.',
+  'The owner\'s account id.':
+    'El id de la cuenta del dueño.',
+  'What Reception wrote when it rejected the claim. Null otherwise. Never sent to the owner.':
+    'Lo que escribió Recepción al rechazar el reclamo. Nulo en los demás casos. Nunca se envía al dueño.',
+  'Confirm a claim':
+    'Confirmar un reclamo',
+  'Reject a claim':
+    'Rechazar un reclamo',
+  'Enter the owner\'s code and close the delivery':
+    'Ingresar el código del dueño y cerrar la entrega',
+  'The closed delivery, with what Reception hands over.':
+    'La entrega cerrada, con lo que Recepción entrega.',
+  'What the screen says once the delivery is closed.':
+    'Lo que dice la pantalla cuando la entrega se cierra.',
+  'The owner describes the object in their own words. Reception compares it with the\ndescription of the object and confirms or rejects the claim.\n\n`409` when the object is not `IN_STORAGE`, when the caller already has 3 open claims, or\nwhen they have already sent 2 claims on this object (see *A rejected claim does not say\nwhat failed*), or when the caller is the one who handed the object in. The `404` for an id\nthat is not listed is the same as for one that does not exist.':
+    'El dueño describe el objeto con sus propias palabras. Recepción compara eso con la descripción del objeto y confirma o rechaza el reclamo.\n\n`409` cuando el objeto no está `IN_STORAGE`, cuando quien llama ya tiene 3 reclamos abiertos, cuando ya envió 2 reclamos sobre este objeto (véase *Un reclamo rechazado no dice qué falló*), o cuando quien llama es quien entregó el objeto. El `404` para un id que no está listado es el mismo que para uno que no existe.',
+  'Withdraws a `PENDING` or `CONFIRMED` claim. If it was the confirmed one, the object goes\nback to `IN_STORAGE` and is listed again, **and the delivery code it had, if one is alive,\nstops working**. The claim stays in the history as `CANCELLED`: nothing is deleted. `409`\nwhen the claim is already final.':
+    'Retira un reclamo `PENDING` o `CONFIRMED`. Si era el confirmado, el objeto vuelve a `IN_STORAGE` y se lista de nuevo, **y el código de entrega que tuviera, si hay uno vigente, deja de servir**. El reclamo queda en el historial como `CANCELLED`: no se borra nada. `409` cuando el reclamo ya es final.',
+  'The finder\'s institutional e-mail, copied from their token when the form was sent, so Reception can compare it with an identity card. Never shown to members nor in a notice.':
+    'El correo institucional de quien encontró el objeto, copiado de su token cuando se envió el formulario, para que Recepción lo compare con un carné. Nunca se muestra a los miembros ni en un aviso.',
+  'Reception\'s reason, only on `CLAIM_REJECTED` and `CLAIM_RELEASED`.':
+    'El motivo de Recepción, solo en `CLAIM_REJECTED` y `CLAIM_RELEASED`.',
+  'The owner\'s institutional e-mail, copied from their token when the claim was sent, so Reception can compare it with an identity card. Never shown to members nor in a notice.':
+    'El correo institucional del dueño, copiado de su token cuando se envió el reclamo, para que Recepción lo compare con un carné. Nunca se muestra a los miembros ni en un aviso.',
+  'Reception judges that the description is the object\'s. The claim becomes `CONFIRMED` and\nthe object `RESERVED`, so it leaves the public list, and the owner is told. `409` when the\nclaim is not `PENDING`, the object already has a confirmed claim, or the claim is the\ncaller\'s own.':
+    'Recepción juzga que la descripción es la del objeto. El reclamo pasa a `CONFIRMED` y el objeto a `RESERVED`, así que sale de la lista pública, y se avisa al dueño. `409` cuando el reclamo no está `PENDING`, el objeto ya tiene un reclamo confirmado, o el reclamo es del propio que llama.',
+  'Release a confirmed claim':
+    'Liberar un reclamo confirmado',
+  'For an owner who never comes, or a confirmation made by mistake: without this the object\nwould stay `RESERVED` for ever. The `CONFIRMED` claim becomes `CANCELLED`, the object goes\nback to `IN_STORAGE` and is listed again, and **any delivery code the claim had stops\nworking**. The `reason` is required, goes to the history as `CLAIM_RELEASED` and is shown to\nReception only: the owner is told the claim was cancelled, and not why. `409` when the claim\nis not `CONFIRMED`, or is the caller\'s own.':
+    'Para un dueño que nunca viene, o una confirmación hecha por error: sin esto el objeto quedaría `RESERVED` para siempre. El reclamo `CONFIRMED` pasa a `CANCELLED`, el objeto vuelve a `IN_STORAGE` y se lista de nuevo, y **cualquier código de entrega que tuviera el reclamo deja de servir**. El `reason` es obligatorio, queda en el historial como `CLAIM_RELEASED` y solo lo ve Recepción: al dueño se le dice que el reclamo se canceló, y no por qué. `409` cuando el reclamo no está `CONFIRMED`, o es del propio que llama.',
+  'Reception judges that the description is not the object\'s, and says why in `reason`. The\nreason is kept in the history and shown to Reception only: **the owner is told the claim\nwas rejected, and nothing about which detail failed.** `409` when the claim is not\n`PENDING`, or is the caller\'s own.':
+    'Recepción juzga que la descripción no es la del objeto, y dice por qué en `reason`. El motivo queda en el historial y solo lo ve Recepción: **al dueño se le dice que el reclamo fue rechazado, y nada sobre qué detalle falló.** `409` cuando el reclamo no está `PENDING`, o es del propio que llama.',
+  '**This closes the record; it is not the check.** Reception first compares the owner\'s\nidentity card with the `claimantEmail` it already sees in the queue of confirmed claims\n(`GET .../reception/claims?status=CONFIRMED`), and only then types the code the owner shows\nand hands the object over. The answer repeats `claimantEmail` as the last look at who\nreceives it. A valid code, issued in the last 10 minutes and not used, closes the delivery: the claim is `COMPLETED`, the object `DELIVERED`, and every\nother pending claim on it is closed as `CANCELLED`. The answer is *Entrega confirmada*\nwith what to hand over.\n\nA wrong, expired or used code is `403` with one body for all three, and the attempts are\nlimited (`429`), as the description of this API says. `409` when the claim is the caller\'s\nown, even with a right code.':
+    '**Esto cierra el registro; no es la comprobación.** Antes, Recepción compara el carné del dueño con el `claimantEmail` que ya ve en la cola de reclamos confirmados (`GET .../reception/claims?status=CONFIRMED`), y solo entonces escribe el código que muestra el dueño y entrega el objeto. La respuesta repite `claimantEmail` como última mirada a quién lo recibe. Un código válido, emitido en los últimos 10 minutos y sin usar, cierra la entrega: el reclamo queda `COMPLETED`, el objeto `DELIVERED`, y cada otro reclamo pendiente sobre él se cierra como `CANCELLED`. La respuesta es *Entrega confirmada* con lo que hay que entregar.\n\nUn código equivocado, vencido o usado es `403` con un mismo cuerpo para los tres, y los intentos son limitados (`429`), como dice la descripción de esta API. `409` cuando el reclamo es del propio que llama, incluso con un código correcto.',
+  'Who receives the object, by institutional e-mail: the last thing Reception checks against the identity card.':
+    'Quién recibe el objeto, por correo institucional: lo último que Recepción comprueba contra el carné.',
 };

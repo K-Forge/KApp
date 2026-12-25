@@ -47,6 +47,49 @@ field is absent and the list is empty.
 **Migrating a client:** nothing breaks. A client that draws routes between floors groups spaces by
 `verticalCode`, or reads the list.
 
+## December 2026: lost-and-found 1.0.0 (new contract, #61)
+
+- **New contract, `lost-and-found.openapi.yaml`**, for `lost-and-found-service`, the first of the community
+  features. Reception keeps the objects; every handover is closed by a one-time code Reception enters.
+  - **Hand-in:** `POST /api/lost-and-found/reception/handin-codes` (Reception, valid 15 minutes, once) and
+    `POST /api/lost-and-found/items`, the form (category, description, a place on the map, when), which is
+    accepted **only with that code**.
+  - **Public list:** `GET /api/lost-and-found/items` shows **category, place and day, and nothing else**: never
+    the description, the photo or who handed it in. `GET .../categories` says which categories never take a
+    photo (documents, identity cards, bank cards).
+  - **Claim:** `POST .../items/{itemId}/claims` (the owner describes the object), `GET .../me/claims`,
+    `POST .../me/claims/{claimId}/cancel`, and `POST .../me/claims/{claimId}/delivery-code`, which answers
+    only for a **confirmed** claim, with a code valid for 10 minutes. The app never shows a code on its own.
+  - **Reception (`ROLE_RECEPTION`):** lists with both descriptions, `confirm`, `reject` with a reason, and
+    `POST .../reception/deliveries` with the owner's code, which answers *Entrega confirmada*. **A rejected claim
+    tells the owner nothing about what failed.**
+  - **States:** `IN_STORAGE`, `RESERVED`, `DELIVERED` for an object; `PENDING`, `CONFIRMED`, `REJECTED`,
+    `CANCELLED`, `COMPLETED` for a claim. Every other move is `409`.
+  - **The history is add only:** `GET .../reception/items/{itemId}/history`. Nothing in the API deletes anything.
+  - **Codes:** eight characters without lookalikes, stored only as a hash, single use, limited attempts (`429`
+    with `Retry-After`), and one `403` body for a wrong, an expired and a used code.
+  - **Choices the issue left open:** claims are limited to 2 per object and 3 open per person; the unassigned
+    role and visitors are refused; `ROLE_ADMIN` does not read descriptions, only `ROLE_RECEPTION` does.
+- **The desk, as it really is:**
+  - `POST .../reception/claims/{claimId}/release`, with a required `reason`: a `CONFIRMED` claim becomes
+    `CANCELLED`, the object goes back to storage and to the list, any live delivery code stops working,
+    and the history gets `CLAIM_RELEASED`. The owner is told it was cancelled, not why. Cancelling a
+    confirmed claim as the owner also voids the live code.
+  - **Nobody decides on their own:** whoever handed an object in cannot claim it, and a person with
+    `ROLE_RECEPTION` cannot confirm, reject, release or close the delivery of their own claim (`409`).
+  - `handedInByEmail`, `claimantEmail` (and `claimantEmail` in `Delivery`): the institutional e-mail, taken
+    from the token, only in Reception's routes, so it can be checked against an identity card. `deliveries`
+    closes the record; the check happens before, on the queue of confirmed claims.
+  - An object brought by somebody with no account is handed in by Reception, with its own account and code.
+- **Not here:** photos (they arrive with the file storage, as an addition), the service, and the notices, which
+  go through the outbox of #60.
+- The Prism mock is `mock-lost-and-found` (port 4016, route `/api/lost-and-found/` on the mock gateway), and the
+  portal's API console lists the contract, with its Spanish in `es-api.ts`.
+
+**Migrating a client:** nothing yet; the service follows. Build the list, the form, the claim and the code screen
+against the mock, and show a code only from `201`. Treat an unknown `categoryCode`, `status` or event `type` as
+data to show, not as an error.
+
 ## December 2026: user 1.2.2 (additive, #292)
 
 - **`GET /api/users/me` has an `unassigned` example**: a member whose profile role is `ROLE_UNASSIGNED`,
