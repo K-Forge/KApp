@@ -57,7 +57,7 @@ fun leaveText(advice: LeaveAdvice): String = when (advice) {
     is LeaveAdvice.At ->
         "Sal antes de las ${advice.minute / 60}:${"%02d".format(advice.minute % 60)}: son unos ${advice.walkMinutes} min a pie hasta el edificio, sin contar el trayecto adentro."
     is LeaveAdvice.NotEnoughTime ->
-        "Entre las dos clases hay ${advice.gapMinutes} min y solo caminar hasta el otro edificio toma unos ${advice.walkMinutes} min: no alcanzas a llegar a tiempo."
+        "Entre las dos clases hay ${advice.gapMinutes} min y solo caminar hasta el otro edificio toma unos ${advice.walkMinutes} min: es probable que llegues tarde."
 }
 
 /**
@@ -70,3 +70,26 @@ suspend fun walkMinutes(directions: DirectionsLoader, previous: ClassOccurrence,
     val from = previous.buildingCode ?: return null
     return ((directions.load(room, building, fromBuilding = from)) as? DirectionsOutcome.Found)?.directions?.walk?.minutes
 }
+
+/** A class right after one in another building, with less time between them than the walk takes: Horario's warning. */
+data class WalkWarning(val target: ClassOccurrence, val advice: LeaveAdvice.NotEnoughTime)
+
+/** What identifies a walk across days: the same two buildings and room give the same one on Monday and on Friday. */
+fun walkKey(previous: ClassOccurrence, target: ClassOccurrence): String? {
+    val from = previous.buildingCode ?: return null
+    val building = target.buildingCode ?: return null
+    val room = target.room ?: return null
+    return "$from>$building/$room"
+}
+
+/**
+ * The warnings of one day's [classes], given the walks the map has answered ([walks] by [walkKey]). A walk
+ * longer than the gap means surely no time; a longer gap says nothing, because the walk stops at the
+ * building and nobody knows the way inside. No walk read, no warning.
+ */
+fun walkWarnings(classes: List<ClassOccurrence>, walks: Map<String, Int>): List<WalkWarning> =
+    classes.sortedBy { minuteOf(it.startTime) ?: Int.MAX_VALUE }.mapNotNull { target ->
+        val previous = previousInOtherBuilding(classes, target) ?: return@mapNotNull null
+        val walk = walkKey(previous, target)?.let { walks[it] } ?: return@mapNotNull null
+        (leaveAdvice(previous, target, walk, nowMinute = -1) as? LeaveAdvice.NotEnoughTime)?.let { WalkWarning(target, it) }
+    }
