@@ -7,6 +7,15 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: notification 1.0.1 (additive, #61)
+
+- **A topic for lost objects, `LOST_AND_FOUND`**, not locked: a person may silence its push, and the inbox keeps the
+  notice anyway. Its types are `CLAIM_CONFIRMED`, `CLAIM_REJECTED`, `CLAIM_CANCELLED` and `HANDED_IN_DELIVERED`; its
+  targets, `CLAIM` and `HANDED_IN_ITEM`.
+
+**Migrating a client:** nothing breaks. A client already draws the topics it receives and opens the inbox for a
+target it does not know; the settings screen shows one more row.
+
 ## December 2026: lost-and-found 1.0.3 (additive, #61)
 
 - **The place is checked against the map before a code is spent.** An unknown building, floor or space (or a

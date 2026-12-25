@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Notification API
-  version: 1.0.0
+  version: 1.0.1
   summary: The inbox, the topic preferences and the devices of each member of KApp.
   description: |
     Notification service for KApp, the mobile application of Fundación Universitaria Konrad
@@ -713,7 +713,9 @@ components:
         What a notification is about, and the unit of the push preferences. `ACCOUNT` is the
         person's own account: a change of role or permissions. The community topics are added
         with their features, without a new version of this contract, so a client must tolerate a
-        value it does not know and never reads this as a closed list. Today only `ACCOUNT`.
+        value it does not know and never reads this as a closed list. Today `ACCOUNT` and
+        `LOST_AND_FOUND` (the claims on lost objects, and the objects a person handed in); the second
+        is not locked.
       maxLength: 50
       pattern: '^[A-Z][A-Z0-9_]*$'
       example: ACCOUNT
@@ -723,7 +725,9 @@ components:
       description: |
         What happened, for the client to pick an icon with. Open-ended: a client that does not
         know a `type` still shows `title` and `body`. A `type` belongs to exactly one `topic`.
-        Today `ROLE_CHANGED` (the profile role) and `PERMISSIONS_CHANGED`, both of `ACCOUNT`.
+        Today `ROLE_CHANGED` (the profile role) and `PERMISSIONS_CHANGED`, both of `ACCOUNT`, and, of
+        `LOST_AND_FOUND`, `CLAIM_CONFIRMED`, `CLAIM_REJECTED` and `CLAIM_CANCELLED` (what happened to
+        the person's claim) and `HANDED_IN_DELIVERED` (the object they handed in reached its owner).
       maxLength: 50
       pattern: '^[A-Z][A-Z0-9_]*$'
       example: ROLE_CHANGED
@@ -738,7 +742,8 @@ components:
         kind:
           type: string
           description: |
-            The screen: `PROFILE` is the caller's own profile. Open-ended; more kinds arrive
+            The screen: `PROFILE` is the caller's own profile, `CLAIM` a claim of the caller on a lost
+            object and `HANDED_IN_ITEM` an object the caller handed in. Open-ended; more kinds arrive
             with the features that need them.
           maxLength: 50
           pattern: '^[A-Z][A-Z0-9_]*$'
