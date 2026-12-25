@@ -236,6 +236,7 @@ final class MapModel {
         }
         selected = space.code
         directionsOpen = wantsDirections
+        directionsModel = nil
         wantsDirections = false
         let drawn = space.shape.count >= 3
         focus = drawn ? space.code : nil
@@ -258,7 +259,9 @@ final class MapModel {
     func retryFloor() async { await choose(floor: floorCode, opening: wanted) }
 
     func select(_ space: FloorSpace?) {
+        // Every new opening starts by where it came from: a stored model never carries over.
         directionsOpen = false
+        directionsModel = nil
         selected = space?.code
     }
 

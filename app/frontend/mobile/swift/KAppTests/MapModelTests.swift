@@ -252,6 +252,34 @@ final class MapModelTests: XCTestCase {
         XCTAssertFalse(search.directionsOpen)
     }
 
+    func testTapCloseThenFromAClassOpensUnfoldedAndAsksOnce() async throws {
+        let map = twoBuildings()
+        let model = MapModel(service: map)
+        await model.load()
+        let target = result("x", building: "B", floor: "P2").target
+        await model.open(target)
+        let tapped = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertFalse(tapped.isOpen)
+        model.select(nil)
+        await model.open(target, withDirections: true)
+        let fromClass = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertTrue(fromClass.isOpen)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(map.directionsAsked, 1)
+    }
+
+    func testFromAClassCloseThenTapOpensFolded() async throws {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        let target = result("x", building: "B", floor: "P2").target
+        await model.open(target, withDirections: true)
+        let space = try XCTUnwrap(model.space)
+        XCTAssertTrue(try XCTUnwrap(model.directions(for: space)).isOpen)
+        model.select(nil)
+        model.select(space)
+        XCTAssertFalse(try XCTUnwrap(model.directions(for: space)).isOpen)
+    }
+
     func testTappingAnotherSpaceFoldsTheSectionOpenedFromAClass() async throws {
         let model = MapModel(service: twoBuildings())
         await model.load()
