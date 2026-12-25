@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.res.pluralStringResource
@@ -79,8 +81,11 @@ import co.edu.konradlorenz.kapp.data.schedule.Schedule
 import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.TimeAxis
 import co.edu.konradlorenz.kapp.data.schedule.SpaceDetail
+import co.edu.konradlorenz.kapp.data.schedule.WalkWarning
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.WeekDays
+import co.edu.konradlorenz.kapp.data.schedule.leaveText
+import co.edu.konradlorenz.kapp.data.schedule.walkWarnings
 import co.edu.konradlorenz.kapp.data.schedule.classesPerDay
 import co.edu.konradlorenz.kapp.data.schedule.emptyWeekdays
 import co.edu.konradlorenz.kapp.data.schedule.focusMinute
@@ -143,6 +148,8 @@ fun ScheduleScreen(
     // The map names the building of every class on screen, once.
     LaunchedEffect(week, viewModel.selectedDate, viewModel.view) {
         viewModel.resolveBuildings(if (viewModel.view == ScheduleView.Week) week?.days?.values?.flatten().orEmpty() else shown.flatMap { it.second })
+        // And the walk to each class that follows one in another building, for the warning.
+        viewModel.resolveWalks(if (viewModel.view == ScheduleView.Week) week?.days?.values?.toList().orEmpty() else shown.map { it.second })
     }
     // Day and 2 días on the axis keep the controls and the headings fixed and scroll only the axis.
     val onAxis = week != null && axis != null && shown.isNotEmpty() && usesAxis(LocalDensity.current.fontScale)
@@ -180,7 +187,10 @@ fun ScheduleScreen(
                     focusKey = viewModel.selectedDate to viewModel.view,
                     onOpen = viewModel::open,
                     modifier = Modifier.weight(1f).daySwipe(viewModel::swipe),
-                    header = { if (testSource) TestNotice() },
+                    header = {
+                        if (testSource) TestNotice()
+                        WalkWarnings(shown.flatMap { walkWarnings(it.second, viewModel.walks) })
+                    },
                 )
             } else {
                 val daysView = viewModel.view == ScheduleView.Day || viewModel.view == ScheduleView.TwoDays
@@ -321,6 +331,29 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
     }
 }
 
+/**
+ * Heads-up for a class that comes right after one in another building with less time than the walk takes.
+ * The walk stops at the building, so it says "es probable que llegues tarde"; with more time it says nothing.
+ */
+@Composable
+private fun WalkWarnings(warnings: List<WalkWarning>) {
+    warnings.forEach { warning ->
+        Text(
+            text = stringResource(R.string.schedule_walk_warning, warning.target.courseName, leaveText(warning.advice)),
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(InProgress.copy(alpha = 0.35f))
+                .padding(12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = tones.onLime,
+        )
+    }
+}
+
 @Composable
 private fun TestNotice() {
     Text(
@@ -377,6 +410,7 @@ private fun Week(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                    WalkWarnings(walkWarnings(classes, viewModel.walks))
                     DayColumn(classes, compact = false, building = building, onOpen = viewModel::open)
                 }
                 // A timetable that was read and has no class in the whole week.
@@ -409,6 +443,7 @@ private fun Week(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                WalkWarnings(walkWarnings(classesOf(day), viewModel.walks))
                 DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
             }
             if (empty.isNotEmpty()) {
