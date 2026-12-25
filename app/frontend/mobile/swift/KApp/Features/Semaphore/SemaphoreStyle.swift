@@ -104,3 +104,33 @@ enum SemaphoreStyle {
 extension Color {
     init(rgb: UInt32) { self.init(hex: rgb) }
 }
+
+extension PlanNotice {
+    /// Something did not go through, as opposed to something to know.
+    var isFailure: Bool {
+        switch self {
+        case .notSaved, .plansUnread: true
+        default: false
+        }
+    }
+
+    /// What Planear says after a tap, in plain words. A server's own sentence is never shown.
+    var text: String {
+        switch self {
+        case .refused(let status):
+            status == .failed
+                ? "Una materia perdida se repite en el semestre siguiente. No se puede mover."
+                : "Esa ya está aprobada o en curso. Solo se mueve lo que falta."
+        case .order(.goesFirst(let first)):
+            "Esta materia exige «\(first.displayName)» antes, pero esa quedó en el mismo semestre o en uno posterior. La línea quedó en rojo."
+        case .order(.tooEarly(let dependent)):
+            "«\(dependent.displayName)» exige esta materia antes, y quedó en un semestre anterior o igual. La línea quedó en rojo."
+        case .planCreated(let name):
+            "Creamos tu plan «\(name)». Elige un semestre y toca las materias."
+        case .plansUnread: "No pudimos leer tus planes. Inténtalo otra vez."
+        case .notSaved(.refused): "El servidor no aceptó el cambio. No cambió nada."
+        case .notSaved(.offline): "Sin conexión: el cambio no se guardó."
+        case .notSaved: "No pudimos guardar el cambio. Inténtalo otra vez."
+        }
+    }
+}

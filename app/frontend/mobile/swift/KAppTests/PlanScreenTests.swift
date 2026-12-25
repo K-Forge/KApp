@@ -43,6 +43,13 @@ final class PlanScreenTests: XCTestCase {
         XCTAssertEqual(data(("b", 4)).warnings, [CanvasLink(from: "a", to: "b")])
     }
 
+    func testOnlyAWriteThatDidNotGoThroughIsAFailure() {
+        XCTAssertTrue(PlanNotice.notSaved(.offline).isFailure)
+        XCTAssertTrue(PlanNotice.plansUnread.isFailure)
+        XCTAssertFalse(PlanNotice.refused(.passed).isFailure)
+        XCTAssertFalse(PlanNotice.planCreated("x").isFailure)
+    }
+
     func testEveryNoticeSaysWhatHappenedInTuAndNeverShowsACode() {
         let item = data().item("a")!
         let notices: [PlanNotice] = [

@@ -21,6 +21,10 @@ struct SemaphoreData: Equatable {
     let layout: LaneLayout
     let links: [CanvasLink]
     let boxes: [CanvasBox]
+    /// Lines the plan left in the wrong order. A warning, never a block: the server's rules decide.
+    let warnings: [CanvasLink]
+    /// The semesters Planear paints with, each with the credits it holds in this plan.
+    let palette: [PaletteEntry]
 
     /// `source == "TEST"`: the university has not opened SINU, and the app says none of this is real.
     var isTest: Bool { semaphore.isTest }
@@ -45,7 +49,10 @@ struct SemaphoreData: Equatable {
         semesters = semesterTaken(items: items, period: period)
         let layout = layoutLanes(pensum)
         self.layout = layout
-        links = canvasLinks(pensum)
+        let links = canvasLinks(pensum)
+        self.links = links
+        warnings = orderWarnings(items: items, links: links, period: period)
+        palette = planPalette(items: items, period: period, pensumLevels: pensum.levels, plan: plan)
         // A column is the pensum's own level, never a plan's, so a box does not change column.
         boxes = pensum.courses.map {
             CanvasBox(
