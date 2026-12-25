@@ -4,6 +4,21 @@
     "days": {
         "MONDAY": [
             {
+                "sectionCode": "3318",
+                "sinuCode": "59041",
+                "pensumItemCode": "59041",
+                "courseName": "LABORATORIO DE SISTEMAS",
+                "group": "12",
+                "professor": "RAMÍREZ ORTIZ ANDRÉS",
+                "startTime": "16:00",
+                "endTime": "17:45",
+                "blocks": 3,
+                "sede": "Casa Medio Universitario",
+                "buildingCode": "MU",
+                "room": "P2-SALA-COMPUTO-1",
+                "color": "#522567"
+            },
+            {
                 "sectionCode": "4127",
                 "sinuCode": "59035",
                 "pensumItemCode": "59035",
