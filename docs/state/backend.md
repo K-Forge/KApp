@@ -159,6 +159,13 @@
   claim is 404. A reason is 5 to 300 characters after the strip. The rejection reason is kept on the claim and in the
   event, never in `GET /me/claims`; a release keeps its reason in the event only. Releasing voids the delivery code and
   leaves the other pending claims in the queue. A confirmed claim keeps its `slot`. Next: delivery (step 6).
+- **#61, step 6 (delivery):** `POST /me/claims/{id}/delivery-code` (owner of a `CONFIRMED` claim; a new code voids the old
+  ones; the claim is touched with a conditional `$inc codesIssued`, so it collides with a release or a cancellation made
+  at the same time and no live code is left on a claim that ended) and `POST /reception/deliveries`, through `CodeGate`:
+  the attempt is counted outside the transaction and refunded on any failure that is not a bad code, so a rolled-back
+  delivery does not undo the count nor keep the code spent. In one transaction: claim `CONFIRMED`→`COMPLETED`, object
+  `RESERVED`→`DELIVERED`, every other pending claim `CANCELLED`, all through `ClaimTransitions` (places given back), one
+  event each. Reception cannot deliver its own claim (409, code not spent). Next: notices by outbox (step 8).
 
 ### lost-and-found-service: the plan, in small pull requests
 
