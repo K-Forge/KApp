@@ -39,4 +39,33 @@ final class SemaphoreStyleTests: XCTestCase {
         XCTAssertEqual(SemaphoreStyle.accessibilityLabel(item, semester: nil), "Cálculo II, Puedes tomarla, 3 créditos")
         XCTAssertFalse(SemaphoreStyle.accessibilityLabel(item, semester: 4).contains("item-9"))
     }
+
+    private func item(status: DrawnStatus, sinuStatus: String?) -> SemaphoreItem {
+        SemaphoreItem(
+            course: fixtureCourse("a", 1),
+            entry: StudentProgressCourse(
+                pensumItemCode: "a", status: "CONVALIDADA", sinuStatus: sinuStatus, period: nil, grade: nil,
+                resolvedSinuCode: nil, resolvedName: nil
+            ),
+            status: status, level: 1, movedFrom: nil, chosenElective: nil, areaColor: nil
+        )
+    }
+
+    func testAStatusThisBuildDoesNotKnowIsSaidAsSinuWroteIt() {
+        XCTAssertEqual(SemaphoreStyle.text(item(status: .unknown, sinuStatus: "CONVALIDADA")), "CONVALIDADA")
+        XCTAssertTrue(SemaphoreStyle.accessibilityLabel(item(status: .unknown, sinuStatus: "CONVALIDADA"), semester: nil).contains("CONVALIDADA"))
+    }
+
+    func testWithNoTextFromSinuAnUnknownStatusSaysOtroEstado() {
+        XCTAssertEqual(SemaphoreStyle.text(item(status: .unknown, sinuStatus: nil)), "Otro estado")
+        XCTAssertEqual(SemaphoreStyle.text(item(status: .unknown, sinuStatus: "")), "Otro estado")
+    }
+
+    func testAKnownStatusIgnoresSinuText() {
+        XCTAssertEqual(SemaphoreStyle.text(item(status: .passed, sinuStatus: "APROBADA")), "Aprobada")
+    }
+
+    func testEveryStatusHasItsOwnSymbolInTheList() {
+        XCTAssertEqual(Set(all.map(SemaphoreStyle.listSymbol)).count, all.count)
+    }
 }
