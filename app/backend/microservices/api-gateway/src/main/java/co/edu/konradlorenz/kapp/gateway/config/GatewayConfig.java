@@ -33,7 +33,8 @@ public class GatewayConfig {
                                @Value("${kapp.services.semaphore}") String semaphore,
                                @Value("${kapp.services.schedule}") String schedule,
                                @Value("${kapp.services.map}") String map,
-                               @Value("${kapp.services.notification}") String notification) {
+                               @Value("${kapp.services.notification}") String notification,
+                               @Value("${kapp.services.lost-and-found}") String lostAndFound) {
         return builder.routes()
 
                 // Declared FIRST, deliberately. The gateway takes the first matching
@@ -97,6 +98,11 @@ public class GatewayConfig {
                 .route("notification-service", r -> r
                         .path("/api/notifications/**")
                         .uri(notification))
+
+                // Lost and found has no /internal route yet, and the gateway would not give it one.
+                .route("lost-and-found-service", r -> r
+                        .path("/api/lost-and-found/**")
+                        .uri(lostAndFound))
 
                 .build();
     }

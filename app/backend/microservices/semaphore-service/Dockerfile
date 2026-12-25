@@ -20,6 +20,7 @@ COPY semaphore-service/pom.xml semaphore-service/
 COPY schedule-service/pom.xml schedule-service/
 COPY map-service/pom.xml map-service/
 COPY notification-service/pom.xml notification-service/
+COPY lost-and-found-service/pom.xml lost-and-found-service/
 
 RUN ./mvnw -B -ntp -pl semaphore-service -am dependency:go-offline -DskipTests || true
 
