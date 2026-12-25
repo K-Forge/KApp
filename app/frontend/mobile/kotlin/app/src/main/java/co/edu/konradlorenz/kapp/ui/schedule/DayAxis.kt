@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.edu.konradlorenz.kapp.R
+import co.edu.konradlorenz.kapp.ui.common.roomText
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.Placement
 import co.edu.konradlorenz.kapp.data.schedule.TimeAxis
@@ -264,7 +265,7 @@ private fun Block(
     val description = if (room == null) {
         stringResource(R.string.schedule_class_description_no_room, occurrence.courseName, occurrence.startTime, occurrence.endTime)
     } else {
-        stringResource(R.string.schedule_class_description, occurrence.courseName, occurrence.startTime, occurrence.endTime, roomName ?: room)
+        stringResource(R.string.schedule_class_description, occurrence.courseName, occurrence.startTime, occurrence.endTime, roomText(room, roomName, null))
     }
     val open = stringResource(R.string.schedule_open_class)
     Row(
@@ -297,14 +298,8 @@ private fun Block(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = when {
-                    room == null -> stringResource(R.string.room_none)
-                    // The building says where to walk; it needs the width a narrow column does not have.
-                    roomName != null && building != null && !narrow -> stringResource(R.string.schedule_named_room_building, roomName, building)
-                    roomName != null -> roomName
-                    building != null && !narrow -> stringResource(R.string.schedule_room_building, room, building)
-                    else -> stringResource(R.string.room_number, room)
-                },
+                // The building says where to walk; it needs the width a narrow column does not have.
+                text = roomText(room, roomName, building.takeIf { !narrow }),
                 fontSize = 12.sp,
                 fontStyle = if (room == null) FontStyle.Italic else FontStyle.Normal,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

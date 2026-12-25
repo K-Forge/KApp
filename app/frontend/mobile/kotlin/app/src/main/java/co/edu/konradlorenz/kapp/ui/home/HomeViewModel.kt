@@ -149,6 +149,7 @@ internal fun dayOf(
     names: Map<String, String> = emptyMap(),
     building: Pair<ClassOccurrence, String>? = null,
     walk: Pair<ClassOccurrence, Int>? = null,
+    roomNames: Map<String, String> = emptyMap(),
 ): DayState {
     if (classes.isEmpty()) return DayState.NoClassesToday
     val named = classes.map { c -> names[c.sinuCode]?.let { c.copy(courseName = it) } ?: c }
@@ -169,7 +170,7 @@ internal fun dayOf(
             leaveAdvice(previous, next, minutes, now.hour * 60 + now.minute) as? LeaveAdvice.At
         }
     }
-    return DayState.Classes(plan, name, leave)
+    return DayState.Classes(plan, name, leave, roomNames)
 }
 
 /** The pensum's course names by SINU code, from the non-elective slots; empty until it is read. */

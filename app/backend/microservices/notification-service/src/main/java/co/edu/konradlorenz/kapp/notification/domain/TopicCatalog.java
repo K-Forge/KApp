@@ -22,12 +22,17 @@ public class TopicCatalog {
     }
 
     public static final String ACCOUNT = "ACCOUNT";
+    public static final String LOST_AND_FOUND = "LOST_AND_FOUND";
 
     private final List<Topic> topics;
     private final Map<String, Topic> byType;
 
     public TopicCatalog() {
-        this(List.of(new Topic(ACCOUNT, true, List.of("ROLE_CHANGED", "PERMISSIONS_CHANGED"))));
+        this(List.of(
+                new Topic(ACCOUNT, true, List.of("ROLE_CHANGED", "PERMISSIONS_CHANGED")),
+                // Lost objects (#61). Not locked: a person may silence the push; the inbox keeps the notice anyway.
+                new Topic(LOST_AND_FOUND, false,
+                        List.of("CLAIM_CONFIRMED", "CLAIM_REJECTED", "CLAIM_CANCELLED", "HANDED_IN_DELIVERED"))));
     }
 
     /** For a test that needs a topic that is not locked. */
