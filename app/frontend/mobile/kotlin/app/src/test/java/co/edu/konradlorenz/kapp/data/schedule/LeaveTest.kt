@@ -1,0 +1,85 @@
+package co.edu.konradlorenz.kapp.data.schedule
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** When to leave (#301): said only with a previous class in another building and a walk from the map, and always as an estimate. */
+class LeaveTest {
+
+    private fun c(code: String, start: String, end: String, building: String? = "EC", room: String? = "101") = ClassOccurrence(
+        sectionCode = code, sinuCode = code, courseName = "C$code", group = "1", professor = "",
+        startTime = start, endTime = end, blocks = 2, sede = "Sede", buildingCode = building, room = room, color = "#539392",
+    )
+
+    private val first = c("1", "07:00", "09:00", building = "BI")
+    private val second = c("2", "10:00", "12:00", building = "EC", room = "405")
+
+    @Test
+    fun `no class before says nothing`() {
+        assertNull(previousInOtherBuilding(listOf(second), second))
+        assertNull(previousInOtherBuilding(listOf(first, second), first))
+    }
+
+    @Test
+    fun `the same building says nothing`() {
+        val sameBuilding = c("1", "07:00", "09:00", building = "EC")
+        assertNull(previousInOtherBuilding(listOf(sameBuilding, second), second))
+    }
+
+    @Test
+    fun `another building is found, and only the class right before counts`() {
+        assertEquals(first, previousInOtherBuilding(listOf(first, second), second))
+        val between = c("3", "09:15", "09:45", building = "EC")
+        // The one right before is in the same building as the target: nothing to walk.
+        assertNull(previousInOtherBuilding(listOf(first, between, second), second))
+    }
+
+    @Test
+    fun `a class hours before says nothing, since nobody knows the person stayed there`() {
+        val late = c("2", "10:31", "12:00", building = "EC", room = "405")
+        assertNull(previousInOtherBuilding(listOf(first, late), late))
+        val atTheLimit = c("2", "10:30", "12:00", building = "EC", room = "405")
+        assertEquals(first, previousInOtherBuilding(listOf(first, atTheLimit), atTheLimit))
+    }
+
+    @Test
+    fun `a class with no building says nothing, since another building is not known`() {
+        assertNull(previousInOtherBuilding(listOf(c("1", "07:00", "09:00", building = null), second), second))
+        assertNull(previousInOtherBuilding(listOf(first, c("2", "10:00", "12:00", building = null)), c("2", "10:00", "12:00", building = null)))
+    }
+
+    @Test
+    fun `leave is the start minus the walk, as an estimate`() {
+        val advice = leaveAdvice(first, second, walkMinutes = 6, nowMinute = 8 * 60) as LeaveAdvice.At
+
+        assertEquals(9 * 60 + 54, advice.minute)
+        assertEquals("Sal hacia las 9:54, unos 6 min a pie.", leaveText(advice))
+    }
+
+    @Test
+    fun `less time between classes than the walk is said as it is`() {
+        val tight = c("2", "09:10", "11:00", building = "EC", room = "405")
+        val advice = leaveAdvice(first, tight, walkMinutes = 15, nowMinute = 8 * 60) as LeaveAdvice.NotEnoughTime
+
+        assertEquals(10, advice.gapMinutes)
+        assertEquals("Entre las dos clases hay 10 min y caminar toma unos 15 min a pie.", leaveText(advice))
+    }
+
+    @Test
+    fun `a walk exactly as long as the gap still gives a time to leave`() {
+        val advice = leaveAdvice(first, c("2", "09:10", "11:00"), walkMinutes = 10, nowMinute = 8 * 60) as LeaveAdvice.At
+        assertEquals(9 * 60, advice.minute)
+    }
+
+    @Test
+    fun `once the time to leave has passed nothing is said`() {
+        assertNull(leaveAdvice(first, second, walkMinutes = 6, nowMinute = 9 * 60 + 54))
+        assertNull(leaveAdvice(first, second, walkMinutes = 6, nowMinute = 9 * 60 + 58))
+    }
+
+    @Test
+    fun `a time that is not a time says nothing`() {
+        assertNull(leaveAdvice(first.copy(endTime = "soon"), second, 6, 0))
+    }
+}
