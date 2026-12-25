@@ -182,7 +182,9 @@
   grows, so **when it is switched on, no notice goes out for what happened before**. Set the same `KAPP_INTERNAL_TOKEN`
   as notification-service, which must already have the `LOST_AND_FOUND` topic (notification 1.0.1), or its types are
   refused with 400 and kept `DEAD`. Step 7 (history) was written with each step: events in the same transaction, and
-  `NothingIsEverDeletedTest`. Next: the issues for the Kotlin, Swift and portal clients (step 9).
+  `NothingIsEverDeletedTest`. The read of the history was not there until step 7b.
+- **#61, step 7b (history read):** `GET /reception/items/{itemId}/history`, oldest first, with who did each thing and
+  Reception's reason where there is one; an unknown object is 404; Reception only. Next: the issues for the Kotlin, Swift and portal clients (step 9).
 
 ### lost-and-found-service: the plan, in small pull requests
 
