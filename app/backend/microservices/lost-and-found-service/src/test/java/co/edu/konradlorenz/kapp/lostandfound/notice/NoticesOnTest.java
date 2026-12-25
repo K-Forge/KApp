@@ -191,7 +191,7 @@ class NoticesOnTest extends AbstractNoticeTest {
         for (Document message : outbox()) {
             String all = message.getString("title") + " " + message.getString("body");
             assertThat(all).doesNotContain("llavero", "muñeco", "Llavero", "azul", "negro", "secreto", "@", "konradlorenz",
-                    "Edificio", "Llaves", DESK, FINDER);
+                    "Edificio", "Llaves", "documento", DESK, FINDER);
         }
         assertThat(output.getAll()).doesNotContain("secreto del motivo", "muñeco", "@konradlorenz");
         // Every text is in «tú».
@@ -287,6 +287,30 @@ class NoticesOnTest extends AbstractNoticeTest {
         assertThat(dispatcher.runOnce()).isZero();
         assertThat(CALLS).hasSize(sent);
         assertThat(outbox()).as("a dead message is kept").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a damaged message does not stop the queue: the healthy one behind it goes out in the same pass")
+    void aDamagedMessageDoesNotBlockTheQueue(CapturedOutput output) throws Exception {
+        Date old = new Date(System.currentTimeMillis() - 60_000);
+        mongoTemplate.getCollection("notificationOutbox").insertOne(new Document("_id", "damaged").append("userId", null)
+                .append("type", "CLAIM_CONFIRMED").append("title", "t").append("body", "b").append("targetKind", "CLAIM")
+                .append("targetId", "c-9").append("status", "PENDING").append("attempts", 0)
+                .append("nextAttemptAt", old).append("createdAt", old));
+        item("it-1", ItemStatus.IN_STORAGE);
+        claim("c-1", "it-1", ANA, "PENDING", 1);
+        act("c-1", "confirm", reception());
+        makeDue(outbox().stream().filter(d -> !"damaged".equals(d.getString("_id"))).findFirst().get().getString("_id"));
+
+        assertThat(dispatcher.runOnce()).isEqualTo(1);
+
+        assertThat(CALLS).hasSize(1);
+        assertThat(CALLS.get(0).body().get("userId").asText()).isEqualTo(ANA);
+        Document damaged = mongoTemplate.getCollection("notificationOutbox").find(new Document("_id", "damaged")).first();
+        assertThat(damaged.getString("status")).isEqualTo("PENDING");
+        assertThat(damaged.getInteger("attempts")).isEqualTo(1);
+        assertThat(damaged.getDate("nextAttemptAt")).isAfter(new Date(System.currentTimeMillis() + 3_000));
+        assertThat(output.getAll()).contains("damaged", "CLAIM_CONFIRMED", "NullPointerException");
     }
 
     @Test
