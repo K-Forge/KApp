@@ -8,6 +8,7 @@ import co.edu.konradlorenz.kapp.data.lostfound.IssuedCode
 import co.edu.konradlorenz.kapp.data.lostfound.LostFoundProblem
 import co.edu.konradlorenz.kapp.data.lostfound.LostFoundResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -41,7 +42,12 @@ sealed interface DeliveryState {
 class DeliveryController(
     private val scope: CoroutineScope,
     private val issue: suspend (String) -> LostFoundResult<IssuedCode>,
-    private val nanos: () -> Long = System::nanoTime,
+    /**
+     * A monotonic clock that keeps counting while the phone sleeps: in the app it is
+     * `SystemClock.elapsedRealtimeNanos`. `System.nanoTime` stops in deep sleep, which would make a
+     * code look alive longer than it is, so there is no default: the caller says which.
+     */
+    private val nanos: () -> Long,
 ) {
     var state by mutableStateOf<DeliveryState>(DeliveryState.Idle)
         private set
@@ -50,8 +56,12 @@ class DeliveryController(
     fun request(claimId: String) {
         if (state == DeliveryState.Requesting) return
         state = DeliveryState.Requesting
-        scope.launch {
-            state = when (val result = issue(claimId)) {
+        val mine = ++generation
+        job = scope.launch {
+            val result = issue(claimId)
+            // The person left while it was in flight: that answer is not theirs to see any more.
+            if (mine != generation) return@launch
+            state = when (result) {
                 is LostFoundResult.Ok -> DeliveryState.Shown(
                     issued = result.value,
                     leftOnArrivalNanos = DeliveryWindow.leftOnArrival(result.value.expiresAt, result.value.serverTime).toNanos(),
@@ -63,6 +73,9 @@ class DeliveryController(
             }
         }
     }
+
+    private var generation = 0
+    private var job: Job? = null
 
     /** Whole seconds left of the shown code, never below zero, or `null` when none is shown. */
     fun secondsLeft(): Long? {
@@ -76,8 +89,16 @@ class DeliveryController(
         if (state is DeliveryState.Shown && secondsLeft() == 0L) state = DeliveryState.Expired
     }
 
-    /** Drops the code: the screen is leaving or going to the background. */
+    /**
+     * Drops the code: the screen is leaving or going to the background. A request still in flight
+     * is dropped too, so its answer can never put a code on a screen that is no longer there.
+     */
     fun clear() {
-        if (state is DeliveryState.Shown || state == DeliveryState.Expired) state = DeliveryState.Idle
+        generation++
+        job?.cancel()
+        job = null
+        if (state != DeliveryState.Idle && state != DeliveryState.NotConfirmed && state !is DeliveryState.Refused) {
+            state = DeliveryState.Idle
+        }
     }
 }
