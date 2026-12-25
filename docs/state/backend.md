@@ -129,6 +129,14 @@
   or a space on another floor, is `400` with the field; a map that cannot answer is `503` with `Retry-After`; both are
   decided before `CodeGate`, so they neither spend the code nor count. The names are stored with the object at
   hand-in (lost-and-found 1.0.3). Timeouts 1 s / 2.5 s. Next: claims (step 4).
+- **#61, step 4a (create a claim):** `POST /items/{itemId}/claims`. The limits (2 per person per object, 3 open per
+  person) are unique indexes, not counts: a claim takes an `attempt` (1 or 2) on its object and a `slot` (1 to 3) among
+  the person's open claims, and two requests that pick the same place collide, the transaction runs again and the second
+  counts what the first left (`WriteConflicts` now treats a duplicate key as retryable too). **Whoever makes a claim
+  final must `$unset` its `slot`** (steps 5 and 6), or the person keeps that place. One 409 message for the finder, a
+  limit and a late claim, so the answer never says who handed the object in; the claim, its `CLAIM_SUBMITTED` event and a
+  `claimsSent` touch on the object (which serialises it against a confirmation) are one transaction. Next: `GET
+  /me/claims` and cancel (4b).
 
 ### lost-and-found-service: the plan, in small pull requests
 

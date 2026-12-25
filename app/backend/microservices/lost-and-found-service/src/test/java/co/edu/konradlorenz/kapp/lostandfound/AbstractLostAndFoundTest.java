@@ -88,7 +88,7 @@ public abstract class AbstractLostAndFoundTest {
 
     /** Empties what a test wrote, keeping the collections and their indexes. */
     protected void cleanData() {
-        for (String name : List.of("items", "itemEvents", "codes", "codeAttempts")) {
+        for (String name : List.of("items", "itemEvents", "codes", "codeAttempts", "claims")) {
             mongoTemplate.getCollection(name).deleteMany(new org.bson.Document());
         }
     }
