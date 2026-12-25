@@ -178,6 +178,37 @@ class ListReportsTest extends AbstractReportTest {
     }
 
     @Test
+    void theCursorKeepsItsSizeWithRealIdsAndEveryFilterAtItsLimit() throws Exception {
+        String category = "A".repeat(30);
+        String building = "B".repeat(20);
+        String floor = "F".repeat(20);
+        String space = "S".repeat(40);
+        for (int i = 0; i < 3; i++) {
+            mongoTemplate.insert(new StoredReport(java.util.UUID.randomUUID().toString(), category, SECRET, building,
+                    "Edificio", floor, "Piso", space, "Espacio", "2026-12-20", ReportStatus.RESOLVED, ANA,
+                    ANA + "@konradlorenz.edu.co", T0.plusSeconds(i), T0.plusSeconds(i), 1, null));
+        }
+        String url = PATH + "?limit=1&status=RESOLVED&categoryCode=" + category + "&buildingCode=" + building
+                + "&floorCode=" + floor + "&spaceCode=" + space;
+        JsonNode first = read(call(LUIS, url).getResponse().getContentAsString());
+        String cursor = first.get("nextCursor").asText();
+
+        assertThat(cursor.length()).isLessThanOrEqualTo(200);
+        MvcResult second = call(LUIS, url + "&cursor=" + cursor);
+        assertThat(second.getResponse().getStatus()).isEqualTo(200);
+        assertThat(read(second.getResponse().getContentAsString()).get("items")).hasSize(1);
+        assertThat(read(second.getResponse().getContentAsString()).get("items").get(0).get("id").asText())
+                .isNotEqualTo(first.get("items").get(0).get("id").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status=RESOLVED%7Cx", "categoryCode=LIGHTING%7C", "buildingCode=EC%7C", "buildingCode=EC&floorCode=P2%7Cx",
+            "buildingCode=EC&floorCode=P2&spaceCode=a%7Cb", "categoryCode=light", "buildingCode=EC%2F..", "cursor=a.b"})
+    void aFilterThatIsNotOfItsKindIsA400(String query) throws Exception {
+        assertThat(call(ANA, PATH + "?" + query).getResponse().getStatus()).as(query).isEqualTo(400);
+    }
+
+    @Test
     void someoneElsesCursorNeverWidensWhatTheCallerReads() throws Exception {
         put("ana1", ReportStatus.WITHDRAWN, ANA, "P2", null, 1);
         put("ana2", ReportStatus.WITHDRAWN, ANA, "P2", null, 2);
