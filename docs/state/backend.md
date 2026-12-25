@@ -117,7 +117,13 @@
   validated whole before `CodeGate` is called, so a `400` neither spends the code nor counts; the object, its
   `HANDED_IN` event and the spent code are one transaction. Repositories extend the bare `Repository` and a test
   (`NothingIsEverDeletedTest`) fails if one can delete or if main code calls a removal. Place names are null until step 3
-  checks the places against map-service. Next: the lists (`GET /items`, `GET /me/handed-in`), then places.
+  checks the places against map-service. Next: the lists, then places.
+- **#61, step 2c (lists):** `GET /items` (what is `IN_STORAGE`, newest first, filtered by `categoryCode` and `buildingCode`)
+  and `GET /me/handed-in`, by opaque cursor tied to its filters (`PageCursor`: instant, id and a fingerprint of the
+  filters; another filter, a stranger's cursor or `limit` out of 1 to 50 is `400`). Neither list has the description, an
+  e-mail or who handed the object in (`ItemViews`, and tests that read the raw body). V003 adds the storage index.
+  Lost-and-found 1.0.2: a `foundAt` up to 5 minutes ahead is kept as the server's time, and a new object is written
+  with `insert`. Next: places against map-service (step 3).
 
 ### lost-and-found-service: the plan, in small pull requests
 

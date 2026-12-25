@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Lost and Found API
-  version: 1.0.1
+  version: 1.0.2
   summary: Objects found on campus, handed in at Reception and claimed by their owners.
   description: |
     Lost and found for KApp, the mobile application of Fundación Universitaria Konrad Lorenz
@@ -309,8 +309,9 @@ paths:
         limited (`429`), as the description of this API says. A form with a code but also an
         invalid field is `400` **and does not spend the code**.
 
-        `foundAt` cannot be in the future nor older than 30 days. Photos are not part of this
-        version.
+        `foundAt` cannot be older than 30 days, nor more than 5 minutes in the future. Up to 5
+        minutes ahead is taken as a phone clock that runs fast: it is accepted and kept as the
+        server's time. Photos are not part of this version.
       tags: [Hand-in]
       requestBody:
         required: true
@@ -1324,7 +1325,9 @@ components:
         place:
           $ref: '#/components/schemas/PlaceRequest'
         foundAt:
-          description: When it was found. Not in the future, and not older than 30 days.
+          description: >-
+            When it was found. Not older than 30 days, and not more than 5 minutes in the future
+            (a phone clock a little ahead is kept as the server's time).
           type: string
           format: date-time
           example: '2026-12-22T14:35:00-05:00'

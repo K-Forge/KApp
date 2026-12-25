@@ -91,6 +91,17 @@ class HandInTest extends AbstractLostAndFoundTest {
     }
 
     @Test
+    void aClockAFewMinutesAheadIsAcceptedAndKeptAsTheServersTime() throws Exception {
+        Instant before = Instant.now();
+        String body = form(code(), "KEYS", DESCRIPTION, "{\"buildingCode\":\"EC\"}", before.plus(3, ChronoUnit.MINUTES));
+        assertThat(send(body, student(ANA)).getResponse().getStatus()).isEqualTo(201);
+
+        Document item = mongoTemplate.getCollection("items").find().first();
+        Instant stored = item.getDate("foundAt").toInstant();
+        assertThat(stored).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
+    }
+
+    @Test
     void theAnswerNeverCarriesTheDescriptionNorAnyE_mail() throws Exception {
         String body = send(valid(code()), student(ANA)).getResponse().getContentAsString();
         assertThat(body).doesNotContain("description", "Llavero", "email", "@", "handedInBy");
@@ -111,7 +122,7 @@ class HandInTest extends AbstractLostAndFoundTest {
         List<String> bad = List.of(
                 form(code, "NOT_A_CATEGORY", DESCRIPTION, place, fine),
                 form(code, "KEYS", "cuat", place, fine),
-                form(code, "KEYS", DESCRIPTION, place, Instant.now().plus(1, ChronoUnit.HOURS)),
+                form(code, "KEYS", DESCRIPTION, place, Instant.now().plus(10, ChronoUnit.MINUTES)),
                 form(code, "KEYS", DESCRIPTION, place, Instant.now().minus(31, ChronoUnit.DAYS)),
                 form(code, "KEYS", DESCRIPTION, "{\"buildingCode\":\"EC\",\"spaceCode\":\"P2-101\"}", fine),
                 form(code, "KEYS", DESCRIPTION, "{\"buildingCode\":\"\"}", fine),
