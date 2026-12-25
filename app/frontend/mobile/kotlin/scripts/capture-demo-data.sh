@@ -126,7 +126,7 @@ rm -r "$out/put/api/semaphore/me/plans/$plan"
 
 # Lost and found (#379). Paths with an id in them land under "any", as the plans' placements do, so
 # any object and any claim find the same file. The second page of the list is the contract's
-# `lastPage` example: DemoBackend serves it when the request carries a cursor.
+# `lastPage` example, which DemoLostFound joins with the first to filter and page the demo's list.
 save GET api/lost-and-found/categories
 save GET api/lost-and-found/items
 save GET api/lost-and-found/items -H 'Prefer: example=lastPage'

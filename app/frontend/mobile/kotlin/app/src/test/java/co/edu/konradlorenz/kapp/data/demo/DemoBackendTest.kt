@@ -13,8 +13,8 @@ import java.io.File
  */
 class DemoBackendTest {
 
-    private fun answer(method: String, path: String, buildingCode: String? = null, prefer: String? = null, cursor: String? = null) =
-        DemoBackend.answerFor(method, path, buildingCode, prefer, cursor)
+    private fun answer(method: String, path: String, buildingCode: String? = null, prefer: String? = null) =
+        DemoBackend.answerFor(method, path, buildingCode, prefer)
 
     private fun asset(path: String) = DemoAnswer.Asset(path)
 
@@ -79,7 +79,6 @@ class DemoBackendTest {
             answer("POST", "/auth/visitor-passes/KL-V-7K2M-QX9P/redeem"),
             answer("GET", "/api/lost-and-found/categories"),
             answer("GET", "/api/lost-and-found/items"),
-            answer("GET", "/api/lost-and-found/items", cursor = "abc"),
             answer("GET", "/api/lost-and-found/me/claims"),
             answer("GET", "/api/lost-and-found/me/handed-in"),
             answer("POST", "/api/lost-and-found/items"),
@@ -93,12 +92,11 @@ class DemoBackendTest {
     }
 
     @Test
-    fun `lost and found answers any object or claim with the example, and a cursor with the last page`() {
+    fun `lost and found answers any object or claim with the example`() {
         assertEquals(asset("post/api/lost-and-found/items/any/claims.json"), answer("POST", "/api/lost-and-found/items/9d1b6e03/claims"))
         assertEquals(asset("post/api/lost-and-found/me/claims/any/cancel.json"), answer("POST", "/api/lost-and-found/me/claims/71c05e9a/cancel"))
         assertEquals(asset("post/api/lost-and-found/me/claims/any/delivery-code.json"), answer("POST", "/api/lost-and-found/me/claims/71c05e9a/delivery-code"))
         assertEquals(asset("get/api/lost-and-found/items.json"), answer("GET", "/api/lost-and-found/items"))
-        assertEquals(asset("get/api/lost-and-found/items.next.json"), answer("GET", "/api/lost-and-found/items", cursor = "eyJ0Ijoi"))
         assertEquals(asset("post/api/lost-and-found/items.json"), answer("POST", "/api/lost-and-found/items"))
     }
 
