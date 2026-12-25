@@ -232,7 +232,7 @@ auth 1.0.0 defines them, and backend phase 3 (#56) implements them:
 
 ### Inter-Service Communication
 
-Four Feign edges. Keep the number small: every extra one is a new failure mode and a new reason for a service to be
+Five Feign edges. Keep the number small: every extra one is a new failure mode and a new reason for a service to be
 unable to answer on its own.
 
 ```
@@ -240,11 +240,13 @@ Auth Service     → (Feign) → User Service       # create the profile of a ne
 User Service     → (Feign) → Auth Service       # suspend the credential when a profile is deactivated
 Schedule Service → (Feign) → Semaphore Service  # course catalogue
 Schedule Service → (Feign) → Map Service        # which building each SINU sede is
+Lost and Found   → (Feign) → Map Service        # confirm and name the place of a hand-in (behind MapPort)
 ```
 
 The first two run once per account change and carry the shared `X-Internal-Token`, since there may be no user token
-yet. The last two read near-static reference data with the caller's own token, attached by `common`, and
-schedule-service handles either one being unreachable (`PensumCatalogService`, `SedeBuildings`).
+yet. The last three read near-static reference data with the caller's own token, attached by `common`. schedule-service
+handles either of its two being unreachable (`PensumCatalogService`, `SedeBuildings`); lost-and-found-service answers
+`503` and spends nothing when the map cannot confirm a place.
 
 **There is no registry.** A service is addressed by its name — `http://user-service:8082` — which Docker Compose and
 Kubernetes resolve. The gateway's routes and every Feign client take their URL from configuration

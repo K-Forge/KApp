@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Lost and Found API
-  version: 1.0.2
+  version: 1.0.3
   summary: Objects found on campus, handed in at Reception and claimed by their owners.
   description: |
     Lost and found for KApp, the mobile application of Fundación Universitaria Konrad Lorenz
@@ -137,7 +137,9 @@ info:
 
     A place is the map's own: a `buildingCode`, optionally a `floorCode`, optionally a `spaceCode`,
     exactly as `GET /api/map/buildings` and its spaces give them. The service checks them against
-    the map and answers `400` for a code the map does not know. Responses add the names
+    the map and answers `400` for a code the map does not know. The map is asked **before** a hand-in code is touched: a code it does
+    not know is `400`, and a map that cannot answer is `503` with `Retry-After`, and in neither case is the code
+    spent or an attempt counted. The names are the map's at the moment of the hand-in. Responses add the names
     (`buildingName`, `floorName`, `spaceName`) for the screen, so a client never has to show a code.
 
     ## Notices
@@ -1094,8 +1096,9 @@ components:
             path: /api/lost-and-found/reception/claims/b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30/confirm
     Busy:
       description: >-
-        Several requests collided on the same code and none could finish. The code is not spent:
-        try again after `Retry-After`.
+        Several requests collided on the same code and none could finish, or the map could not
+        confirm the place. The code is not spent and no attempt is counted: try again after
+        `Retry-After`.
       headers:
         Retry-After:
           description: Seconds to wait.

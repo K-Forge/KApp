@@ -1,13 +1,21 @@
 package co.edu.konradlorenz.kapp.lostandfound;
 
+import co.edu.konradlorenz.kapp.lostandfound.place.MapBuildingView;
+import co.edu.konradlorenz.kapp.lostandfound.place.MapClient;
+import co.edu.konradlorenz.kapp.lostandfound.place.MapSpaceView;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import feign.FeignException;
+import feign.Request;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -53,6 +61,30 @@ public abstract class AbstractLostAndFoundTest {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    /** The map, as a neighbour that answers: the Edificio Central with two floors and a room, and nothing else. */
+    @MockitoBean
+    protected MapClient mapClient;
+
+    @BeforeEach
+    protected void theMapKnowsTheEdificioCentral() {
+        Mockito.reset(mapClient);
+        // doThrow/doReturn, not when(...): a later stub for one code would call the broader stub and throw it.
+        Mockito.doThrow(notFound("/api/map/buildings/x")).when(mapClient).building(Mockito.anyString());
+        Mockito.doReturn(new MapBuildingView("EC", "Edificio Central", List.of(
+                new MapBuildingView.Floor("P1", "Piso 1"), new MapBuildingView.Floor("P2", "Piso 2"))))
+                .when(mapClient).building("EC");
+        Mockito.doReturn(new MapBuildingView("CPC1", "CPC 1", List.of(new MapBuildingView.Floor("P1", "Piso 1"))))
+                .when(mapClient).building("CPC1");
+        Mockito.doThrow(notFound("/api/map/spaces/x")).when(mapClient).space(Mockito.anyString(), Mockito.anyString());
+        Mockito.doReturn(new MapSpaceView("201", "Aula 201", "EC", "P2")).when(mapClient).space("201", "EC");
+    }
+
+    protected static FeignException.NotFound notFound(String url) {
+        Request request = Request.create(Request.HttpMethod.GET, url, java.util.Map.of(), null,
+                java.nio.charset.StandardCharsets.UTF_8, null);
+        return new FeignException.NotFound("not found", request, null, null);
+    }
 
     /** Empties what a test wrote, keeping the collections and their indexes. */
     protected void cleanData() {

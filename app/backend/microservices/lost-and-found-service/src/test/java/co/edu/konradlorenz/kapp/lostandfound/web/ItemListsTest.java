@@ -32,7 +32,7 @@ class ItemListsTest extends AbstractLostAndFoundTest {
     }
 
     private void seed(String id, String category, String building, ItemStatus status, String by, Instant handedInAt) {
-        mongoTemplate.insert(new StoredItem(id, category, SECRET_DESCRIPTION, building, "P2", null, handedInAt,
+        mongoTemplate.insert(new StoredItem(id, category, SECRET_DESCRIPTION, building, "Edificio", "P2", "Piso 2", null, null, handedInAt,
                 "2026-12-19", status, by, FINDER_EMAIL, handedInAt));
     }
 
