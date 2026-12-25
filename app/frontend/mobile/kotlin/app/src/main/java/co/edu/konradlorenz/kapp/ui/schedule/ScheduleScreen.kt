@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -88,6 +89,7 @@ import co.edu.konradlorenz.kapp.data.schedule.leaveText
 import co.edu.konradlorenz.kapp.data.schedule.walkWarnings
 import co.edu.konradlorenz.kapp.data.schedule.classesPerDay
 import co.edu.konradlorenz.kapp.data.schedule.emptyWeekdays
+import co.edu.konradlorenz.kapp.data.schedule.listInSpanish
 import co.edu.konradlorenz.kapp.data.schedule.focusMinute
 import co.edu.konradlorenz.kapp.data.schedule.monthGrid
 import co.edu.konradlorenz.kapp.data.schedule.timeAxisOf
@@ -185,6 +187,7 @@ fun ScheduleScreen(
                     days = axisDays,
                     nowMinute = viewModel.nowMinute,
                     buildings = viewModel.buildings,
+                    roomNames = viewModel.roomNames,
                     focus = focus,
                     focusKey = viewModel.selectedDate to viewModel.view,
                     onOpen = viewModel::open,
@@ -395,6 +398,7 @@ private fun Week(
     val classesOf = { day: Int -> week.days[WeekDays[day]].orEmpty() }
     val label = { day: Int -> "${names[day]} ${start.plusDays(day.toLong()).dayOfMonth}" }
     val building = { occurrence: ClassOccurrence -> viewModel.buildings[roomKey(occurrence)] }
+    val roomName = { occurrence: ClassOccurrence -> viewModel.roomNames[roomKey(occurrence)] }
 
     when (viewModel.view) {
         ScheduleView.Day, ScheduleView.TwoDays -> {
@@ -412,7 +416,7 @@ private fun Week(
                         )
                     }
                     WalkWarnings(walkWarnings(classes, viewModel.walks, viewModel.nowIfToday(date)))
-                    DayColumn(classes, compact = false, building = building, onOpen = viewModel::open)
+                    DayColumn(classes, compact = false, building = building, roomName = roomName, onOpen = viewModel::open)
                 }
                 // A timetable that was read and has no class in the whole week.
                 axis == null -> Text(
@@ -445,7 +449,7 @@ private fun Week(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 WalkWarnings(walkWarnings(classesOf(day), viewModel.walks, viewModel.nowIfToday(start.plusDays(day.toLong()))))
-                DayColumn(classesOf(day), compact = false, building = building, onOpen = viewModel::open)
+                DayColumn(classesOf(day), compact = false, building = building, roomName = roomName, onOpen = viewModel::open)
             }
             if (empty.isNotEmpty()) {
                 val longNames = stringArrayResource(R.array.weekdays_long)
@@ -453,7 +457,7 @@ private fun Week(
                     text = if (empty.size == 7) {
                         stringResource(R.string.schedule_no_classes_week)
                     } else {
-                        stringResource(R.string.schedule_no_classes_on, empty.joinToString(", ") { longNames[it].lowercase() })
+                        stringResource(R.string.schedule_no_classes_on, listInSpanish(empty.map { longNames[it].lowercase() }))
                     },
                     modifier = Modifier.padding(top = 18.dp),
                     fontSize = 14.sp,
@@ -623,6 +627,7 @@ private fun DayColumn(
     classes: List<ClassOccurrence>,
     compact: Boolean,
     building: (ClassOccurrence) -> String?,
+    roomName: (ClassOccurrence) -> String? = { null },
     onOpen: (ClassOccurrence) -> Unit,
 ) {
     Column(
@@ -636,7 +641,7 @@ private fun DayColumn(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        classes.forEach { ClassRow(it, compact, building(it), onClick = { onOpen(it) }) }
+        classes.forEach { ClassRow(it, compact, building(it), roomName(it), onClick = { onOpen(it) }) }
     }
 }
 
@@ -645,7 +650,7 @@ private fun DayColumn(
  * there: "Sin salon asignado" in italics when SINU has none for that stretch.
  */
 @Composable
-private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: String?, onClick: () -> Unit) {
+private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: String?, roomName: String?, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -653,13 +658,14 @@ private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: St
             .clip(ClassShape)
             .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
+            .height(IntrinsicSize.Min)
             .heightIn(min = 64.dp),
     ) {
+        // The rail runs the card's full height, however many lines the card takes.
         Box(
             Modifier
                 .width(5.dp)
                 .fillMaxHeight()
-                .heightIn(min = 64.dp)
                 .background(hexColor(occurrence.color, Subject)),
         )
         Column(
@@ -683,19 +689,21 @@ private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: St
                 maxLines = if (compact) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            RoomLine(occurrence, compact, building)
+            RoomLine(occurrence, compact, building, roomName)
         }
     }
 }
 
 @Composable
-private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean, building: String?) {
+private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean, building: String?, roomName: String?) {
     val room = occurrence.room
     Text(
         // The building the map names, once it does (#293): "Sede Principal" was on every row and said
         // nothing about where to walk. Until it does, or when it cannot, the room alone.
         text = when {
             room == null -> stringResource(R.string.room_none)
+            roomName != null && building != null && !compact -> stringResource(R.string.schedule_named_room_building, roomName, building)
+            roomName != null -> roomName
             building != null && !compact -> stringResource(R.string.schedule_room_building, room, building)
             else -> stringResource(R.string.room_number, room)
         },

@@ -327,6 +327,7 @@ private fun MockProfileRow(selected: MockProfile, onSelect: (MockProfile) -> Uni
                                     MockProfile.Student -> R.string.login_mock_student
                                     MockProfile.Professor -> R.string.login_mock_professor
                                     MockProfile.StaffAdmin -> R.string.login_mock_staff
+                                    MockProfile.Unassigned -> R.string.login_mock_unassigned
                                 },
                             ),
                         )

@@ -80,7 +80,6 @@ import co.edu.konradlorenz.kapp.data.schedule.durationWords
 import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.ui.common.hexColor
 import co.edu.konradlorenz.kapp.ui.theme.Subject
-import androidx.compose.ui.draw.alpha
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Instant
 import java.time.LocalDate
@@ -838,7 +837,8 @@ private fun GapRow(minutes: Int) {
             .padding(start = 18.dp),
         fontSize = 13.sp,
         lineHeight = 16.sp,
-        color = tones.placeholder,
+        // Placeholder grey is 2.7:1 on white; this one is 5.2:1 or more in light and dark.
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -855,8 +855,7 @@ private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus) {
         Row(
             modifier = Modifier
                 .heightIn(min = 58.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .alpha(if (muted) 0.6f else 1f),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -875,14 +874,15 @@ private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus) {
                     fontSize = 12.sp,
                     lineHeight = 15.sp,
                     softWrap = false,
-                    color = tones.placeholder,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = occurrence.courseName,
                     style = MaterialTheme.typography.labelLarge.copy(lineHeight = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    // A finished class is quieter by its soft colour, not by fading the text under 4.5:1.
+                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                 )
                 Text(
