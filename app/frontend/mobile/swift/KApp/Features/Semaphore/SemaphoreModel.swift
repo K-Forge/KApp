@@ -113,6 +113,12 @@ enum PlanSelection: Equatable {
     case plan(String)
 }
 
+/// A sentence for VoiceOver to say. `id` changes with every one.
+struct PlanAnnouncement: Equatable {
+    let id: Int
+    let text: String
+}
+
 /// What Planear tells the student after a tap, in plain words. The screen turns it into text.
 enum PlanNotice: Equatable {
     case refused(DrawnStatus)
@@ -154,6 +160,12 @@ final class SemaphoreModel: PlanStore {
     private(set) var pen: Int?
     private(set) var undoSteps: [UndoStep] = []
     private(set) var notice: PlanNotice?
+    /// What VoiceOver is told after every tap in Planear, the good ones too. Each has its own `id`,
+    /// so the same sentence twice in a row is still said twice.
+    private(set) var announcement: PlanAnnouncement?
+    /// The course last painted: the Lista keeps it in view, since painting moves its row to another semester.
+    private(set) var lastPainted: String?
+    private var announced = 0
 
     private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
     private let service: SemaphoreService
@@ -296,16 +308,32 @@ final class SemaphoreModel: PlanStore {
 
     func dismissNotice() { notice = nil }
 
+    private func say(_ text: String) {
+        announced += 1
+        announcement = PlanAnnouncement(id: announced, text: text)
+    }
+
     /// One tap in Planear: `code` to pensum level `level` of the plan shown. Taps queue: none is lost.
     func paint(_ code: String, level: Int) async {
         guard let plan = shownPlan else { return }
         let result = await painter.paint(plan: plan.id, code: code, level: level)
         undoSteps = painter.steps
+        let name: String? = { if case .loaded(let data) = state { return data.item(code)?.displayName }; return nil }()
+        let semester: String? = { if case .loaded(let data) = state { return data.semesters[code].map(romanSemester) }; return nil }()
         switch result {
-        case .nothing: break
-        case .refused(let status): notice = .refused(status)
-        case .notSaved(let write): notice = .notSaved(write)
-        case .placed(let order): notice = order.map { .order($0) }
+        case .nothing:
+            if let name { say("«\(name)» ya está en ese semestre.") }
+        case .refused(let status):
+            notice = .refused(status)
+            say(PlanNotice.refused(status).text)
+        case .notSaved(let write):
+            notice = .notSaved(write)
+            say(PlanNotice.notSaved(write).text)
+        case .placed(let order):
+            notice = order.map { .order($0) }
+            lastPainted = code
+            let placed = "«\(name ?? "La materia")» quedó en el semestre \(semester ?? romanSemester(level))."
+            say(order.map { placed + " " + PlanNotice.order($0).text(canvas: true) } ?? placed)
         }
     }
 

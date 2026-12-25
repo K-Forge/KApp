@@ -126,6 +126,21 @@ final class PlanPainterTests: XCTestCase {
         XCTAssertEqual(first.course.pensumItemCode, "F")
     }
 
+    func testEveryTapIsAnnouncedTheGoodOnesAndARepeatedOneAgain() async {
+        await model.paint("F", level: 5)
+        let placed = model.announcement
+        XCTAssertTrue(placed?.text.contains("«Course F» quedó en el semestre") == true, "\(String(describing: placed))")
+        await model.paint("A", level: 5)
+        let first = model.announcement
+        await model.paint("A", level: 5)
+        let second = model.announcement
+        XCTAssertEqual(first?.text, second?.text)
+        XCTAssertNotEqual(first?.id, second?.id)
+        await model.paint("F", level: 5)
+        XCTAssertTrue(model.announcement?.text.contains("ya está en ese semestre") == true)
+        XCTAssertEqual(model.lastPainted, "F")
+    }
+
     func testTheFirstUseCreatesThePlan() async {
         stub.plans = .success([])
         let fresh = SemaphoreModel(service: stub)

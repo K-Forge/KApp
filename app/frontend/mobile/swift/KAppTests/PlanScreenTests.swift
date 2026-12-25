@@ -43,6 +43,23 @@ final class PlanScreenTests: XCTestCase {
         XCTAssertEqual(data(("b", 4)).warnings, [CanvasLink(from: "a", to: "b")])
     }
 
+    func testTheListMarksBothRowsOfALineOutOfOrderAndAdmitsNothingElse() {
+        let moved = data(("b", 4))
+        XCTAssertEqual(SemaphoreStyle.orderWarnings("b", in: moved).count, 1)
+        XCTAssertTrue(SemaphoreStyle.orderWarnings("b", in: moved)[0].contains("«Course a»"))
+        XCTAssertTrue(SemaphoreStyle.orderWarnings("a", in: moved)[0].contains("«Course b»"))
+        XCTAssertTrue(SemaphoreStyle.orderWarnings("c", in: moved).isEmpty)
+        XCTAssertTrue(SemaphoreStyle.orderWarnings("b", in: data()).isEmpty)
+    }
+
+    func testOnlyTheCanvasSaysTheLineTurnedRed() {
+        let item = data().item("a")!
+        let notice = PlanNotice.order(.goesFirst(item))
+        XCTAssertTrue(notice.text(canvas: true).contains("línea quedó en rojo"))
+        XCTAssertFalse(notice.text(canvas: false).contains("línea"))
+        XCTAssertTrue(notice.text(canvas: false).contains("triángulo"))
+    }
+
     func testOnlyAWriteThatDidNotGoThroughIsAFailure() {
         XCTAssertTrue(PlanNotice.notSaved(.offline).isFailure)
         XCTAssertTrue(PlanNotice.plansUnread.isFailure)
