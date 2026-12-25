@@ -52,6 +52,9 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
         }
         @case ('ready') {
           <app-handin-code />
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary" (click)="claims()?.showDeliveries()">{{ 'Deliver an object' | t }}</button>
+          </div>
           <app-claims-panel (decided)="items()?.refresh()" />
           <app-items-panel [categories]="categories()" />
         }
@@ -59,6 +62,9 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
     </div>
   `,
   styles: `
+    .toolbar {
+      display: flex;
+    }
     .problem {
       border-color: var(--danger);
       background: var(--danger-bg);
@@ -76,6 +82,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
 export class LostAndFoundPage {
   private readonly service = inject(LostAndFoundService);
   private readonly items = viewChild(ItemsPanelComponent);
+  readonly claims = viewChild(ClaimsPanelComponent);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   readonly phase = signal<Phase>({ name: 'loading' });

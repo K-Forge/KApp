@@ -257,7 +257,20 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   - Every decision makes the objects list read itself again, and with it the open histories of objects still listed.
   - A failed write says it could not be done; "not an empty list" is for reads only.
   - The filter also lists `CONFIRMED` claims, where Release is. Each message and button names its claim.
-- **Next:** PR 4, the deliveries: a claim from "Confirmed", its e-mail for the identity card, then the code.
+- **PR 4 (delivery, `feature/portal-lost-found-delivery`):** "Deliver an object" opens the Confirmed list, with a filter by
+  e-mail over the claims already read (in memory, never in the URL). A row's Deliver shows the claimant's e-mail first, to
+  hold against the identity card, and only after "It matches" the code field. Captures: `docs/design/portal-lost-and-found/pr4-*`.
+  - **The code lives in one signal**, is normalised, checked against its alphabet before sending, and is emptied from the
+    field as soon as it is sent whatever the answer; never in the URL, console or storage. One 403 text for wrong, expired or used.
+  - **The request lives in the panel**, not the form: closing, filtering, typing in the e-mail box or a refresh that drops the
+    claim cannot cancel it, and its answer is always shown. Cancel does nothing while it is out.
+  - **A delivery that closed another claim than the chosen one** is a warning, not a success: "do not hand over anything yet",
+    the e-mail the code was for, to compare with the card, and what to do if it does not match. Nothing says the chosen claim was delivered.
+  - **A `429` locks every delivery form** for the `Retry-After` seconds (countdown computed from the clock, in no live region, announced only when
+    it starts and ends; when the header is missing, a guess of a minute that ends saying we do not know and to try again). The busy `503` says nothing was spent.
+  - **A lost answer says nothing until the list is read again**; then it says what the read showed (still confirmed: not
+    handed over; gone: may already be handed over, check the history before asking for another code; more pages: unknown).
+  - A decision remembers the filter it was taken in: if the list changed meanwhile, it reads again instead of removing the claim.
 
 ## In flight
 
