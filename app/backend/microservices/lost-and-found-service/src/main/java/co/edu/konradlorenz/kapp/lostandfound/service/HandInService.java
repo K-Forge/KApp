@@ -30,6 +30,8 @@ public class HandInService {
 
     static final ZoneId CAMPUS = ZoneId.of("America/Bogota");
     static final Duration OLDEST = Duration.ofDays(30);
+    /** A phone clock that runs a little fast: up to this far ahead is accepted and kept as the server's time. */
+    static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
 
     private final CodeGate gate;
     private final ItemRepository items;
@@ -54,11 +56,15 @@ public class HandInService {
         String itemId = UUID.randomUUID().toString();
         String eventId = UUID.randomUUID().toString();
         Instant foundAt = form.foundAt().toInstant().truncatedTo(ChronoUnit.MILLIS);
+        if (foundAt.isAfter(now)) {
+            foundAt = now; // validate() has refused anything beyond the skew
+        }
+        Instant found = foundAt;
 
         StoredItem item = gate.redeem(CodeKind.HAND_IN, form.handInCode(), userId, spent -> {
-            StoredItem stored = items.save(new StoredItem(itemId, category.name(), form.description().strip(),
+            StoredItem stored = items.insert(new StoredItem(itemId, category.name(), form.description().strip(),
                     form.place().buildingCode().strip(), blankToNull(form.place().floorCode()),
-                    blankToNull(form.place().spaceCode()), foundAt, foundAt.atZone(CAMPUS).toLocalDate().toString(),
+                    blankToNull(form.place().spaceCode()), found, found.atZone(CAMPUS).toLocalDate().toString(),
                     ItemStatus.IN_STORAGE, userId, email, now));
             events.insert(new StoredItemEvent(eventId, itemId, EventType.HANDED_IN, now, userId, null, null));
             return stored;
@@ -77,8 +83,8 @@ public class HandInService {
             issues.add(new ApiError.FieldIssue("description", "must have at least 5 characters"));
         }
         Instant foundAt = form.foundAt().toInstant();
-        if (foundAt.isAfter(now)) {
-            issues.add(new ApiError.FieldIssue("foundAt", "cannot be in the future"));
+        if (foundAt.isAfter(now.plus(CLOCK_SKEW))) {
+            issues.add(new ApiError.FieldIssue("foundAt", "cannot be more than 5 minutes in the future"));
         } else if (foundAt.isBefore(now.minus(OLDEST))) {
             issues.add(new ApiError.FieldIssue("foundAt", "cannot be older than 30 days"));
         }

@@ -11,6 +11,10 @@ import java.util.Optional;
  */
 public interface ItemRepository extends Repository<StoredItem, String> {
 
+    /** A new object. {@code insert}, never {@code save}: a hand-in must not be able to replace another object. */
+    StoredItem insert(StoredItem item);
+
+    /** Changes to an existing object (a claim reserving it, its delivery) arrive with those steps. */
     StoredItem save(StoredItem item);
 
     Optional<StoredItem> findById(String id);
