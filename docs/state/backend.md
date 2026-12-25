@@ -240,8 +240,15 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    `404` by id). The cursor carries a fingerprint of the filters and of the list (public or own), and a cursor of
    another filter or list is `400`. `affectedByMe` is only the author's own until "also affects me" lands, and
    `dismissalReason` is `null` until maintenance can dismiss.
-3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those
-   documents, never a read-modify-write. Closed reports are frozen.
+3. **"Also affects me" is done (PR 3):** `PUT` and `DELETE /reports/{id}/affected`. The affected document's id is
+   report and person together, written with an upsert, so joining twice counts once. The report's `affectedCount` is
+   moved by a conditional update on its own document (status open) in the same transaction, which is the revision
+   counter Core asked for: a resolve or withdraw writes that document too, so MongoDB aborts the second and it is run
+   again. The author is already counted (`409` for them); a final report is frozen (`409`); what is not visible is
+   `404`. 60 real changes an hour, counted in the same transaction after touching the account's `reportQuota`
+   document (`429` with `Retry-After`); a repeat that changes nothing is not a change. The lists now read
+   `affectedByMe` from the affected documents. Withdraw and resolve add their own race tests against joining when
+   they land.
 4. Maintenance: the state machine in one class with a conditional update on `status`; nobody validates or
    dismisses their own report; the history is append only, with an architecture test that fails on any delete.
 5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
