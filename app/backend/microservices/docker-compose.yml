@@ -417,6 +417,37 @@ services:
       start_period: 60s
     networks: [kapp]
 
+  # ---------------------------------------------------------------------------------
+  # report-service - damage reports (#397). Its own profile, outside every other one, like
+  # lost-and-found-service: nothing else needs it running, and the dev server does not run it.
+  # It reaches its own database through MONGO_REPORT_URI in .env (no Atlas account exists yet):
+  #
+  #   docker compose --profile core --profile report up -d
+  # ---------------------------------------------------------------------------------
+  report-service:
+    build:
+      context: .
+      dockerfile: report-service/Dockerfile
+    image: kapp/report-service:${KAPP_STACK:-back}
+    container_name: ${KAPP_STACK:-back}-report-service
+    profiles: ["report"]
+    environment:
+      SERVER_PORT: 8088
+      # Not `:?`, for the reason given at notification-service: Compose interpolates the whole file
+      # before it filters by profile. The default cannot resolve, so a service started without it
+      # fails loudly.
+      MONGODB_URI: ${MONGO_REPORT_URI:-mongodb://set-MONGO_REPORT_URI-in-dot-env.invalid/kapp_report}
+      KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8088/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [kapp]
+
   schedule-service:
     build:
       context: .
