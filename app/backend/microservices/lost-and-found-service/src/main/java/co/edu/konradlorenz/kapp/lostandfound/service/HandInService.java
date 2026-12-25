@@ -10,6 +10,9 @@ import co.edu.konradlorenz.kapp.lostandfound.domain.ItemStatus;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItemEvent;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemEventRepository;
+import co.edu.konradlorenz.kapp.lostandfound.place.MapPort;
+import co.edu.konradlorenz.kapp.lostandfound.place.ResolvedPlace;
+import co.edu.konradlorenz.kapp.lostandfound.place.UnknownPlaceException;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemRepository;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandInRequest;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandedInItemDto;
@@ -36,18 +39,24 @@ public class HandInService {
     private final CodeGate gate;
     private final ItemRepository items;
     private final ItemEventRepository events;
+    private final MapPort map;
     private final Clock clock;
 
-    public HandInService(CodeGate gate, ItemRepository items, ItemEventRepository events, Clock lostAndFoundClock) {
+    public HandInService(CodeGate gate, ItemRepository items, ItemEventRepository events, MapPort map,
+                         Clock lostAndFoundClock) {
         this.gate = gate;
         this.items = items;
         this.events = events;
+        this.map = map;
         this.clock = lostAndFoundClock;
     }
 
     public HandedInItemDto handIn(HandInRequest form) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         Category category = validate(form, now);
+        // The map is asked before the code is touched: a place it does not know is a 400 and one it cannot
+        // answer is a 503, and neither spends the code nor counts as an attempt.
+        ResolvedPlace place = resolvePlace(form);
 
         // The ids are drawn once, here: the work below can run again if a conflict aborts its transaction, and
         // a second run must write the same object, not another.
@@ -63,8 +72,8 @@ public class HandInService {
 
         StoredItem item = gate.redeem(CodeKind.HAND_IN, form.handInCode(), userId, spent -> {
             StoredItem stored = items.insert(new StoredItem(itemId, category.name(), form.description().strip(),
-                    form.place().buildingCode().strip(), blankToNull(form.place().floorCode()),
-                    blankToNull(form.place().spaceCode()), found, found.atZone(CAMPUS).toLocalDate().toString(),
+                    place.buildingCode(), place.buildingName(), place.floorCode(), place.floorName(),
+                    place.spaceCode(), place.spaceName(), found, found.atZone(CAMPUS).toLocalDate().toString(),
                     ItemStatus.IN_STORAGE, userId, email, now));
             events.insert(new StoredItemEvent(eventId, itemId, EventType.HANDED_IN, now, userId, null, null));
             return stored;
@@ -95,6 +104,16 @@ public class HandInService {
             throw new BusinessRuleException("Revisa los datos del formulario.", issues);
         }
         return category;
+    }
+
+    private ResolvedPlace resolvePlace(HandInRequest form) {
+        try {
+            return map.resolve(form.place().buildingCode().strip(), blankToNull(form.place().floorCode()),
+                    blankToNull(form.place().spaceCode()));
+        } catch (UnknownPlaceException unknown) {
+            throw new BusinessRuleException("Revisa el lugar del formulario.",
+                    List.of(new ApiError.FieldIssue(unknown.field(), unknown.getMessage())));
+        }
     }
 
     private static String blankToNull(String value) {

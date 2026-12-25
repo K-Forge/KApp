@@ -22,7 +22,7 @@ final class ItemViews {
     }
 
     private static PlaceDto place(StoredItem item) {
-        return new PlaceDto(item.buildingCode(), null, item.floorCode(), null, item.spaceCode(), null);
+        return new PlaceDto(item.buildingCode(), item.buildingName(), item.floorCode(), item.floorName(), item.spaceCode(), item.spaceName());
     }
 
     private static String categoryName(StoredItem item) {
