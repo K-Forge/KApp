@@ -12,6 +12,9 @@ final class StubSemaphore: SemaphoreService {
     var plans: Result<[AcademicPlan], APIError> = .success([])
     /// What `place` and `resetPlacement` were asked, in order: `"F>2"` is a placement, `"F reset"` a reset.
     var writes: [String] = []
+    /// How many plans were created, and the error that makes creating or deleting one fail.
+    var created = 0
+    var planError: APIError?
     /// When set, every write fails with it.
     var writeError: APIError?
     /// Runs inside a write before it answers: a write in flight.
@@ -27,9 +30,11 @@ final class StubSemaphore: SemaphoreService {
     func electives(pensumCode: String, period: String?) async throws -> [ElectiveOffering] { electiveBank }
     func myPlans() async throws -> [AcademicPlan] { try plans.get() }
     func createPlan(name: String, pensumCode: String) async throws -> AcademicPlan {
-        AcademicPlan(id: "plan-1", name: name, pensumCode: pensumCode, primary: true, placements: [])
+        if let planError { throw planError }
+        created += 1
+        return AcademicPlan(id: "plan-1", name: name, pensumCode: pensumCode, primary: true, placements: [])
     }
-    func deletePlan(id: String) async throws {}
+    func deletePlan(id: String) async throws { if let planError { throw planError } }
     func place(planId: String, itemCode: String, level: Int, electiveSinuCode: String?) async throws -> AcademicPlan {
         writes.append("\(itemCode)>\(level)")
         await inFlight?()

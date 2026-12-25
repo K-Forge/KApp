@@ -112,6 +112,8 @@ enum PlanNotice: Equatable {
     case order(OrderNotice)
     case notSaved(WriteResult)
     case planCreated(String)
+    /// The plans could not be read, so nothing was created or changed.
+    case plansUnread
 }
 
 /// The semáforo (#131): the pensum, the student's statuses and which pending courses can be taken
@@ -135,6 +137,9 @@ final class SemaphoreModel: PlanStore {
     var memory: CanvasMemory?
 
     private(set) var plans: [AcademicPlan] = []
+    /// The plans could not be read: not the same as having none. The original semáforo stays, and
+    /// Planear reads them again instead of creating one over plans it has not seen.
+    private(set) var plansUnread = false
     private(set) var selection: PlanSelection = .standard
     /// Planear: tapping a course paints it with `pen` instead of selecting it.
     private(set) var planning = false
@@ -173,9 +178,8 @@ final class SemaphoreModel: PlanStore {
             let semaphore = try await service.mySemaphore()
             async let pensum = service.pensum(code: semaphore.pensumCode)
             async let eligible = service.myEligible()
-            async let myPlans = service.myPlans()
             source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
-            plans = try await myPlans
+            await readPlans()
             if case .plan(let id) = selection, !plans.contains(where: { $0.id == id }) { selection = .standard }
             redraw()
             // What was tapped may not be in what was just read.
@@ -188,6 +192,17 @@ final class SemaphoreModel: PlanStore {
         } catch {
             if keepingWhatIsShown, case .loaded = state { return }
             state = .failed(.unreadableResponse)
+        }
+    }
+
+    /// Reads the plans. A failure, whatever it is, keeps what was held and says they were not read:
+    /// only the 404 of the semáforo itself means there is no semáforo.
+    private func readPlans() async {
+        do {
+            plans = try await service.myPlans()
+            plansUnread = false
+        } catch {
+            plansUnread = true
         }
     }
 
@@ -232,6 +247,15 @@ final class SemaphoreModel: PlanStore {
         planning = true
         selected = nil
         notice = nil
+        if plansUnread {
+            await readPlans()
+            redraw()
+            if plansUnread {
+                planning = false
+                notice = .plansUnread
+                return
+            }
+        }
         if let plan = shownPlan {
             painter.begin(plan.id)
             undoSteps = painter.steps
@@ -283,6 +307,14 @@ final class SemaphoreModel: PlanStore {
     @discardableResult
     func createPlan(name: String) async -> AcademicPlan? {
         guard let source else { return nil }
+        if plansUnread {
+            await readPlans()
+            redraw()
+            if plansUnread {
+                notice = .plansUnread
+                return nil
+            }
+        }
         do {
             let created = try await service.createPlan(name: name.trimmingCharacters(in: .whitespaces), pensumCode: source.pensum.pensumCode)
             // As the request asked: a new plan has this name and no placements. Mocks answer a
@@ -292,7 +324,7 @@ final class SemaphoreModel: PlanStore {
             showPlan(plan.id)
             return plan
         } catch {
-            notice = .notSaved(.failed)
+            notice = .notSaved(WriteResult(error))
             return nil
         }
     }
@@ -307,7 +339,7 @@ final class SemaphoreModel: PlanStore {
             undoSteps = painter.steps
             redraw()
         } catch {
-            notice = .notSaved(.failed)
+            notice = .notSaved(WriteResult(error))
         }
     }
 
