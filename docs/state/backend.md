@@ -272,6 +272,18 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
     handed over; gone: may already be handed over, check the history before asking for another code; more pages: unknown).
   - A decision remembers the filter it was taken in: if the list changed meanwhile, it reads again instead of removing the claim.
 
+## Lift names of Edificio Central (#392)
+
+- One name per lift on every floor: `EC-ASC-BANOS` is "Ascensor grande (junto a los baños)" and `EC-ASC-CENTRAL` is
+  "Ascensores pequeños (junto a las escaleras)". The names they had are aliases, so search still finds them.
+  Codes, `verticalCode`, shapes, the graph and `P1-ASC-NORTE` did not change.
+- **How the correction reaches a database that has data:** no migration. `V007_TracedCampus` reloads `db/seed/map/`
+  at every start when its fingerprint changes. A floor nobody edited is replaced by the seed; on one somebody
+  worked on, `FloorMerge` keeps what they typed (a name they changed stays) and takes the rest from the seed. A floor
+  whose last load is unknown is left as it is and named in the log. It needs no new variable.
+- `VerticalCodeTableTest` fails if two floors name one lift differently. Docker is off on the Mac, so the
+  Testcontainers tests ran only in CI.
+
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
