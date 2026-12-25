@@ -103,6 +103,14 @@
   `/api/lost-and-found/**` (default URL, so no running service needs a new variable) and `GET /categories`. Built and
   off: the dev server does not run it and the image is not in `dev-images`. Access is `ROLE_STUDENT`, `ROLE_PROFESSOR`,
   `ROLE_STAFF` or `ROLE_RECEPTION`; `ROLE_ADMIN` is not Reception.
+- **#61, step 2a (codes):** the `codes` collection holds only an HMAC-SHA256 of each code under
+  `KAPP_LOST_AND_FOUND_CODE_SECRET` (32 characters or more; no default, and the service does not start without it
+  except in the `local` profile, which makes a random one per run). `CodeService.spend` is one conditional
+  `findAndModify`; `AttemptLimiter` counts an attempt before the code is looked at and gives it back for a right
+  code, so a burst of guesses stops at the limit; `CodeGate` spends the code and does the authorised work in one
+  transaction. `POST /reception/handin-codes` issues them. Wrong, expired and used are one `InvalidCodeException`
+  (403); past the limit is a `429` with `Retry-After`. Tests: two simultaneous spends, a burst of 40 guesses.
+  Step 2b (`POST /items`, the lists and the `HANDED_IN` event) follows.
 
 ### lost-and-found-service: the plan, in small pull requests
 
