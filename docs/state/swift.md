@@ -123,6 +123,28 @@ One purpose at a time, in this order:
         `docs/screenshots/planear/` (canvas light and dark, Lista, large text). Not tried with real fingers or with
         VoiceOver on a device.
 
+   7. **Electives (#369), done in this PR:** the elective of a slot SINU has not filled is chosen from this semester's
+      bank (`GET /api/catalog/pensums/{code}/electives`, read once when a picker opens). `ElectiveBank` is
+      `notAsked / loading / ready / failed`: **an unread bank is not an empty one**, the picker says it could not be
+      read and offers "Intentar otra vez" (`SemaphoreModel.loadBank`). The choice is saved as `electiveSinuCode`
+      of the placement; the slot keeps its `pensumItemCode` and never moves by being chosen
+      (`PlanPainter.choose`, in the same queue as the taps, one step for Deshacer: an earlier choice comes back,
+      one no longer offered too). Taking it away resets a slot that did not move and leaves a moved one where it is.
+      Moving a slot keeps its choice, and `electiveOffered` is read from the bank when it was read, else kept from
+      the plan's own word, so a move never forgets that the choice is no longer offered. A choice no longer offered
+      is kept and said ("Ya no se ofrece este semestre. Se conserva hasta que elijas otra.") on the card, in the
+      Lista row (triangle + text) and in VoiceOver. It is chosen from the card of the slot ("Elegir una electiva";
+      with no plan shown the same button only reads the bank) and, while painting, from a button in the panel after
+      a slot is painted with none: never forced. Outside Planear the result (and a failed save) shows in the picker, which stays open, on the card and in `PlanBar`, each with Deshacer; the step is kept even if Planear was never on. The picker is a sheet (over the Lista's card sheet when that is up).
+      Logic in `ElectiveBank.swift` and `SemaphoreModel`; views in `ElectivePickerView.swift`; tests in
+      `ElectiveTests`; captures in `docs/screenshots/electivas/`.
+      **For the map session (#197):** nothing here touches the map. The semáforo is complete on iOS apart from what
+      real devices will show: it was never tried with real fingers or VoiceOver on a phone. `SemaphoreModel`,
+      `SemaphoreView` and the files in `Features/Semaphore/` are Swift's; a new tab or feature goes in its own folder
+      under `Features/`, as Horario and Semáforo do, and is wired in `KAppDestination`. Tests run with
+      `xcodebuild test -scheme KApp -destination 'platform=iOS Simulator,name=iPhone 18 Pro'` (about 290 pass);
+      captures with `TEST_RUNNER_KAPP_SCREENSHOT_DIR=<dir>`; the GitHub iOS job stays pending (no `xcode-27` runner).
+
    Read before PR 2 (Kotlin, `data/semaphore/`):
    - `PrerequisiteGraph` reads only the pensum's own `prerequisites`. It drops codes that are not in the pensum and
      self-references, de-duplicates, and survives a cycle (breadth-first `reach` with a `seen` set, never recursion).

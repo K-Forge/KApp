@@ -19,13 +19,14 @@ struct PlanBar: View {
             }
             if !model.planning, let notice = model.notice {
                 InlineMessage(kind: notice.isFailure ? .error : .info, text: notice.text(canvas: true)) { model.dismissNotice() }
+                if notice.isElectiveChange, !model.undoSteps.isEmpty {
+                    Button("Deshacer") { Task { await model.undoLast() } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                        .frame(minHeight: 44)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.notice) { _, notice in
-            // Planear says its own, tap by tap (`announcement`); this is for what happens outside it.
-            if !model.planning, let notice { UIAccessibility.post(notification: .announcement, argument: notice.text) }
-        }
         .alert("Nuevo plan", isPresented: $naming) {
             TextField("Nombre del plan", text: $name)
             Button("Cancelar", role: .cancel) {}
@@ -170,6 +171,12 @@ struct PlanPanel: View {
                     .font(.footnote)
                     .foregroundStyle(KColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let slot = model.electiveToChoose, case .loaded(let data) = model.state, let item = data.item(slot) {
+                // Never forced: the slot is already where the student put it.
+                Button("Elegir la electiva de «\(item.displayName)»") { model.openElectivePicker(slot) }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(KColor.action)
+                    .frame(minHeight: 44, alignment: .leading)
             }
             if !canvas {
                 ViewThatFits(in: .horizontal) {

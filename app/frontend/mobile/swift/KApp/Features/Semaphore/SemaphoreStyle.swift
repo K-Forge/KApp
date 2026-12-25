@@ -146,6 +146,8 @@ extension PlanNotice {
         case .same(let name): "«\(name)» ya está en ese semestre."
         case .undone(let name, let semester?): "Deshecho: «\(name)» volvió al semestre \(semester)."
         case .undone(let name, nil): "Deshecho: «\(name)» volvió a su lugar en el pensum."
+        case .electiveChosen(let slot, let elective): "Elegiste «\(elective)» para «\(slot)». La materia sigue en su semestre."
+        case .electiveCleared(let slot): "Quitaste la electiva de «\(slot)»."
         case .plansUnread: "No pudimos leer tus planes. Inténtalo otra vez."
         case .notSaved(.refused): "El servidor no aceptó el cambio. No cambió nada."
         case .notSaved(.offline): "Sin conexión: el cambio no se guardó."

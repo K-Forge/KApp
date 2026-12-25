@@ -9,6 +9,10 @@ struct ChainCardView: View {
     let item: SemaphoreItem
     /// On the canvas the card carries its own border; a sheet already has its own surface.
     var framed = true
+    /// For an elective slot SINU has not filled: what it has, and the way to the bank.
+    var canChoose = false
+    var model: SemaphoreModel?
+    var onElective: (String) -> Void = { _ in }
     let onClose: () -> Void
 
     var body: some View {
@@ -42,6 +46,9 @@ struct ChainCardView: View {
             Text(SemaphoreStyle.opens(data.opens(code)))
                 .font(KType.rowTitle)
                 .foregroundStyle(KColor.text)
+            if data.takesAnElective(item) {
+                ElectiveCardSection(data: data, item: item, canChoose: canChoose, model: model) { onElective(code) }
+            }
         }
         .padding(.leading, 16)
         .padding(.trailing, 4)
