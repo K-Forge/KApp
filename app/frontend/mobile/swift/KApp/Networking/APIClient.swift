@@ -34,11 +34,29 @@ final class APIClient {
         body: (any Encodable)? = nil,
         authenticated: Bool = true
     ) async throws -> Response {
-        let data = try await send(
+        let (data, _) = try await send(
             method, path, query: query, headers: headers, body: body, authenticated: authenticated
         )
         do {
             return try decoder.decode(Response.self, from: data)
+        } catch {
+            throw APIError.unreadableResponse
+        }
+    }
+
+    /// A read the client already holds a copy of, asked with `If-None-Match` (map 3.6). `304` is
+    /// `.notModified`, not an error: the copy held is still the answer. A `200` brings the new
+    /// answer and the `ETag` it carries, if any.
+    func conditionalRequest<Response: Decodable>(
+        _ path: String, etag: String?, authenticated: Bool = true
+    ) async throws -> Conditional<Response> {
+        let (data, http) = try await send(
+            .get, path, query: [], headers: etag.map { ["If-None-Match": $0] } ?? [:], body: nil,
+            authenticated: authenticated, acceptNotModified: true
+        )
+        if http.statusCode == 304 { return .notModified }
+        do {
+            return .fresh(try decoder.decode(Response.self, from: data), etag: http.value(forHTTPHeaderField: "ETag"))
         } catch {
             throw APIError.unreadableResponse
         }
@@ -60,8 +78,9 @@ final class APIClient {
         query: [URLQueryItem],
         headers: [String: String],
         body: (any Encodable)?,
-        authenticated: Bool
-    ) async throws -> Data {
+        authenticated: Bool,
+        acceptNotModified: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
         var components = URLComponents(
             url: environment.baseURL.appendingPathComponent(path),
             resolvingAgainstBaseURL: false
@@ -78,18 +97,20 @@ final class APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         guard authenticated, let token = await tokens?.accessToken() else {
-            return try await exchange(request)
+            return try await exchange(request, acceptNotModified: acceptNotModified)
         }
         do {
-            return try await exchange(request, token: token)
+            return try await exchange(request, token: token, acceptNotModified: acceptNotModified)
         } catch APIError.unauthorized {
             // Refused although it looked good: renewed once, and the request sent once more.
             guard let renewed = await tokens?.renewAfterRejection(token) else { throw APIError.unauthorized }
-            return try await exchange(request, token: renewed)
+            return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified)
         }
     }
 
-    private func exchange(_ request: URLRequest, token: String? = nil) async throws -> Data {
+    private func exchange(
+        _ request: URLRequest, token: String? = nil, acceptNotModified: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
         var request = request
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -103,14 +124,23 @@ final class APIClient {
             throw APIError.offline
         }
 
-        guard let status = (response as? HTTPURLResponse)?.statusCode else {
+        guard let http = response as? HTTPURLResponse else {
             throw APIError.unreadableResponse
         }
-        guard (200..<300).contains(status) else {
+        let status = http.statusCode
+        guard (200..<300).contains(status) || (acceptNotModified && status == 304) else {
             throw APIError.from(status: status, body: data)
         }
-        return data
+        return (data, http)
     }
+}
+
+/// The answer to a read asked with `If-None-Match`.
+enum Conditional<Value> {
+    /// `304`: what the client holds is still current.
+    case notModified
+    /// `200`: the answer, and its `ETag` when the server sent one.
+    case fresh(Value, etag: String?)
 }
 
 /// Hands out the access tokens signed-in calls carry. `SessionManager` is the one in the app.

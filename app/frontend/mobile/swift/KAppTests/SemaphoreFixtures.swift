@@ -65,6 +65,7 @@ final class RecordingURLProtocol: URLProtocol {
     nonisolated(unsafe) static var requests: [URLRequest] = []
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var body = Data("{}".utf8)
+    nonisolated(unsafe) static var headers: [String: String]?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -85,7 +86,7 @@ final class RecordingURLProtocol: URLProtocol {
         }
         Self.requests.append(seen)
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil
+            url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: Self.headers
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Self.body)
