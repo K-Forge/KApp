@@ -202,7 +202,14 @@ One purpose at a time, in this order:
       **Owed in the next PR, before the tab is wired:** the drag and the pinch are saved apart in `moved`, so one
       that ends before the other can apply the pan before the zoom; compose them in one pure function of
       `FloorViewport`, in drawing order, and test the three orders of ending (Core's review of #395).
-   5. The Mapa screen (buildings, floor picker, the space's sheet), connected to the tab only now.
+   5. **The Mapa screen. Done in this PR, and connected to the tab:** `MapModel` (buildings, building, floor, the space
+      whose card is open; states loading / failed / loaded for buildings and none / loading / loaded / notFound /
+      failed for the floor, so an unread floor is never "empty" and a `404` is not a connection failure; opens on
+      the first building with floors at its start floor; a slower answer for a floor already left is dropped),
+      `MapView` (building and floor menus, Plano / Lista switch with the Lista by default under VoiceOver or accessibility
+      text and when nothing is drawn, saved-copy note with its date, retry, space card that says when a space is not on
+      the plan) and `MapMode`. Captures `pantalla-mapa-*` in `docs/screenshots/mapa/`.
+      The map is read online; the only copy is the last floor read while the app runs (no disk copy).
    Search and "Como llegar" are for another session.
 3. Keep this file current after each merge.
 
