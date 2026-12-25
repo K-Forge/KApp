@@ -32,6 +32,10 @@ final class MapScreenScreenshots: XCTestCase {
             }
             return SpacePage(content: Array(found.prefix(size)), totalElements: found.count)
         }
+        /// Kotlin's demo answer for a room of Edificio Central, whatever room is asked.
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions {
+            try JSONDecoder().decode(Directions.self, from: MapFixtures.demo("directions/EC-405\(stepFree ? ".stepfree" : "").json"))
+        }
         func spaceTypes() async throws -> [SpaceType] {
             let building = try MapFixtures.buildings()[0]
             guard case .fresh(let read, _) = try await floor(building: building.code, floor: building.startFloor!.code, etag: nil) else { return [] }
