@@ -16,7 +16,7 @@ The iOS client lives in `app/frontend/mobile/swift/` (SwiftUI, iOS 17, Xcode 27.
 | #287 | Sign-in through the fake OIDC server of the local stack (PKCE S256, client `kapp-app-dev`), session in the Keychain, renewal two minutes early, "Tu sesión expiró" on a refused refresh token, sign-out through `POST /auth/logout` |
 | #290 | Horario, read-only, from `GET /api/schedule/me` and `/week`: day, two days, week and month, and a class's room from `GET /api/map/spaces/{room}` (`404` is "not on the map yet") |
 
-199 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
+211 unit tests pass on the simulator (iPhone 18 Pro, Xcode 27.3). The old `feature/mobile-swift` branch is a read-only
 archive: never merge it, never rewrite it.
 
 **Not yet tried on a running app:** #283 as professor and staff against the mocks, and #287 end to end against
@@ -65,7 +65,18 @@ One purpose at a time, in this order:
       `density = 1`. Colours are `0xRRGGBB` numbers until the canvas draws them; the dark values of the semáforo
       states are still PR 4's.
    4. The SwiftUI canvas: fixed semester columns, lines, boxes by zoom level, and a Lista for VoiceOver and large
-      text. Dark values for the semáforo states are chosen here.
+      text. Dark values for the semáforo states are chosen here. Split in two, as Core asked:
+      - **4a, done in this PR:** `SemaphoreModel` (reads the semáforo, the pensum and `eligible`; no plans yet),
+        `SemaphoreCanvasView` (one scaled layer, headings fixed at the top, one continuous line per prerequisite,
+        drag with fling, pinch, double tap, a zoom bar), `CourseBoxView` and `SemaphoreStyle` (filled is passed, a
+        ring is in progress, an outline is ahead, red with a cross is failed; light and dark pairs tested at 4.5:1),
+        `SemaphoreView` and the Semáforo tab. A segmented control switches the colour between semester and status.
+        The canvas text keeps one size by design: Dynamic Type and VoiceOver are the Lista's job. Until it lands,
+        each box carries a VoiceOver label (name, status, credits, semester; never `pensumItemCode`).
+      - **4b, next:** the Lista (every semester as a section) shown instead of the canvas when VoiceOver is on or
+        Dynamic Type is an accessibility size, and a switch to choose it.
+      - Captures: `SemaphoreScreenshots` draws the screen from Kotlin's invented demo student on the real 1015
+        pensum, with `TEST_RUNNER_KAPP_SCREENSHOT_DIR=<dir>`; without it the tests skip.
    5. Tap a card, light its chain, "Abre N materias".
    6. Planear: palette, painting, undo, warning on a prerequisite, one `PUT .../placements/{item}` per tap.
 
