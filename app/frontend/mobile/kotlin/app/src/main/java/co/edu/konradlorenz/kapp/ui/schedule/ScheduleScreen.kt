@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
+import co.edu.konradlorenz.kapp.ui.common.roomText
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.schedule.Schedule
@@ -697,20 +698,16 @@ private fun ClassRow(occurrence: ClassOccurrence, compact: Boolean, building: St
 @Composable
 private fun RoomLine(occurrence: ClassOccurrence, compact: Boolean, building: String?, roomName: String?) {
     val room = occurrence.room
+    // The building is what says where to walk: with large letters the line takes two rows rather than cut it.
+    val large = LocalDensity.current.fontScale > 1.15f
     Text(
         // The building the map names, once it does (#293): "Sede Principal" was on every row and said
         // nothing about where to walk. Until it does, or when it cannot, the room alone.
-        text = when {
-            room == null -> stringResource(R.string.room_none)
-            roomName != null && building != null && !compact -> stringResource(R.string.schedule_named_room_building, roomName, building)
-            roomName != null -> roomName
-            building != null && !compact -> stringResource(R.string.schedule_room_building, room, building)
-            else -> stringResource(R.string.room_number, room)
-        },
+        text = roomText(room, roomName, building.takeIf { !compact }),
         fontSize = 12.sp,
         fontStyle = if (room == null) FontStyle.Italic else FontStyle.Normal,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = if (large) 2 else 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
