@@ -54,7 +54,7 @@ class LeaveTest {
         val advice = leaveAdvice(first, second, walkMinutes = 6, nowMinute = 8 * 60) as LeaveAdvice.At
 
         assertEquals(9 * 60 + 54, advice.minute)
-        assertEquals("Sal hacia las 9:54, unos 6 min a pie.", leaveText(advice))
+        assertEquals("Sal antes de las 9:54: son unos 6 min a pie hasta el edificio, sin contar el trayecto adentro.", leaveText(advice))
     }
 
     @Test
@@ -63,7 +63,7 @@ class LeaveTest {
         val advice = leaveAdvice(first, tight, walkMinutes = 15, nowMinute = 8 * 60) as LeaveAdvice.NotEnoughTime
 
         assertEquals(10, advice.gapMinutes)
-        assertEquals("Entre las dos clases hay 10 min y caminar toma unos 15 min a pie.", leaveText(advice))
+        assertEquals("Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: no alcanzas a llegar a tiempo.", leaveText(advice))
     }
 
     @Test
