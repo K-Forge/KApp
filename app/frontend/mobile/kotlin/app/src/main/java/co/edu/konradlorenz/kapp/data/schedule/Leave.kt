@@ -4,16 +4,19 @@ import co.edu.konradlorenz.kapp.data.map.DirectionsLoader
 import co.edu.konradlorenz.kapp.data.map.DirectionsOutcome
 
 /**
- * When to leave for a class (#301): said only when the class before it that day is in another building
+ * When to leave for a class (#301). The map's `walk` is from one building to the other, straight line
+ * between their nearest corners: it does not count leaving the room, going up or reaching the door, and
+ * nothing here invents minutes for that. So the time is a limit, "leave before", never an arrival time.
+ * Said only when the class before it that day is in another building
  * and the map gave the walk between the two. Every number is an estimate, and every other case says
  * nothing: no previous class, the same building, a class with no room or building, a map with no
  * `walk`.
  */
 sealed interface LeaveAdvice {
-    /** Leave at [minute] (after midnight): the class's start minus the walk of [walkMinutes], an estimate. */
+    /** Leave before [minute] (after midnight): the class's start minus the building-to-building walk of [walkMinutes], an estimate that stops at the building. */
     data class At(val minute: Int, val walkMinutes: Int) : LeaveAdvice
 
-    /** The walk takes longer than the [gapMinutes] between the two classes. */
+    /** The walk between the buildings alone takes longer than the [gapMinutes] between the two classes: there is surely no time. */
     data class NotEnoughTime(val gapMinutes: Int, val walkMinutes: Int) : LeaveAdvice
 }
 
@@ -45,19 +48,20 @@ fun leaveAdvice(previous: ClassOccurrence, target: ClassOccurrence, walkMinutes:
     val gap = start - end
     if (walkMinutes > gap) return LeaveAdvice.NotEnoughTime(gap, walkMinutes)
     val leaveAt = start - walkMinutes
-    // Already past: "Sal hacia las 9:50" at 9:55 is no help, and the card says how long is left.
+    // Already past: "Sal antes de las 9:50" at 9:55 is no help, and the card says how long is left.
     return if (nowMinute >= leaveAt) null else LeaveAdvice.At(leaveAt, walkMinutes)
 }
 
-/** The sentence for [advice], as an estimate. */
+/** The sentence for [advice]: an estimate, and it says what the walk covers. */
 fun leaveText(advice: LeaveAdvice): String = when (advice) {
-    is LeaveAdvice.At -> "Sal hacia las ${advice.minute / 60}:${"%02d".format(advice.minute % 60)}, unos ${advice.walkMinutes} min a pie."
+    is LeaveAdvice.At ->
+        "Sal antes de las ${advice.minute / 60}:${"%02d".format(advice.minute % 60)}: son unos ${advice.walkMinutes} min a pie hasta el edificio, sin contar el trayecto adentro."
     is LeaveAdvice.NotEnoughTime ->
-        "Entre las dos clases hay ${advice.gapMinutes} min y caminar toma unos ${advice.walkMinutes} min a pie."
+        "Entre las dos clases hay ${advice.gapMinutes} min y solo caminar hasta el otro edificio toma unos ${advice.walkMinutes} min: no alcanzas a llegar a tiempo."
 }
 
 /**
- * The map's walk from [previous]'s building to [target]'s room, in minutes; `null` when [target] has no
+ * The map's walk from [previous]'s building to [target]'s building, in minutes; `null` when [target] has no
  * room or building, or the map does not answer or gives no `walk` (a building without a footprint).
  */
 suspend fun walkMinutes(directions: DirectionsLoader, previous: ClassOccurrence, target: ClassOccurrence): Int? {
