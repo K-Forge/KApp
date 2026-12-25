@@ -47,8 +47,13 @@ final class MapModel {
     private(set) var buildingsStale = false
     /// The space whose card is open, by `code`.
     private(set) var selected: String?
+    /// The space the plano opens centred on, when a search sent the reader to it.
+    private(set) var focus: String?
     /// What the reader chose, nil until they do.
     var preferredMode: MapMode?
+
+    /// Mapa's search over the whole campus.
+    let search: CampusSearchModel
 
     private let service: MapService
     private let repository: FloorRepository
@@ -57,6 +62,7 @@ final class MapModel {
     init(service: MapService, repository: FloorRepository? = nil) {
         self.service = service
         self.repository = repository ?? FloorRepository(map: service)
+        search = CampusSearchModel(search: CampusSearch(map: service))
     }
 
     var building: Building? {
@@ -123,6 +129,7 @@ final class MapModel {
     func choose(floor code: String?) async {
         floorCode = code
         selected = nil
+        focus = nil
         guard let building = buildingCode, let code else {
             reading?.cancel()
             floor = .none
@@ -134,6 +141,19 @@ final class MapModel {
         let task = Task { await self.read(building: building, floor: code, keepingOnFailure: false) }
         reading = task
         await task.value
+    }
+
+    /// Opens a search result: its building and floor, with the space selected and, when the plan draws
+    /// it, centred. One the plan does not draw opens in the Lista, whose card says so.
+    func open(_ result: SearchResult) async {
+        if buildingCode != result.buildingCode || floorCode != result.floorCode {
+            await choose(building: result.buildingCode, floor: result.floorCode)
+        }
+        // A floor the map no longer has, or a space it no longer lists, opens what there is and says nothing more.
+        guard case .loaded(let reading) = floor, reading.plan.spaces.contains(where: { $0.code == result.code }) else { return }
+        selected = result.code
+        focus = result.placed ? result.code : nil
+        if !result.placed { preferredMode = .list }
     }
 
     func retryFloor() async { await choose(floor: floorCode) }

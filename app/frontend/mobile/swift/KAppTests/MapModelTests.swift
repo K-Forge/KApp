@@ -160,4 +160,47 @@ final class MapModelTests: XCTestCase {
         await model.refresh()
         XCTAssertEqual(model.floor, .notFound)
     }
+
+    private func result(_ code: String, floor: String = "P2", placed: Bool = true) -> SearchResult {
+        SearchResult(
+            code: code, buildingCode: "A", floorCode: floor, name: "N", doorCode: nil, typeCode: "T", typeName: nil,
+            buildingName: "A", floorName: floor, placed: placed
+        )
+    }
+
+    private func twoFloors() -> (Map, Building) {
+        let drawn = FloorSpace(code: "x", name: "X", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
+        let undrawn = FloorSpace(code: "u", name: "U", typeCode: "T")
+        let b = building("A", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P2", name: "P2", level: 2)])
+        return (Map(.success([b]), floors: [
+            "A/P1": .success(.fresh(plan("P1"), etag: nil)), "A/P2": .success(.fresh(plan("P2", spaces: [drawn, undrawn]), etag: nil)),
+        ]), b)
+    }
+
+    func testOpeningADrawnResultGoesToItsFloorSelectsItAndCentresOnIt() async {
+        let model = MapModel(service: twoFloors().0)
+        await model.load()
+        await model.open(result("x"))
+        XCTAssertEqual(model.floorCode, "P2")
+        XCTAssertEqual(model.selected, "x")
+        XCTAssertEqual(model.focus, "x")
+        XCTAssertNil(model.preferredMode)
+    }
+
+    func testOpeningASpaceThatIsNotDrawnOpensTheListAndSelectsIt() async {
+        let model = MapModel(service: twoFloors().0)
+        await model.load()
+        await model.open(result("u", placed: false))
+        XCTAssertEqual(model.selected, "u")
+        XCTAssertNil(model.focus)
+        XCTAssertEqual(model.preferredMode, .list)
+    }
+
+    func testOpeningASpaceTheFloorNoLongerListsSelectsNothing() async {
+        let model = MapModel(service: twoFloors().0)
+        await model.load()
+        await model.open(result("gone"))
+        XCTAssertEqual(model.floorCode, "P2")
+        XCTAssertNil(model.selected)
+    }
 }

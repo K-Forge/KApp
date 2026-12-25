@@ -35,8 +35,13 @@ struct MapView: View {
             notice { NoticeCard(systemImage: "map", title: "El mapa todavía no tiene edificios", message: "Cuando los tenga, los verás aquí.") }
         case .loaded:
             VStack(spacing: 0) {
-                pickers
-                floor
+                CampusSearchField(model: model)
+                if model.search.state == .idle {
+                    pickers
+                    floor
+                } else {
+                    CampusSearchResults(model: model, bottomInset: bottomInset)
+                }
             }
         }
     }
@@ -149,7 +154,7 @@ struct MapView: View {
             } else {
                 switch mode {
                 case .canvas:
-                    FloorCanvasView(plan: plan, selected: model.selected, bottomInset: bottomInset) { model.select($0) }
+                    FloorCanvasView(plan: plan, selected: model.selected, focus: model.focus, bottomInset: bottomInset) { model.select($0) }
                 case .list:
                     FloorListView(plan: plan, selected: model.selected, bottomInset: bottomInset) { model.select($0) }
                 }
