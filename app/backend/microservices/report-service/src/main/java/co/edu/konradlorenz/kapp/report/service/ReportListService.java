@@ -3,9 +3,11 @@ package co.edu.konradlorenz.kapp.report.service;
 import co.edu.konradlorenz.kapp.common.error.ApiError;
 import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import co.edu.konradlorenz.kapp.common.error.ResourceNotFoundException;
+import co.edu.konradlorenz.kapp.report.domain.EventType;
 import co.edu.konradlorenz.kapp.report.domain.ReportStatus;
 import co.edu.konradlorenz.kapp.report.domain.StoredAffected;
 import co.edu.konradlorenz.kapp.report.domain.StoredReport;
+import co.edu.konradlorenz.kapp.report.domain.StoredReportEvent;
 import co.edu.konradlorenz.kapp.report.repository.ReportRepository;
 import co.edu.konradlorenz.kapp.report.web.dto.PageDto;
 import co.edu.konradlorenz.kapp.report.web.dto.ReportDto;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Service;
 import java.util.Date;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -87,7 +90,7 @@ public class ReportListService {
         StoredReport found = reports.findById(id)
                 .filter(r -> r.reportedBy().equals(viewerId) || PUBLIC.contains(r.status()))
                 .orElseThrow(() -> new ResourceNotFoundException("Report", id));
-        return view(found, viewerId, affectedAmong(viewerId, List.of(found)));
+        return view(found, viewerId, affectedAmong(viewerId, List.of(found)), reasonsFor(viewerId, List.of(found)));
     }
 
     private PageDto<ReportDto> page(Criteria base, String rawFilters, int limit, String rawCursor, String viewerId) {
@@ -112,12 +115,26 @@ public class ReportListService {
             next = PageCursor.of(last.reportedAt(), last.id(), filters).encode();
         }
         Set<String> joined = affectedAmong(viewerId, items);
-        return new PageDto<>(items.stream().map(r -> view(r, viewerId, joined)).toList(), next);
+        Map<String, String> reasons = reasonsFor(viewerId, items);
+        return new PageDto<>(items.stream().map(r -> view(r, viewerId, joined, reasons)).toList(), next);
     }
 
-    private static ReportDto view(StoredReport r, String viewerId, Set<String> joined) {
-        // Why a report was dismissed arrives with the part that writes it.
-        return ReportViews.forMember(r, viewerId, joined.contains(r.id()), null);
+    private static ReportDto view(StoredReport r, String viewerId, Set<String> joined, Map<String, String> reasons) {
+        return ReportViews.forMember(r, viewerId, joined.contains(r.id()), reasons.get(r.id()));
+    }
+
+    /** The reason a dismissed report of the viewer's was dismissed for: theirs alone, read from the history. */
+    private Map<String, String> reasonsFor(String viewerId, List<StoredReport> found) {
+        List<String> dismissed = found.stream()
+                .filter(r -> r.status() == ReportStatus.DISMISSED && r.reportedBy().equals(viewerId))
+                .map(StoredReport::id).toList();
+        if (dismissed.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> reasons = new java.util.HashMap<>();
+        mongo.find(new Query(Criteria.where("reportId").in(dismissed).and("type").is(EventType.DISMISSED)),
+                StoredReportEvent.class).forEach(e -> reasons.put(e.reportId(), e.reason()));
+        return reasons;
     }
 
     /** Which of these reports the viewer has joined: one query by id for the whole page. */
