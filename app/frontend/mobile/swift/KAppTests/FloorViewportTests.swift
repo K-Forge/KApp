@@ -144,4 +144,46 @@ final class FloorViewportTests: XCTestCase {
         let dragged = fit.zoomed(4, pivotX: 0, pivotY: 0).panned(dx: 50_000, dy: -80_000)
         XCTAssertEqual(dragged.kept(floor, viewWidth: view.width, viewHeight: view.height).scale, dragged.scale)
     }
+
+    // MARK: Pinch and drag ending in any order
+
+    private var base: FloorViewport { FloorViewport(scale: 2, offsetX: 10, offsetY: -20, fitScale: 1) }
+    private let pinch = FloorViewport.Pinch(magnification: 2, pivotX: 150, pivotY: 100)
+
+    private func assertSame(_ a: FloorViewport, _ b: FloorViewport, _ note: String, line: UInt = #line) {
+        XCTAssertEqual(a.scale, b.scale, accuracy: 1e-9, note, line: line)
+        XCTAssertEqual(a.offsetX, b.offsetX, accuracy: 1e-9, note, line: line)
+        XCTAssertEqual(a.offsetY, b.offsetY, accuracy: 1e-9, note, line: line)
+    }
+
+    func testTheDrawingStaysWhereItWasSeenWhenTheDragEndsFirst() {
+        let seen = base.composed(panX: 50, panY: -30, pinch: pinch)
+        let afterDrag = base.afterPan(dx: 50, dy: -30, whilePinching: pinch)
+        assertSame(afterDrag.composed(panX: 0, panY: 0, pinch: pinch), seen, "right after the drag ends")
+        assertSame(afterDrag.afterPinch(pinch), seen, "once the pinch ends too")
+    }
+
+    func testTheDrawingStaysWhereItWasSeenWhenThePinchEndsFirst() {
+        let seen = base.composed(panX: 50, panY: -30, pinch: pinch)
+        let afterPinch = base.afterPinch(pinch)
+        assertSame(afterPinch.composed(panX: 50, panY: -30, pinch: nil), seen, "right after the pinch ends")
+        assertSame(afterPinch.afterPan(dx: 50, dy: -30, whilePinching: nil), seen, "once the drag ends too")
+    }
+
+    func testTheDrawingStaysWhereItWasSeenWhenBothEndTogether() {
+        let seen = base.composed(panX: 50, panY: -30, pinch: pinch)
+        assertSame(base.afterPan(dx: 50, dy: -30, whilePinching: pinch).afterPinch(pinch), seen, "drag first")
+        assertSame(base.afterPinch(pinch).afterPan(dx: 50, dy: -30, whilePinching: nil), seen, "pinch first")
+    }
+
+    func testAPanDoesNotGrowWithThePinchWhenTheZoomStopsAtTheLimit() {
+        let atLimit = FloorViewport(scale: 7, offsetX: 0, offsetY: 0, fitScale: 1)
+        let big = FloorViewport.Pinch(magnification: 3, pivotX: 0, pivotY: 0)
+        let seen = atLimit.composed(panX: 40, panY: 0, pinch: big)
+        assertSame(atLimit.afterPan(dx: 40, dy: 0, whilePinching: big).afterPinch(big), seen, "zoom clamped at 8x")
+    }
+
+    func testAPanWithNoPinchIsJustAPan() {
+        assertSame(base.afterPan(dx: 5, dy: 6, whilePinching: nil), base.panned(dx: 5, dy: 6), "plain pan")
+    }
 }
