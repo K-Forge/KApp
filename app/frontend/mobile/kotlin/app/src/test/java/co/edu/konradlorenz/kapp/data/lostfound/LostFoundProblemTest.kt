@@ -98,7 +98,7 @@ class LostFoundProblemTest {
     private class Failing(private val error: Throwable) : LostFoundApi by NoApi {
         override suspend fun categories(): CategoryList = throw error
         override suspend fun handIn(request: HandInRequest): HandedInItem = throw error
-        override suspend fun deliveryCode(claimId: String): DeliveryCode = throw error
+        override suspend fun deliveryCode(claimId: String): retrofit2.Response<DeliveryCode> = throw error
     }
 
     private fun http(status: Int, body: String = "", retryAfter: String? = null): HttpException {
@@ -156,5 +156,5 @@ internal object NoApi : LostFoundApi {
     override suspend fun claim(itemId: String, request: ClaimRequest): MyClaim = error("not used")
     override suspend fun myClaims(limit: Int?, cursor: String?): Page<MyClaim> = error("not used")
     override suspend fun cancelClaim(claimId: String): MyClaim = error("not used")
-    override suspend fun deliveryCode(claimId: String): DeliveryCode = error("not used")
+    override suspend fun deliveryCode(claimId: String): retrofit2.Response<DeliveryCode> = error("not used")
 }
