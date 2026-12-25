@@ -59,4 +59,14 @@ public class ClaimTransitions {
                 new Update().set("status", to), co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem.class)
                 .getModifiedCount() == 1;
     }
+
+    /**
+     * Writes to a claim only if it is still in {@code status}; false when it is not. Asking for a delivery code uses it so
+     * that it collides with a release or a cancellation that is happening at the same time (both write the claim): one
+     * of the two then runs again and sees what the other did, so a code is never left alive for a claim that ended.
+     */
+    public boolean touchIfStill(String claimId, ClaimStatus status) {
+        return mongo.updateFirst(new Query(Criteria.where("_id").is(claimId).and("status").is(status)),
+                new Update().inc("codesIssued", 1), StoredClaim.class).getModifiedCount() == 1;
+    }
 }

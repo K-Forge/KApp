@@ -4,7 +4,9 @@ import co.edu.konradlorenz.kapp.lostandfound.security.Community;
 import co.edu.konradlorenz.kapp.common.security.CurrentUser;
 import co.edu.konradlorenz.kapp.lostandfound.service.ClaimListService;
 import co.edu.konradlorenz.kapp.lostandfound.service.ClaimService;
+import co.edu.konradlorenz.kapp.lostandfound.service.DeliveryService;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.ClaimRequest;
+import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandInCodeDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.MyClaimDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.PageDto;
 import jakarta.validation.Valid;
@@ -29,8 +31,10 @@ public class ClaimsController {
 
     private final ClaimService claims;
     private final ClaimListService lists;
+    private final DeliveryService delivery;
 
-    public ClaimsController(ClaimService claims, ClaimListService lists) {
+    public ClaimsController(ClaimService claims, ClaimListService lists, DeliveryService delivery) {
+        this.delivery = delivery;
         this.claims = claims;
         this.lists = lists;
     }
@@ -50,5 +54,12 @@ public class ClaimsController {
     @PostMapping("/me/claims/{claimId}/cancel")
     public MyClaimDto cancel(@PathVariable String claimId) {
         return claims.cancel(claimId);
+    }
+
+    /** The code is in this answer and nowhere else: not in a log, not in the database. */
+    @PostMapping("/me/claims/{claimId}/delivery-code")
+    @ResponseStatus(HttpStatus.CREATED)
+    public HandInCodeDto deliveryCode(@PathVariable String claimId) {
+        return DeliveryService.asBody(delivery.issueCode(claimId));
     }
 }
