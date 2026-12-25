@@ -163,7 +163,7 @@ struct MapView: View {
         }
         .sheet(isPresented: Binding(get: { model.space != nil }, set: { if !$0 { model.select(nil) } })) {
             if let space = model.space {
-                SpaceCard(space: space, floor: plan.name, building: model.building?.name) { model.select(nil) }
+                SpaceCard(space: space, floor: plan.name, building: model.building?.name, directions: model.directions(for: space)) { model.select(nil) }
                     .dynamicTypeSize(typeSize)
                     .presentationDetents([.fraction(0.4), .large])
                     .presentationBackground(KColor.surface)
@@ -177,6 +177,8 @@ struct SpaceCard: View {
     let space: FloorSpace
     let floor: String
     let building: String?
+    /// How to get there; nil when the building of the card is not known.
+    var directions: DirectionsModel?
     let onClose: () -> Void
 
     var body: some View {
@@ -194,6 +196,7 @@ struct SpaceCard: View {
                 if space.shape.count < 3 {
                     InlineMessage(kind: .info, text: "Este espacio todavía no está dibujado en el plano.")
                 }
+                if let directions { DirectionsSection(model: directions) }
                 Button("Cerrar", action: onClose)
                     .frame(minHeight: 44)
                     .padding(.top, 8)

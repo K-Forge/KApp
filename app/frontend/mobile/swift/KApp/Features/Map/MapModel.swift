@@ -234,6 +234,12 @@ final class MapModel {
 
     static let gone = "Ese lugar ya no está en el mapa."
 
+    /// The steps to a space of the floor on screen, asked of the map by its own building and code.
+    func directions(for space: FloorSpace) -> DirectionsModel? {
+        guard let buildingCode, let floorCode else { return nil }
+        return DirectionsModel(map: service, target: SpaceTarget(buildingCode: buildingCode, floorCode: floorCode, code: space.code))
+    }
+
     func retryFloor() async { await choose(floor: floorCode, opening: wanted) }
 
     func select(_ space: FloorSpace?) { selected = space?.code }

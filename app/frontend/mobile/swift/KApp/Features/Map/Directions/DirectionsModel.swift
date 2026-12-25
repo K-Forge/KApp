@@ -1,0 +1,61 @@
+import Foundation
+import Observation
+
+/// The steps to one room: asked when the section opens and again on a retry or when "Sin escaleras"
+/// changes. Each way the read can end is its own state; none is drawn as an empty list, and a
+/// `404` is the map not having the room, which a connection failure is not.
+@Observable
+@MainActor
+final class DirectionsModel {
+    enum State: Equatable {
+        case loading
+        case found(Directions)
+        /// `404`: the map has no such space or building.
+        case notOnMap
+        case offline
+        case failed
+    }
+
+    private(set) var state: State = .loading
+    /// The "Sin escaleras" switch.
+    private(set) var stepFree = false
+
+    private let map: MapService
+    private let target: SpaceTarget
+    private var job: Task<Void, Never>?
+
+    init(map: MapService, target: SpaceTarget) {
+        self.map = map
+        self.target = target
+    }
+
+    func load() async {
+        job?.cancel()
+        state = .loading
+        let task = Task { await self.read() }
+        job = task
+        await task.value
+    }
+
+    func setStepFree(_ on: Bool) async {
+        stepFree = on
+        await load()
+    }
+
+    private func read() async {
+        let answer: State
+        do {
+            answer = .found(try await map.directions(to: target.code, building: target.buildingCode, stepFree: stepFree))
+        } catch APIError.notFound {
+            answer = .notOnMap
+        } catch APIError.offline {
+            answer = .offline
+        } catch {
+            if (error is CancellationError) || (error as? URLError)?.code == .cancelled { return }
+            answer = .failed
+        }
+        // A slower answer for what was asked before (the switch flipped meanwhile) never replaces the newer.
+        guard !Task.isCancelled else { return }
+        state = answer
+    }
+}
