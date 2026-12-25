@@ -143,6 +143,36 @@ class CreateReportTest extends AbstractReportTest {
         assertThat(stored()).isZero();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"../x", "EC/../x", "a/b", "EC%2F..", "EC x", "EC?x=1", "-EC"})
+    void aCodeThatIsNotTheMapsKindIsA400AndTheMapIsNeverAsked(String code) throws Exception {
+        for (String place : List.of("{\"buildingCode\":" + objectMapper.writeValueAsString(code) + "}",
+                "{\"buildingCode\":\"EC\",\"floorCode\":" + objectMapper.writeValueAsString(code) + "}",
+                "{\"buildingCode\":\"EC\",\"floorCode\":\"P2\",\"spaceCode\":" + objectMapper.writeValueAsString(code) + "}")) {
+            MvcResult result = send(ANA, "LIGHTING", place, TEXT);
+            assertThat(result.getResponse().getStatus()).as(place).isEqualTo(400);
+            assertThat(result.getResponse().getContentAsString()).contains("place.");
+        }
+        Mockito.verifyNoInteractions(mapClient);
+        assertThat(stored()).isZero();
+    }
+
+    @Test
+    void lineBreaksAndTabsBecomeSpacesAndAnyOtherControlCharacterIsStillA400() throws Exception {
+        MvcResult typed = send(ANA, "LIGHTING", "{\"buildingCode\":\"EC\"}",
+                "Las lámparas del pasillo\r\nllevan una semana\napagadas.\tUrge arreglarlas.");
+
+        assertThat(typed.getResponse().getStatus()).isEqualTo(201);
+        assertThat(read(typed.getResponse().getContentAsString()).get("description").asText())
+                .isEqualTo("Las lámparas del pasillo llevan una semana apagadas. Urge arreglarlas.");
+        assertThat(mongoTemplate.getCollection("reports").find().first().getString("description"))
+                .doesNotContain("\n").doesNotContain("\r").doesNotContain("\t");
+        assertThat(send(LUIS, "LIGHTING", "{\"buildingCode\":\"EC\"}", "Texto con un escape\u001b dentro de él")
+                .getResponse().getStatus()).isEqualTo(400);
+        assertThat(send(LUIS, "LIGHTING", "{\"buildingCode\":\"EC\"}", "Un retorno\rsuelto en el texto")
+                .getResponse().getStatus()).as("a lone carriage return is still a control").isEqualTo(400);
+    }
+
     @Test
     void aMapThatDoesNotAnswerIsA503WithRetryAfterAndNothingIsStoredUnchecked() throws Exception {
         Mockito.doThrow(new IllegalStateException("the map is down")).when(mapClient).building(Mockito.anyString());
