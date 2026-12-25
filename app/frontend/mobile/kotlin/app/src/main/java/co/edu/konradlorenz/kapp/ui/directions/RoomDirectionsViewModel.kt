@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
+import co.edu.konradlorenz.kapp.data.map.DirectionsOutcome
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.data.schedule.RoomDirections
 import co.edu.konradlorenz.kapp.data.schedule.RoomDirectionsLoader
@@ -24,7 +25,21 @@ import kotlinx.coroutines.launch
 class RoomDirectionsViewModel(
     private val ask: suspend () -> RoomDirections,
     val style: MapStyle,
+    /** The steps to the room, or `null` when there is no room and building to ask for (a class without them). */
+    private val askSteps: (suspend (stepFree: Boolean) -> DirectionsOutcome)? = null,
 ) : ViewModel() {
+
+    /** `null` while the steps are being read, or when there is nothing to ask. */
+    var steps by mutableStateOf<DirectionsOutcome?>(null)
+        private set
+
+    /** The "Sin escaleras" switch. */
+    var stepFree by mutableStateOf(false)
+        private set
+
+    val hasSteps get() = askSteps != null
+
+    private var stepsJob: Job? = null
 
     var state by mutableStateOf<RoomDirections>(RoomDirections.Loading)
         private set
@@ -40,21 +55,41 @@ class RoomDirectionsViewModel(
         load()
     }
 
+    fun changeStepFree(on: Boolean) {
+        stepFree = on
+        loadSteps()
+    }
+
+    fun retrySteps() = loadSteps()
+
+    private fun loadSteps() {
+        val ask = askSteps ?: return
+        stepsJob?.cancel()
+        steps = null
+        stepsJob = viewModelScope.launch { steps = ask(stepFree) }
+    }
+
     private fun load() {
         job?.cancel()
         job = viewModelScope.launch { state = ask() }
+        loadSteps()
     }
 
     companion object {
-        fun factory(ref: ClassRef) = factory { it.load(ref) }
+        fun factory(ref: ClassRef) = factory(ref.room, ref.buildingCode) { it.load(ref) }
 
-        fun factory(space: SpaceRef) = factory { it.load(space.code, space.buildingCode) }
+        fun factory(space: SpaceRef) = factory(space.code, space.buildingCode) { it.load(space.code, space.buildingCode) }
 
-        private fun factory(ask: suspend (RoomDirectionsLoader) -> RoomDirections) = viewModelFactory {
+        private fun factory(room: String?, building: String?, ask: suspend (RoomDirectionsLoader) -> RoomDirections) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KAppApplication
                 val style = app.assets.open(MapStyle.ASSET).bufferedReader().use { MapStyle.parse(it.readText()) }
-                RoomDirectionsViewModel({ ask(app.container.roomDirections) }, style)
+                val steps: (suspend (Boolean) -> DirectionsOutcome)? = if (room != null && building != null) {
+                    { stepFree -> app.container.directions.load(room, building, stepFree = stepFree) }
+                } else {
+                    null
+                }
+                RoomDirectionsViewModel({ ask(app.container.roomDirections) }, style, steps)
             }
         }
     }

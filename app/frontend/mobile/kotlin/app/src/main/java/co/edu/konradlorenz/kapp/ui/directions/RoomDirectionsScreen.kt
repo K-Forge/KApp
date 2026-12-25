@@ -8,18 +8,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -90,8 +98,8 @@ private fun Directions(ref: ClassRef?, onBack: () -> Unit, viewModel: RoomDirect
         )
         when (val state = viewModel.state) {
             RoomDirections.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is RoomDirections.Placed -> OnFloor(state.place, state.plan, viewModel.style, placed = true, onRetry = viewModel::retry)
-            is RoomDirections.Unplaced -> OnFloor(state.place, state.plan, viewModel.style, placed = false, onRetry = viewModel::retry)
+            is RoomDirections.Placed -> OnFloor(state.place, state.plan, viewModel, placed = true)
+            is RoomDirections.Unplaced -> OnFloor(state.place, state.plan, viewModel, placed = false)
             RoomDirections.NotOnMap -> Notice(
                 ref, R.string.directions_not_on_map_title,
                 if (ref != null) R.string.directions_not_on_map_body else R.string.directions_space_not_on_map_body,
@@ -109,35 +117,71 @@ private fun Directions(ref: ClassRef?, onBack: () -> Unit, viewModel: RoomDirect
 }
 
 /**
- * The room's card over its floor. [placed] rooms are selected and centred on the plan; the others
- * say their exact place is not known, and the plan beside them has nothing highlighted.
+ * The room's card, and under it either the steps to get there or its floor. [placed] rooms are
+ * selected and centred on the plan; the others say their exact place is not known, and the plan has
+ * nothing highlighted. The steps open first: they are what the map always knows.
  */
 @Composable
-private fun OnFloor(place: RoomPlace, plan: FloorPlan?, style: MapStyle, placed: Boolean, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        PlaceCard(place, unplaced = !placed, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (plan == null) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.directions_floor_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.map_retry)) }
-                }
-            } else {
-                FloorCanvas(
-                    plan,
-                    style,
-                    tones.dark,
-                    Modifier.fillMaxSize().clipToBounds(),
-                    selected = place.spaceCode.takeIf { placed },
-                    focus = place.spaceCode.takeIf { placed },
-                )
+private fun OnFloor(place: RoomPlace, plan: FloorPlan?, viewModel: RoomDirectionsViewModel, placed: Boolean) {
+    var showPlan by rememberSaveable { mutableStateOf(!viewModel.hasSteps) }
+    val stepsOpen = viewModel.hasSteps && !showPlan
+    // With the steps open the whole page scrolls, the card included: at large text the card alone fills half the screen.
+    Column(if (stepsOpen) Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding() else Modifier.fillMaxSize()) {
+        if (viewModel.hasSteps) {
+            PlaceCard(place, unplaced = !placed, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)) {
+                SegmentedButton(
+                    selected = !showPlan,
+                    onClick = { showPlan = false },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.directions_tab_steps)) }
+                SegmentedButton(
+                    selected = showPlan,
+                    onClick = { showPlan = true },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.directions_tab_plan)) }
             }
+        } else {
+            PlaceCard(place, unplaced = !placed, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp))
+        }
+        if (stepsOpen) {
+            DirectionsSteps(
+                outcome = viewModel.steps,
+                stepFree = viewModel.stepFree,
+                onStepFree = viewModel::changeStepFree,
+                onRetry = viewModel::retrySteps,
+                modifier = Modifier.padding(ScreenPadding),
+            )
+        } else {
+            FloorPane(place, plan, viewModel.style, placed, viewModel::retry, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun FloorPane(place: RoomPlace, plan: FloorPlan?, style: MapStyle, placed: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (plan == null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.directions_floor_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.map_retry)) }
+            }
+        } else {
+            FloorCanvas(
+                plan,
+                style,
+                tones.dark,
+                Modifier.fillMaxSize().clipToBounds(),
+                selected = place.spaceCode.takeIf { placed },
+                focus = place.spaceCode.takeIf { placed },
+            )
         }
     }
 }
