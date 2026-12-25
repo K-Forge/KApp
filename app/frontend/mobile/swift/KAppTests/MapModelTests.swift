@@ -7,6 +7,7 @@ final class MapModelTests: XCTestCase {
     private final class Map: MapService {
         var buildingsAnswer: Result<[Building], APIError>
         var floors: [String: Result<Conditional<FloorPlan>, APIError>]
+        var delays: [String: Duration] = [:]
         private(set) var asked: [String] = []
 
         init(_ buildings: Result<[Building], APIError>, floors: [String: Result<Conditional<FloorPlan>, APIError>] = [:]) {
@@ -17,6 +18,7 @@ final class MapModelTests: XCTestCase {
         func buildings() async throws -> [Building] { try buildingsAnswer.get() }
         func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
             asked.append("\(building)/\(floor)")
+            if let wait = delays["\(building)/\(floor)"] { try await Task.sleep(for: wait) }
             return try (floors["\(building)/\(floor)"] ?? .failure(.notFound)).get()
         }
         func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
@@ -161,46 +163,101 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(model.floor, .notFound)
     }
 
-    private func result(_ code: String, floor: String = "P2", placed: Bool = true) -> SearchResult {
+    private func result(_ code: String, building: String = "A", floor: String = "P2", placed: Bool = true) -> SearchResult {
         SearchResult(
-            code: code, buildingCode: "A", floorCode: floor, name: "N", doorCode: nil, typeCode: "T", typeName: nil,
-            buildingName: "A", floorName: floor, placed: placed
+            code: code, buildingCode: building, floorCode: floor, name: "N", doorCode: nil, typeCode: "T", typeName: nil,
+            buildingName: building, floorName: floor, placed: placed
         )
     }
 
-    private func twoFloors() -> (Map, Building) {
+    /// The same space code `x` in two buildings, as the contract allows: codes are unique only inside a building.
+    private func twoBuildings(extra: [String: Result<Conditional<FloorPlan>, APIError>] = [:]) -> Map {
         let drawn = FloorSpace(code: "x", name: "X", typeCode: "T", shape: MapFixtures.square(0, 0, 10))
         let undrawn = FloorSpace(code: "u", name: "U", typeCode: "T")
-        let b = building("A", floors: [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P2", name: "P2", level: 2)])
-        return (Map(.success([b]), floors: [
-            "A/P1": .success(.fresh(plan("P1"), etag: nil)), "A/P2": .success(.fresh(plan("P2", spaces: [drawn, undrawn]), etag: nil)),
-        ]), b)
+        func floors(_ code: String) -> [BuildingFloor] { [BuildingFloor(code: "P1", name: "P1", level: 1), BuildingFloor(code: "P2", name: "P2", level: 2)] }
+        var answers: [String: Result<Conditional<FloorPlan>, APIError>] = [
+            "A/P1": .success(.fresh(plan("P1", spaces: [drawn]), etag: nil)),
+            "A/P2": .success(.fresh(plan("P2", spaces: [drawn, undrawn]), etag: nil)),
+            "B/P1": .success(.fresh(plan("P1", spaces: [drawn]), etag: nil)),
+            "B/P2": .success(.fresh(plan("P2", spaces: [drawn]), etag: nil)),
+        ]
+        answers.merge(extra) { _, new in new }
+        return Map(.success([building("A", floors: floors("A")), building("B", floors: floors("B"))]), floors: answers)
     }
 
     func testOpeningADrawnResultGoesToItsFloorSelectsItAndCentresOnIt() async {
-        let model = MapModel(service: twoFloors().0)
+        let model = MapModel(service: twoBuildings())
         await model.load()
-        await model.open(result("x"))
+        await model.open(result("x", building: "B", floor: "P2"))
+        XCTAssertEqual(model.buildingCode, "B")
         XCTAssertEqual(model.floorCode, "P2")
         XCTAssertEqual(model.selected, "x")
         XCTAssertEqual(model.focus, "x")
-        XCTAssertNil(model.preferredMode)
+        XCTAssertNil(model.chosenMode)
+        XCTAssertNil(model.openNotice)
     }
 
-    func testOpeningASpaceThatIsNotDrawnOpensTheListAndSelectsIt() async {
-        let model = MapModel(service: twoFloors().0)
+    func testABuildingTheListDoesNotHaveSelectsNothingAndSaysSo() async {
+        let model = MapModel(service: twoBuildings())
         await model.load()
-        await model.open(result("u", placed: false))
+        await model.open(result("x", building: "Z", floor: "P1"))
+        XCTAssertEqual(model.buildingCode, "A", "nothing moved")
+        XCTAssertNil(model.selected, "not the x of another building")
+        XCTAssertEqual(model.openNotice, MapModel.gone)
+    }
+
+    func testAFloorTheBuildingDoesNotHaveDoesNotFallBackToTheStartFloor() async {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P9"))
+        XCTAssertNil(model.selected)
+        XCTAssertEqual(model.openNotice, MapModel.gone)
+        XCTAssertNotEqual(model.floorCode, "P9")
+    }
+
+    func testASpaceTheFloorDoesNotListSaysSoEvenIfAnotherFloorHasThatCode() async {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        await model.open(result("u", building: "B", floor: "P2"))
+        XCTAssertNil(model.selected)
+        XCTAssertEqual(model.openNotice, MapModel.gone)
+    }
+
+    func testChangingFloorWhileAResultOpensLeavesTheReadersFloorUntouched() async {
+        let map = twoBuildings()
+        map.delays["A/P2"] = .milliseconds(150)
+        let model = MapModel(service: map)
+        await model.load()
+        let opening = Task { await model.open(result("x", building: "A", floor: "P2")) }
+        try? await Task.sleep(for: .milliseconds(30))
+        await model.choose(floor: "P1")
+        await opening.value
+        XCTAssertEqual(model.floorCode, "P1")
+        XCTAssertNil(model.selected, "the x of the floor the reader left is not selected on theirs")
+    }
+
+    func testRetryingAFloorThatFailedSelectsTheSpaceSearchedFor() async {
+        let map = twoBuildings(extra: ["B/P2": .failure(.offline)])
+        let model = MapModel(service: map)
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P2"))
+        XCTAssertEqual(model.floor, .failed(.offline))
+        map.floors["B/P2"] = map.floors["B/P1"]
+        await model.retryFloor()
+        XCTAssertEqual(model.selected, "x")
+    }
+
+    func testASpaceThatIsNotDrawnOpensTheListOnlyForThatOpening() async {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        await model.open(result("u", building: "A", floor: "P2", placed: false))
         XCTAssertEqual(model.selected, "u")
         XCTAssertNil(model.focus)
-        XCTAssertEqual(model.preferredMode, .list)
-    }
-
-    func testOpeningASpaceTheFloorNoLongerListsSelectsNothing() async {
-        let model = MapModel(service: twoFloors().0)
-        await model.load()
-        await model.open(result("gone"))
-        XCTAssertEqual(model.floorCode, "P2")
-        XCTAssertNil(model.selected)
+        XCTAssertEqual(model.chosenMode, .list)
+        XCTAssertNil(model.preferredMode, "what the reader chose is not overwritten")
+        await model.choose(floor: "P1")
+        XCTAssertNil(model.chosenMode, "the next floor opens as the reader had it")
+        model.setMode(.canvas)
+        XCTAssertEqual(model.chosenMode, .canvas)
     }
 }

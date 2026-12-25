@@ -51,6 +51,21 @@ final class MapModel {
     private(set) var focus: String?
     /// What the reader chose, nil until they do.
     var preferredMode: MapMode?
+    /// A space that is not drawn was opened from a search: the Lista shows it, for this opening only.
+    /// It ends with the reader's next choice of floor or of view, and never replaces what they chose.
+    private(set) var openInList = false
+    /// Why a search result could not be opened, said as it is. Nil when there is nothing to say.
+    private(set) var openNotice: String?
+    /// The result being opened: its space is selected once its own floor has been read.
+    private var wanted: SearchResult?
+
+    /// The view the reader chose, or the Lista for a space that is not drawn.
+    var chosenMode: MapMode? { openInList ? .list : preferredMode }
+
+    func setMode(_ mode: MapMode) {
+        preferredMode = mode
+        openInList = false
+    }
 
     /// Mapa's search over the whole campus.
     let search: CampusSearchModel
@@ -126,10 +141,15 @@ final class MapModel {
     }
 
     /// Reads the floor again: what the retry button does.
-    func choose(floor code: String?) async {
+    func choose(floor code: String?) async { await choose(floor: code, opening: nil) }
+
+    private func choose(floor code: String?, opening result: SearchResult?) async {
         floorCode = code
         selected = nil
         focus = nil
+        wanted = result
+        openInList = false
+        openNotice = nil
         guard let building = buildingCode, let code else {
             reading?.cancel()
             floor = .none
@@ -143,20 +163,41 @@ final class MapModel {
         await task.value
     }
 
-    /// Opens a search result: its building and floor, with the space selected and, when the plan draws
-    /// it, centred. One the plan does not draw opens in the Lista, whose card says so.
+    /// Opens a search result: its building and floor, with the space selected and, when the plan
+    /// draws it, centred. Codes are only unique inside a building, so nothing is selected unless the
+    /// floor read is the result's own building and floor and has the space; otherwise it says so.
+    /// One the plan does not draw opens in the Lista, whose card says so.
     func open(_ result: SearchResult) async {
-        if buildingCode != result.buildingCode || floorCode != result.floorCode {
-            await choose(building: result.buildingCode, floor: result.floorCode)
+        await load()
+        guard case .loaded(let all) = buildings,
+              let building = all.first(where: { $0.code == result.buildingCode }),
+              building.floors.contains(where: { $0.code == result.floorCode })
+        else {
+            openNotice = Self.gone
+            return
         }
-        // A floor the map no longer has, or a space it no longer lists, opens what there is and says nothing more.
-        guard case .loaded(let reading) = floor, reading.plan.spaces.contains(where: { $0.code == result.code }) else { return }
-        selected = result.code
-        focus = result.placed ? result.code : nil
-        if !result.placed { preferredMode = .list }
+        buildingCode = result.buildingCode
+        await choose(floor: result.floorCode, opening: result)
     }
 
-    func retryFloor() async { await choose(floor: floorCode) }
+    /// Selects the space being opened once its floor is on screen.
+    private func settleOpening() {
+        guard let result = wanted, buildingCode == result.buildingCode, floorCode == result.floorCode,
+              case .loaded(let reading) = floor else { return }
+        wanted = nil
+        guard let space = reading.plan.spaces.first(where: { $0.code == result.code }) else {
+            openNotice = Self.gone
+            return
+        }
+        selected = space.code
+        let drawn = space.shape.count >= 3
+        focus = drawn ? space.code : nil
+        openInList = !drawn
+    }
+
+    static let gone = "Ese lugar ya no está en el mapa."
+
+    func retryFloor() async { await choose(floor: floorCode, opening: wanted) }
 
     func select(_ space: FloorSpace?) { selected = space?.code }
 
@@ -173,5 +214,6 @@ final class MapModel {
         guard !Task.isCancelled, buildingCode == building, floorCode == code else { return }
         if keepingOnFailure, case .failed = result { return }
         floor = result
+        settleOpening()
     }
 }

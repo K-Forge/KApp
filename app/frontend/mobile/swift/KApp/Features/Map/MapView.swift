@@ -37,6 +37,7 @@ struct MapView: View {
             VStack(spacing: 0) {
                 CampusSearchField(model: model)
                 if model.search.state == .idle {
+                    if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding) }
                     pickers
                     floor
                 } else {
@@ -128,7 +129,7 @@ struct MapView: View {
     @ViewBuilder
     private func loaded(_ reading: FloorReading) -> some View {
         let plan = reading.plan
-        let mode = MapMode.effective(preferred: model.preferredMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver, drawn: !plan.placed.isEmpty)
+        let mode = MapMode.effective(preferred: model.chosenMode, accessibilitySize: typeSize.isAccessibilitySize, voiceOver: voiceOver, drawn: !plan.placed.isEmpty)
         VStack(spacing: 8) {
             if let saved = reading.savedAt {
                 VStack(alignment: .leading, spacing: 4) {
@@ -143,7 +144,7 @@ struct MapView: View {
                 .padding(.horizontal, KMetrics.screenPadding)
             }
             if !plan.placed.isEmpty {
-                Picker("Vista", selection: Binding(get: { mode }, set: { model.preferredMode = $0 })) {
+                Picker("Vista", selection: Binding(get: { mode }, set: { model.setMode($0) })) {
                     ForEach(MapMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
