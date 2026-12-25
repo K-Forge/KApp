@@ -1,6 +1,6 @@
 package co.edu.konradlorenz.kapp.lostandfound.service;
 
-import com.mongodb.MongoWriteException;
+import com.mongodb.MongoException;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.UpdateOptions;
@@ -71,9 +71,10 @@ public class AttemptLimiter {
             try {
                 return mongo.getCollection(COLLECTION).findOneAndUpdate(new Document("_id", key), pipeline,
                         new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER));
-            } catch (MongoWriteException e) {
-                // Two first attempts upserted the same key at once; the loser finds the document on its retry.
-                if (e.getError().getCode() != 11000 || attempt >= 2) {
+            } catch (MongoException e) {
+                // Two first attempts upserted the same key at once (E11000, which a command reports as a
+                // MongoCommandException); the loser finds the document on its retry.
+                if (e.getCode() != 11000 || attempt >= 2) {
                     throw e;
                 }
             }

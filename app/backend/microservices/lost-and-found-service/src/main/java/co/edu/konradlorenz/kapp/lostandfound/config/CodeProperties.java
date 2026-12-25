@@ -27,4 +27,12 @@ public record CodeProperties(
         deliveryAttempts = deliveryAttempts == 0 ? 10 : deliveryAttempts;
         deliveryWindow = deliveryWindow == null ? Duration.ofMinutes(10) : deliveryWindow;
     }
+
+    /** Without the secret: a properties object ends up in logs and in the context's failure reports. */
+    @Override
+    public String toString() {
+        return "CodeProperties[secret=***, handInTtl=" + handInTtl + ", deliveryTtl=" + deliveryTtl
+                + ", handInAttempts=" + handInAttempts + ", handInWindow=" + handInWindow
+                + ", deliveryAttempts=" + deliveryAttempts + ", deliveryWindow=" + deliveryWindow + "]";
+    }
 }
