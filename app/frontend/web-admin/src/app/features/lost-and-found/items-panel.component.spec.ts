@@ -93,4 +93,58 @@ describe('ItemsPanelComponent', () => {
     expect(rows[2]).not.toContain('Reception · account');
     expect(rows[2]).not.toContain('claimant');
   });
+  const failure = { timestamp: 't', status: 502, error: 'Bad Gateway', message: 'x', path: '/p' };
+
+  it('keeps the objects already read, and their open history, when "Show more" fails, and retries with the same cursor', () => {
+    const { fixture, http, base, el } = open();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: 'opaque-1' });
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('See the history'))!.click();
+    http.expectOne(`${base}/items/${ITEM.id}/history`).flush({ itemId: ITEM.id, events: [{ id: 'e1', type: 'HANDED_IN', at: '2026-12-22T19:41:07Z', actorId: 'a'.repeat(36), claimId: null, reason: null }] });
+    fixture.detectChanges();
+
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Show more'))!.click();
+    http.expectOne((r) => r.url === `${base}/items`).flush(failure, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Llavero azul con tres llaves.');
+    expect(el.querySelector('.history li')).not.toBeNull();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('not an empty list');
+
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
+    const again = http.expectOne((r) => r.url === `${base}/items`);
+    expect(again.request.params.get('cursor')).toBe('opaque-1');
+    again.flush({ items: [{ ...ITEM, id: 'second' }], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.object').length).toBe(2);
+  });
+
+  it('refreshes from the first page with the filters it has, keeping the list until the new one arrives', () => {
+    const { fixture, http, base, el } = open();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+    const category = el.querySelector<HTMLSelectElement>('#items-category')!;
+    category.value = 'KEYS';
+    category.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Refresh'))!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.object').length).toBe(1);
+    const refresh = http.expectOne((r) => r.url === `${base}/items`);
+    expect(refresh.request.params.get('categoryCode')).toBe('KEYS');
+    expect(refresh.request.params.has('cursor')).toBe(false);
+    refresh.flush({ items: [{ ...ITEM, id: 'new' }, ITEM], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.object').length).toBe(2);
+  });
+
+  it('gives each history button a name that says which object it is for', () => {
+    const { fixture, http, base, el } = open();
+    http.expectOne((r) => r.url === `${base}/items`).flush({ items: [ITEM], nextCursor: null });
+    fixture.detectChanges();
+    const label = [...el.querySelectorAll('.object button')][0].getAttribute('aria-label');
+    expect(label).toContain('Llaves');
+    expect(label).toContain('Llavero azul');
+  });
 });

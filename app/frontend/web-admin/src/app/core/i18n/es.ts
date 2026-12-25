@@ -1397,4 +1397,7 @@ export const ES: Record<string, string> = {
   'Hide the history': 'Ocultar la historia',
   'Reason: {reason}': 'Motivo: {reason}',
   'Show more': 'Mostrar más',
+  'Refresh': 'Actualizar',
+  'See the history of {object}': 'Ver la historia de {object}',
+  'Hide the history of {object}': 'Ocultar la historia de {object}',
 };

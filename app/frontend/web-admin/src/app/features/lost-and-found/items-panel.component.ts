@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppHttpError } from '../../core/http/api-http-error';
+import { t } from '../../core/i18n/i18n.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { actorText, eventLabel, placeText, shortId, statusLabel } from './desk-format';
+import { actorText, eventLabel, placeText, statusLabel } from './desk-format';
 import { type DeskProblem, deskMessage, deskProblem } from './desk-problem';
 import type { Category, ItemHistory, ItemStatus, ReceptionItem } from './lost-and-found.model';
 import { LostAndFoundService } from './lost-and-found.service';
@@ -22,7 +24,10 @@ type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card stack" aria-labelledby="items-title">
-      <h2 id="items-title">{{ 'Objects' | t }}</h2>
+      <div class="row-between">
+        <h2 id="items-title">{{ 'Objects' | t }}</h2>
+        <button type="button" class="btn btn-sm" [attr.aria-disabled]="loading()" (click)="refresh()">{{ 'Refresh' | t }}</button>
+      </div>
 
       <div class="filters">
         <div class="field">
@@ -48,7 +53,7 @@ type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 
       @if (problem(); as p) {
         <div class="problem" role="alert">
           <p>{{ message(p) }}</p>
-          <button type="button" class="btn btn-sm" (click)="reload()">{{ 'Try again' | t }}</button>
+          <button type="button" class="btn btn-sm" (click)="retry()">{{ 'Try again' | t }}</button>
         </div>
       } @else if (loading() && items().length === 0) {
         <p role="status">{{ 'Loading…' | t }}</p>
@@ -76,6 +81,7 @@ type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 
                 type="button"
                 class="btn btn-sm"
                 [attr.aria-expanded]="isOpen(item.id)"
+                [attr.aria-label]="historyLabel(item)"
                 [attr.aria-controls]="'history-' + item.id"
                 (click)="toggleHistory(item)"
               >
@@ -109,7 +115,13 @@ type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 
             </li>
           }
         </ul>
-        @if (nextCursor()) {
+        @if (inlineProblem(); as p) {
+          <div class="problem" role="alert">
+            <p>{{ message(p) }}</p>
+            <button type="button" class="btn btn-sm" (click)="retry()">{{ 'Try again' | t }}</button>
+          </div>
+        }
+        @if (nextCursor() && !inlineProblem()) {
           <div>
             <button type="button" class="btn" [disabled]="loading()" (click)="more()">{{ 'Show more' | t }}</button>
           </div>
@@ -175,6 +187,7 @@ type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 
 })
 export class ItemsPanelComponent {
   private readonly service = inject(LostAndFoundService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly categories = input<Category[]>([]);
 
@@ -182,7 +195,10 @@ export class ItemsPanelComponent {
   readonly items = signal<ReceptionItem[]>([]);
   readonly nextCursor = signal<string | null>(null);
   readonly loading = signal(false);
+  /** The first page could not be read: nothing to show but the problem. */
   readonly problem = signal<DeskProblem | null>(null);
+  /** A later page or a refresh failed: what was read stays, and the problem sits under it. */
+  readonly inlineProblem = signal<DeskProblem | null>(null);
   readonly histories = signal<Record<string, Loaded<ItemHistory>>>({});
 
   private status: ItemStatus | undefined;
@@ -197,7 +213,6 @@ export class ItemsPanelComponent {
   readonly label = statusLabel;
   readonly eventLabel = eventLabel;
   readonly actor = actorText;
-  readonly shortId = shortId;
 
   place(item: ReceptionItem): string {
     return placeText(item.place);
@@ -219,34 +234,68 @@ export class ItemsPanelComponent {
     this.reload();
   }
 
+  /** A filter changed: start from the first page. */
   reload(): void {
     this.items.set([]);
     this.nextCursor.set(null);
     this.histories.set({});
-    this.fetch(null);
+    this.fetch(null, true);
+  }
+
+  /** Read the first page again, with the same filters, keeping what is on the screen until it arrives. */
+  refresh(): void {
+    if (this.loading()) return;
+    this.fetch(null, true);
   }
 
   more(): void {
-    this.fetch(this.nextCursor());
+    if (this.loading()) return;
+    this.fetch(this.nextCursor(), false);
   }
 
-  private fetch(cursor: string | null): void {
+  /** Asks for exactly what failed: the same page, by the same cursor. */
+  retry(): void {
+    this.fetch(this.lastCursor, this.lastReplace);
+  }
+
+  private lastCursor: string | null = null;
+  private lastReplace = true;
+
+  private fetch(cursor: string | null, replace: boolean): void {
+    this.lastCursor = cursor;
+    this.lastReplace = replace;
     const generation = ++this.generation;
     this.loading.set(true);
     this.problem.set(null);
-    this.service.items({ status: this.status, categoryCode: this.categoryCode, cursor }).subscribe({
-      next: (page) => {
-        if (generation !== this.generation) return;
-        this.items.update((items) => [...items, ...page.items]);
-        this.nextCursor.set(page.nextCursor);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        if (generation !== this.generation) return;
-        this.loading.set(false);
-        this.problem.set(deskProblem(err instanceof AppHttpError ? err.apiError : null));
-      },
-    });
+    this.inlineProblem.set(null);
+    this.service
+      .items({ status: this.status, categoryCode: this.categoryCode, cursor })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          if (generation !== this.generation) return;
+          this.items.update((items) => (replace ? page.items : [...items, ...page.items]));
+          this.nextCursor.set(page.nextCursor);
+          this.loading.set(false);
+        },
+        error: (err: unknown) => {
+          if (generation !== this.generation) return;
+          this.loading.set(false);
+          const problem = deskProblem(err instanceof AppHttpError ? err.apiError : null);
+          if (this.items().length === 0) this.problem.set(problem);
+          else this.inlineProblem.set(problem);
+        },
+      });
+  }
+
+  historyLabel(item: ReceptionItem): string {
+    const object = this.nameOf(item);
+    return this.isOpen(item.id) ? t('Hide the history of {object}', { object }) : t('See the history of {object}', { object });
+  }
+
+  private nameOf(item: ReceptionItem): string {
+    const text = item.description.length > 40 ? `${item.description.slice(0, 40)}…` : item.description;
+    return `${item.categoryName}: ${text}`;
   }
 
   isOpen(itemId: string): boolean {
@@ -259,7 +308,7 @@ export class ItemsPanelComponent {
       return;
     }
     this.histories.update((all) => ({ ...all, [item.id]: { state: 'loading' } }));
-    this.service.history(item.id).subscribe({
+    this.service.history(item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (history) => this.histories.update((all) => (item.id in all ? { ...all, [item.id]: { state: 'ready', value: history } } : all)),
       error: (err: unknown) =>
         this.histories.update((all) =>
