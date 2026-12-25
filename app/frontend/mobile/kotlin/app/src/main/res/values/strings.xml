@@ -25,6 +25,7 @@
     <string name="login_mock_student">Estudiante</string>
     <string name="login_mock_professor">Profesor</string>
     <string name="login_mock_staff">Administrativo</string>
+    <string name="login_mock_unassigned">Sin rol</string>
     <!-- The demo build's own entry, under the product's login (LoginScreen's DemoSection). -->
     <string name="login_demo_toggle">Modo demostración</string>
     <string name="login_demo_body">Entra sin cuenta ni servidor, con uno de los perfiles de ejemplo.</string>
@@ -209,6 +210,7 @@
     <string name="schedule_next_month">Mes siguiente</string>
     <string name="schedule_day_description">%1$s %2$d</string>
     <string name="schedule_day_description_today">%1$s %2$d, hoy</string>
+    <string name="schedule_named_room_building">%1$s · %2$s</string>
     <string name="schedule_room_building">Salón %1$s · %2$s</string>
     <string name="schedule_class_description">%1$s, de %2$s a %3$s, salón %4$s</string>
     <string name="schedule_class_description_no_room">%1$s, de %2$s a %3$s, sin salón asignado</string>

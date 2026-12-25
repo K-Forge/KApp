@@ -117,6 +117,7 @@ fun DayAxis(
     days: List<AxisDay>,
     nowMinute: Int,
     buildings: Map<String, String>,
+    roomNames: Map<String, String> = emptyMap(),
     focus: Int,
     focusKey: Any,
     onOpen: (ClassOccurrence) -> Unit,
@@ -141,7 +142,7 @@ fun DayAxis(
             .navigationBarsPadding(),
     ) {
         header()
-        AxisBody(axis, days, nowMinute, buildings, onOpen)
+        AxisBody(axis, days, nowMinute, buildings, roomNames, onOpen)
     }
 }
 
@@ -151,6 +152,7 @@ private fun AxisBody(
     days: List<AxisDay>,
     nowMinute: Int,
     buildings: Map<String, String>,
+    roomNames: Map<String, String>,
     onOpen: (ClassOccurrence) -> Unit,
 ) {
     val line = tones.borderSoft
@@ -193,6 +195,7 @@ private fun AxisBody(
                     placed = placed,
                     narrow = placed.columns > 1 || days.size > 1,
                     building = buildings[roomKey(placed.occurrence)],
+                    roomName = roomNames[roomKey(placed.occurrence)],
                     modifier = Modifier
                         .offset(
                             x = Gutter + columnWidth * index + 2.dp + slot * placed.column,
@@ -250,6 +253,7 @@ private fun Block(
     placed: Placement,
     narrow: Boolean,
     building: String?,
+    roomName: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -296,6 +300,8 @@ private fun Block(
                 text = when {
                     room == null -> stringResource(R.string.room_none)
                     // The building says where to walk; it needs the width a narrow column does not have.
+                    roomName != null && building != null && !narrow -> stringResource(R.string.schedule_named_room_building, roomName, building)
+                    roomName != null -> roomName
                     building != null && !narrow -> stringResource(R.string.schedule_room_building, room, building)
                     else -> stringResource(R.string.room_number, room)
                 },

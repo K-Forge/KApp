@@ -109,6 +109,13 @@ class ScheduleViewModel(
     var buildings by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
+    /**
+     * The name the map gives a room whose SINU value is a code (`P2-SALA-COMPUTO-1`), by [roomKey]. A plain
+     * number ("405") is what the door says and stays as it is; a room the map does not name has no entry.
+     */
+    var roomNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
     private val buildingsAsked = mutableSetOf<String>()
 
     /** The walk the map gave between two buildings, by [walkKey]. A walk it did not give is absent. */
@@ -185,8 +192,10 @@ class ScheduleViewModel(
             val code = occurrence.buildingCode ?: return@forEach
             viewModelScope.launch {
                 when (val found = repository.space(room, code)) {
-                    is RoomLookup.Found -> found.space.building.name.takeIf { it.isNotBlank() }
-                        ?.let { buildings = buildings + (key to it) }
+                    is RoomLookup.Found -> {
+                        found.space.building.name.takeIf { it.isNotBlank() }?.let { buildings = buildings + (key to it) }
+                        mapRoomName(room, found.space.name)?.let { roomNames = roomNames + (key to it) }
+                    }
                     // The map answered that it does not know the room: asking again would say the same.
                     RoomLookup.NotOnMap -> Unit
                     // No network, or the map failed: the next time the day is drawn it is asked again.
@@ -315,3 +324,7 @@ fun roomKey(occurrence: ClassOccurrence): String? {
     val building = occurrence.buildingCode ?: return null
     return "$building/$room"
 }
+
+/** The map's name for a room, only when SINU gave a code (it has a hyphen, like `P2-SALA-COMPUTO-1`) and the map has a name. */
+fun mapRoomName(room: String, mapName: String?): String? =
+    mapName?.trim()?.takeIf { it.isNotEmpty() && '-' in room && !it.equals(room, ignoreCase = true) }
