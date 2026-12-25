@@ -3,6 +3,11 @@ package co.edu.konradlorenz.kapp.ui.lostfound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -231,7 +236,7 @@ private fun <T> Choices(
                 Text(stringResource(R.string.lostfound_retry))
             }
         }
-        is Options.Ready -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        is Options.Ready -> Column(modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
             Choice(all, chosen == null) { onChoose(null) }
             options.values.forEach { Choice(name(it), chosen == code(it)) { onChoose(code(it)) } }
         }
@@ -244,8 +249,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .semantics { role = Role.RadioButton }
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -286,7 +290,8 @@ private fun Items(list: ItemListState.Loaded, onMore: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = ScreenPadding, end = ScreenPadding, bottom = 24.dp,
+            start = ScreenPadding, end = ScreenPadding,
+            bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -303,7 +308,13 @@ private fun Items(list: ItemListState.Loaded, onMore: () -> Unit) {
         item {
             when {
                 list.loadingMore -> Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
+                    val reading = stringResource(R.string.lostfound_more_loading)
+                    CircularProgressIndicator(
+                        Modifier.size(28.dp).semantics {
+                            contentDescription = reading
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    )
                 }
                 list.moreProblem != null -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
