@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
+import co.edu.konradlorenz.kapp.ui.common.roomText
+import co.edu.konradlorenz.kapp.ui.schedule.roomKey
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
 import co.edu.konradlorenz.kapp.ui.common.BandContentHeight
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
@@ -189,13 +191,14 @@ private fun HomeContent(
                     // a line of grey text there landed on the purple.
                     DayState.Unavailable -> DayUnavailableCard(onRetryDay)
                     is DayState.Classes -> when (val focus = state.day.plan.focus) {
-                        is DayFocus.Current -> FocusCard(focus.occurrence, state.day.building, Focus.Now, onDirections)
+                        is DayFocus.Current -> FocusCard(focus.occurrence, state.day.building, Focus.Now, onDirections, roomName = state.day.roomNames[roomKey(focus.occurrence)])
                         is DayFocus.Upcoming -> FocusCard(
                             focus.occurrence,
                             state.day.building,
                             Focus.In(focus.startsInMinutes),
                             onDirections,
                             state.day.leave,
+                            roomName = state.day.roomNames[roomKey(focus.occurrence)],
                         )
                         // Every class is over: there is nothing to walk to, but the day stays below.
                         DayFocus.AllDone, DayFocus.NoClasses -> FreeDayCard(onOpen, done = true)
@@ -328,6 +331,7 @@ private fun FocusCard(
     focus: Focus,
     onDirections: (ClassRef) -> Unit,
     leave: LeaveAdvice.At? = null,
+    roomName: String? = null,
 ) {
     RailCard(rail = hexColor(occurrence.color, Subject), railWidth = 6.dp, shape = CardShape, elevation = 10.dp) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -357,8 +361,7 @@ private fun FocusCard(
                     R.string.home_next_when_where,
                     occurrence.startTime,
                     occurrence.endTime,
-                    roomLabel(occurrence.room),
-                    building ?: occurrence.sede,
+                    roomText(occurrence.room, roomName, building ?: occurrence.sede),
                 ),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
@@ -795,11 +798,6 @@ private fun SemesterSkeleton() {
     }
 }
 
-/** "Salón 405", or "Sin salón asignado": a null room is SINU telling us so, not a gap. */
-@Composable
-private fun roomLabel(room: String?): String =
-    if (room == null) stringResource(R.string.room_none) else stringResource(R.string.room_number, room)
-
 /**
  * "Tu día" and what follows it: today's classes in order, the finished ones muted, the free time
  * between them, and then the next day with classes. Only what the timetable says.
@@ -817,7 +815,7 @@ private fun DaySection(state: HomeUiState, onOpen: (KAppDestination) -> Unit) {
             classes.plan.items.forEach { item ->
                 when (item) {
                     is DayItem.Gap -> GapRow(item.minutes)
-                    is DayItem.Lesson -> LessonRow(item.occurrence, item.status)
+                    is DayItem.Lesson -> LessonRow(item.occurrence, item.status, classes.roomNames[roomKey(item.occurrence)])
                 }
             }
         }
@@ -844,7 +842,7 @@ private fun GapRow(minutes: Int) {
 
 /** One class of today. A finished one is muted and says when it ended. */
 @Composable
-private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus) {
+private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus, roomName: String?) {
     val muted = status == ClassStatus.Finished
     RailCard(
         rail = hexColor(occurrence.color, Subject).let { if (muted) it.copy(alpha = 0.4f) else it },
@@ -891,9 +889,9 @@ private fun LessonRow(occurrence: ClassOccurrence, status: ClassStatus) {
                         ClassStatus.Current -> stringResource(
                             R.string.home_day_current,
                             occurrence.endTime,
-                            roomLabel(occurrence.room),
+                            roomText(occurrence.room, roomName, null),
                         )
-                        ClassStatus.Upcoming -> roomLabel(occurrence.room)
+                        ClassStatus.Upcoming -> roomText(occurrence.room, roomName, null)
                     },
                     fontSize = 12.sp,
                     lineHeight = 15.sp,

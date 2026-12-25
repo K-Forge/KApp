@@ -100,7 +100,13 @@ sealed interface DayState {
      * [building] is the building's name for the focus class once the map resolves its room
      * (#251); until then, or when it does not, the card shows the sede.
      */
-    data class Classes(val plan: DayPlan, val building: String? = null, val leave: LeaveAdvice.At? = null) : DayState
+    data class Classes(
+        val plan: DayPlan,
+        val building: String? = null,
+        val leave: LeaveAdvice.At? = null,
+        /** The map's name for a room SINU wrote as a code, by [roomKey]; a room the map does not name has none. */
+        val roomNames: Map<String, String> = emptyMap(),
+    ) : DayState
 }
 
 /**

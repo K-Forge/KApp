@@ -7,6 +7,7 @@ import co.edu.konradlorenz.kapp.data.schedule.ScheduleResult
 import co.edu.konradlorenz.kapp.data.schedule.WeekAgenda
 import co.edu.konradlorenz.kapp.data.schedule.previousInOtherBuilding
 import co.edu.konradlorenz.kapp.data.schedule.upcomingDay
+import co.edu.konradlorenz.kapp.ui.schedule.roomKey
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,10 @@ internal class HomeDay(
     /** The map's building name, and for which class it was resolved. */
     private var building: Pair<ClassOccurrence, String>? = null
 
+    /** The map's name for the rooms SINU wrote as a code, by [roomKey], and the rooms already asked. */
+    private var roomNames: Map<String, String> = emptyMap()
+    private val roomNamesAsked = mutableSetOf<String>()
+
     /** The walk to the class on the card, and for which class it was asked. */
     private var walkTo: Pair<ClassOccurrence, Int>? = null
     private var walkAsked: String? = null
@@ -95,6 +100,8 @@ internal class HomeDay(
         classes = null
         building = null
         buildingAsked = null
+        roomNames = emptyMap()
+        roomNamesAsked.clear()
         walkTo = null
         walkAsked = null
         offlineSince = null
@@ -128,10 +135,11 @@ internal class HomeDay(
 
     private fun render() {
         val read = classes ?: return
-        day = dayOf(read, now(), pensumNames, building, walkTo)
+        day = dayOf(read, now(), pensumNames, building, walkTo, roomNames)
         onChange()
         askBuilding()
         askWalk()
+        askRoomNames()
     }
 
     /**
@@ -155,6 +163,25 @@ internal class HomeDay(
             if (readFor != date) return@launch
             building = occurrence to name
             render()
+        }
+    }
+
+    /**
+     * The map's name for each room of the day that SINU wrote as a code, once per room and on its own:
+     * Inicio shows the name the map gives, and the code until it does (or when it never does).
+     */
+    private fun askRoomNames() {
+        val read = classes ?: return
+        val date = readFor
+        read.forEach { occurrence ->
+            val key = roomKey(occurrence) ?: return@forEach
+            if (!roomNamesAsked.add(key)) return@forEach
+            scope.launch {
+                val name = schedule.roomNameOf(occurrence) ?: return@launch
+                if (readFor != date) return@launch
+                roomNames = roomNames + (key to name)
+                render()
+            }
         }
     }
 

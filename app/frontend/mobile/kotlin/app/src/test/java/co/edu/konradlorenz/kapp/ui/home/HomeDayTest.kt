@@ -52,6 +52,7 @@ class HomeDayTest {
         val days = mutableMapOf<String, List<ClassOccurrence>>()
         val daysAsked = mutableListOf<String>()
         val roomsAsked = mutableListOf<String>()
+        val names = mutableMapOf<String, String>()
         var weeks: (String?) -> WeekAgenda = { WeekAgenda(it.orEmpty(), it.orEmpty(), WeekDays.associateWith { emptyList() }) }
         override suspend fun mySchedule(): Schedule = error("not used")
         override suspend fun myDay(date: String): List<ClassOccurrence> {
@@ -65,6 +66,7 @@ class HomeDayTest {
             roomsAsked += room
             return SpaceDetail(
                 code = room,
+                name = names[room],
                 floor = SpaceFloor("P1", "Piso 1", 1.0),
                 building = SpaceBuilding(buildingCode, "Edificio $room"),
             )
@@ -93,6 +95,22 @@ class HomeDayTest {
         // Tuesday has nothing: yesterday's class is gone, and the day was read for the new date.
         assertEquals(DayState.NoClassesToday, home.day)
         assertEquals(listOf("2026-12-21", "2026-12-22"), api.daysAsked)
+    }
+
+    @Test
+    fun `a room SINU wrote as a code gets the name the map gives, and a plain number does not`() {
+        val api = Fake()
+        api.days["2026-12-21"] = listOf(
+            occurrence("1", "07:00", "09:00", "P2-SALA-COMPUTO-1"),
+            occurrence("2", "10:00", "12:00", "405"),
+        )
+        api.names["P2-SALA-COMPUTO-1"] = "Sala de cómputo 1"
+        api.names["405"] = "Salón 405"
+        val home = homeDay(api, { monday }, { LocalTime.of(6, 0) })
+
+        home.load()
+
+        assertEquals(mapOf("EC/P2-SALA-COMPUTO-1" to "Sala de cómputo 1"), (home.day as DayState.Classes).roomNames)
     }
 
     @Test
