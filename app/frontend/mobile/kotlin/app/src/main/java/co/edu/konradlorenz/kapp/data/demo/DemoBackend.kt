@@ -60,12 +60,22 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
             }
             if (route == "api/map/space-types") return request.respond(200, spaces.types())
         }
-        val answer = answerFor(
-            method = request.method,
-            path = request.url.encodedPath,
-            buildingCode = request.url.queryParameter("buildingCode"),
-            prefer = request.header("Prefer"),
-        )
+        val answer = if (request.method == "GET" && request.url.encodedPath.trim('/') == "api/map/directions") {
+            DemoAnswer.Asset(
+                directionsAsset(
+                    request.url.queryParameter("toBuilding"),
+                    request.url.queryParameter("to"),
+                    request.url.queryParameter("stepFree") == "true",
+                ),
+            )
+        } else {
+            answerFor(
+                method = request.method,
+                path = request.url.encodedPath,
+                buildingCode = request.url.queryParameter("buildingCode"),
+                prefer = request.header("Prefer"),
+            )
+        }
         return when (answer) {
             DemoAnswer.NoContent -> request.respond(204, "")
             is DemoAnswer.Asset -> try {
@@ -109,6 +119,14 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                 else -> DemoAnswer.Asset("$verb/$route.json")
             }
         }
+
+        /**
+         * The file of a room's directions: one per building and room, and a second one with the stairs
+         * left out for `stepFree=true`. A room with no file answers `404`, as the map does for one it does
+         * not know.
+         */
+        fun directionsAsset(toBuilding: String?, to: String?, stepFree: Boolean) =
+            "get/api/map/directions/$toBuilding-$to${if (stepFree) ".stepfree" else ""}.json"
 
         /**
          * The plan `POST /api/semaphore/me/plans` creates out of its request [body]: empty, named

@@ -10,6 +10,7 @@ import co.edu.konradlorenz.kapp.data.crypto.AesGcmCipher
 import co.edu.konradlorenz.kapp.data.demo.DemoBackend
 import co.edu.konradlorenz.kapp.data.demo.DemoClock
 import co.edu.konradlorenz.kapp.data.map.CampusSearch
+import co.edu.konradlorenz.kapp.data.map.DirectionsLoader
 import co.edu.konradlorenz.kapp.data.map.FloorRepository
 import co.edu.konradlorenz.kapp.data.network.KAppApi
 import co.edu.konradlorenz.kapp.data.network.NetworkStatus
@@ -109,6 +110,9 @@ class AppContainer(context: Context) {
 
     /** Where a class's room is, out of the answers the map already gives (#298). */
     val roomDirections = RoomDirectionsLoader(schedule, api.map, floors)
+
+    /** The steps to a room, from what the map knows (#301). */
+    val directions = DirectionsLoader(api.directions)
 
     init {
         // The profile follows the session: read when somebody is signed in - including a session

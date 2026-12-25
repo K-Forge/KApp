@@ -1,0 +1,61 @@
+{
+    "destination": {
+        "spaceCode": "508",
+        "doorCode": "508",
+        "name": "Aula 508",
+        "buildingCode": "EC",
+        "buildingName": "Edificio Central",
+        "buildingAddress": "Cra. 9 Bis # 62-43",
+        "floorCode": "P5",
+        "floorName": "Piso 5",
+        "floorLevel": 5
+    },
+    "precision": "FLOOR",
+    "steps": [
+        {
+            "kind": "ENTER",
+            "buildingCode": "EC",
+            "floorCode": "P1",
+            "floorName": "Piso 1",
+            "entrances": [
+                {
+                    "spaceCode": "P1-ENTRADA-NORTE",
+                    "name": "Entrada norte"
+                },
+                {
+                    "spaceCode": "P1-ENTRADA-SUR",
+                    "name": "Entrada sur"
+                }
+            ]
+        },
+        {
+            "kind": "TAKE_VERTICAL",
+            "fromFloorCode": "P1",
+            "fromFloorName": "Piso 1",
+            "toFloorCode": "P5",
+            "toFloorName": "Piso 5",
+            "options": [
+                {
+                    "verticalCode": "EC-ASC-BANOS",
+                    "typeCode": "ELEVATOR",
+                    "name": "Ascensor central",
+                    "fromSpaceCode": "P1-ASC-BANOS",
+                    "toSpaceCode": "P4-ASC-BANOS"
+                },
+                {
+                    "verticalCode": "EC-ASC-CENTRAL",
+                    "typeCode": "ELEVATOR",
+                    "name": "Ascensores centrales",
+                    "fromSpaceCode": "P1-ASC-CENTRAL",
+                    "toSpaceCode": "P4-ASC-CENTRAL"
+                }
+            ]
+        },
+        {
+            "kind": "FIND_SPACE",
+            "spaceCode": "508",
+            "floorCode": "P5"
+        }
+    ],
+    "stepFree": "UNKNOWN"
+}

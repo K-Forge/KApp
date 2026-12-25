@@ -253,9 +253,15 @@
     <string name="directions_no_building_title">No sabemos en qué edificio queda el salón</string>
     <string name="directions_no_building_body">Los números de salón se repiten entre edificios, así que no podemos buscarlo en el mapa. Esto es lo que tiene su horario.</string>
     <string name="directions_offline_title">Se necesita conexión</string>
-    <string name="directions_offline_body">Conéctese a internet para ver dónde queda el salón.</string>
+    <string name="directions_offline_body">Conéctate a internet para ver dónde queda el salón.</string>
     <string name="directions_failed_title">No pudimos consultar el mapa</string>
-    <string name="directions_failed_body">Intente de nuevo en un momento.</string>
+    <string name="directions_failed_body">Inténtalo de nuevo en un momento.</string>
+    <string name="directions_tab_steps">Pasos</string>
+    <string name="directions_tab_plan">Plano</string>
+    <string name="directions_step_free">Sin escaleras</string>
+    <string name="directions_steps_not_on_map">El mapa no tiene pasos para llegar a este salón.</string>
+    <string name="directions_steps_offline">Sin conexión no podemos darte los pasos. Conéctate e inténtalo de nuevo.</string>
+    <string name="directions_steps_failed">No pudimos consultar los pasos. Inténtalo de nuevo en un momento.</string>
     <string name="directions_class_sheet_button">Cómo llegar</string>
 
     <string name="map_next_title">El mapa del campus, piso por piso</string>

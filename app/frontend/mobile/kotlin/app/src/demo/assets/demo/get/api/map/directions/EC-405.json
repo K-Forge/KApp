@@ -1,0 +1,77 @@
+{
+    "destination": {
+        "spaceCode": "405",
+        "doorCode": "405",
+        "name": "Aula 405",
+        "buildingCode": "EC",
+        "buildingName": "Edificio Central",
+        "buildingAddress": "Cra. 9 Bis # 62-43",
+        "floorCode": "P4",
+        "floorName": "Piso 4",
+        "floorLevel": 4,
+        "wing": "C"
+    },
+    "precision": "WING",
+    "steps": [
+        {
+            "kind": "ENTER",
+            "buildingCode": "EC",
+            "floorCode": "P1",
+            "floorName": "Piso 1",
+            "entrances": [
+                {
+                    "spaceCode": "P1-ENTRADA-NORTE",
+                    "name": "Entrada norte"
+                },
+                {
+                    "spaceCode": "P1-ENTRADA-SUR",
+                    "name": "Entrada sur"
+                }
+            ]
+        },
+        {
+            "kind": "TAKE_VERTICAL",
+            "fromFloorCode": "P1",
+            "fromFloorName": "Piso 1",
+            "toFloorCode": "P4",
+            "toFloorName": "Piso 4",
+            "options": [
+                {
+                    "verticalCode": "EC-ASC-BANOS",
+                    "typeCode": "ELEVATOR",
+                    "name": "Ascensor central",
+                    "fromSpaceCode": "P1-ASC-BANOS",
+                    "toSpaceCode": "P4-ASC-BANOS"
+                },
+                {
+                    "verticalCode": "EC-ASC-CENTRAL",
+                    "typeCode": "ELEVATOR",
+                    "name": "Ascensores centrales",
+                    "fromSpaceCode": "P1-ASC-CENTRAL",
+                    "toSpaceCode": "P4-ASC-CENTRAL"
+                },
+                {
+                    "verticalCode": "EC-ESC-EMERGENCIA",
+                    "typeCode": "STAIRS",
+                    "name": "Escalera de emergencia",
+                    "fromSpaceCode": "P1-ESC-EMERGENCIA",
+                    "toSpaceCode": "P4-ESC-EMERGENCIA"
+                },
+                {
+                    "verticalCode": "EC-ESC-PRINCIPAL",
+                    "typeCode": "STAIRS",
+                    "name": "Escalera principal",
+                    "fromSpaceCode": "P1-ESC-PRINCIPAL",
+                    "toSpaceCode": "P4-ESC-PRINCIPAL"
+                }
+            ]
+        },
+        {
+            "kind": "FIND_SPACE",
+            "spaceCode": "405",
+            "floorCode": "P4",
+            "wing": "C"
+        }
+    ],
+    "stepFree": "UNKNOWN"
+}
