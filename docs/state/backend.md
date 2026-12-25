@@ -235,7 +235,17 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (this PR); the Prism mo
 5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
    outbox. Notices wait for the notification topic.
 
-Proposals in the contract that Core may change: `WITHDRAWN`, and that maintenance cannot validate its own report.
+Core approved `WITHDRAWN` and that maintenance cannot validate or dismiss its own report (#401). Rules for the
+service, from Core's review:
+
+- Counting `affected` documents is not enough for "withdraw only if nobody else joined" and "a final report's count
+  is frozen": two simultaneous transactions do not see each other. Joining and leaving also write the report's own
+  document in the same transaction (a revision counter conditioned on the status), so Mongo detects the collision
+  and the call is retried, then `503` with `Retry-After`. Tests with real threads: join against withdraw, join
+  against resolve, and two people joining at once (both `200`, count +2).
+- "One open report per category and place" needs a partial unique index, and "10 open" per account needs a
+  guarantee in the database too, not a read first. Test: two identical simultaneous `POST` give one `201` and one `409`.
+- Texts and e-mails never go in logs, notices or the points event of the outbox.
 
 ## Portal: Reception's lost-and-found desk (#381)
 
