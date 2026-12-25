@@ -43,7 +43,8 @@ private struct SignedInView: View {
             case .home: HomeView(workspace: workspace)
             case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
             case .schedule: ScheduleView(model: workspace.schedule)
-            case .semaphore, .map: PlaceholderView(destination: destination)
+            case .semaphore: SemaphoreView(model: workspace.semaphore)
+            case .map: PlaceholderView(destination: destination)
             }
         }
     }

@@ -1,0 +1,83 @@
+import SwiftUI
+import XCTest
+@testable import KApp
+
+/// Draws the semáforo screen to PNG files for the pull request, from the invented student of the
+/// Kotlin demo on the real 1015 pensum. It does nothing unless `KAPP_SCREENSHOT_DIR` is set, so a
+/// normal run never writes a file:
+///
+///     TEST_RUNNER_KAPP_SCREENSHOT_DIR=/tmp/shots xcodebuild test ... -only-testing:KAppTests/SemaphoreScreenshots
+@MainActor
+final class SemaphoreScreenshots: XCTestCase {
+
+    private func demo(_ path: String) throws -> Data {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("kotlin/app/src/demo/assets/demo/get/api")
+        return try Data(contentsOf: root.appendingPathComponent(path))
+    }
+
+    private func sample(source: String) throws -> SemaphoreData {
+        let decoder = JSONDecoder()
+        let pensum = try decoder.decode(Pensum.self, from: demo("catalog/pensums/1015.json"))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: demo("semaphore/me.json")) as? [String: Any])
+        json["source"] = source
+        let student = try decoder.decode(StudentSemaphore.self, from: JSONSerialization.data(withJSONObject: json))
+        let eligible = try decoder.decode([PensumCourse].self, from: demo("semaphore/me/eligible.json"))
+        return SemaphoreData(semaphore: student, pensum: pensum, eligible: Set(eligible.map(\.pensumItemCode)))
+    }
+
+    private func shot(
+        _ name: String, colouring: CanvasColouring, dark: Bool, size: CGSize = CGSize(width: 393, height: 852),
+        test: Bool = true
+    ) throws {
+        guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else {
+            throw XCTSkip("KAPP_SCREENSHOT_DIR is not set")
+        }
+        let data = try sample(source: test ? "TEST" : "SINU")
+        let stub = StubSemaphore()
+        stub.semaphore = .success(data.semaphore)
+        stub.pensums[data.semaphore.pensumCode] = data.pensum
+        stub.eligible = .success(data.pensum.courses.filter { data.item($0.pensumItemCode)?.status == .eligible })
+        let model = SemaphoreModel(service: stub)
+        model.colouring = colouring
+        let host = UIHostingController(rootView: ScreenshotScreen(model: model))
+        host.overrideUserInterfaceStyle = dark ? .dark : .light
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.frame = window.bounds
+        defer { window.isHidden = true }
+        let loaded = expectation(description: "loaded")
+        Task { await model.load(); try? await Task.sleep(for: .milliseconds(600)); loaded.fulfill() }
+        wait(for: [loaded], timeout: 10)
+        host.view.layoutIfNeeded()
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    func testLightBySemester() throws { try shot("lienzo-semestre-claro", colouring: .semester, dark: false) }
+    func testDarkBySemester() throws { try shot("lienzo-semestre-oscuro", colouring: .semester, dark: true) }
+    func testLightByStatus() throws { try shot("lienzo-estado-claro", colouring: .status, dark: false) }
+    func testDarkByStatus() throws { try shot("lienzo-estado-oscuro", colouring: .status, dark: true) }
+}
+
+/// The screen as it sits in the app: over the background, with the bar's room left at the bottom.
+private struct ScreenshotScreen: View {
+    let model: SemaphoreModel
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            KColor.background.ignoresSafeArea()
+            SemaphoreView(model: model)
+            KTabBar(destinations: KAppDestination.visible(to: .student), selection: .semaphore) { _ in }
+                .padding(.horizontal, KMetrics.tabBarInset)
+                .padding(.bottom, KMetrics.tabBarBottom)
+        }
+    }
+}
