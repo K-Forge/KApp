@@ -124,6 +124,28 @@ mkdir -p "$out/put/api/semaphore/me/plans/any/placements"
 mv "$out/put/api/semaphore/me/plans/$plan/placements/17070.json" "$out/put/api/semaphore/me/plans/any/placements/any.json"
 rm -r "$out/put/api/semaphore/me/plans/$plan"
 
+# Lost and found (#379). Paths with an id in them land under "any", as the plans' placements do, so
+# any object and any claim find the same file. The second page of the list is the contract's
+# `lastPage` example: DemoBackend serves it when the request carries a cursor.
+save GET api/lost-and-found/categories
+save GET api/lost-and-found/items
+save GET api/lost-and-found/items -H 'Prefer: example=lastPage'
+mv "$out/get/api/lost-and-found/items.json" "$out/get/api/lost-and-found/items.next.json"
+save GET api/lost-and-found/items
+save GET api/lost-and-found/me/claims
+save GET api/lost-and-found/me/handed-in
+item=4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25
+claim=b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30
+save POST api/lost-and-found/items \
+  -d '{"handInCode":"K7QM2XRP","categoryCode":"KEYS","description":"Llavero azul","place":{"buildingCode":"EC"},"foundAt":"2026-12-22T14:35:00-05:00"}'
+save POST "api/lost-and-found/items/$item/claims" -d '{"description":"Es mío, un llavero azul con tres llaves"}'
+save POST "api/lost-and-found/me/claims/$claim/cancel"
+save POST "api/lost-and-found/me/claims/$claim/delivery-code"
+mkdir -p "$out/post/api/lost-and-found/items/any" "$out/post/api/lost-and-found/me/claims/any"
+mv "$out/post/api/lost-and-found/items/$item/claims.json" "$out/post/api/lost-and-found/items/any/"
+mv "$out/post/api/lost-and-found/me/claims/$claim/"*.json "$out/post/api/lost-and-found/me/claims/any/"
+rm -r "$out/post/api/lost-and-found/items/$item" "$out/post/api/lost-and-found/me/claims/$claim"
+
 save GET api/schedule/me
 # The examples are one day and one week, whichever date is asked for; DemoBackend serves them
 # for every date.

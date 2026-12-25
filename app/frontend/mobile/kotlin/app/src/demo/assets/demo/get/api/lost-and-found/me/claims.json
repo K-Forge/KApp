@@ -1,0 +1,45 @@
+{
+    "items": [
+        {
+            "id": "b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30",
+            "status": "CONFIRMED",
+            "item": {
+                "id": "4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25",
+                "categoryCode": "KEYS",
+                "categoryName": "Llaves",
+                "place": {
+                    "buildingCode": "EC",
+                    "buildingName": "Edificio Central",
+                    "floorCode": "P2",
+                    "floorName": "Piso 2",
+                    "spaceCode": null,
+                    "spaceName": null
+                },
+                "foundOn": "2026-12-22"
+            },
+            "createdAt": "2026-12-23T13:02:44Z",
+            "updatedAt": "2026-12-23T15:20:09Z"
+        },
+        {
+            "id": "71c05e9a-d824-4b3f-96a1-e8b2f4d0c357",
+            "status": "REJECTED",
+            "item": {
+                "id": "9d1b6e03-72a4-4c58-b3f9-6a0e8c5d2f71",
+                "categoryCode": "BOTTLE",
+                "categoryName": "Termo o botella",
+                "place": {
+                    "buildingCode": "CPC1",
+                    "buildingName": "CPC 1",
+                    "floorCode": "P1",
+                    "floorName": "Piso 1",
+                    "spaceCode": "P1-CAFETERIA",
+                    "spaceName": "Cafetería"
+                },
+                "foundOn": "2026-12-21"
+            },
+            "createdAt": "2026-12-22T10:11:30Z",
+            "updatedAt": "2026-12-22T16:45:02Z"
+        }
+    ],
+    "nextCursor": null
+}

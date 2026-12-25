@@ -1,0 +1,20 @@
+{
+    "id": "b3e8a1d6-0f42-4c97-8a5e-2d7f9c1b6e30",
+    "status": "PENDING",
+    "item": {
+        "id": "4c7e2a90-5b13-4d68-8f0a-1e9d3b6c7a25",
+        "categoryCode": "KEYS",
+        "categoryName": "Llaves",
+        "place": {
+            "buildingCode": "EC",
+            "buildingName": "Edificio Central",
+            "floorCode": "P2",
+            "floorName": "Piso 2",
+            "spaceCode": null,
+            "spaceName": null
+        },
+        "foundOn": "2026-12-22"
+    },
+    "createdAt": "2026-12-23T13:02:44Z",
+    "updatedAt": "2026-12-23T13:02:44Z"
+}

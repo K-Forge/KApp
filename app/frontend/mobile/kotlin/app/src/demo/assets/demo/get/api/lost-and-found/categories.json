@@ -1,0 +1,59 @@
+{
+    "items": [
+        {
+            "code": "DOCUMENT",
+            "name": "Documento",
+            "photoAllowed": false
+        },
+        {
+            "code": "ID_CARD",
+            "name": "Carné o cédula",
+            "photoAllowed": false
+        },
+        {
+            "code": "BANK_CARD",
+            "name": "Tarjeta bancaria",
+            "photoAllowed": false
+        },
+        {
+            "code": "KEYS",
+            "name": "Llaves",
+            "photoAllowed": true
+        },
+        {
+            "code": "ELECTRONICS",
+            "name": "Electrónico",
+            "photoAllowed": true
+        },
+        {
+            "code": "BAG",
+            "name": "Maleta o bolso",
+            "photoAllowed": true
+        },
+        {
+            "code": "CLOTHING",
+            "name": "Ropa",
+            "photoAllowed": true
+        },
+        {
+            "code": "BOTTLE",
+            "name": "Termo o botella",
+            "photoAllowed": true
+        },
+        {
+            "code": "STATIONERY",
+            "name": "Libro o papelería",
+            "photoAllowed": true
+        },
+        {
+            "code": "ACCESSORY",
+            "name": "Accesorio o joya",
+            "photoAllowed": true
+        },
+        {
+            "code": "OTHER",
+            "name": "Otro",
+            "photoAllowed": true
+        }
+    ]
+}
