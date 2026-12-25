@@ -8,6 +8,8 @@ import co.edu.konradlorenz.kapp.lostandfound.domain.ItemStatus;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredClaim;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItemEvent;
+import co.edu.konradlorenz.kapp.lostandfound.notice.NotificationOutbox;
+import co.edu.konradlorenz.kapp.lostandfound.notice.Notices;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemEventRepository;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.DeliveryDto;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.HandInCodeDto;
@@ -33,16 +35,18 @@ public class DeliveryService {
     private final ClaimTransitions transitions;
     private final CodeService codes;
     private final CodeGate gate;
+    private final NotificationOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public DeliveryService(MongoTemplate mongo, ItemEventRepository events, ClaimTransitions transitions,
-                           CodeService codes, CodeGate gate, TransactionRunner transactions, Clock lostAndFoundClock) {
+                           CodeService codes, CodeGate gate, NotificationOutbox outbox, TransactionRunner transactions, Clock lostAndFoundClock) {
         this.mongo = mongo;
         this.events = events;
         this.transitions = transitions;
         this.codes = codes;
         this.gate = gate;
+        this.outbox = outbox;
         this.transactions = transactions;
         this.clock = lostAndFoundClock;
     }
@@ -88,17 +92,20 @@ public class DeliveryService {
             if (!transitions.moveItem(claim.itemId(), ItemStatus.RESERVED, ItemStatus.DELIVERED)) {
                 throw new IllegalStateException("A confirmed claim's object was not reserved");
             }
-            events.insert(new StoredItemEvent(UUID.randomUUID().toString(), claim.itemId(), EventType.DELIVERED, now, me,
-                    claim.id(), null));
+            StoredItem item = mongo.findById(claim.itemId(), StoredItem.class);
+            String deliveredId = UUID.randomUUID().toString();
+            events.insert(new StoredItemEvent(deliveredId, claim.itemId(), EventType.DELIVERED, now, me, claim.id(), null));
+            outbox.add(deliveredId, item.handedInBy(), Notices.handedInDelivered(item.id()));
             List<StoredClaim> others = mongo.find(new Query(Criteria.where("itemId").is(claim.itemId())
                     .and("status").is(ClaimStatus.PENDING)), StoredClaim.class);
             for (StoredClaim other : others) {
                 transitions.move(other.id(), List.of(ClaimStatus.PENDING), ClaimStatus.CANCELLED, now)
                         .orElseThrow(NotFoundOrNotAllowed::conflict);
-                events.insert(new StoredItemEvent(UUID.randomUUID().toString(), claim.itemId(), EventType.CLAIM_CANCELLED,
-                        now, me, other.id(), null));
+                String cancelledId = UUID.randomUUID().toString();
+                events.insert(new StoredItemEvent(cancelledId, claim.itemId(), EventType.CLAIM_CANCELLED, now, me,
+                        other.id(), null));
+                outbox.add(cancelledId, other.claimantId(), Notices.claimCancelled(other.id()));
             }
-            StoredItem item = mongo.findById(claim.itemId(), StoredItem.class);
             return new DeliveryDto("Entrega confirmada", claim.id(), claim.claimantEmail(),
                     ItemViews.reception(item, 0), now);
         });

@@ -9,6 +9,8 @@ import co.edu.konradlorenz.kapp.lostandfound.domain.ItemStatus;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredClaim;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItem;
 import co.edu.konradlorenz.kapp.lostandfound.domain.StoredItemEvent;
+import co.edu.konradlorenz.kapp.lostandfound.notice.NotificationOutbox;
+import co.edu.konradlorenz.kapp.lostandfound.notice.Notices;
 import co.edu.konradlorenz.kapp.lostandfound.repository.ItemEventRepository;
 import co.edu.konradlorenz.kapp.lostandfound.web.dto.ReceptionClaimDto;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -36,15 +38,18 @@ public class ReceptionDecisionService {
     private final ItemEventRepository events;
     private final ClaimTransitions transitions;
     private final CodeService codes;
+    private final NotificationOutbox outbox;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ReceptionDecisionService(MongoTemplate mongo, ItemEventRepository events, ClaimTransitions transitions,
-                                    CodeService codes, TransactionRunner transactions, Clock lostAndFoundClock) {
+                                    CodeService codes, NotificationOutbox outbox, TransactionRunner transactions,
+                                    Clock lostAndFoundClock) {
         this.mongo = mongo;
         this.events = events;
         this.transitions = transitions;
         this.codes = codes;
+        this.outbox = outbox;
         this.transactions = transactions;
         this.clock = lostAndFoundClock;
     }
@@ -62,6 +67,7 @@ public class ReceptionDecisionService {
                 throw NotFoundOrNotAllowed.conflict();
             }
             events.insert(new StoredItemEvent(eventId, claim.itemId(), EventType.CLAIM_CONFIRMED, now, me, claimId, null));
+            outbox.add(eventId, claim.claimantId(), Notices.claimConfirmed(claimId));
             return view(claimId);
         });
     }
@@ -77,6 +83,7 @@ public class ReceptionDecisionService {
             transitions.move(claimId, List.of(ClaimStatus.PENDING), ClaimStatus.REJECTED, now, reason)
                     .orElseThrow(NotFoundOrNotAllowed::conflict);
             events.insert(new StoredItemEvent(eventId, claim.itemId(), EventType.CLAIM_REJECTED, now, me, claimId, reason));
+            outbox.add(eventId, claim.claimantId(), Notices.claimRejected(claimId));
             return view(claimId);
         });
     }
@@ -99,6 +106,7 @@ public class ReceptionDecisionService {
             }
             codes.voidDeliveryCodes(claimId);
             events.insert(new StoredItemEvent(eventId, claim.itemId(), EventType.CLAIM_RELEASED, now, me, claimId, reason));
+            outbox.add(eventId, claim.claimantId(), Notices.claimCancelled(claimId));
             return view(claimId);
         });
     }

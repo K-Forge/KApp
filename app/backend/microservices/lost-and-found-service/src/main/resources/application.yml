@@ -30,9 +30,17 @@ spring:
             read-timeout: 2500
 
 kapp:
+  internal:
+    token: ${KAPP_INTERNAL_TOKEN:}
   lost-and-found:
     # map-service's address, by name, as schedule-service does.
     map-service-url: ${KAPP_MAP_SERVICE_URL:http://map-service:8085}
+    # Where notification-service answers. EMPTY by default, and then nothing is written to the outbox and nothing is
+    # sent: the service behaves as if notices did not exist. Set it (and KAPP_INTERNAL_TOKEN, the same value that
+    # notification-service holds) to tell people about their claims.
+    notification-service-url: ${KAPP_NOTIFICATION_SERVICE_URL:}
+    outbox:
+      poll: ${KAPP_OUTBOX_POLL:5s}
     codes:
       # Keys the hash codes are stored under. No default, on purpose: the service refuses to start without it
       # (except in the `local` profile, which makes a random one per run). At least 32 characters.
