@@ -1,22 +1,30 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { AppHttpError } from '../../core/http/api-http-error';
 import { t } from '../../core/i18n/i18n.service';
+import { ClockService } from '../../core/clock/clock.service';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { placeText, statusLabel } from './desk-format';
 import { type DeskProblem, deskMessage, deskProblem, outcomeUnknown } from './desk-problem';
-import { REASON_MAX, REASON_MIN, type ReceptionClaim, reasonProblem } from './lost-and-found.model';
+import { DeliveryFormComponent } from './delivery-form.component';
+import { type Delivery, type Place, REASON_MAX, REASON_MIN, type ReceptionClaim, reasonProblem } from './lost-and-found.model';
 import { LostAndFoundService } from './lost-and-found.service';
 
-type Action = 'confirm' | 'reject' | 'release';
+type Action = 'confirm' | 'reject' | 'release' | 'deliver';
 type Filter = 'PENDING' | 'CONFIRMED';
 interface Check {
   claim: ReceptionClaim;
+  /** The list the decision was taken in, not the one on the screen when its answer comes. */
   filter: Filter;
   problem: DeskProblem;
+  /** A delivery, whose "gone" means the object may have been handed over. */
+  delivery?: boolean;
 }
+
+/** What the desk does when the lock for too many wrong codes has no end the browser could read. */
+const UNKNOWN_LOCK_SECONDS = 60;
 
 /**
  * The queue of claims: the claimant's description beside the object's, and the claimant's e-mail to hold
@@ -35,7 +43,7 @@ interface Check {
  */
 @Component({
   selector: 'app-claims-panel',
-  imports: [TranslatePipe, LocalDatePipe],
+  imports: [TranslatePipe, LocalDatePipe, DeliveryFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card stack" aria-labelledby="claims-title">
@@ -47,10 +55,33 @@ interface Check {
       <div class="field">
         <label for="claims-filter">{{ 'Show' | t }}</label>
         <select id="claims-filter" (change)="setFilter($event)">
-          <option value="PENDING">{{ 'Waiting for a decision' | t }}</option>
-          <option value="CONFIRMED">{{ 'Confirmed, waiting to be collected' | t }}</option>
+          <option value="PENDING" [selected]="filter() === 'PENDING'">{{ 'Waiting for a decision' | t }}</option>
+          <option value="CONFIRMED" [selected]="filter() === 'CONFIRMED'">{{ 'Confirmed, waiting to be collected' | t }}</option>
         </select>
       </div>
+
+      @if (filter() === 'CONFIRMED') {
+        <div class="field">
+          <label for="claims-email-filter">{{ 'Find by the claimant\'s e-mail' | t }}</label>
+          <input #emailBox id="claims-email-filter" type="search" autocomplete="off" spellcheck="false" [value]="emailFilter()" (input)="onEmailFilter($event)" />
+        </div>
+      }
+
+      @if (result(); as done) {
+        <div class="result" role="status" tabindex="-1" #resultBox>
+          <h3>{{ 'Delivery confirmed' | t }}</h3>
+          @if (done.delivery.claimId !== done.chosen.id) {
+            <p class="warning" role="alert">
+              {{ 'Attention: this code closed a different delivery from the one you chose. The object and the person below are the ones that were delivered: check that they are the ones at the desk.' | t }}
+            </p>
+          }
+          <p>{{ 'Hand over: {object}' | t: { object: done.delivery.item.categoryName } }}</p>
+          <p class="text">{{ done.delivery.item.description }}</p>
+          <p class="text-muted">{{ place(done.delivery.item.place) }}</p>
+          <p>{{ 'Delivered to {email}' | t: { email: done.delivery.claimantEmail } }}</p>
+          <div><button type="button" class="btn" (click)="closeResult()">{{ 'Done' | t }}</button></div>
+        </div>
+      }
 
       <p class="sr-only" role="status">{{ notice() }}</p>
       @if (notice()) {
@@ -71,9 +102,16 @@ interface Check {
         <p class="text-muted" role="status">
           {{ emptyText() }}
         </p>
+      } @else if (visible().length === 0) {
+        <p class="text-muted" role="status">{{ 'No claim read so far matches that e-mail.' | t }}</p>
+        @if (nextCursor()) {
+          <div>
+            <button type="button" class="btn" [attr.aria-disabled]="loading()" (click)="more()">{{ 'Show more' | t }}</button>
+          </div>
+        }
       } @else {
         <ul class="list" [attr.aria-busy]="loading()">
-          @for (claim of claims(); track claim.id) {
+          @for (claim of visible(); track claim.id) {
             <li class="claim">
               <div class="row-between">
                 <strong>{{ claim.item.categoryName }}</strong>
@@ -93,7 +131,7 @@ interface Check {
                 <div class="side">
                   <h3>{{ 'What was handed in' | t }}</h3>
                   <p class="text">{{ claim.item.description }}</p>
-                  <p class="text-muted small">{{ place(claim) }} · {{ 'found {date}' | t: { date: (claim.item.foundAt | localDate) } }}</p>
+                  <p class="text-muted small">{{ place(claim.item.place) }} · {{ 'found {date}' | t: { date: (claim.item.foundAt | localDate) } }}</p>
                 </div>
               </div>
 
@@ -101,7 +139,18 @@ interface Check {
                 <p class="problem" role="alert">{{ text }}</p>
               }
 
-              @if (form()?.claimId === claim.id; as _open) {
+              @if (delivering() === claim.id) {
+                <app-delivery-form
+                  [claim]="claim"
+                  [lockedUntil]="lockedUntil()"
+                  [lockKnown]="lockKnown()"
+                  (delivered)="delivered($event, claim)"
+                  (lost)="deliveryLost(claim)"
+                  (conflict)="deliveryConflict(claim, $event)"
+                  (throttled)="lock($event)"
+                  (cancelled)="cancelDelivery(claim)"
+                />
+              } @else if (form()?.claimId === claim.id) {
                 <form class="reason" (submit)="submitReason($event, claim)" novalidate>
                   <label [for]="'reason-' + claim.id">{{ form()!.action === 'reject' ? ('Why it is rejected' | t) : ('Why it is released' | t) }}</label>
                   <p class="text-muted small" [id]="'reason-help-' + claim.id">
@@ -135,6 +184,7 @@ interface Check {
                     <button type="button" class="btn" [id]="'act-reject-' + claim.id" [attr.aria-label]="actionLabel('reject', claim)" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'reject')">{{ 'Reject' | t }}</button>
                   }
                   @if (claim.status === 'CONFIRMED') {
+                    <button type="button" class="btn btn-primary" [id]="'act-deliver-' + claim.id" [attr.aria-label]="actionLabel('deliver', claim)" (click)="startDelivery(claim)">{{ 'Deliver' | t }}</button>
                     <button type="button" class="btn" [id]="'act-release-' + claim.id" [attr.aria-label]="actionLabel('release', claim)" [attr.aria-disabled]="busy().has(claim.id)" (click)="openForm(claim, 'release')">{{ 'Release' | t }}</button>
                   }
                 </div>
@@ -222,6 +272,24 @@ interface Check {
       width: 100%;
       font: inherit;
     }
+    .result {
+      display: grid;
+      gap: 0.25rem;
+      padding: 0.75rem 1rem;
+      border: 2px solid var(--success);
+      border-radius: 0.75rem;
+      background: var(--success-bg);
+      color: var(--success-strong);
+    }
+    .warning {
+      padding: 0.75rem 1rem;
+      border: 3px solid var(--danger);
+      border-radius: 0.5rem;
+      background: var(--danger-bg);
+      color: var(--danger-strong);
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
     .notice {
       padding: 0.5rem 0.75rem;
       border: 1px solid var(--success);
@@ -269,6 +337,23 @@ export class ClaimsPanelComponent {
   readonly alerts = signal<{ claimId: string; text: string }[]>([]);
   readonly notice = signal('');
 
+  /** The claim whose delivery is open, and what the last delivery closed (for the person to read and dismiss). */
+  readonly delivering = signal<string | null>(null);
+  readonly result = signal<{ delivery: Delivery; chosen: ReceptionClaim } | null>(null);
+  /** The desk's lock for too many wrong codes: account-wide, so it is here and not in a claim's form. */
+  readonly lockedUntil = signal<number | null>(null);
+  readonly lockKnown = signal(true);
+  readonly emailFilter = signal('');
+  private readonly clock = inject(ClockService);
+  private readonly emailBox = viewChild<ElementRef<HTMLInputElement>>('emailBox');
+  private readonly resultBox = viewChild<ElementRef<HTMLElement>>('resultBox');
+
+  /** The claims on the screen, by the e-mail typed, when the list is of those waiting to be collected. Held in memory only. */
+  readonly visible = computed(() => {
+    const text = this.emailFilter().trim().toLowerCase();
+    return this.filter() === 'CONFIRMED' && text ? this.claims().filter((c) => c.claimantEmail.toLowerCase().includes(text)) : this.claims();
+  });
+
   readonly form = signal<{ claimId: string; action: 'reject' | 'release' } | null>(null);
   readonly reason = signal('');
   readonly reasonError = signal('');
@@ -296,8 +381,8 @@ export class ClaimsPanelComponent {
       : t('Only Reception sees this reason. The person who claims is told the claim was cancelled, and not why.');
   }
 
-  place(claim: ReceptionClaim): string {
-    return placeText(claim.item.place);
+  place(place: Place): string {
+    return placeText(place);
   }
 
   message(problem: DeskProblem): string {
@@ -306,6 +391,8 @@ export class ClaimsPanelComponent {
 
   setFilter(event: Event): void {
     this.alerts.set([]);
+    this.delivering.set(null);
+    this.emailFilter.set('');
     this.filter.set((event.target as HTMLSelectElement).value as Filter);
     this.claims.set([]);
     this.nextCursor.set(null);
@@ -394,6 +481,7 @@ export class ClaimsPanelComponent {
     if (kind === 'conflict' || kind === 'notFound') {
       return `${deskMessage(check.problem, 'write')} ${ok ? t('We read the list again: check it before going on.') : t('We could not read the list again. Refresh before going on.')}`;
     }
+    if (check.delivery) return this.deliveryOutcome(check, ok);
     if (!ok) {
       return t('We did not get an answer and could not read the list, so we do not know if it was done. Refresh and check before trying again.');
     }
@@ -407,6 +495,20 @@ export class ClaimsPanelComponent {
     return t('We did not get an answer. The claim is no longer in this list: it may have been your decision, somebody else\'s, or a cancellation by the person who claimed. Check the object\'s history.');
   }
 
+  /** The code may have been spent and the object handed over: nothing here says it failed, or asks for another code, before the list says so. */
+  private deliveryOutcome(check: Check, ok: boolean): string {
+    if (!ok) {
+      return t('We did not get an answer and could not read the list, so we do not know if the object was handed over. Check the object\'s history before asking for another code.');
+    }
+    if (this.claims().some((c) => c.id === check.claim.id && c.status === 'CONFIRMED')) {
+      return t('We did not get an answer. We read the list again: the claim is still confirmed, so the object was not handed over. You can enter the code again.');
+    }
+    if (this.nextCursor() !== null) {
+      return t('We did not get an answer, and the claim is not on the part of the list we read, so we do not know if the object was handed over. Check the object\'s history before asking for another code.');
+    }
+    return t('We did not get an answer. The claim is no longer in the confirmed list: the object may already have been handed over. Check the object\'s history before asking for another code.');
+  }
+
   claimName(claim: ReceptionClaim): string {
     return `${claim.item.categoryName} (${claim.claimantEmail})`;
   }
@@ -414,7 +516,72 @@ export class ClaimsPanelComponent {
   /** Each button says whose claim it is about: a row of "Confirm" is not a menu to hear. */
   actionLabel(action: Action, claim: ReceptionClaim): string {
     const name = this.claimName(claim);
+    if (action === 'deliver') return t('Deliver the object of {claim}', { claim: name });
     return action === 'confirm' ? t('Confirm the claim of {claim}', { claim: name }) : action === 'reject' ? t('Reject the claim of {claim}', { claim: name }) : t('Release the claim of {claim}', { claim: name });
+  }
+
+  /** The "Deliver" shortcut at the top of the desk: the confirmed claims, with the box to find one by e-mail. */
+  showDeliveries(): void {
+    if (this.filter() !== 'CONFIRMED') {
+      this.alerts.set([]);
+      this.delivering.set(null);
+      this.filter.set('CONFIRMED');
+      this.claims.set([]);
+      this.nextCursor.set(null);
+      this.form.set(null);
+      this.settle(false, true);
+      this.fetch(null, true);
+    }
+    setTimeout(() => this.emailBox()?.nativeElement.focus());
+  }
+
+  onEmailFilter(event: Event): void {
+    this.emailFilter.set((event.target as HTMLInputElement).value);
+  }
+
+  startDelivery(claim: ReceptionClaim): void {
+    this.form.set(null);
+    this.result.set(null);
+    this.delivering.set(claim.id);
+  }
+
+  cancelDelivery(claim: ReceptionClaim): void {
+    this.delivering.set(null);
+    setTimeout(() => (document.getElementById(`act-deliver-${claim.id}`) ?? document.getElementById('claims-title'))?.focus());
+  }
+
+  delivered(delivery: Delivery, chosen: ReceptionClaim): void {
+    this.delivering.set(null);
+    // The code decides which delivery closed, not the claim that was chosen: the screen shows what the answer says.
+    this.result.set({ delivery, chosen });
+    this.notice.set(t('Delivery confirmed: {claim}.', { claim: this.claimName(chosen) }));
+    if (this.loading()) this.readAgain = true;
+    else this.fetch(null, true);
+    this.decided.emit();
+    setTimeout(() => this.resultBox()?.nativeElement.focus());
+  }
+
+  closeResult(): void {
+    this.result.set(null);
+    setTimeout(() => document.getElementById('claims-title')?.focus());
+  }
+
+  deliveryLost(claim: ReceptionClaim): void {
+    this.delivering.set(null);
+    this.checks.push({ claim, filter: this.filter(), problem: { kind: 'failed' }, delivery: true });
+    this.fetch(null, true);
+  }
+
+  deliveryConflict(claim: ReceptionClaim, problem: DeskProblem): void {
+    this.delivering.set(null);
+    this.checks.push({ claim, filter: this.filter(), problem, delivery: true });
+    this.fetch(null, true);
+  }
+
+  /** Locks every delivery form until the time the server gave; when the browser could not read it, a minute, and the text does not name a number. */
+  lock(seconds: number | null): void {
+    this.lockKnown.set(seconds !== null);
+    this.lockedUntil.set(this.clock.now() + (seconds ?? UNKNOWN_LOCK_SECONDS) * 1000);
   }
 
   openForm(claim: ReceptionClaim, action: 'reject' | 'release'): void {
@@ -470,14 +637,17 @@ export class ClaimsPanelComponent {
     this.rowError.update(({ [claim.id]: _old, ...rest }) => rest);
     this.alerts.update((all) => all.filter((a) => a.claimId !== claim.id));
     this.notice.set('');
+    // The list this decision is taken in: the filter may change before the answer comes.
+    const filter = this.filter();
     const call: Observable<ReceptionClaim> =
       action === 'confirm' ? this.service.confirm(claim.id) : action === 'reject' ? this.service.reject(claim.id, reason) : this.service.release(claim.id, reason);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.free(claim.id);
         this.form.set(null);
-        // It leaves this list: it is no longer in the state the list is of.
-        this.claims.update((claims) => claims.filter((c) => c.id !== claim.id));
+        // It leaves this list: it is no longer in the state the list is of. If the filter changed
+        // meanwhile that list is not on the screen, and the one that is has to be read again.
+        if (filter === this.filter()) this.claims.update((claims) => claims.filter((c) => c.id !== claim.id));
         const claimName = this.claimName(claim);
         this.notice.set(
           action === 'confirm'
@@ -488,10 +658,11 @@ export class ClaimsPanelComponent {
         );
         // A read that was already out may bring the claim back as it was: read once more when it ends.
         if (this.loading()) this.readAgain = true;
+        else if (filter !== this.filter()) this.fetch(null, true);
         this.decided.emit();
         document.getElementById('claims-title')?.focus();
       },
-      error: (err: unknown) => this.failed(claim, deskProblem(err instanceof AppHttpError ? err.apiError : null)),
+      error: (err: unknown) => this.failed(claim, deskProblem(err instanceof AppHttpError ? err.apiError : null), filter),
     });
   }
 
@@ -503,13 +674,13 @@ export class ClaimsPanelComponent {
     });
   }
 
-  private failed(claim: ReceptionClaim, problem: DeskProblem): void {
+  private failed(claim: ReceptionClaim, problem: DeskProblem, filter: Filter): void {
     this.free(claim.id);
     if (problem.kind === 'conflict' || problem.kind === 'notFound' || outcomeUnknown(problem)) {
       // Somebody else got there first, it is the caller's own claim, or the answer never came: the
       // screen says nothing until the list has been read, and then says what that read showed.
       if (problem.kind === 'conflict' || problem.kind === 'notFound') this.form.set(null);
-      this.checks.push({ claim, filter: this.filter(), problem });
+      this.checks.push({ claim, filter, problem });
       this.fetch(null, true);
       return;
     }
