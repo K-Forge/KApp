@@ -184,7 +184,9 @@ class MovesTest extends AbstractReportTest {
         Document report = stored(id);
         long joined = mongoTemplate.getCollection("reportAffected").countDocuments(new Document("reportId", id));
         if (report.getString("status").equals("WITHDRAWN")) {
-            assertThat(statuses).containsExactly(200, 409);
+            // A withdrawn report is invisible to everybody but its author, so for the person joining it no longer
+            // exists: 404, the same as reading it. (A resolved one is still visible and frozen, which is a 409.)
+            assertThat(statuses).containsExactly(200, 404);
             assertThat(joined).isZero();
             assertThat(report.getInteger("affectedCount")).isEqualTo(1);
             assertThat(open(ANA)).isZero();

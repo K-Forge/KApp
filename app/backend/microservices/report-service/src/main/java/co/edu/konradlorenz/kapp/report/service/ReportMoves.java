@@ -41,7 +41,8 @@ import static org.springframework.data.mongodb.core.query.Query.query;
  *       conditional update gets here;</li>
  *   <li>the move is appended to the report's history;</li>
  *   <li>the count of people affected stops: joining and leaving write the same document of the report, so a join
- *       that raced with this move is aborted and retried against the closed report (a 409).</li>
+ *       that raced with this move is aborted and retried against the closed report: a {@code 409} if it was resolved, and
+ *       a {@code 404} if it was withdrawn or dismissed, which nobody but its author can see.</li>
  * </ol>
  * Nothing here logs a text, a reason or an e-mail.
  */
