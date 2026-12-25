@@ -27,11 +27,15 @@ fun handInArrival(before: Set<String>?, after: List<HandedInItem>?): Arrival = w
 }
 
 /**
- * Whether a claim whose answer was lost was applied: the caller has, on [itemId], an open claim
- * (pending or confirmed) whose id was not in [before]. The same rules as [handInArrival].
+ * Whether a claim whose answer was lost was applied: the caller has, on [itemId], a claim whose id
+ * was not in [before]. The same rules as [handInArrival].
+ *
+ * The state does not matter: a new id on that object proves the claim arrived even if Reception
+ * has already rejected it since. Asking for it to be open would say "we do not see it" and offer
+ * to send it again.
  */
 fun claimArrival(itemId: String, before: Set<String>?, after: List<MyClaim>?): Arrival = when {
     before == null || after == null -> Arrival.Unknown
-    after.any { it.item.id == itemId && it.state.open && it.id !in before } -> Arrival.Arrived
+    after.any { it.item.id == itemId && it.id !in before } -> Arrival.Arrived
     else -> Arrival.NotSeen
 }

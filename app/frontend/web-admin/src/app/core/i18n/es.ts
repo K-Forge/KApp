@@ -19,6 +19,7 @@ export const ES: Record<string, string> = {
   'Map': 'Mapa',
   'Notification': 'Notificaciones',
   'Lost and found': 'Objetos perdidos',
+  'Damage reports': 'Reportes de daños',
   // features/console/console.page.ts
   'API console': 'Consola de la API',
   'Call any service endpoint with your own token.': 'Llame a cualquier endpoint de los servicios con su propio token.',

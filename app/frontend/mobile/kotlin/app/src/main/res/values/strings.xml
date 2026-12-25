@@ -423,4 +423,46 @@
         <item quantity="one">%1$d restante</item>
         <item quantity="other">%1$d restantes</item>
     </plurals>
+
+    <!-- Objetos perdidos (#379) -->
+    <string name="lostfound_title">Objetos perdidos</string>
+    <string name="lostfound_back">Volver</string>
+    <string name="lostfound_entry_title">Objetos perdidos</string>
+    <string name="lostfound_entry_body">Busca lo que perdiste</string>
+    <string name="lostfound_more_heading">Más</string>
+    <string name="lostfound_intro">Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción.</string>
+    <string name="lostfound_filter_category">Categoría</string>
+    <string name="lostfound_filter_building">Edificio</string>
+    <string name="lostfound_filter_category_all">Todas</string>
+    <string name="lostfound_filter_building_all">Todos</string>
+    <string name="lostfound_filter_description">%1$s: %2$s</string>
+    <string name="lostfound_filter_options_loading">Leyendo las opciones…</string>
+    <string name="lostfound_filter_options_failed">No pudimos leer las opciones.</string>
+    <string name="lostfound_found_on">Encontrado el %1$s</string>
+    <string name="lostfound_item_description">%1$s. %2$s. Encontrado el %3$s.</string>
+    <string name="lostfound_loading">Leyendo lo que hay guardado…</string>
+    <string name="lostfound_more">Ver más</string>
+    <string name="lostfound_more_loading">Leyendo más objetos…</string>
+    <string name="lostfound_more_failed">No pudimos leer más objetos. Lo que ves sigue ahí.</string>
+    <string name="lostfound_retry">Reintentar</string>
+    <string name="lostfound_empty_title">No hay objetos por reclamar</string>
+    <string name="lostfound_empty_body">Cuando Recepción reciba algo, aparece aquí.</string>
+    <string name="lostfound_empty_category">No hay objetos de «%1$s» por reclamar</string>
+    <string name="lostfound_empty_building">No hay objetos por reclamar encontrados en %1$s</string>
+    <string name="lostfound_empty_both">No hay objetos de «%1$s» por reclamar encontrados en %2$s</string>
+    <string name="lostfound_empty_filtered_body">Prueba con otro filtro.</string>
+    <string name="lostfound_clear_filter">Quitar filtros</string>
+    <string name="lostfound_offline_title">Sin conexión</string>
+    <string name="lostfound_offline_body">No pudimos leer los objetos. Revisa tu conexión y vuelve a intentarlo.</string>
+    <string name="lostfound_unavailable_title">Objetos perdidos no está disponible</string>
+    <string name="lostfound_unavailable_body">Por ahora no podemos saber qué hay guardado. Eso no significa que no haya nada. Vuelve a intentarlo más tarde.</string>
+    <string name="lostfound_busy_title">El servicio está ocupado</string>
+    <plurals name="lostfound_busy_body">
+        <item quantity="one">Vuelve a intentarlo en %1$d segundo.</item>
+        <item quantity="other">Vuelve a intentarlo en %1$d segundos.</item>
+    </plurals>
+    <string name="lostfound_forbidden_title">Tu cuenta no puede usar objetos perdidos</string>
+    <string name="lostfound_forbidden_body">Si crees que es un error, escribe a TI.</string>
+    <string name="lostfound_failed_title">No pudimos leerlo</string>
+    <string name="lostfound_failed_body">Algo falló de nuestro lado. Puedes intentarlo otra vez.</string>
 </resources>

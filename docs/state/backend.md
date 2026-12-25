@@ -220,6 +220,33 @@ the spec, and every rule below is in its description.
 Things to keep in mind: codes and e-mails never go in logs; hash codes with an HMAC and a server secret (a bare hash
 of eight characters is guessable offline); the Testcontainers tests run only in CI; Docker Desktop stays quit.
 
+## Damage reports (#397)
+
+Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (this PR); the Prism mock is on `:4017`. The service
+(`report-service`, off on the dev server) follows in small pull requests, modelled on `lost-and-found-service`:
+
+1. Skeleton, `MONGO_REPORT_URI`, the `dev-images` entry, gateway route `/api/damage-reports/**`, categories.
+2. Reports: create (place checked against map-service, `503` when it is down), the public list with the place
+   filters, the author's own list. `description` is returned only to the author and maintenance until validated.
+3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those
+   documents, never a read-modify-write. Closed reports are frozen.
+4. Maintenance: the state machine in one class with a conditional update on `status`; nobody validates or
+   dismisses their own report; the history is append only, with an architecture test that fails on any delete.
+5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
+   outbox. Notices wait for the notification topic.
+
+Core approved `WITHDRAWN` and that maintenance cannot validate or dismiss its own report (#401). Rules for the
+service, from Core's review:
+
+- Counting `affected` documents is not enough for "withdraw only if nobody else joined" and "a final report's count
+  is frozen": two simultaneous transactions do not see each other. Joining and leaving also write the report's own
+  document in the same transaction (a revision counter conditioned on the status), so Mongo detects the collision
+  and the call is retried, then `503` with `Retry-After`. Tests with real threads: join against withdraw, join
+  against resolve, and two people joining at once (both `200`, count +2).
+- "One open report per category and place" needs a partial unique index, and "10 open" per account needs a
+  guarantee in the database too, not a read first. Test: two identical simultaneous `POST` give one `201` and one `409`.
+- Texts and e-mails never go in logs, notices or the points event of the outbox.
+
 ## Portal: Reception's lost-and-found desk (#381)
 
 Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and its Prism mock (port 4016, run with
