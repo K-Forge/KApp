@@ -41,18 +41,14 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
     var claimForm by mutableStateOf<ClaimController?>(null)
         private set
 
-    private var claimsRead = false
-
     fun showSearch() {
         tab = 0
     }
 
     fun showClaims() {
         tab = 1
-        if (!claimsRead) {
-            claimsRead = true
-            claims.start()
-        }
+        // Reception can confirm while the app is open: every visit reads again, keeping what is shown.
+        claims.start()
     }
 
     fun openClaim(item: PublicItem) {
@@ -71,7 +67,6 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         claimForm = null
         if (seeClaims) {
             tab = 1
-            claimsRead = true
             claims.start()
         }
     }
