@@ -77,6 +77,18 @@ class CodeGateTest extends AbstractLostAndFoundTest {
     }
 
     @Test
+    void aRightCodeWhoseWorkFailsIsNeverCountedAsAGuess() {
+        String code = issue();
+        for (int i = 0; i < 12; i++) {
+            assertThatThrownBy(() -> gate.redeem(CodeKind.HAND_IN, code, ANA, spent -> {
+                throw new IllegalStateException("the work failed");
+            })).isInstanceOf(IllegalStateException.class);
+        }
+        // Twelve failures, past the limit of five wrong codes, and the account is not locked.
+        assertThat(redeem(code, ANA)).isEqualTo("ok");
+    }
+
+    @Test
     void aDeliveryCodeIsNotAHandInCode() {
         String code = codes.issue(CodeKind.DELIVERY, "claim-1", ANA).code();
         assertThatThrownBy(() -> redeem(code, ANA)).isInstanceOf(InvalidCodeException.class);

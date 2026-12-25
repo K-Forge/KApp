@@ -44,4 +44,10 @@ class CodeSecretGuardTest {
         var secret = new CodeSecretGuard.CodeSecret("a".repeat(40));
         assertThat(secret.toString()).doesNotContain("aaaa");
     }
+
+    @Test
+    void thePropertiesNeverShowTheSecret() {
+        String secret = "s3cr3t-".repeat(8);
+        assertThat(withSecret(secret).toString()).doesNotContain("s3cr3t").contains("***");
+    }
 }
