@@ -27,7 +27,12 @@ final class StubSemaphore: SemaphoreService {
         guard let pensum = pensums[code] else { throw APIError.notFound }
         return pensum
     }
-    func electives(pensumCode: String, period: String?) async throws -> [ElectiveOffering] { electiveBank }
+    /// When set, reading the bank fails with it.
+    var bankError: APIError?
+    func electives(pensumCode: String, period: String?) async throws -> [ElectiveOffering] {
+        if let bankError { throw bankError }
+        return electiveBank
+    }
     func myPlans() async throws -> [AcademicPlan] { try plans.get() }
     func createPlan(name: String, pensumCode: String) async throws -> AcademicPlan {
         if let planError { throw planError }

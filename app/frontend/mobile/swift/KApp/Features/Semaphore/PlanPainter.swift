@@ -114,6 +114,28 @@ final class PlanPainter {
         }
     }
 
+    /// Chooses `elective` for the slot `code` (nil takes it away) where the slot is: moving it is
+    /// not required. One step, so Deshacer brings the earlier choice back, an unoffered one too.
+    func choose(plan: String, code: String, elective: String?) async -> Painted {
+        await queue.run {
+            guard let data = store.planningSnapshot, let current = data.plans.first(where: { $0.id == plan }),
+                  let item = items(data, plan: current).first(where: { $0.course.pensumItemCode == code })
+            else { return .nothing }
+            guard item.course.isElectiveSlot, item.status.plannable else { return .refused(item.status) }
+            if item.chosenElective?.sinuCode == elective { return .nothing }
+            let before = current.placements.first { $0.pensumItemCode == code }
+            let result: WriteResult
+            if elective == nil && item.movedFrom == nil {
+                result = await store.reset(plan: plan, course: item.course)
+            } else {
+                result = await store.place(plan: plan, course: item.course, level: item.level, elective: elective)
+            }
+            if result != .ok { return .notSaved(result) }
+            if planId == plan { steps.append(UndoStep(planId: plan, course: item.course, previous: before)) }
+            return .placed(nil)
+        }
+    }
+
     /// Takes back the last step of `plan`; nil when there is none to take back.
     func undo(plan: String) async -> WriteResult? {
         await queue.run {

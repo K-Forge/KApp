@@ -25,6 +25,8 @@ struct SemaphoreData: Equatable {
     let warnings: [CanvasLink]
     /// The semesters Planear paints with, each with the credits it holds in this plan.
     let palette: [PaletteEntry]
+    /// This semester's elective bank, nil while it has not been read (which is not an empty bank).
+    var bank: [ElectiveOffering]?
 
     /// `source == "TEST"`: the university has not opened SINU, and the app says none of this is real.
     var isTest: Bool { semaphore.isTest }
@@ -139,6 +141,9 @@ enum PlanNotice: Equatable {
     case undone(name: String, semester: String?)
     /// The plans could not be read, so nothing was created or changed.
     case plansUnread
+    /// An elective was chosen for a slot, or taken away.
+    case electiveChosen(slot: String, elective: String)
+    case electiveCleared(slot: String)
 }
 
 /// The semáforo (#131): the pensum, the student's statuses and which pending courses can be taken
@@ -176,6 +181,12 @@ final class SemaphoreModel: PlanStore {
     /// so the same sentence twice in a row is still said twice.
     private(set) var announcement: PlanAnnouncement?
     private var announced = 0
+    /// This semester's elective bank: read when a slot's picker opens, once.
+    private(set) var bank: ElectiveBank = .notAsked
+    /// The slot whose picker is open, by `pensumItemCode`.
+    var electivePicker: String?
+    /// A slot just painted with no elective: the panel offers to choose one. Never forced.
+    private(set) var electiveToChoose: String?
 
     private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
     private let service: SemaphoreService
@@ -254,9 +265,56 @@ final class SemaphoreModel: PlanStore {
 
     private func redraw() {
         guard let source else { return }
-        state = .loaded(SemaphoreData(
+        var data = SemaphoreData(
             semaphore: source.semaphore, pensum: source.pensum, eligible: source.eligible, plan: shownPlan
-        ))
+        )
+        data.bank = bank.offerings
+        state = .loaded(data)
+    }
+
+    // MARK: Electives
+
+    /// Reads the bank unless it is read or being read. A failed read is tried again by calling this.
+    func loadBank() async {
+        switch bank {
+        case .ready, .loading: return
+        case .notAsked, .failed: break
+        }
+        guard let source else { return }
+        bank = .loading
+        do {
+            bank = .ready(try await service.electives(pensumCode: source.pensum.pensumCode, period: nil))
+        } catch {
+            bank = .failed
+        }
+        redraw()
+    }
+
+    func openElectivePicker(_ slot: String) {
+        electivePicker = slot
+        Task { await loadBank() }
+    }
+
+    /// Chooses `code` for a slot of the plan shown, or takes it away (nil). The slot stays where it is.
+    func chooseElective(_ code: String?, for slot: String) async {
+        guard let plan = shownPlan, case .loaded(let data) = state, let item = data.item(slot) else { return }
+        let result = await painter.choose(plan: plan.id, code: slot, elective: code)
+        undoSteps = painter.steps
+        switch result {
+        case .nothing: break
+        case .refused(let status):
+            notice = .refused(status)
+            say(.refused(status))
+        case .notSaved(let write):
+            notice = .notSaved(write)
+            say(.notSaved(write))
+        case .placed:
+            electiveToChoose = nil
+            let said: PlanNotice = code.map { .electiveChosen(slot: item.displayName, elective: data.electiveName($0) ?? $0) }
+                ?? .electiveCleared(slot: item.displayName)
+            notice = said
+            say(said)
+        }
     }
 
     func showOriginal() {
@@ -312,11 +370,15 @@ final class SemaphoreModel: PlanStore {
         painter.clear()
         undoSteps = painter.steps
         notice = nil
+        electiveToChoose = nil
     }
 
     func choosePen(_ level: Int) { pen = level }
 
-    func dismissNotice() { notice = nil }
+    func dismissNotice() {
+        notice = nil
+        electiveToChoose = nil
+    }
 
     private func say(_ notices: PlanNotice...) {
         announced += 1
@@ -326,6 +388,7 @@ final class SemaphoreModel: PlanStore {
     /// One tap in Planear: `code` to pensum level `level` of the plan shown. Taps queue: none is lost.
     func paint(_ code: String, level: Int) async {
         guard let plan = shownPlan else { return }
+        electiveToChoose = nil
         let result = await painter.paint(plan: plan.id, code: code, level: level)
         undoSteps = painter.steps
         let name: String? = { if case .loaded(let data) = state { return data.item(code)?.displayName }; return nil }()
@@ -343,6 +406,9 @@ final class SemaphoreModel: PlanStore {
             notice = .notSaved(write)
             say(.notSaved(write))
         case .placed(let order):
+            if case .loaded(let data) = state, let item = data.item(code), data.takesAnElective(item), item.chosenElective == nil {
+                electiveToChoose = code
+            }
             let placed = PlanNotice.placed(name: name ?? "La materia", semester: semester ?? romanSemester(level))
             if let order {
                 // The panel is short: the line says where it went; the announcement says both.
@@ -428,8 +494,16 @@ final class SemaphoreModel: PlanStore {
         } catch {
             return WriteResult(error)
         }
+        // Offered, as far as is known: from the bank if it was read; else what the plan said of the
+        // same choice, so moving a slot never forgets that its elective is no longer offered.
+        let before = plans.first { $0.id == plan }?.placements.first { $0.pensumItemCode == course.pensumItemCode }
+        var offered: Bool?
+        if let elective {
+            if let offerings = bank.offerings { offered = offerings.contains { $0.sinuCode == elective } }
+            else if before?.electiveSinuCode == elective { offered = before?.electiveOffered }
+        }
         let placement = Placement(
-            pensumItemCode: course.pensumItemCode, plannedLevel: level, electiveSinuCode: elective, electiveOffered: nil
+            pensumItemCode: course.pensumItemCode, plannedLevel: level, electiveSinuCode: elective, electiveOffered: offered
         )
         apply(to: plan) { $0.filter { $0.pensumItemCode != course.pensumItemCode } + [placement] }
         return .ok
