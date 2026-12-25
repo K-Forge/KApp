@@ -59,6 +59,19 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                 )
             }
             if (route == "api/map/space-types") return request.respond(200, spaces.types())
+            if (route == "api/lost-and-found/items") {
+                val url = request.url
+                return request.respond(
+                    200,
+                    DemoLostFound.items(
+                        firstPage = assets.open("demo/get/api/lost-and-found/items.json").use { it.readBytes().decodeToString() },
+                        lastPage = assets.open("demo/get/api/lost-and-found/items.next.json").use { it.readBytes().decodeToString() },
+                        categoryCode = url.queryParameter("categoryCode"),
+                        buildingCode = url.queryParameter("buildingCode"),
+                        cursor = url.queryParameter("cursor"),
+                    ),
+                )
+            }
         }
         val answer = if (request.method == "GET" && request.url.encodedPath.trim('/') == "api/map/directions") {
             DemoAnswer.Asset(
@@ -75,7 +88,6 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                 path = request.url.encodedPath,
                 buildingCode = request.url.queryParameter("buildingCode"),
                 prefer = request.header("Prefer"),
-                cursor = request.url.queryParameter("cursor"),
             )
         }
         return when (answer) {
@@ -107,9 +119,9 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
          * - `GET /api/map/spaces/{room}` is per building too, from the `buildingCode` query;
          * - a placement in a plan has ids in its path, and any ids answer with the example plan;
          * - lost and found keeps no state either: any object and any claim answer with the example's
-         *   files (`any` in the path), and a list asked with a cursor answers its last page.
+         *   files (`any` in the path); the list of objects is filtered and paged in [DemoLostFound].
          */
-        fun answerFor(method: String, path: String, buildingCode: String?, prefer: String?, cursor: String? = null): DemoAnswer {
+        fun answerFor(method: String, path: String, buildingCode: String?, prefer: String?): DemoAnswer {
             val verb = method.lowercase()
             val route = path.trim('/')
             return when {
@@ -118,8 +130,6 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                     DemoAnswer.Asset("get/$route.${prefer?.substringAfter("example=", "")?.ifBlank { null } ?: "student"}.json")
                 route.startsWith("api/map/spaces/") ->
                     DemoAnswer.Asset("get/api/map/spaces/$buildingCode-${route.substringAfterLast('/')}.json")
-                route == "api/lost-and-found/items" && verb == "get" && cursor != null ->
-                    DemoAnswer.Asset("get/api/lost-and-found/items.next.json")
                 route.startsWith("api/lost-and-found/") ->
                     DemoAnswer.Asset("$verb/${route.replace(LOST_ITEM_CLAIMS, "items/any/claims").replace(LOST_MY_CLAIM, "me/claims/any/$1")}.json")
                 PLACEMENT.matches(route) -> DemoAnswer.Asset("put/api/semaphore/me/plans/any/placements/any.json")
