@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-25, `develop` at `8ee348c`.
+> Owner: Core. As of 2026-12-25, `develop` at `9021234`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -36,13 +36,15 @@ Lines on the canvas: one kind only, solid, for the prerequisites printed in the 
 
 ## The queue
 
-One worker per area, each with one purpose. In this order:
+**iOS goes first** (Brian, 2026-12-25). He will connect an iPhone and two Android phones to try the app by hand, so iOS
+has to catch up with Android. Kotlin is paused and Swift has two sessions, one purpose each.
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | #379 lost objects: the search (#403), claiming and Mis reclamos (#405, #408) and the logic of the delivery code (#413) are in; its screen is next, then the hand-in | #396 floor drag limit, #393 notices inbox, #416 damage reports |
-| Swift | #409 search and "Cómo llegar": the search is in (#410); "Cómo llegar" opening the class's room is next, then the directions screen and when to leave | #380 lost objects, #417 damage reports |
-| Backend | #397 damage reports: the contract (#401), the service's skeleton (#406) and sending a report (#411) are in, off on the dev server; the lists are next, then "also affects me", maintenance and the outbox | #57 the end-to-end journeys in CI, which unblocks #46, #47, #135 and #137. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
+| Swift | #409: the search (#410), the room of a class (#419) and "Cómo llegar" with "Sin escaleras" (#425) are in; when to leave is next | #380 lost objects, #417 damage reports |
+| Swift, second session | #424 a demo build that runs on an iPhone with no server | Closes when #424 does |
+| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, off on the dev server; validate and start are in review (#427), then maintenance's own reads | #57 the end-to-end journeys in CI, which unblocks #46, #47, #135 and #137. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
+| Kotlin | Paused. #379 lost objects: only the hand-in is left, noted in [kotlin.md](kotlin.md) | The hand-in, #396 floor drag limit, #393 notices inbox, #416 damage reports |
 | Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | #415 maintenance's desk for damage reports, once its routes are in `develop` |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
@@ -80,7 +82,7 @@ Waiting for something outside the code: #58, #220 and #248 (sketches and measure
 #143, #157, #213, #255, #270, #285, #292 to #294, #298, #299, #300, #302, #312, #313, #315, #323, #329, and #303,
 absorbed by #311.
 
-On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408 and #410 to #414. Issues closed: #44, #45,
+On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408, #410 to #414, #418 to #423, #425 and #426. Issues closed: #44, #45,
 #131, #194, #197, #296, #301, #314, #369, #381 and #392 (one name per central lift on every floor).
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
@@ -95,6 +97,8 @@ On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #40
 
 ## Waiting on Brian
 
+- **The phones**: the iPhone (Developer Mode, and an Apple ID in Xcode; with a free account the app expires after 7
+  days) and the two Android phones (USB debugging, Android 8 or later). Core compares the two and recommends one.
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
 - **The profile photo on a real Android phone** (#296, fixed in #389): the original failure was not reproduced.
