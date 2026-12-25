@@ -41,7 +41,6 @@ import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.data.lostfound.MyClaim
 import co.edu.konradlorenz.kapp.ui.common.BrandBand
 import co.edu.konradlorenz.kapp.ui.common.ScreenPadding
-import co.edu.konradlorenz.kapp.ui.theme.Brand
 import kotlinx.coroutines.delay
 
 /**
@@ -130,9 +129,9 @@ private fun Idle(onAsk: () -> Unit) {
 @Composable
 private fun Shown(state: DeliveryState.Shown, seconds: Long) {
     val code = state.issued.code
-    // Eight characters, read as two groups of four: "6BTH 4WNC". On one line at normal size; with a
-    // large font the two groups go one over the other instead of shrinking or cutting a group.
-    val groups = listOf(code.take(4), code.drop(4))
+    // Eight characters, read as two groups of four: "6BTH 4WNC". Always on one line, so Reception reads it
+    // in one go; with a large font the size is lowered so the line still fits instead of wrapping or cutting.
+    val shownCode = code.take(4) + " " + code.drop(4)
     val large = LocalConfiguration.current.fontScale > 1.3f
     // TalkBack reads each character, not a word that is not one.
     val spoken = stringResource(R.string.lostfound_delivery_code_description, code.toList().joinToString(", "))
@@ -153,14 +152,16 @@ private fun Shown(state: DeliveryState.Shown, seconds: Long) {
         val style = MaterialTheme.typography.displaySmall.copy(
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
-            color = Brand,
+            letterSpacing = if (large) 1.sp else 2.sp,
+            // Brand purple nearly vanishes on the dark card; the text colour reads in both themes.
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        if (large) {
-            groups.forEach { Text(it, style = style, maxLines = 1, softWrap = false) }
-        } else {
-            Text(groups.joinToString(" "), style = style, maxLines = 1, softWrap = false)
-        }
+        Text(
+            shownCode,
+            style = if (large) style.copy(fontSize = 28.sp) else style,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
     // The minute count is the only thing TalkBack reads: a second-by-second change would be read all the time.
     val minutes = ((seconds + 59) / 60).toInt()

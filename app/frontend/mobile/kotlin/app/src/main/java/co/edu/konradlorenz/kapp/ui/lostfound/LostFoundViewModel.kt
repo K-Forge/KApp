@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.ui.lostfound
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +53,12 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
     fun openDelivery(claim: MyClaim) {
         delivery?.clear()
         delivering = claim
-        delivery = DeliveryController(viewModelScope, { id -> repository.deliveryCode(id) }).also { it.request(claim.id) }
+        delivery = DeliveryController(
+            scope = viewModelScope,
+            issue = { id -> repository.deliveryCode(id) },
+            // Keeps counting while the phone sleeps; System.nanoTime would not.
+            nanos = SystemClock::elapsedRealtimeNanos,
+        ).also { it.request(claim.id) }
     }
 
     fun closeDelivery() {
