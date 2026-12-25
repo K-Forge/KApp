@@ -14,7 +14,7 @@ type Action = 'confirm' | 'reject' | 'release';
 type Filter = 'PENDING' | 'CONFIRMED';
 
 /**
- * The queue of claims: the owner's description beside the object's, and the owner's e-mail to hold
+ * The queue of claims: the claimant's description beside the object's, and the claimant's e-mail to hold
  * against an identity card, with the three decisions Reception takes.
  *
  * <p>What the screen never does after a write is trust its own picture of the list:
@@ -25,7 +25,7 @@ type Filter = 'PENDING' | 'CONFIRMED';
  *       applied, so the list is read again and the screen says what it found before anything is
  *       offered again.</li>
  * </ul>
- * The reason of a rejection or a release is for Reception only: the owner is told the claim was
+ * The reason of a rejection or a release is for Reception only: the person who claims is told the claim was
  * rejected, or cancelled, and not why. Descriptions and e-mails stay in this component's signals.
  */
 @Component({
@@ -75,12 +75,12 @@ type Filter = 'PENDING' | 'CONFIRMED';
                 <span class="badge badge-neutral">{{ status(claim.status) }}</span>
               </div>
               <p class="email">
-                {{ 'Owner:' | t }} <strong class="mono">{{ claim.claimantEmail }}</strong>
+                {{ 'Claimant:' | t }} <strong class="mono">{{ claim.claimantEmail }}</strong>
                 <span class="text-muted"> · {{ 'Compare it with the identity card.' | t }}</span>
               </p>
               <div class="compare">
                 <div class="side">
-                  <h3>{{ 'What the owner says' | t }}</h3>
+                  <h3>{{ 'What the claimant says' | t }}</h3>
                   <p class="text">{{ claim.claimDescription }}</p>
                 </div>
                 <div class="side">
@@ -280,8 +280,8 @@ export class ClaimsPanelComponent {
   /** Said before they write: who will and will not read the reason. */
   reasonHelp(): string {
     return this.form()?.action === 'reject'
-      ? t('Only Reception sees this reason. The owner is told the claim was rejected, and nothing more.')
-      : t('Only Reception sees this reason. The owner is told the claim was cancelled, and not why.');
+      ? t('Only Reception sees this reason. The person who claims is only told the claim was rejected, and nothing more.')
+      : t('Only Reception sees this reason. The person who claims is told the claim was cancelled, and not why.');
   }
 
   place(claim: ReceptionClaim): string {

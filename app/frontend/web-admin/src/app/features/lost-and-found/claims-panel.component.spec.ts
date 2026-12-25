@@ -51,7 +51,7 @@ describe('ClaimsPanelComponent', () => {
   it('shows the owner\'s description beside the object\'s, and the e-mail to compare with the card', () => {
     const { el } = open();
     const sides = [...el.querySelectorAll('.compare .side')].map((s) => s.textContent ?? '');
-    expect(sides[0]).toContain('What the owner says');
+    expect(sides[0]).toContain('What the claimant says');
     expect(sides[0]).toContain('un muñeco verde');
     expect(sides[1]).toContain('What was handed in');
     expect(sides[1]).toContain('muñeco de goma');
@@ -80,12 +80,12 @@ describe('ClaimsPanelComponent', () => {
     const one = open();
     one.button('Reject').click();
     one.fixture.detectChanges();
-    expect(one.el.querySelector('.reason')?.textContent).toContain('The owner is told the claim was rejected, and nothing more.');
+    expect(one.el.querySelector('.reason')?.textContent).toContain('The person who claims is only told the claim was rejected, and nothing more.');
     TestBed.resetTestingModule();
     const two = open([claim('c2', 'CONFIRMED')]);
     two.button('Release').click();
     two.fixture.detectChanges();
-    expect(two.el.querySelector('.reason')?.textContent).toContain('The owner is told the claim was cancelled, and not why.');
+    expect(two.el.querySelector('.reason')?.textContent).toContain('The person who claims is told the claim was cancelled, and not why.');
   });
 
   it('does not send a reason that is too short once trimmed, and says so where the person is', () => {

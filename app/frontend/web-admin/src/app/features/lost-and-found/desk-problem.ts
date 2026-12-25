@@ -107,7 +107,7 @@ export function deskMessage(problem: DeskProblem, doing: 'read' | 'write' | 'del
       return t('Nothing was changed: somebody else already decided this, the object already has a confirmed claim, or it is your own claim. We read the list again: check it before going on.');
     case 'forbidden':
       return doing === 'delivery'
-        ? t('The code is not valid, or this account may not close deliveries. Ask the owner to show the code again.')
+        ? t('The code is not valid, or this account may not close deliveries. Ask the person to show the code again.')
         : t('This account may not do that.');
     case 'invalid':
       return doing === 'delivery' ? t('That is not a code: it has eight letters and numbers. Nothing was spent.') : problem.message;

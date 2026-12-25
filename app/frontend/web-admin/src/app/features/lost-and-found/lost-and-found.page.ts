@@ -30,7 +30,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
     <div class="stack">
       <app-page-intro
         [title]="'Lost and found' | t"
-        [what]="'The desk for objects handed in at Reception: codes for finders, the claims of their owners, and deliveries.' | t"
+        [what]="'The desk for objects handed in at Reception: codes for finders, the claims on them, and deliveries.' | t"
         [can]="[]"
         [note]="'Descriptions and e-mails are shown here only: they are not kept after you leave this page.' | t"
       />
