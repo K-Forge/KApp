@@ -25,6 +25,12 @@ data class SemaphoreData(
     val eligible: Set<String>,
     /** The primary one first, as the API sends them. */
     val plans: List<AcademicPlan>,
+    /**
+     * `false` when `GET /me/plans` failed while the rest was read: [plans] is then empty because it is
+     * unknown, not because there are none. The semáforo is SINU's and does not depend on the plans, so
+     * it stays; but no plan may be created on top of a list that was never read.
+     */
+    val plansRead: Boolean = true,
 )
 
 sealed interface SemaphoreState {
@@ -73,7 +79,7 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
      * network is back. Never throws, short of cancellation.
      */
     suspend fun load(): SemaphoreState = loading.withLock {
-        current.value.takeIf { it is SemaphoreState.Ready && it.offlineSince == null }?.let { return@withLock it }
+        current.value.takeIf { it is SemaphoreState.Ready && it.offlineSince == null && it.data.plansRead }?.let { return@withLock it }
         current.value = SemaphoreState.Loading
         current.value = try {
             SemaphoreState.Ready(read().also { offline?.save(CACHE, SemaphoreData.serializer(), it) })
@@ -97,13 +103,15 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
         val summary = async { api.mySummary() }
         val pensum = async { api.pensum(semaphore.pensumCode) }
         val eligible = async { api.myEligible() }
-        val plans = async { api.myPlans() }
+        // Only the plans may fail without taking the semáforo with them (a 404 here is not "no program").
+        val plans = async { attempt { api.myPlans() } }
         SemaphoreData(
             semaphore = semaphore,
             summary = summary.await(),
             pensum = pensum.await(),
             eligible = eligible.await().mapTo(mutableSetOf()) { it.pensumItemCode },
-            plans = plans.await(),
+            plans = plans.await().orEmpty(),
+            plansRead = plans.await() != null,
         )
     }
 
@@ -116,7 +124,7 @@ class SemaphoreRepository(private val api: SemaphoreApi, private val offline: Of
 
     /** Creates a plan, which starts empty. The new plan, or `null` if it was refused. */
     suspend fun createPlan(name: String): AcademicPlan? {
-        val data = ready() ?: return null
+        val data = ready()?.takeIf { it.plansRead } ?: return null
         val created = attempt { api.createPlan(AcademicPlanRequest(name, data.pensum.pensumCode)) }
             ?: return null
         // As the request asked: a new plan has this name and no placements. The mocks answer a

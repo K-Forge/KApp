@@ -49,6 +49,39 @@ class SemaphoreRepositoryTest {
     }
 
     @Test
+    fun `when only the plans fail the semaforo stays, and the plans are marked as not read`() = runBlocking {
+        api.plansError = HttpException(Response.error<Any>(404, "".toResponseBody()))
+
+        val state = repository.load()
+
+        assertTrue(state is SemaphoreState.Ready)
+        assertFalse(data().plansRead)
+        assertEquals(emptyList<AcademicPlan>(), data().plans)
+        assertEquals(setOf("E"), data().eligible)
+    }
+
+    @Test
+    fun `no plan is created on top of plans that were never read`() = runBlocking {
+        api.plansError = IOException("timeout")
+        repository.load()
+
+        assertEquals(null, repository.createPlan("Plan de verano"))
+        assertEquals(emptyList<AcademicPlan>(), data().plans)
+    }
+
+    @Test
+    fun `loading again reads the plans once they answer`() = runBlocking {
+        api.plansError = IOException("timeout")
+        repository.load()
+        api.plansError = null
+
+        repository.load()
+
+        assertTrue(data().plansRead)
+        assertEquals(1, data().plans.size)
+    }
+
+    @Test
     fun `a new plan has the name asked for and nothing moved`() = runBlocking {
         repository.load()
 
@@ -137,6 +170,7 @@ class SemaphoreRepositoryTest {
 
     internal class FakeSemaphore : SemaphoreApi {
         var semaphoreError: Exception? = null
+        var plansError: Exception? = null
         var placeError: Exception? = null
         var writesFail = false
         var noPlans = false
@@ -196,7 +230,10 @@ class SemaphoreRepositoryTest {
         override suspend fun electives(pensumCode: String, period: String?) =
             listOf(ElectiveOffering("59211", "Computación en la Nube", 3, 3.0))
 
-        override suspend fun myPlans() = if (noPlans) emptyList() else listOf(example)
+        override suspend fun myPlans(): List<AcademicPlan> {
+            plansError?.let { throw it }
+            return if (noPlans) emptyList() else listOf(example)
+        }
 
         override suspend fun createPlan(request: AcademicPlanRequest): AcademicPlan {
             if (writesFail) throw IOException("offline")
