@@ -7,6 +7,34 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## December 2026: damage-reports 1.0.0 (new contract, #397)
+
+- **New contract, `damage-reports.openapi.yaml`**, for `report-service`: anyone at the university says what is
+  broken and where, and maintenance answers with a state everybody can see. Contract first: no service yet.
+  - **Reporting:** `GET /api/damage-reports/reports` (the open reports, filterable by place: the app shows them
+    **before** sending), `POST` to send one, `GET .../reports/{reportId}`, `GET .../categories` and
+    `GET .../me/reports`. The place is the map's own and is checked against it; a map that cannot answer is `503`
+    with `Retry-After`, never an unchecked place.
+  - **Also affects me:** `PUT` and `DELETE .../reports/{reportId}/affected`. Idempotent, once per person, and the
+    count is the number of different accounts, so two people joining at once both succeed. A final report's
+    count is frozen; the author is already counted.
+  - **States:** `REPORTED`, `VALIDATED`, `IN_PROGRESS`, `RESOLVED`, `DISMISSED`, and `WITHDRAWN`. Only maintenance
+    moves the first five (`validate`, `start`, `resolve`, `dismiss` with a required reason the author reads);
+    every other move is `409`. The history is add only (`GET .../maintenance/reports/{reportId}/history`).
+  - **Who sees what:** the public list has the category, the place, the day, the state and how many are
+    affected. **The free text is `null` for everybody but its author until maintenance validates the report.**
+    Who reported is seen only by maintenance and the author. A dismissed or withdrawn report is `404` to others.
+  - **Limits against floods:** 5 new reports in 24 hours and 60 joins or leaves an hour per account (`429` with
+    `Retry-After`); 10 open reports and one open report per category and place (`409`).
+  - **Choices the issue left open:** `WITHDRAWN`, a sixth state only the author moves, only from `REPORTED` and
+    only while nobody else joined; a maintenance person cannot validate or dismiss their own report;
+    `ROLE_ADMIN` reads nothing of it, only `ROLE_MAINTENANCE` does.
+  - Points are an event in the service's outbox when a report is validated, and notices go through
+    `notification-service`; neither is an endpoint here. No photo: it arrives as an addition with the file storage.
+- The Prism mock is the eighth, on port 4017 (`KAPP_MOCK_DAMAGE_REPORTS_PORT`), and the portal's console lists it.
+
+**Migrating a client:** nothing exists to migrate from. Build against the mock on `http://localhost:4000/api/damage-reports`.
+
 ## December 2026: notification 1.0.1 (additive, #61)
 
 - **A topic for lost objects, `LOST_AND_FOUND`**, not locked: a person may silence its push, and the inbox keeps the
