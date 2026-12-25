@@ -31,7 +31,7 @@ class DirectionsViewTest {
     fun `asking for no stairs while the map does not know says it is not known`() {
         val lines = demo("EC-405.stepfree").lines(stepFreeAsked = true)
 
-        assertEquals("Aún no se sabe si hay un camino sin escaleras.", lines.stepFree)
+        assertEquals("Nadie ha comprobado todavía que todo el camino sea sin escaleras.", lines.stepFree)
         assertFalse(lines.steps.any { it.contains("Escalera") })
         assertTrue(lines.steps.any { it.contains("Ascensor") })
     }
@@ -41,7 +41,7 @@ class DirectionsViewTest {
         val lines = demo("MU-P2-SALA-COMPUTO-1.stepfree").lines(stepFreeAsked = true)
 
         assertEquals(2, lines.steps.size)
-        assertEquals("Aún no se sabe si hay un camino sin escaleras.", lines.stepFree)
+        assertEquals("Nadie ha comprobado todavía que todo el camino sea sin escaleras.", lines.stepFree)
     }
 
     @Test
@@ -61,7 +61,7 @@ class DirectionsViewTest {
         )
 
         assertEquals(
-            "Camina hasta Edificio Central, Cra. 9 Bis # 62-43. Tarda aprox. 4 min caminando (estimado).",
+            "Camina hasta Edificio Central, Cra. 9 Bis # 62-43. Son aprox. 4 min caminando.",
             walking.lines(false).steps[0],
         )
         assertFalse(walking.lines(false).steps[1].contains("min"))

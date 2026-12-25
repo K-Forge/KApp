@@ -51,7 +51,7 @@ class DirectionsTest {
         assertEquals("Camina hasta Edificio Central, Cra. 9 Bis # 62-43.", text[0])
         assertEquals("Entra por Entrada norte o Entrada sur (Piso 1).", text[1])
         assertEquals("Ve de Piso 1 a Piso 4. Puedes usar: Ascensor central o Escalera principal.", text[2])
-        assertEquals("El salón 405 está en Piso 4, ala C. El mapa aún no sabe su lugar exacto.", text[3])
+        assertEquals("El salón 405 está en Piso 4, ala C.", text[3])
     }
 
     @Test
@@ -87,10 +87,20 @@ class DirectionsTest {
             DirectionsText.step(DirectionStep.FindSpace(floor, wing), base.copy(precision = precision))
 
         assertEquals("Busca el salón 405 en Piso 4, ala C.", find(Precision.Room, "C", "Piso 4"))
-        assertEquals("El salón 405 está en Piso 4, ala C. El mapa aún no sabe su lugar exacto.", find(Precision.Wing, "C", "Piso 4"))
-        assertEquals("El salón 405 está en Piso 4. El mapa aún no sabe su lugar exacto.", find(Precision.Floor, null, "Piso 4"))
-        assertEquals("El salón 405 está en Edificio Central. El mapa aún no sabe en qué piso.", find(Precision.Building, null, null))
+        assertEquals("El salón 405 está en Piso 4, ala C.", find(Precision.Wing, "C", "Piso 4"))
+        assertEquals("El salón 405 está en Piso 4.", find(Precision.Floor, null, "Piso 4"))
+        assertEquals("El salón 405 está en Edificio Central.", find(Precision.Building, null, null))
         Precision.entries.forEach { assertTrue(DirectionsText.precision(it).isNotBlank()) }
+    }
+
+    @Test
+    fun `the wing is named as the building calls it, and by its code only without a name`() {
+        val base = parse(wing)
+        val step = DirectionStep.FindSpace("Piso 4", "C")
+
+        assertEquals("El salón 405 está en Piso 4, Ala central.", DirectionsText.step(step, base, wingName = "Ala central"))
+        assertEquals("El salón 405 está en Piso 4, ala C.", DirectionsText.step(step, base))
+        assertEquals("Busca el salón 405 en Piso 4, Ala central.", DirectionsText.step(step, base.copy(precision = Precision.Room), "Ala central"))
     }
 
     @Test
@@ -99,7 +109,7 @@ class DirectionsTest {
         val noDoor = base.copy(destination = base.destination.copy(doorCode = null, name = "Sala de cómputo 1"))
 
         assertEquals("Busca Sala de cómputo 1 en Piso 4.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Room)))
-        assertEquals("Sala de cómputo 1 está en Piso 4. El mapa aún no sabe su lugar exacto.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Floor)))
+        assertEquals("Sala de cómputo 1 está en Piso 4.", DirectionsText.step(DirectionStep.FindSpace("Piso 4", null), noDoor.copy(precision = Precision.Floor)))
     }
 
     @Test
@@ -109,7 +119,7 @@ class DirectionsTest {
 
     @Test
     fun `step free unknown is never a promise`() {
-        assertEquals("Aún no se sabe si hay un camino sin escaleras.", DirectionsText.stepFree(StepFree.Unknown))
+        assertEquals("Nadie ha comprobado todavía que todo el camino sea sin escaleras.", DirectionsText.stepFree(StepFree.Unknown))
         assertEquals("Se puede llegar sin escaleras.", DirectionsText.stepFree(StepFree.Yes))
         assertEquals("Para llegar hay que usar escaleras.", DirectionsText.stepFree(StepFree.No))
     }
