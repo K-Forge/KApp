@@ -83,6 +83,10 @@ export const routes: Routes = [
       // somebody pointed out that nobody in the building says that - it is a pensum. Kept as a
       // redirect so a link somebody already bookmarked still lands somewhere.
       { path: 'data/curricula', redirectTo: 'data/pensums' },
+      {
+        path: 'lost-and-found',
+        loadComponent: () => import('./features/lost-and-found/lost-and-found.page').then((m) => m.LostAndFoundPage),
+      },
       { path: 'identity', redirectTo: 'my-token' },
       { path: 'roles', redirectTo: 'who-can-do-what' },
       { path: 'console', redirectTo: 'api-console' },
