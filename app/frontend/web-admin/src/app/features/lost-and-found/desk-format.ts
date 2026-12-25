@@ -20,6 +20,11 @@ const STATUS_LABELS: Record<string, string> = {
   IN_STORAGE: /* i18n */ 'In storage',
   RESERVED: /* i18n */ 'Reserved',
   DELIVERED: /* i18n */ 'Delivered',
+  PENDING: /* i18n */ 'Waiting',
+  CONFIRMED: /* i18n */ 'Confirmed',
+  REJECTED: /* i18n */ 'Rejected',
+  CANCELLED: /* i18n */ 'Cancelled',
+  COMPLETED: /* i18n */ 'Completed',
 };
 
 /** An unknown status is shown as it arrives: the contract adds values without a new version. */

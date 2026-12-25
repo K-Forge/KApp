@@ -1367,6 +1367,11 @@ export const ES: Record<string, string> = {
   // features/lost-and-found/desk-format.ts
   'In storage': 'Guardado',
   'Reserved': 'Reservado',
+  'Waiting': 'En espera',
+  'Confirmed': 'Confirmado',
+  'Rejected': 'Rechazado',
+  'Cancelled': 'Cancelado',
+  'Completed': 'Completado',
   'Delivered': 'Entregado',
   'Handed in to Reception': 'Entregado en Recepción',
   'Claim sent': 'Reclamo enviado',

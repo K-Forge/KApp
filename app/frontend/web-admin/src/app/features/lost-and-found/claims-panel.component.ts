@@ -213,6 +213,7 @@ type Filter = 'PENDING' | 'CONFIRMED';
     }
     .reason textarea {
       width: 100%;
+      font: inherit;
     }
     .notice {
       padding: 0.5rem 0.75rem;
