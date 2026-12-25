@@ -85,4 +85,11 @@ final class PlanReadingTests: XCTestCase {
         XCTAssertEqual(m.notice, .notSaved(.failed))
         XCTAssertEqual(m.plans.count, 1)
     }
+
+    func testAMissingPensumIsAFailureToRetryNotNoSemaphore() async {
+        let m = model()
+        stub.pensums["T"] = nil
+        await m.load()
+        guard case .failed = m.state else { return XCTFail("\(m.state)") }
+    }
 }

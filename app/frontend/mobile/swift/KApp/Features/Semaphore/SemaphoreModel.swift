@@ -175,10 +175,16 @@ final class SemaphoreModel: PlanStore {
     private func read(keepingWhatIsShown: Bool = false) async {
         if !keepingWhatIsShown { state = .loading }
         do {
+            // Only the 404 of the semáforo itself means there is no semáforo (SINU has no record).
             let semaphore = try await service.mySemaphore()
-            async let pensum = service.pensum(code: semaphore.pensumCode)
-            async let eligible = service.myEligible()
-            source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
+            do {
+                async let pensum = service.pensum(code: semaphore.pensumCode)
+                async let eligible = service.myEligible()
+                source = (semaphore, try await pensum, Set(try await eligible.map(\.pensumItemCode)))
+            } catch APIError.notFound {
+                // The pensum or the eligible list missing is a failure that can be retried, not "no semáforo".
+                throw APIError.server(status: 404)
+            }
             await readPlans()
             if case .plan(let id) = selection, !plans.contains(where: { $0.id == id }) { selection = .standard }
             redraw()
