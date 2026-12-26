@@ -34,6 +34,7 @@ final class DemoSmokeTests: XCTestCase {
             // Let the screen settle on what it shows before it is judged or photographed.
             let deadline = Date().addingTimeInterval(20)
             while app.activityIndicators.count > 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+            XCTAssertEqual(app.activityIndicators.count, 0, "\(title) is still loading after 20 s")
             Thread.sleep(forTimeInterval: 1)
             save(app, "\(profile)-\(title)")
             XCTAssertFalse(app.staticTexts["El servidor tuvo un problema. Inténtalo en un momento."].exists, "\(title) fails")
