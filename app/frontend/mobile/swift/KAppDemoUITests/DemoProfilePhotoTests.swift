@@ -47,7 +47,9 @@ final class DemoProfilePhotoTests: XCTestCase {
         let picture = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
         XCTAssertTrue(picture.waitForExistence(timeout: 30), "the system picker shows the simulator's pictures")
         picture.tap()
-        XCTAssertTrue(app.staticTexts["Ajustar foto"].waitForExistence(timeout: 20), "Ajustar opens on the chosen picture")
+        // The first picture after the simulator is switched on waits for the system's Photos service to start, which can take
+        // half a minute on a loaded Mac. `waitForExistence` returns as soon as the sheet shows, so a warm run is not slower.
+        XCTAssertTrue(app.staticTexts["Ajustar foto"].waitForExistence(timeout: 90), "Ajustar opens on the chosen picture")
     }
 
     private func run(largeText: Bool) {
