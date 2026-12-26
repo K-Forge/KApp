@@ -131,7 +131,7 @@ struct DemoPlans {
         if level != item["level"] as? Int || elective != nil {
             placements.append([
                 "pensumItemCode": code, "plannedLevel": level,
-                "electiveSinuCode": elective as Any? ?? NSNull(), "electiveOffered": elective == nil ? NSNull() : true as Any,
+                "electiveSinuCode": elective.map { $0 as Any } ?? NSNull(), "electiveOffered": elective == nil ? NSNull() : true,
             ])
         }
         return saved(index, placements)
