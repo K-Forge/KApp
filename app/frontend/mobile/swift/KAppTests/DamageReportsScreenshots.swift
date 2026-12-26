@@ -21,14 +21,19 @@ final class DamageReportsScreenshots: XCTestCase {
     private final class Script: DamageReportService, @unchecked Sendable {
         var list: Result<[DamageReport], DamageReportProblem> = .success([])
         var join: Result<Affected, DamageReportProblem> = .failure(.offline)
-        func reports(filter: ReportFilter, cursor: String?, limit: Int) async throws -> DamageReportPage { DamageReportPage(items: try list.get(), nextCursor: nil) }
-        func addMyself(reportId: String) async throws -> Affected { try join.get() }
+        /// What the place lists once a join was tried (the report may have left it).
+        var afterJoin: Result<[DamageReport], DamageReportProblem>?
+        private var joined = false
+        func reports(filter: ReportFilter, cursor: String?, limit: Int) async throws -> DamageReportPage { DamageReportPage(items: try (joined ? afterJoin ?? list : list).get(), nextCursor: nil) }
+        func addMyself(reportId: String) async throws -> Affected { joined = true; return try join.get() }
     }
 
     private struct Buildings: MapService {
         func buildings() async throws -> [Building] { [Building(code: "EC", name: "Edificio Central", campus: "Main", floors: [BuildingFloor(code: "P2", name: "Piso 2", level: 2)])] }
         func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
-        func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.notFound }
+        func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
+            .fresh(FloorPlan(code: floor, level: 2, name: "Piso 2", width: 10, height: 10, spaces: [FloorSpace(code: "P2-BANOS", name: "Baños", typeCode: "OTHER", shape: [])]), etag: nil)
+        }
         func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
         func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
         func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
@@ -51,10 +56,10 @@ final class DamageReportsScreenshots: XCTestCase {
         return UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     }
 
-    private func screen(_ script: Script, choose: Bool = true, join: String? = nil, dark: Bool = false, size: DynamicTypeSize = .large) async throws -> UIImage {
+    private func screen(_ script: Script, choose: Bool = true, space: Bool = false, join: String? = nil, dark: Bool = false, size: DynamicTypeSize = .large) async throws -> UIImage {
         let model = DamageReportsModel(service: script, map: Buildings())
         await model.start()
-        if choose { await model.choose(building: "EC", floor: "P2") }
+        if choose { await model.choose(building: "EC", floor: "P2", space: space ? "P2-BANOS" : nil) }
         return try await render(DamageReportsView(model: model, onClose: {}), dark: dark, size: size) {
             if let join, case .loaded(let items, _, _, _) = model.listing, let report = items.first(where: { $0.id == join }) { await model.toggle(report) }
         }
@@ -65,6 +70,8 @@ final class DamageReportsScreenshots: XCTestCase {
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         func script(_ list: Result<[DamageReport], DamageReportProblem>, join: Result<Affected, DamageReportProblem> = .failure(.offline)) -> Script { let s = Script(); s.list = list; s.join = join; return s }
         let open = Result<[DamageReport], DamageReportProblem>.success(Self.open)
+        func gone(_ problem: DamageReportProblem) -> Script { let s = script(open, join: .failure(problem)); s.afterJoin = .success(Array(Self.open.dropFirst())); return s }
+        func goneEmpty(_ problem: DamageReportProblem) -> Script { let s = script(.success([Self.open[0]]), join: .failure(problem)); s.afterJoin = .success([]); return s }
         let shots: [(String, UIImage)] = [
             ("reportar-sin-lugar-claro", try await screen(script(open), choose: false)),
             ("reportar-abiertos-claro", try await screen(script(open))),
@@ -72,7 +79,10 @@ final class DamageReportsScreenshots: XCTestCase {
             ("reportar-abiertos-texto-grande-claro", try await screen(script(open), size: .accessibility3)),
             ("reportar-vacio-claro", try await screen(script(.success([])))),
             ("reportar-no-se-pudo-leer-oscuro", try await screen(script(.failure(.unavailable)), dark: true)),
-            ("reportar-409-al-sumarse-claro", try await screen(script(open, join: .failure(.conflict(message: "Este reporte ya está cerrado.")) ), join: "a")),
+            ("reportar-espacio-elegido-claro", try await screen(script(open), space: true)),
+            ("reportar-409-al-sumarse-reporte-fuera-de-la-lista-claro", try await screen(gone(.conflict(message: "Este reporte ya está cerrado.")), join: "a")),
+            ("reportar-404-al-sumarse-lista-vacia-oscuro", try await screen(goneEmpty(.notFound), join: "a", dark: true)),
+            ("reportar-respuesta-perdida-al-sumarse-claro", try await screen(script(open, join: .failure(.offline)), join: "a")),
             ("reportar-429-al-sumarse-claro", try await screen(script(open, join: .failure(.throttled(retryAfterSeconds: 900))), join: "a")),
         ]
         for (name, image) in shots { try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png")) }

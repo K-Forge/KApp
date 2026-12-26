@@ -33,6 +33,21 @@ final class DamageReportsModelTests: XCTestCase {
         func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.badRequest(nil) }
     }
 
+    /// A map whose floor plans wait until they are released.
+    private final class SlowMap: MapService, @unchecked Sendable {
+        var gate: [CheckedContinuation<Void, Never>] = []
+        func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
+            await withCheckedContinuation { gate.append($0) }
+            return .fresh(FloorPlan(code: floor, level: 3, name: "Piso", width: 10, height: 10, spaces: [FloorSpace(code: "S", name: "Baños", typeCode: "OTHER", shape: [])]), etag: nil)
+        }
+        func release() { gate.forEach { $0.resume() }; gate = [] }
+        func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.badRequest(nil) }
+        func buildings() async throws -> [Building] { [] }
+        func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.badRequest(nil) }
+        func spaceTypes() async throws -> [SpaceType] { [] }
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.badRequest(nil) }
+    }
+
     private static let place = LostPlace(buildingCode: "EC", buildingName: "Edificio Central", floorCode: "P2", floorName: "Piso 2", spaceCode: nil, spaceName: nil)
     private func report(_ id: String, count: Int = 3, joined: Bool = false, mine: Bool = false, status: String = "VALIDATED") -> DamageReport {
         DamageReport(id: id, status: status, categoryCode: "LIGHTING", categoryName: "Iluminación", place: Self.place, reportedOn: "2026-12-23", affectedCount: count, mine: mine, affectedByMe: joined, description: nil, dismissalReason: nil)
@@ -145,7 +160,7 @@ final class DamageReportsModelTests: XCTestCase {
         await m.choose(building: "EC")
         guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail() }
         await m.toggle(items[0])
-        XCTAssertEqual(m.notice, .init(reportId: "a", problem: .conflict(message: "Este reporte ya está cerrado.")))
+        XCTAssertEqual(m.notice, .init(reportId: "a", categoryName: "Iluminación", problem: .conflict(message: "Este reporte ya está cerrado.")))
         XCTAssertEqual(m.listing, .loaded(items: [], nextCursor: nil, loadingMore: false, moreProblem: nil))
 
         let gone = Service()
@@ -170,5 +185,50 @@ final class DamageReportsModelTests: XCTestCase {
         XCTAssertTrue(m.changeBlocked)
         await m.toggle(items[1])
         XCTAssertEqual(service.joins, 1, "no second call while blocked")
+    }
+
+    func testTheReportsOfTheOldPlaceLeaveAtOnceEvenIfTheMapIsSlow() async {
+        let service = Service()
+        service.lists = [.success([report("piso-2")]), .success([report("piso-3")])]
+        let slow = SlowMap()
+        let m = DamageReportsModel(service: service, map: slow)
+        await m.choose(building: "EC")
+        guard case .loaded(let before, _, _, _) = m.listing else { return XCTFail() }
+        XCTAssertEqual(before.map(\.id), ["piso-2"])
+        let change = Task { await m.choose(building: "EC", floor: "P3") }
+        while slow.gate.isEmpty { await Task.yield() }
+        // The plan of the new floor is still not here: the list is the new place's, never the old one's.
+        XCTAssertEqual(m.spaces, .loading)
+        guard case .loaded(let during, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(during.map(\.id), ["piso-3"])
+        slow.release()
+        await change.value
+        XCTAssertEqual(m.spaceName, nil)
+        XCTAssertEqual(m.spaces, .loaded([FloorSpace(code: "S", name: "Baños", typeCode: "OTHER", shape: [])]))
+    }
+
+    func testAnOldPlaceStillReadingIsHiddenAtOnceByTheNewChoice() async {
+        let service = Service()
+        service.lists = [.success([report("old")]), .success([report("new")])]
+        let m = model(service)
+        await m.choose(building: "EC")
+        service.holdNextRead = true
+        let change = Task { await m.choose(building: "EC", floor: "P2") }
+        while service.gate.isEmpty { await Task.yield() }
+        XCTAssertEqual(m.listing, .loading, "the old place's reports are gone while the new one is read")
+        service.release()
+        await change.value
+    }
+
+    func testTheNoticeKeepsTheCategoryOfAReportThatLeftTheList() async {
+        let service = Service()
+        service.lists = [.success([report("a")]), .success([])]
+        service.join = .failure(.notFound)
+        let m = model(service)
+        await m.choose(building: "EC")
+        guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail() }
+        await m.toggle(items[0])
+        XCTAssertEqual(m.notice?.categoryName, "Iluminación")
+        XCTAssertEqual(m.listing, .loaded(items: [], nextCursor: nil, loadingMore: false, moreProblem: nil))
     }
 }

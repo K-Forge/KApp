@@ -7,7 +7,6 @@ import SwiftUI
 struct HomeView: View {
     let workspace: Workspace
     @State private var showingLostFound = false
-    @State private var showingDamageReports = false
 
     private var greeting: Greeting {
         if case .loaded(let profile) = workspace.profile { return Greeting(profile) }
@@ -40,7 +39,7 @@ struct HomeView: View {
                         }
                     )
                 }
-                if workspace.lostFound != nil || workspace.damageReports != nil { moreSection }
+                if workspace.lostFound != nil { moreSection }
             } else {
                 NoticeCard(
                     systemImage: "calendar",
@@ -51,9 +50,6 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showingLostFound) {
             if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
-        }
-        .fullScreenCover(isPresented: $showingDamageReports) {
-            if let model = workspace.damageReports { DamageReportsView(model: model) { showingDamageReports = false }.inFullScreenCover() }
         }
         .sheet(item: Binding(
             get: { workspace.schedule.openClass },
@@ -68,39 +64,30 @@ struct HomeView: View {
     private var moreSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Más").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
-            if workspace.lostFound != nil {
-                moreRow(icon: "shippingbox", title: "Objetos perdidos", subtitle: "Busca lo que perdiste o entrega lo que encontraste") { showingLostFound = true }
+            Button { showingLostFound = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "shippingbox")
+                        .font(.system(size: 18))
+                        .foregroundStyle(KColor.brandText)
+                        .frame(width: 40, height: 40)
+                        .background(KColor.brandText.opacity(0.12), in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Objetos perdidos").font(KType.rowTitle).foregroundStyle(KColor.text)
+                        Text("Busca lo que perdiste o entrega lo que encontraste").font(KType.body).foregroundStyle(KColor.textSoft)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .kCard(elevated: false)
             }
-            if workspace.damageReports != nil {
-                moreRow(icon: "wrench.and.screwdriver", title: "Reportar un daño", subtitle: "Di qué se dañó y dónde, y mira si ya lo reportaron") { showingDamageReports = true }
-            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.top, 22)
-    }
-
-    private func moreRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(KColor.brandText)
-                    .frame(width: 40, height: 40)
-                    .background(KColor.brandText.opacity(0.12), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(KType.rowTitle).foregroundStyle(KColor.text)
-                    Text(subtitle).font(KType.body).foregroundStyle(KColor.textSoft)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .kCard(elevated: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 
     private var avatar: some View {

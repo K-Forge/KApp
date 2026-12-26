@@ -30,6 +30,8 @@ final class DamageReportsModel {
     /// What a join or a leave said when it was refused, under the report it was about.
     struct JoinNotice: Equatable {
         let reportId: String
+        /// So it can still be said when the report is no longer in the list.
+        let categoryName: String
         let problem: DamageReportProblem
     }
 
@@ -87,16 +89,20 @@ final class DamageReportsModel {
         place = new
         notice = nil
         staleProblem = nil
-        if floorChanged { await loadSpaces() }
+        // Whatever was under way is of the old place and must not land here, and its reports must not stay on screen
+        // (nor be joined) while the new place is read: the list never waits for the map's floor plan.
+        generation += 1
+        reading?.cancel()
         guard new.buildingCode != nil else {
-            // Anything under way is of the old place and must not land here.
-            generation += 1
-            reading?.cancel()
+            spaceRead?.cancel()
+            spaces = .none
             listing = .needsPlace
             return
         }
         listing = .loading
+        async let spacesRead: Void = floorChanged ? loadSpaces() : ()
         await load()
+        await spacesRead
     }
 
     /// "Ver todo el piso": drops the space and keeps the floor.
@@ -194,7 +200,7 @@ final class DamageReportsModel {
             }
         } catch {
             let problem = error as? DamageReportProblem ?? .failed
-            notice = JoinNotice(reportId: report.id, problem: problem)
+            notice = JoinNotice(reportId: report.id, categoryName: report.categoryName, problem: problem)
             switch problem {
             case .throttled(let seconds?) where seconds > 0: block(for: seconds)
             // It is not there any more, or it is closed: what was read is old. Read the place again; the notice stays.

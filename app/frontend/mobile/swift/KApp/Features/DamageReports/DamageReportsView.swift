@@ -32,9 +32,11 @@ enum DamageReportText {
         case .throttled(let seconds?): "Has cambiado muchas veces. Podrás intentarlo de nuevo en \(DamageReportProblem.wait(seconds)). Tu marca sigue como estaba."
         case .throttled(nil): "Has cambiado muchas veces. Inténtalo más tarde. Tu marca sigue como estaba."
         case .busy(let seconds): "El servicio está ocupado. Inténtalo de nuevo en \(DamageReportProblem.wait(seconds)). Tu marca sigue como estaba."
-        case .offline: "Sin conexión. Tu marca sigue como estaba; puedes intentarlo otra vez."
         case .forbidden: "Tu cuenta no puede usar los reportes de daños."
         case .signedOut: "Tu sesión expiró. Vuelve a ingresar."
+        // The answer may have been lost on its way back: the change may have been applied. Joining and leaving are
+        // idempotent, so asking again is safe.
+        case .offline, .unavailable, .failed: "No supimos si tu cambio quedó. Puedes tocarlo otra vez: no te cuenta dos veces."
         default: "No pudimos cambiar tu marca. Puedes intentarlo otra vez."
         }
     }
@@ -53,6 +55,7 @@ struct DamageReportsView: View {
                 Text("Elige dónde está el daño para ver si ya lo reportaron.")
                     .font(KType.body).foregroundStyle(KColor.textSoft).padding(.top, 44)
                 placeMenus
+                orphanNotice
                 content
             }
         }
@@ -94,7 +97,7 @@ struct DamageReportsView: View {
         case .failed:
             HStack {
                 Text("No pudimos leer los espacios de este piso. Puedes seguir con todo el piso.").font(KType.meta).foregroundStyle(KColor.textSoft)
-                Button("Reintentar") { Task { await model.retrySpaces() } }.font(KType.meta).frame(minHeight: 44)
+                Button("Reintentar") { Task { await model.retrySpaces() } }.font(KType.meta).tint(KColor.action).frame(minHeight: 44)
             }
         case .loaded(let all):
             PickerField(
@@ -106,6 +109,16 @@ struct DamageReportsView: View {
     }
 
     // MARK: Reports
+
+    /// The refusal of a join whose report is no longer in the list (closed, dismissed, withdrawn): its card is gone, so the
+    /// notice is drawn above the list, with the category, whatever the list is showing.
+    @ViewBuilder
+    private var orphanNotice: some View {
+        if let notice = model.notice, model.place.buildingCode != nil {
+            let shown: Bool = { if case .loaded(let items, _, _, _) = model.listing { items.contains { $0.id == notice.reportId } } else { false } }()
+            if !shown { InlineMessage(kind: .error, text: "\(notice.categoryName): \(DamageReportText.notice(notice.problem))") }
+        }
+    }
 
     @ViewBuilder
     private var content: some View {
