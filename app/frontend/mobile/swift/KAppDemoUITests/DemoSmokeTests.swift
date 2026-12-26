@@ -401,6 +401,64 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Llaves")).firstMatch.waitForExistence(timeout: 20), "the object is in Buscar")
     }
 
+    /// Look at a place with reports, add oneself to one, and send a new report that then shows in the list.
+    func testAStudentLooksJoinsAndSendsADamageReport() {
+        let app = launch(profile: "student")
+        signIn(app)
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reportar un daño")).firstMatch
+        XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Inicio offers Reportar un daño")
+        scrollClear(app, entry)
+        entry.tap()
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige un edificio")).firstMatch.tap()
+        app.buttons["Edificio Central"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Piso (opcional)")).firstMatch.tap()
+        app.buttons["Piso 2"].tap()
+        XCTAssertTrue(text(app, "Ascensor").waitForExistence(timeout: 20), "the floor has open reports")
+        save(app, "student-ReportarDano-reportes-del-piso")
+
+        let join = app.buttons["Esto también me afecta"].firstMatch
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        join.tap()
+        XCTAssertTrue(text(app, "Ya cuentas en este reporte").waitForExistence(timeout: 20), "the count took the student in")
+        save(app, "student-ReportarDano-me-sume")
+
+        let new = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reportar uno nuevo")).firstMatch
+        for _ in 0..<4 where !new.isHittable { app.swipeUp() }
+        new.tap()
+        XCTAssertTrue(text(app, "Qué se dañó").waitForExistence(timeout: 10))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige una categoría")).firstMatch.tap()
+        app.buttons["Proyector o equipo"].tap()
+        let editor = app.textViews.firstMatch
+        editor.tap()
+        editor.typeText("El proyector del salón muestra la imagen partida")
+        app.staticTexts["Reportar un daño"].firstMatch.tap()
+        let send = app.buttons["Enviar reporte"]
+        for _ in 0..<4 where !send.isHittable { app.swipeUp() }
+        send.tap()
+        XCTAssertTrue(text(app, "Reporte enviado").waitForExistence(timeout: 20), "the report is sent")
+        save(app, "student-ReportarDano-enviado")
+        app.buttons["Cerrar"].firstMatch.tap()
+        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20), "the new report is in the floor's list")
+        save(app, "student-ReportarDano-lista-con-el-nuevo")
+
+        // Mis reportes: the new report waits for maintenance and, being alone on it, can be withdrawn.
+        XCTAssertTrue(text(app, "Reporte enviado").waitForNonExistence(timeout: 20), "the sheet is gone")
+        // The list was long and the switch is at its top, scrolled away: bring it back before tapping.
+        let mine = app.segmentedControls.buttons["Mis reportes"]
+        for _ in 0..<6 where !mine.isHittable { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(mine.isHittable, "the switch to Mis reportes is on screen")
+        mine.tap()
+        XCTAssertTrue(app.buttons["Retirar reporte"].firstMatch.waitForExistence(timeout: 20), "Mis reportes offers to withdraw the new report")
+        save(app, "student-MisReportes-enviado")
+        app.buttons["Retirar reporte"].firstMatch.tap()
+        app.sheets.buttons["Retirar reporte"].tap()
+        XCTAssertTrue(text(app, "Retirado").waitForExistence(timeout: 20), "the report is withdrawn")
+        XCTAssertFalse(app.buttons["Retirar reporte"].exists, "a withdrawn report offers nothing")
+        save(app, "student-MisReportes-retirado")
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)

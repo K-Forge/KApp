@@ -40,6 +40,8 @@ actor DemoBackend {
     private var plans: DemoPlans
     /// Claims and hand-ins, which change while the app runs and start over when the session ends.
     private var desk: DemoLostFoundDesk
+    /// Damage reports, which change while the app runs and start over when the session ends.
+    private var damage: DemoDamageReports
     private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
 
     init(files: DemoFiles) {
@@ -47,6 +49,7 @@ actor DemoBackend {
         spaces = DemoSpaces(files: files)
         plans = DemoPlans(files: files)
         desk = DemoLostFoundDesk(files: files)
+        damage = DemoDamageReports(files: files)
     }
 
     func answer(_ request: DemoRequest) -> DemoResponse {
@@ -56,6 +59,10 @@ actor DemoBackend {
         if route == "auth/logout" {
             plans = DemoPlans(files: files)
             desk = DemoLostFoundDesk(files: files)
+            damage = DemoDamageReports(files: files)
+        }
+        if let answer = damage.handle(method: request.method, route: route, query: request.query, body: request.body, now: AppClock.now()) {
+            return answer
         }
         if let answer = desk.handle(
             method: request.method, route: route, body: request.body,

@@ -117,7 +117,7 @@ struct DemoLostFoundDesk {
         guard code.range(of: "^[A-HJ-KM-NP-Z2-9]{8}$", options: .regularExpression) != nil,
               let category = categories().first(where: { $0["code"] as? String == categoryCode }),
               (5...300).contains(text.count),
-              let place = placeView(place),
+              let place = DemoPlaces(files: files).view(place),
               let foundAt = (asked?["foundAt"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) else {
             return error(400, "Revisa el formulario: hay un dato que no es válido.", route, stored)
         }
@@ -146,32 +146,6 @@ struct DemoLostFoundDesk {
     }
 
     private func categories() -> [JSON] { Self.items(files, "get/api/lost-and-found/categories.json") }
-
-    /// The place as the lists show it, with the names the map has, or nil when the building, floor or room is not there.
-    private func placeView(_ asked: JSON?) -> JSON? {
-        guard let building = asked?["buildingCode"] as? String, !building.isEmpty else { return nil }
-        let floorCode = (asked?["floorCode"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let spaceCode = (asked?["spaceCode"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        guard files.list("get/api/map/buildings").contains(building) else { return nil }
-        guard let floorCode else {
-            guard spaceCode == nil else { return nil }
-            let name = (try? JSONSerialization.jsonObject(with: files.read("get/api/map/buildings.json") ?? Data())) as? [JSON]
-            return ["buildingCode": building, "buildingName": name?.first { $0["code"] as? String == building }?["name"] as? String ?? building,
-                    "floorCode": NSNull(), "floorName": NSNull(), "spaceCode": NSNull(), "spaceName": NSNull()]
-        }
-        guard let data = files.read("get/api/map/buildings/\(building)/floors/\(floorCode).json"),
-              let floor = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return nil }
-        var spaceName: Any = NSNull()
-        if let spaceCode {
-            guard let space = (floor["spaces"] as? [JSON])?.first(where: { $0["code"] as? String == spaceCode }) else { return nil }
-            spaceName = space["name"] as? String ?? spaceCode
-        }
-        return [
-            "buildingCode": building, "buildingName": floor["buildingName"] as? String ?? building,
-            "floorCode": floorCode, "floorName": floor["name"] as? String ?? floorCode,
-            "spaceCode": spaceCode.map { $0 as Any } ?? NSNull(), "spaceName": spaceName,
-        ]
-    }
 
     // MARK: Pieces
 
