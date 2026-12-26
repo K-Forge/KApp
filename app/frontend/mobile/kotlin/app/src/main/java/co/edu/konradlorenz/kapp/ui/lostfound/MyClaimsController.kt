@@ -53,6 +53,9 @@ class MyClaimsController(
 
     private var listJob: Job? = null
 
+    /** The read of the first page, apart from a "Ver más": a retire drops the first and keeps the second. */
+    private var readJob: Job? = null
+
     fun start() = read()
 
     fun retry() = read()
@@ -87,7 +90,15 @@ class MyClaimsController(
         cancelNote = null
         scope.launch {
             when (val result = cancel(claimId)) {
-                is LostFoundResult.Ok -> replace(result.value)
+                is LostFoundResult.Ok -> {
+                    // A read that left before this retire may arrive after it and draw the claim pending again.
+                    // Dropping it also drops what it brought of the other claims, so one that was under way is
+                    // replaced by a new read, which leaves after the retire and cannot bring the claim back.
+                    val reading = readJob?.isActive == true
+                    readJob?.cancel()
+                    replace(result.value)
+                    if (reading) read()
+                }
                 is LostFoundResult.Failed -> {
                     // Whatever the refusal, what the claim is now is what the server says.
                     listJob?.cancel()
@@ -111,6 +122,7 @@ class MyClaimsController(
         cancelNote = null
         if (list !is ClaimListState.Loaded) list = ClaimListState.Loading
         listJob = scope.launch { refresh() }
+        readJob = listJob
     }
 
     /** Reads the first page and shows it; a failure keeps what was shown, and says it may be old. */
