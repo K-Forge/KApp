@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.common.security;
 
 import co.edu.konradlorenz.kapp.common.error.ApiError;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -14,6 +15,8 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -55,6 +58,23 @@ import java.util.List;
 @ConditionalOnClass({SecurityFilterChain.class, JwtAuthenticationConverter.class})
 @EnableMethodSecurity
 public class KappSecurityAutoConfiguration {
+
+    /**
+     * The issuer every service accepts. The decoder Spring Boot builds from the key set adds every validator bean to
+     * the ones it has (signature, expiry), so this is the whole of the wiring: no service builds a decoder of its own.
+     */
+    @Bean
+    OAuth2TokenValidator<Jwt> kappIssuerValidator(
+            @Value("${KAPP_JWT_ISSUER:" + KappTokens.DEFAULT_ISSUER + "}") String issuer) {
+        return KappTokens.issuer(issuer);
+    }
+
+    /** The audience every service accepts when a token names one. */
+    @Bean
+    OAuth2TokenValidator<Jwt> kappAudienceValidator(
+            @Value("${KAPP_JWT_AUDIENCE:" + KappTokens.DEFAULT_AUDIENCE + "}") String audience) {
+        return KappTokens.audience(audience);
+    }
 
     /**
      * Paths every service leaves open: health probes for Docker, and the generated
