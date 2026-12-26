@@ -241,4 +241,63 @@ final class ProfilePhotoTests: XCTestCase {
             XCTAssertTrue(p.allSatisfy { $0 >= 250 }, "\(name) on disk is white: \(p)")
         }
     }
+
+    // MARK: Where a picture ends
+
+    private func jpegData(_ width: Int = 800, _ height: Int = 600) throws -> Data {
+        try Data(contentsOf: try file(image(width, height), name: "base-\(UUID().uuidString).jpg"))
+    }
+
+    func testAJpegWithOtherDataAfterItsEndIsStillRead() throws {
+        // A motion photo's video, or a maker's block, comes after the picture: 5 KB of it.
+        let whole = try jpegData() + Data((0..<5_000).map { UInt8($0 % 251) })
+        let url = folder.appendingPathComponent("trailing.jpg")
+        try whole.write(to: url)
+        guard case .picture = PictureReader.read(url) else { return XCTFail("a good photo with data after it was refused") }
+    }
+
+    func testACutJpegWhoseExifHasAThumbnailWithItsOwnEndIsStillCut() throws {
+        // A JPEG whose APP1 carries a small JPEG (with its own FF D9), cut in the middle of the main picture's data.
+        let thumbnail = try jpegData(80, 60)
+        var app1 = Data("Exif\0\0".utf8) + thumbnail
+        let length = app1.count + 2
+        app1 = Data([0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 0xFF)]) + app1
+        let main = try jpegData()
+        let withThumbnail = main.prefix(2) + app1 + main.dropFirst(2)
+        let cut = Data(withThumbnail.prefix(withThumbnail.count * 2 / 3))
+        XCTAssertTrue(PictureReader.jpegIsCut(cut))
+        XCTAssertFalse(PictureReader.jpegIsCut(Data(withThumbnail)), "whole, with the thumbnail, is not cut")
+        let url = folder.appendingPathComponent("cut-thumb.jpg")
+        try cut.write(to: url)
+        guard case .problem(.damaged) = PictureReader.read(url) else { return XCTFail("cut with a thumbnail") }
+    }
+
+    func testAPngWithDataAfterIendIsStillRead() throws {
+        let png = folder.appendingPathComponent("trailing.png")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let destination = CGImageDestinationCreateWithURL(png as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, image(400, 300), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let whole = try Data(contentsOf: png)
+        XCTAssertFalse(PictureReader.pngIsCut(whole))
+        try (whole + Data(repeating: 7, count: 5_000)).write(to: png)
+        guard case .picture = PictureReader.read(png) else { return XCTFail("png with data after IEND") }
+        XCTAssertTrue(PictureReader.pngIsCut(whole.prefix(whole.count - 20)))
+    }
+
+    func testAnInventedLengthNeverRunsPastTheFileOrCrashes() throws {
+        // A segment that says it is 65535 bytes long in a file of a few: the file stops inside it, which is a cut.
+        let beyond = Data([0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xFF, 0x00, 0x01, 0x02])
+        XCTAssertTrue(PictureReader.jpegIsCut(beyond))
+        // A length under 2 cannot be: the structure is not understood, so it is not called cut.
+        XCTAssertFalse(PictureReader.jpegIsCut(Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00, 0x00, 0x00])))
+        // A PNG chunk of 4 GB in a small file; and a negative-looking length.
+        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        XCTAssertTrue(PictureReader.pngIsCut(Data(signature + [0xFF, 0xFF, 0xFF, 0xFF, 0x49, 0x44, 0x41, 0x54, 0, 0, 0, 0])))
+        // Not a JPEG, not a PNG, empty: nothing is called cut.
+        XCTAssertFalse(PictureReader.jpegIsCut(Data()))
+        XCTAssertFalse(PictureReader.jpegIsCut(Data("no es una imagen".utf8)))
+        XCTAssertFalse(PictureReader.pngIsCut(Data()))
+        XCTAssertFalse(PictureReader.pngIsCut(Data("no es una imagen".utf8)))
+    }
 }
