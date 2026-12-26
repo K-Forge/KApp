@@ -127,6 +127,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        // Puts the merged manifest's path in the test classpath (com/android/tools/test_config.properties): ManifestOrientationTest reads it.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

@@ -30,7 +30,7 @@ enum class KAppDestination(
     val colour: Color,
 ) {
     Profile("profile", R.drawable.ic_person, R.string.home_shortcut_profile, Person),
-    Semaphore("semaphore", R.drawable.ic_grid, R.string.home_shortcut_semaphore, Passed),
+    Semaphore("semaphore", R.drawable.ic_semaphore, R.string.home_shortcut_semaphore, Passed),
     Home("home", R.drawable.ic_home, R.string.home_tab_home, Brand),
     Map("map", R.drawable.ic_pin, R.string.home_shortcut_map, Brand),
     Schedule("schedule", R.drawable.ic_calendar, R.string.home_shortcut_schedule, Subject),
