@@ -13,7 +13,8 @@ import Observation
 @MainActor
 final class ProfilePhotoModel {
     /// The whole picture being adjusted, and the account that chose it.
-    struct Picture {
+    struct Picture: Identifiable {
+        let id = UUID()
         let image: CGImage
         let account: String
     }
@@ -31,6 +32,8 @@ final class ProfilePhotoModel {
     private(set) var problem: Problem?
     /// A picture is being read, saved or deleted.
     private(set) var busy = false
+    /// The picker is bringing a picture over (one that lives in iCloud may take a while). The person can give up on it.
+    private(set) var picking = false
     private(set) var account: String?
 
     private let store: LocalAvatar
@@ -65,6 +68,7 @@ final class ProfilePhotoModel {
         adjusting = nil
         problem = nil
         busy = false
+        picking = false
         loading = Task { await self.reload() }
     }
 
@@ -82,18 +86,57 @@ final class ProfilePhotoModel {
         image = loaded
     }
 
-    /// A picture came back from the picker, as a file: it is read (reduced, upright), then Ajustar opens on it or the person is told
-    /// why it cannot be used. The file is the picker's copy, and is deleted here either way.
-    func pick(_ url: URL) async {
-        defer { try? FileManager.default.removeItem(at: url) }
-        guard let id = account else { return }
+    /// The person chose a picture: this is its turn, taken **before** it is brought over, since that can take long. If another is
+    /// chosen meanwhile, or the sheet is closed, or the person gives up, the turn is old and what arrives for it is thrown away.
+    func beginPick() -> Int {
         choice += 1
-        let mine = choice, mineEpoch = epoch, read = read
         problem = nil
         busy = true
+        picking = true
+        return choice
+    }
+
+    /// Gives up on a picture that is still being brought over.
+    func cancelPick() {
+        guard picking else { return }
+        choice += 1
+        picking = false
+        busy = false
+    }
+
+    /// The sheet is gone, whichever way: a picture on its way is dropped, what was being adjusted is forgotten and so is any notice,
+    /// so opening it again never shows what was there before. A save or a removal under way goes on and ends by itself.
+    func closed() {
+        cancelPick()
+        if !busy { adjusting = nil }
+        problem = nil
+    }
+
+    /// The picker could not hand the picture over at all.
+    func pickFailed(turn: Int) {
+        guard turn == choice else { return }
+        busy = false
+        picking = false
+        problem = .picture(.unreadable)
+    }
+
+    /// A picture came back from the picker, as a file, for `turn`: it is read (reduced, upright), then Ajustar opens on it or the
+    /// person is told why it cannot be used. The file is the picker's copy, and is deleted here either way, a late one included.
+    func pick(_ url: URL, turn: Int? = nil) async {
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard let id = account else { return }
+        let mine: Int
+        if let turn {
+            guard turn == choice else { return }
+            mine = turn
+        } else {
+            mine = beginPick()
+        }
+        let mineEpoch = epoch, read = read
         let result = await Task.detached { read(url) }.value
         guard mine == choice, mineEpoch == epoch else { return }
         busy = false
+        picking = false
         switch result {
         case .picture(let picture): adjusting = Picture(image: picture, account: id)
         case .problem(let why): problem = .picture(why)

@@ -77,7 +77,8 @@ final class AppModel {
             semaphore: RemoteSemaphoreService(client: client),
             lostFound: RemoteLostFoundService(client: client),
             damageReports: RemoteDamageReportService(client: client),
-            visitorPasses: RemoteVisitorPassService(client: client)
+            visitorPasses: RemoteVisitorPassService(client: client),
+            avatar: LocalAvatar.standard()
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
@@ -189,6 +190,8 @@ final class Workspace {
     let lostFound: LostFoundModel?
     /// Damage reports, born with the workspace; nil where the build has no such service or the role may not use it.
     let damageReports: DamageReportsModel?
+    /// The profile photo kept on this phone, born with the workspace; nil for a visitor, who has no profile, and where the build has no store.
+    let photo: ProfilePhotoModel?
 
     /// When a visitor's pass ends, as Mapa says it; nil for a session that renews.
     func passEnd(now: Date = Date()) -> VisitorPassEnd? {
@@ -214,6 +217,8 @@ final class Workspace {
         map = MapModel(service: services.map)
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
+        photo = session.isVisitor ? nil : services.avatar.map { ProfilePhotoModel(store: $0) }
+        if case .loaded(let loaded) = profile { photo?.useAccount(loaded.id) }
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
@@ -255,6 +260,7 @@ final class Workspace {
         do {
             let loaded = try await services.profile.myProfile()
             profile = .loaded(loaded)
+            photo?.useAccount(loaded.id)
             session.profileRoles = loaded.roles
             onProfileRoles(loaded.roles)
             if !destinations.contains(selectedTab) { selectedTab = destinations.first ?? .map }
