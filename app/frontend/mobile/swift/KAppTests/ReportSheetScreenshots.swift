@@ -64,7 +64,7 @@ final class ReportSheetScreenshots: XCTestCase {
         var form = reports.initialForm
         form.categoryCode = "PLUMBING"
         form.description = text ?? self.text
-        let image = try await render(ReportSheet(reports: reports, model: model, unchecked: unchecked, form: form) {}, dark: dark, size: size) {
+        let image = try await render(ReportSheet(reports: reports, model: model, unchecked: unchecked, form: form) { _ in }, dark: dark, size: size) {
             if send { await model.send(form) }
         }
         return image

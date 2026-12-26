@@ -47,6 +47,9 @@ final class DamageReportsModel {
     /// Too many changes: joins and leaves wait, and the person is told for how long.
     private(set) var changeBlocked = false
 
+    /// "Mis reportes", beside the place's reports: one screen, two lists.
+    let mine: MyReportsModel
+
     private let service: DamageReportService
     private let map: MapService
     private var generation = 0
@@ -60,6 +63,7 @@ final class DamageReportsModel {
     init(service: DamageReportService, map: MapService) {
         self.service = service
         self.map = map
+        mine = MyReportsModel(service: service)
     }
 
     var buildingOptions: [Building] { if case .loaded(let all) = buildings { all } else { [] } }
