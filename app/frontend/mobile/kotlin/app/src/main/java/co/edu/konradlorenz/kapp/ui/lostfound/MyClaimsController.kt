@@ -92,8 +92,12 @@ class MyClaimsController(
             when (val result = cancel(claimId)) {
                 is LostFoundResult.Ok -> {
                     // A read that left before this retire may arrive after it and draw the claim pending again.
+                    // Dropping it also drops what it brought of the other claims, so one that was under way is
+                    // replaced by a new read, which leaves after the retire and cannot bring the claim back.
+                    val reading = readJob?.isActive == true
                     readJob?.cancel()
                     replace(result.value)
+                    if (reading) read()
                 }
                 is LostFoundResult.Failed -> {
                     // Whatever the refusal, what the claim is now is what the server says.
