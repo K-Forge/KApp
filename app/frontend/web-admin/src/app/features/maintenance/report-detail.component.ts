@@ -5,6 +5,7 @@ import { TokenStore } from '../../core/auth/token.store';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { type DeskProblem, deskProblem, maintenanceMessage } from './maintenance-problem';
+import { ReportHistoryComponent } from './report-history.component';
 import { ReportMovesComponent } from './report-moves.component';
 import { ReportMovesService } from './report-moves.service';
 import type { MaintenanceReport } from './maintenance.model';
@@ -19,7 +20,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
  */
 @Component({
   selector: 'app-report-detail',
-  imports: [TranslatePipe, LocalDatePipe, ReportMovesComponent],
+  imports: [TranslatePipe, LocalDatePipe, ReportMovesComponent, ReportHistoryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card stack" aria-labelledby="detail-title">
@@ -54,6 +55,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
                 <dd class="text">{{ r.dismissalReason }}</dd>
               }
             </dl>
+            <app-report-history [report]="r" [ownId]="ownId()" />
             <app-report-moves [report]="r" [own]="r.reportedById === ownId()" />
           }
         }

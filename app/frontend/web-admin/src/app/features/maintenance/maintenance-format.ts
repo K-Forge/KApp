@@ -80,3 +80,27 @@ export function reasonProblem(raw: string): 'short' | 'long' | null {
   const length = tidyReason(raw).length;
   return length < REASON_MIN ? 'short' : length > REASON_MAX ? 'long' : null;
 }
+
+const EVENT_LABELS: Record<string, string> = {
+  REPORTED: /* i18n */ 'Reported',
+  VALIDATED: /* i18n */ 'Validated by maintenance',
+  STARTED: /* i18n */ 'Work started',
+  RESOLVED: /* i18n */ 'Resolved',
+  DISMISSED: /* i18n */ 'Dismissed',
+  WITHDRAWN: /* i18n */ 'Withdrawn by its author',
+};
+
+/** What happened, in words; a type the screen does not know is shown as it came. */
+export function eventLabel(type: string): string {
+  return EVENT_LABELS[type] ? t(EVENT_LABELS[type]) : type;
+}
+
+/**
+ * Who did it. The contract names an account by its id only, and the id is not shown nor looked up in another
+ * service: the person in session, the report's author, or somebody else from maintenance.
+ */
+export function actorText(actorId: string, ownId: string | null, authorId: string): string {
+  if (ownId !== null && actorId === ownId) return t('You');
+  if (actorId === authorId) return t('Whoever sent the report');
+  return t('Another person from maintenance');
+}
