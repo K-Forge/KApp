@@ -1,0 +1,243 @@
+import SwiftUI
+import UIKit
+
+/// A signed-in screen with the floating bar over it. Mirrors `KAppBottomBar.kt`.
+///
+/// The bar is drawn after the content and in the same stack, so it sits on top of whatever scrolls under it; below it
+/// the background is painted to the edge, with a short fade above, so nothing legible shows under or beside it.
+/// Scrolling down folds it into a circle with the active tab's icon, and a capsule beside it offers `context`;
+/// scrolling up, or tapping the circle, opens it. With VoiceOver or Switch Control on it never folds. `destinations`
+/// are the tabs the profile role sees, a list and not five fixed ones (#499). With a single tab, a visitor's map,
+/// there is no bar at all.
+struct MainShell<Screen: View>: View {
+    let destinations: [KAppDestination]
+    @Binding var selection: KAppDestination
+    var context: BarContext?
+    var onContext: (BarContext) -> Void = { _ in }
+    @ViewBuilder let screen: (KAppDestination) -> Screen
+
+    @State private var shrink = BarShrink()
+    @State private var assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    @State private var lastDrag: CGFloat = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            KColor.background.ignoresSafeArea()
+
+            screen(selection)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .simultaneousGesture(selection.foldsBar ? foldingDrag : nil)
+
+            if destinations.count > 1 {
+                KTabBar(
+                    destinations: destinations,
+                    selection: selection,
+                    collapsed: shrink.collapsed && !assistive,
+                    context: context,
+                    onSelect: { selection = $0 },
+                    onContext: onContext,
+                    onOpen: { shrink.open() }
+                )
+            }
+        }
+        .onChange(of: selection) { shrink.open() }
+        .onChange(of: assistive) { shrink.enabled = !assistive; if assistive { shrink.open() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in refreshAssistive() }
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in refreshAssistive() }
+        .onAppear { shrink.enabled = !assistive }
+    }
+
+    private func refreshAssistive() {
+        assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    }
+
+    /// The finger on the content, read alongside the scroll view's own gesture: up is "reading further down".
+    private var foldingDrag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                let step = value.translation.height - lastDrag
+                lastDrag = value.translation.height
+                // A sideways swipe (a page of days, a carousel) is not a scroll.
+                guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                shrink.scrolled(-step)
+            }
+            .onEnded { _ in lastDrag = 0 }
+    }
+}
+
+extension KAppDestination {
+    /// Whether scrolling the screen folds the bar. Mapa and Semáforo are canvases you pan, and a pan is not a scroll.
+    var foldsBar: Bool {
+        switch self {
+        case .map, .semaphore: false
+        case .profile, .home, .schedule: true
+        }
+    }
+}
+
+/// The floating bar: Perfil, Semáforo, Inicio, Mapa, Horario, or the part of them a role sees.
+///
+/// The active tab always shows its name; the inactive ones, icons only, give way to it, so it fits at any width.
+struct KTabBar: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let destinations: [KAppDestination]
+    let selection: KAppDestination
+    var collapsed = false
+    var context: BarContext?
+    let onSelect: (KAppDestination) -> Void
+    var onContext: (BarContext) -> Void = { _ in }
+    var onOpen: () -> Void = {}
+
+    private let height = KMetrics.tabBarHeight
+    private let scrimFade: CGFloat = 36
+
+    var body: some View {
+        GeometryReader { proxy in
+            let full = proxy.size.width
+            ZStack(alignment: .leading) {
+                if let context {
+                    ContextCapsule(context: context, enabled: collapsed) { onContext(context) }
+                        .padding(.leading, height + 10)
+                        .opacity(collapsed ? 1 : 0)
+                        .offset(y: collapsed ? 0 : 14)
+                        .allowsHitTesting(collapsed)
+                        .accessibilityHidden(!collapsed)
+                }
+                surface(full: full)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: collapsed)
+        }
+        .frame(height: height)
+        .padding(.horizontal, KMetrics.tabBarInset)
+        .padding(.bottom, KMetrics.tabBarBottom)
+        .padding(.top, scrimFade)
+        // Nothing legible below the bar: clear above it, then the screen's own background to the edge.
+        .background(alignment: .bottom) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [KColor.background.opacity(0), KColor.background], startPoint: .top, endPoint: .bottom)
+                    .frame(height: scrimFade)
+                KColor.background
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func surface(full: CGFloat) -> some View {
+        let width = collapsed ? height : full
+        return ZStack {
+            // The tabs keep their full width inside and are clipped by the shrinking capsule, so they do not reflow.
+            tabs
+                .frame(width: full)
+                .opacity(collapsed ? 0 : 1)
+                .allowsHitTesting(!collapsed)
+                .accessibilityHidden(collapsed)
+            selection.icon(active: true)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(KColor.action)
+                .opacity(collapsed ? 1 : 0)
+                .accessibilityHidden(true)
+            if collapsed {
+                // Over the tabs, so a tap opens the bar instead of landing on the tab under it.
+                Button(action: onOpen) { Color.clear }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Abrir la barra")
+            }
+        }
+        .frame(width: width, height: height, alignment: .leading)
+        .background(KColor.surface)
+        .clipShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: height / 2, style: .continuous).stroke(KColor.borderSoft, lineWidth: 1))
+        .shadow(color: KColor.brand.opacity(scheme == .dark ? 0 : 0.20), radius: 13, x: 0, y: 8)
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 0) {
+            ForEach(destinations) { tab in
+                let active = tab == selection
+                Button { onSelect(tab) } label: {
+                    HStack(spacing: 6) {
+                        tab.icon(active: active)
+                            .font(.system(size: 21, weight: active ? .semibold : .regular))
+                            .frame(width: 24, height: 24)
+                        if active {
+                            Text(tab.title)
+                                .font(.system(.footnote, weight: .semibold))
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    .foregroundStyle(active ? KColor.action : KColor.iconIdle)
+                    .padding(.horizontal, active ? 12 : 0)
+                    .frame(height: 44)
+                    .background(active ? KColor.action.opacity(0.14) : .clear, in: Capsule())
+                    // The active tab keeps what its name needs; the others share what is left.
+                    .fixedSize(horizontal: active, vertical: false)
+                    .frame(maxWidth: active ? nil : .infinity, minHeight: KMetrics.buttonHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .layoutPriority(active ? 1 : 0)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(active ? [.isSelected] : [])
+            }
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+/// What the folded bar offers next to its circle: the class next or under way with "Cómo llegar", or a room to look
+/// for. One line of the class and one of when and where; VoiceOver reads all of it.
+private struct ContextCapsule: View {
+    let context: BarContext
+    let enabled: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 10) {
+                switch context {
+                case .lesson(let occurrence, _, _):
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(occurrence.courseName)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(KColor.text)
+                            .lineLimit(1)
+                        if let line = context.line {
+                            Text(line)
+                                .font(.system(size: 12))
+                                .foregroundStyle(KColor.textSoft)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 46, height: 46)
+                        .background(KColor.actionFill, in: Circle())
+                case .findRoom:
+                    Text(BarContext.findRoomLabel)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(KColor.action)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 8)
+            .frame(height: KMetrics.tabBarHeight)
+            .background(KColor.surface, in: Capsule())
+            .overlay(Capsule().stroke(KColor.borderSoft, lineWidth: 1))
+            // Its text stops growing at a large size: one line of each, always the height of the circle.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(context.spoken)
+        .accessibilityAddTraits(.isButton)
+    }
+}
