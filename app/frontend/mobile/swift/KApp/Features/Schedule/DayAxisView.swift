@@ -189,8 +189,9 @@ private struct AxisDays: View {
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 ForEach(axis.placements(of: model.classes(onWeekday: day)), id: \.occurrence.id) { placement in
                     let slot = (width - 4) / CGFloat(placement.columns)
-                    LessonBlock(model: model, occurrence: placement.occurrence, narrow: placement.columns > 1)
-                        .frame(width: slot - 2, height: max(CGFloat(placement.height) * scale - 2, 44), alignment: .topLeading)
+                    let height = max(CGFloat(placement.height) * scale - 2, 44)
+                    LessonBlock(model: model, occurrence: placement.occurrence, narrow: placement.columns > 1, height: height)
+                        .frame(width: slot - 2, height: height, alignment: .topLeading)
                         .offset(
                             x: gutter + CGFloat(index) * width + 2 + CGFloat(placement.column) * slot,
                             y: CGFloat(placement.top) * scale + 1
@@ -222,11 +223,31 @@ private struct AxisDays: View {
     }
 }
 
+/// How many lines of a class's name a card of a given height can hold. The room is never given up:
+/// what is left under it is the name's, and the name always keeps one line.
+enum LessonLines {
+    /// The card's own padding above and below, and the gap between name and room.
+    static let verticalPadding: CGFloat = 8
+    static let spacing: CGFloat = 1
+    static let mostLines = 4
+
+    static func nameLines(cardHeight: CGFloat, nameLine: CGFloat, roomLine: CGFloat) -> Int {
+        guard nameLine > 0 else { return 1 }
+        let room = cardHeight - verticalPadding - spacing - roomLine
+        return min(max(Int((room / nameLine).rounded(.down)), 1), mostLines)
+    }
+}
+
 /// One class on the axis: its colour on a rail, its name and its room.
 private struct LessonBlock: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
     let narrow: Bool
+    /// The card's height on the axis.
+    let height: CGFloat
+    // The height of a line of each font, which grows with the text size.
+    @ScaledMetric(relativeTo: .subheadline) private var titleLine: CGFloat = 20
+    @ScaledMetric(relativeTo: .caption) private var smallLine: CGFloat = 16
 
     var body: some View {
         Button { model.open(occurrence) } label: {
@@ -236,7 +257,9 @@ private struct LessonBlock: View {
                     Text(occurrence.courseName)
                         .font(narrow ? KType.label.weight(.semibold) : KType.rowTitle)
                         .foregroundStyle(KColor.text)
-                        .lineLimit(narrow ? 3 : 2)
+                        .lineLimit(LessonLines.nameLines(cardHeight: height, nameLine: narrow ? smallLine : titleLine, roomLine: smallLine))
+                        // A word wider than the column shrinks a little before it is cut.
+                        .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.leading)
                     Text(model.roomLine(of: occurrence, compact: true))
                         .font(KType.label)

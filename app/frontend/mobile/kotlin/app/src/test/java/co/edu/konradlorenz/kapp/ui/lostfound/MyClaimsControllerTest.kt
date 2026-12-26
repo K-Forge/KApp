@@ -223,4 +223,87 @@ class MyClaimsControllerTest {
         assertTrue(c.list is ClaimListState.Loaded)
         wait { (c.list as ClaimListState.Loaded).claims.first().status == "CONFIRMED" }
     }
+
+    @Test
+    fun `a read that left before a retire cannot draw the claim pending again`() {
+        val late = CompletableDeferred<Unit>()
+        var reads = 0
+        pages = {
+            reads++
+            when (reads) {
+                1 -> LostFoundResult.Ok(Page(listOf(claim("a")), null))
+                // The second read left before the retire and is answered after it, with the old state.
+                2 -> { late.await(); LostFoundResult.Ok(Page(listOf(claim("a", "PENDING")), null)) }
+                // The read after the retire says what the server says now.
+                else -> LostFoundResult.Ok(Page(listOf(claim("a", "CANCELLED")), null))
+            }
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.start()
+        wait { reads == 2 }
+        c.retire("a")
+        wait { (c.list as? ClaimListState.Loaded)?.claims?.first()?.status == "CANCELLED" }
+        late.complete(Unit)
+        runBlocking { delay(150) }
+        assertEquals("CANCELLED", (c.list as ClaimListState.Loaded).claims.first().status)
+    }
+
+    @Test
+    fun `a retire that drops a read in flight reads again and the other claims are current`() {
+        val late = CompletableDeferred<Unit>()
+        var reads = 0
+        pages = {
+            reads++
+            when (reads) {
+                1 -> LostFoundResult.Ok(Page(listOf(claim("a"), claim("b", "CONFIRMED")), null))
+                // The read that left before the retire, never answered in time.
+                2 -> { late.await(); LostFoundResult.Ok(Page(listOf(claim("a"), claim("b", "CONFIRMED")), null)) }
+                // The one after the retire: Reception has completed the other claim meanwhile.
+                else -> LostFoundResult.Ok(Page(listOf(claim("a", "CANCELLED"), claim("b", "COMPLETED")), null))
+            }
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.start()
+        wait { reads == 2 }
+        c.retire("a")
+        wait { (c.list as? ClaimListState.Loaded)?.claims?.map { it.status } == listOf("CANCELLED", "COMPLETED") }
+        late.complete(Unit)
+        runBlocking { delay(150) }
+        assertEquals(listOf("CANCELLED", "COMPLETED"), (c.list as ClaimListState.Loaded).claims.map { it.status })
+    }
+
+    @Test
+    fun `a Ver mas in flight when the list is read again and a retire answers does not stay loading for ever`() {
+        val gate = CompletableDeferred<Unit>()
+        val never = CompletableDeferred<Unit>()
+        var firstPage = 0
+        pages = {
+            if (it != null) {
+                never.await()
+                LostFoundResult.Ok(Page(listOf(claim("z")), null))
+            } else {
+                firstPage++
+                if (firstPage == 2) gate.await()
+                LostFoundResult.Ok(Page(listOf(claim("a"), claim("b")), "n"))
+            }
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.loadMore()
+        wait { (c.list as ClaimListState.Loaded).loadingMore }
+        // Reading again cancels the Ver mas and waits on the gate; the retire answers meanwhile.
+        c.start()
+        wait { firstPage == 2 }
+        c.retire("a")
+        wait { firstPage == 3 && (c.list as? ClaimListState.Loaded)?.loadingMore == false }
+        // Ver mas works again.
+        c.loadMore()
+        wait { (c.list as ClaimListState.Loaded).loadingMore }
+        assertTrue((c.list as ClaimListState.Loaded).nextCursor != null)
+    }
 }

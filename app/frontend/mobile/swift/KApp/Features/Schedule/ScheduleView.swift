@@ -74,7 +74,7 @@ private struct WeekCard: View {
                 }
             }
             // A grid, so that with large text the buttons wrap onto a second line instead of being cut.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 76), spacing: 6)], alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : typeSize >= .xxLarge ? 110 : 76), spacing: 6)], alignment: .leading, spacing: 6) {
                 ForEach(ScheduleViewKind.allCases) { kind in
                     let selected = kind == model.view
                     Button(kind.title) { model.show(kind) }
