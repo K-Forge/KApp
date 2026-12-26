@@ -30,6 +30,7 @@ struct SemaphoreCanvasView: View {
     @State private var viewport = CanvasViewport(zoom: 1, offsetX: 0, offsetY: 0)
     @State private var placedIn: CanvasViewport.Frame?
     @State private var tracker = FlingTracker()
+    @State private var taps = TapAfterFling()
     @State private var lastTranslation = CGSize.zero
     @State private var lastMagnification = 1.0
     @State private var pinching = false
@@ -56,7 +57,12 @@ struct SemaphoreCanvasView: View {
                     .contentShape(Rectangle())
                     .gesture(drag(frame).simultaneously(with: magnify(frame)))
                     // A finger that only rests on the canvas stops a fling too, without moving 4 points.
-                    .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
+                    // If one was going, that touch only stops it: its tap does not select (`TapAfterFling`).
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in taps.fingerDown(flingActive: fling != nil); stopFling() }
+                            .onEnded { _ in taps.fingerUp() }
+                    )
                     // A double tap zooms, so a single tap waits to be sure it is not the first of two. These are
                     // simultaneous: next to the zero-distance drag above, a plain `.gesture` never saw a tap (the
                     // drag takes the touch), so no course could be selected or painted.
@@ -67,6 +73,7 @@ struct SemaphoreCanvasView: View {
                         }
                         .exclusively(before: SpatialTapGesture(count: 1).onEnded { tap in
                             stopFling()
+                            guard taps.tapSelects() else { return }
                             let box = viewport.boxAt(frame, boxes: data.boxes, x: tap.location.x, y: tap.location.y, minTouch: minTouch)
                             onSelect(box?.code)
                         })
@@ -170,6 +177,7 @@ struct SemaphoreCanvasView: View {
                     offsetY: from.offsetY + (to.offsetY - from.offsetY) * eased
                 )
             }
+            if !Task.isCancelled { fling = nil }
         }
     }
 
@@ -232,6 +240,8 @@ struct SemaphoreCanvasView: View {
                 vx *= 0.94
                 vy *= 0.94
             }
+            // It ran out by itself: nothing is moving any more.
+            if !Task.isCancelled { fling = nil }
         }
     }
 }
