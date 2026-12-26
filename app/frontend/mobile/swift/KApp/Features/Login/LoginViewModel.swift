@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 /// What the sign-in can end in, short of getting in. Each one has its own message.
 enum SignInError: Equatable {
@@ -46,6 +47,30 @@ enum SignInError: Equatable {
     }
 }
 
+extension SignInError {
+    /// Where a sign-in stopped, for the log: whether Microsoft or KApp's own server said no, and which way. Kinds and
+    /// numbers only; no identifier, address, name or token ever goes in it.
+    static func logLine(_ error: Error) -> String {
+        if let signIn = error as? MicrosoftSignInError { return "stopped at Microsoft: \(signIn)" }
+        if let api = error as? APIError {
+            switch api {
+            case .server(let status): return "stopped at the KApp server: server error, status \(status)"
+            case .offline: return "stopped at the KApp server: unreachable"
+            case .unauthorized: return "stopped at the KApp server: refused the ID token (401)"
+            case .forbidden: return "stopped at the KApp server: account deactivated (403)"
+            case .unreadableResponse: return "stopped at the KApp server: answer not understood"
+            // Never the server's own message: it can carry what the person typed.
+            case .badRequest: return "stopped at the KApp server: bad request (400)"
+            case .notFound: return "stopped at the KApp server: not found (404)"
+            case .conflict: return "stopped at the KApp server: conflict (409)"
+            }
+        }
+        return "stopped inside the app"
+    }
+}
+
+private let signInLog = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "signin")
+
 /// Microsoft's sign-in, its ID token to `POST /auth/microsoft`, then the profile, whose roles
 /// decide the tabs. Mirrors `ui/login/LoginViewModel.kt`.
 @Observable
@@ -77,6 +102,7 @@ final class LoginViewModel {
         } catch MicrosoftSignInError.cancelled {
             // Closing Microsoft's page is a choice, not a failure.
         } catch {
+            signInLog.error("\(SignInError.logLine(error), privacy: .public)")
             self.error = SignInError(error)
         }
     }

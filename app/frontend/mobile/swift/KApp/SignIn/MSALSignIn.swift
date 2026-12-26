@@ -7,9 +7,16 @@ import UIKit
 /// authentication session, for the university's tenant only. It ends in the ID token KApp exchanges at
 /// `POST /auth/microsoft`. Mirrors `MsalSignIn` in `MicrosoftSignIn.kt`.
 ///
-/// **Nothing of Microsoft's is kept.** MSAL caches the tokens it receives in the keychain; here that cache is
-/// emptied as soon as the ID token is in hand, and again before each sign-in, so no Microsoft access token, refresh
-/// token or account outlives the call. KApp's own session is the only one stored (`KeychainSessionStore`).
+/// **Two ways in.** With Microsoft Authenticator installed (`LSApplicationQueriesSchemes` lets MSAL see it) the sign-in
+/// goes through it, the broker: the person picks the account there and comes back through the redirect
+/// (`handleMSALResponse`, in `KAppApp`). On a phone that never installed it, it is the system's web authentication
+/// session. Tried on an iPhone with the Authenticator: it took the broker.
+///
+/// **KApp keeps nothing of Microsoft's.** MSAL caches the tokens it receives in the keychain; here that cache (the
+/// app's own, private group) is emptied as soon as the ID token is in hand, and again before each sign-in, so no
+/// Microsoft access token, refresh token or account of KApp's outlives the call. KApp's own session is the only one
+/// stored (`KeychainSessionStore`). What the Authenticator itself keeps for the account is its own, outside KApp, and
+/// MSAL's documentation does not say whether clearing the app's cache reaches it.
 @MainActor
 final class MSALMicrosoftSignIn: MicrosoftSignIn {
     /// The one scope ADR 0003 adds to those MSAL asks for by itself (`openid`, `profile`, `offline_access`).
@@ -41,7 +48,8 @@ final class MSALMicrosoftSignIn: MicrosoftSignIn {
                 return
             }
             let web = MSALWebviewParameters(authPresentationViewController: presenter)
-            // A private session: no other account's cookies are offered, and none is left for the next person.
+            // The web path only: a private session, so no other account's cookies are offered and none is left for the
+            // next person. Through the Authenticator (the broker) this does not apply: the account is picked there.
             web.webviewType = .authenticationSession
             web.prefersEphemeralWebBrowserSession = true
             let parameters = MSALInteractiveTokenParameters(scopes: Self.scopes, webviewParameters: web)
