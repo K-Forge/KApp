@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +62,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -263,28 +266,32 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
             .statusBarsPadding()
             .padding(top = CompactBandHeight + 4.dp),
     ) {
-        // One flow: at large text what no longer fits goes to the next line instead of being cut.
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            ViewSwitch(SemaphoreView.Canvas, viewModel)
-            val bySemester = viewModel.colouring == CanvasColouring.Semester
-            AssistChip(
-                onClick = viewModel::toggleColouring,
-                label = {
-                    Text(
-                        stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status),
-                        maxLines = 1,
-                    )
-                },
-            )
-            PlanMenu(data, plan, viewModel)
-            if (planning) {
-                TextButton(onClick = { plan?.let(viewModel::undoLast) }, enabled = viewModel.undo.isNotEmpty()) {
-                    Text(stringResource(R.string.semaphore_undo), fontWeight = FontWeight.SemiBold)
+        // One flow: what no longer fits goes to the next line instead of being cut. The labels of these controls stop
+        // growing at 1.0x: at 1.3x on 320 dp they took four rows of the top and left no canvas (#494).
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.0f))) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                ViewSwitch(SemaphoreView.Canvas, viewModel)
+                val bySemester = viewModel.colouring == CanvasColouring.Semester
+                AssistChip(
+                    onClick = viewModel::toggleColouring,
+                    label = {
+                        Text(
+                            stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status),
+                            maxLines = 1,
+                        )
+                    },
+                )
+                PlanMenu(data, plan, viewModel)
+                if (planning) {
+                    TextButton(onClick = { plan?.let(viewModel::undoLast) }, enabled = viewModel.undo.isNotEmpty()) {
+                        Text(stringResource(R.string.semaphore_undo), fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -551,14 +558,16 @@ private fun CreditsBar(passed: Int, inProgress: Int, total: Int) {
 private fun TestNotice() = TestDataNotice(stringResource(R.string.semaphore_test_notice))
 
 /** The pensum as published, each plan, and a new one. The chosen one is what the grid shows. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanBar(data: SemaphoreData, plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
-    Row(
+    // A flow, not a row that scrolls sideways: the last chip was cut at the edge on a narrow screen (#494).
+    FlowRow(
         modifier = Modifier
             .padding(top = 12.dp)
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) { PlanChips(data, plan, viewModel) }
     PlanNote(plan, viewModel)
 }
@@ -596,15 +605,20 @@ private fun PlanChips(data: SemaphoreData, plan: AcademicPlan?, viewModel: Semap
 @Composable
 private fun PlanNote(plan: AcademicPlan?, viewModel: SemaphoreViewModel) {
     if (plan != null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Stacked: beside the button the explanation was squeezed into half the width (#494).
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.semaphore_plans_hint),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { viewModel.askDelete(plan) }, enabled = !viewModel.saving) {
+            TextButton(
+                onClick = { viewModel.askDelete(plan) },
+                enabled = !viewModel.saving,
+                modifier = Modifier.align(Alignment.End),
+            ) {
                 Text(stringResource(R.string.semaphore_delete_plan))
             }
         }
@@ -680,7 +694,7 @@ private fun PlanPicker(data: SemaphoreData, plan: AcademicPlan?, viewModel: Sema
         FilterChip(
             selected = plan != null,
             onClick = { open = true },
-            label = { Text(stringResource(R.string.semaphore_plan_picker, named.name) + " ▾", maxLines = 1) },
+            label = { Text(stringResource(R.string.semaphore_plan_picker, named.name) + " ▾", maxLines = 2) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             data.plans.forEach { each ->
@@ -747,6 +761,8 @@ private fun ItemRow(item: SemaphoreItem, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // The area's edge follows the row's height: a name on two lines makes the row taller (#494).
+            .height(IntrinsicSize.Min)
             .clip(ItemShape)
             .background(background)
             .then(
@@ -762,7 +778,8 @@ private fun ItemRow(item: SemaphoreItem, onClick: () -> Unit) {
         Box(
             Modifier
                 .width(5.dp)
-                .height(56.dp)
+                .fillMaxHeight()
+                .heightIn(min = 56.dp)
                 .background(areaColour(item)),
         )
         Column(
@@ -775,8 +792,8 @@ private fun ItemRow(item: SemaphoreItem, onClick: () -> Unit) {
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                // Two lines, not "Fundamentos de Pro…": the name of a course is what the row is for.
+                maxLines = 2,
             )
             Text(
                 text = secondLine(item),
