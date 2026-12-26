@@ -38,6 +38,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -296,22 +298,30 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
                 modifier = Modifier.semantics { contentDescription = nextLabel },
             ) { Text("›", fontSize = 22.sp) }
         }
-        // A flow, so that with large text the buttons wrap onto a second line instead of being cut.
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.Center,
+        // One control that fills one row: Día, 2 días, Semana and Mes share the width, so "Mes" never falls to a
+        // second line (#494). The text grows with the font up to 1.2x; past that the width is what is left.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             ScheduleView.entries.forEach { view ->
-                FilterChip(
-                    selected = view == viewModel.view,
-                    onClick = { viewModel.show(view) },
-                    // What is chosen is not an action, so it is not pink: the brand's purple.
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
-                    ),
-                    label = {
+                val selected = view == viewModel.view
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.2f))) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent)
+                            .selectable(selected = selected, role = Role.Tab, onClick = { viewModel.show(view) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
                             stringResource(
                                 when (view) {
@@ -321,18 +331,25 @@ private fun WeekCard(week: WeekAgenda, viewModel: ScheduleViewModel) {
                                     ScheduleView.Month -> R.string.schedule_view_month
                                 },
                             ),
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
                         )
-                    },
-                )
+                    }
+                }
             }
-            // Hoy is an action, and only there when something else is open.
-            if (!viewModel.onToday) {
-                val hint = stringResource(R.string.schedule_today_hint)
-                TextButton(
-                    onClick = viewModel::goToToday,
-                    modifier = Modifier.semantics { contentDescription = hint },
-                ) { Text(stringResource(R.string.schedule_today)) }
-            }
+        }
+        // Hoy is an action, and only there when something else is open.
+        if (!viewModel.onToday) {
+            val hint = stringResource(R.string.schedule_today_hint)
+            TextButton(
+                onClick = viewModel::goToToday,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .semantics { contentDescription = hint },
+            ) { Text(stringResource(R.string.schedule_today)) }
         }
     }
 }
@@ -552,7 +569,6 @@ private fun DayStrip(start: LocalDate, selected: Int, today: LocalDate, onSelect
     Row(
         modifier = Modifier
             .padding(top = 12.dp)
-            .bleed(ScreenPadding - 4.dp)
             .fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -570,7 +586,6 @@ private fun DayStrip(start: LocalDate, selected: Int, today: LocalDate, onSelect
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .widthIn(min = 44.dp)
                     .heightIn(min = 56.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(container)
@@ -602,13 +617,6 @@ private fun DayStrip(start: LocalDate, selected: Int, today: LocalDate, onSelect
             }
         }
     }
-}
-
-/** Takes [extra] more room on each side than the screen's margins leave, to the edge of the screen but [ScreenPadding] less [extra]. */
-private fun Modifier.bleed(extra: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
-    val both = (extra * 2).roundToPx()
-    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + both, maxWidth = constraints.maxWidth + both))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-both / 2, 0) }
 }
 
 @Composable
