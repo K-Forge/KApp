@@ -40,8 +40,11 @@ final class AppModel {
         mockProfile = defaults.string(forKey: Self.mockProfileKey).flatMap(MockProfile.init(rawValue:)) ?? .student
 
         sessions.onEnded = { [weak self] expired in
-            self?.close(notice: expired ? APIError.unauthorized.userMessage : nil)
+            guard let self else { return }
+            let visitor = self.workspace?.session.isVisitor ?? false
+            self.close(notice: expired ? (visitor ? Self.passOverNotice : APIError.unauthorized.userMessage) : nil)
         }
+        if sessions.passEndedWhileClosed { signedOutNotice = Self.passOverNotice }
         // A session kept from an earlier launch opens straight into its tabs; the profile is read
         // again behind them, now, not when Perfil happens to open. A read already under way is
         // shared, so opening Perfil meanwhile does not ask twice.
@@ -73,7 +76,8 @@ final class AppModel {
             map: RemoteMapService(client: client),
             semaphore: RemoteSemaphoreService(client: client),
             lostFound: RemoteLostFoundService(client: client),
-            damageReports: RemoteDamageReportService(client: client)
+            damageReports: RemoteDamageReportService(client: client),
+            visitorPasses: RemoteVisitorPassService(client: client)
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
@@ -91,6 +95,20 @@ final class AppModel {
         model = app
         return app
     }
+
+    var offersVisitorPass: Bool { services.visitorPasses != nil }
+
+    /// The form for a visitor's pass, or nil where this build has no such service. A new one each time it opens, so nothing
+    /// of a form closed before is still in memory.
+    func visitorPassModel() -> VisitorPassModel? {
+        services.visitorPasses.map { service in VisitorPassModel(service: service) { [weak self] token in await self?.start(token) } }
+    }
+
+    /// What the login says when a visitor's pass ran out: it is not renewed, so nothing is retried.
+    static let passOverNotice = "Tu pase de visitante terminó. Si necesitas volver a entrar, pide otro código en Recepción."
+
+    /// What a visitor's pass makes the app open on: the map alone, and a way to ask when it ends.
+    func checkVisitorPass() { sessions.endPassIfOver() }
 
     /// Opens the app for `token`.
     ///
@@ -171,6 +189,11 @@ final class Workspace {
     let lostFound: LostFoundModel?
     /// Damage reports, born with the workspace; nil where the build has no such service or the role may not use it.
     let damageReports: DamageReportsModel?
+
+    /// When a visitor's pass ends, as Mapa says it; nil for a session that renews.
+    func passEnd(now: Date = Date()) -> VisitorPassEnd? {
+        session.isVisitor ? VisitorPassEnd(endsAt: session.accessExpiresAt, now: now) : nil
+    }
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
