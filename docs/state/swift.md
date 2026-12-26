@@ -45,9 +45,10 @@ fixed day and re-dated weeks (#435), the install guide (#437), lost and found re
 while the app runs (#443: create, move with the contract's rules, delete; they start again on sign-out). The
 lost-and-found desk in memory (#451: claim, withdraw, delivery code only for a confirmed claim with a `Date` from
 `AppClock`, hand in with the fixed example Reception code `K7QM2XRP`). Damage reports in memory (#461: look by place,
-join and leave, send, Mis reportes, withdraw; examples without names, in places of the map). In review: the visitor's day
-pass (single use `KL-V-7K2M-QX9P`, `KL-V-USED-PASS` and `KL-V-LATE-PASS` for the two `409`; it starts over with `auth/logout`,
-with `POST auth/microsoft` and when the app opens again, since leaving a visit is not heard).
+join and leave, send, Mis reportes, withdraw; examples without names, in places of the map). The visitor's day
+pass (#471, single use `KL-V-7K2M-QX9P`, `KL-V-USED-PASS` and `KL-V-LATE-PASS` for the two `409`; it starts over with `auth/logout`,
+with `POST auth/microsoft` and when the app opens again, since leaving a visit is not heard). The demo is complete for #424: reads, plans,
+lost and found, damage reports and the visitor's pass all answer from memory.
 
 ---
 
@@ -253,3 +254,7 @@ Done since the stack: CI for iOS (#294, #320), Inicio with the whole day and Hor
 draws them.
 
 **Words like Android's (#468, rows 11, 14, 17 and 19).** Perfil says under the card where the data comes from (Microsoft for name and e-mail, SINU for the academic data when there is any) and that a mistake is fixed there. Horario's class sheet uses "Docente", "Hora", "Dónde es", "Sin escaleras", "Solo por escaleras" and "17070 · grupo 51" (it agrees now with the directions' own "Sin escaleras"). The Mapa search says "Mostrando N de M". The login's visitor entry is two steps, the question "¿Vienes de visita?" and then "Tengo un código de visitante"; the demo smoke test finds the entry by the second. (The earlier "Visito la universidad: entrar con un código" in the paragraphs above is the old wording.)
+
+**"Tu semestre" on Inicio (#468, row 4).** Under the day (and above "Más"), a student sees the semáforo's summary: "Semestre N", the percent of the plan (rounded, 78.9 is 79), a bar of passed and in-progress credits and the three counts under "Créditos" (aprobados, en curso, restantes, with the singular), the percent marked "del plan". Only `GET /api/semaphore/me/summary`: nothing from the profile, so there is no programme line and no count of courses in progress (Android has both). Until the summary is read, or when it cannot be (`SemesterModel.figures` stays nil), the card is not drawn and never says zero; a failed refresh keeps what was read. A plan without credits says nothing. It is only for a role with the Semáforo tab, and the whole card (and "Ver semáforo") opens it. One VoiceOver element with level, percent and the three counts. Captures in `docs/screenshots/tu-semestre/` (made-up figures).
+
+**Mapa's menu and Cómo llegar like Android's (#468, rows 2 and 3).** The Edificio menu names each building with its levels ("Edificio Central · 6 niveles") and the chooser says the chosen building's address and, on its own line, its levels under its name (no address is not made up). The plan stays in view: Mapa still opens on the menus, not on Android's list of buildings (decision on row 2). Cómo llegar shows "Ala" and "Dirección" above the steps when the map gives them. The wing is said by its name (`Building.wings`, read forgivingly: missing or odd is none), in the row and in the last step ("está en Piso 4, Ala central"), and by its code only when the building does not name it. The class sheet's cases where the room cannot be placed use Android's sentences word for word (`ClassSheetText`): no room, sede not on the map, room not on the map, and the map not answering. Not done: Android's separate full-screen Cómo llegar with Pasos / Plano tabs; iOS keeps the card on the Mapa tab (decision on row 3). Captures in `docs/screenshots/mapa-direccion-niveles/`.

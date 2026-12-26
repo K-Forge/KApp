@@ -191,6 +191,8 @@ final class Workspace {
     let home: HomeModel
     /// The semáforo's state, born with the workspace like Horario's.
     let semaphore: SemaphoreModel
+    /// Inicio's "Tu semestre": the semáforo's summary.
+    let semester: SemesterModel
     /// Mapa's state: the buildings read and the floors kept, born with the workspace.
     let map: MapModel
     /// Lost objects, born with the workspace; nil where the build has no such service or the role may not use it.
@@ -222,6 +224,7 @@ final class Workspace {
         schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms)
         home = HomeModel(service: services.schedule, walks: walks, rooms: rooms)
         semaphore = SemaphoreModel(service: services.semaphore)
+        semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }

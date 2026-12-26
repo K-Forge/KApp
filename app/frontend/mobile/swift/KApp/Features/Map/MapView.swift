@@ -96,9 +96,9 @@ struct MapView: View {
                 layout {
                     Menu {
                         Picker("Edificio", selection: Binding(get: { model.buildingCode ?? "" }, set: { code in Task { await model.choose(building: code) } })) {
-                            ForEach(all) { Text($0.name).tag($0.code) }
+                            ForEach(all) { Text(BuildingText.menuTitle($0)).tag($0.code) }
                         }
-                    } label: { chooser("Edificio", model.building?.name ?? "") }
+                    } label: { chooser("Edificio", model.building?.name ?? "", details: model.building.map(BuildingText.detailLines) ?? []) }
                     if !model.floors.isEmpty {
                         Menu {
                             Picker("Piso", selection: Binding(get: { model.floorCode ?? "" }, set: { code in Task { await model.choose(floor: code) } })) {
@@ -114,12 +114,13 @@ struct MapView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func chooser(_ title: String, _ value: String) -> some View {
+    private func chooser(_ title: String, _ value: String, details: [String] = []) -> some View {
         HStack {
             // Stacked, so with large text the name wraps on whole words instead of breaking inside one.
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(KType.meta).foregroundStyle(KColor.textSoft)
                 Text(value).font(KType.rowTitle).foregroundStyle(KColor.text).multilineTextAlignment(.leading)
+                ForEach(details, id: \.self) { Text($0).font(KType.meta).foregroundStyle(KColor.textSoft).multilineTextAlignment(.leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.up.chevron.down").foregroundStyle(KColor.textSoft).accessibilityHidden(true)
@@ -129,7 +130,7 @@ struct MapView: View {
         .frame(minHeight: 44)
         .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(value)")
+        .accessibilityLabel(details.isEmpty ? "\(title): \(value)" : "\(title): \(value). \(details.joined(separator: ", "))")
     }
 
     // MARK: The floor
@@ -262,3 +263,18 @@ struct SpaceCard: View {
     }
 }
 
+
+/// How a building is said in Mapa's menu: its levels, and its address when the map has one. The
+/// same as Android's building list.
+enum BuildingText {
+    /// "1 nivel", "6 niveles".
+    static func levels(_ count: Int) -> String { count == 1 ? "1 nivel" : "\(count) niveles" }
+
+    /// "Edificio Central · 6 niveles": the menu's row.
+    static func menuTitle(_ building: Building) -> String { "\(building.name) · \(levels(building.floors.count))" }
+
+    /// Under the chosen building, one line each: its address (when it has one) and its levels.
+    static func detailLines(_ building: Building) -> [String] {
+        [building.address, levels(building.floors.count)].compactMap { $0 }
+    }
+}

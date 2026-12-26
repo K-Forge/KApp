@@ -22,7 +22,7 @@ final class DirectionsScreenshots: XCTestCase {
     }
 
     private func capture(_ service: Answering, dark: Bool, typeSize: DynamicTypeSize, stepFree: Bool = false) async throws -> UIImage {
-        let model = DirectionsModel(map: service, target: SpaceTarget(buildingCode: "EC", floorCode: "P4", code: "405"))
+        let model = DirectionsModel(map: service, target: SpaceTarget(buildingCode: "EC", floorCode: "P4", code: "405"), wings: [BuildingWing(code: "C", name: "Ala central")])
         model.show()
         if stepFree { await model.setStepFree(true) } else { await model.load() }
         let view = ScrollView { DirectionsSection(model: model).padding(16) }

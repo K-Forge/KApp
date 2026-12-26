@@ -179,7 +179,7 @@ class ListReportsTest extends AbstractReportTest {
 
     @Test
     void theCursorKeepsItsSizeWithRealIdsAndEveryFilterAtItsLimit() throws Exception {
-        String category = "A".repeat(30);
+        String category = "DOORS_WINDOWS"; // a real code: an unknown category is a 400
         String building = "B".repeat(20);
         String floor = "F".repeat(20);
         String space = "S".repeat(40);
