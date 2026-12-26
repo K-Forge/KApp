@@ -8,6 +8,21 @@
       "requestMappings": [
         {
           "requestParam": "subject",
+          "match": "estudiante2",
+          "claims": {
+            "sub": "${subject}",
+            "aud": ["${clientId}"],
+            "oid": "6f2a3c1e-7b4d-4e5a-9c6f-000000000004",
+            "email": "estudiante2@kforge.dev",
+            "preferred_username": "estudiante2@kforge.dev",
+            "given_name": "Camila",
+            "family_name": "Torres Vega",
+            "name": "Camila Torres Vega",
+            "roles": ["Student"]
+          }
+        },
+        {
+          "requestParam": "subject",
           "match": "estudiante",
           "claims": {
             "sub": "${subject}",

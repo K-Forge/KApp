@@ -21,6 +21,7 @@ At its login page, type one of these user names. Leave the claims box empty.
 | User name | Profile | Address |
 |---|---|---|
 | `estudiante` | student | `estudiante@kforge.dev` |
+| `estudiante2` | a second student, for telling two accounts apart (the test SINU serves both the same record) | `estudiante2@kforge.dev` |
 | `profesor` | professor | `profesor@kforge.dev` |
 | `administrativo` | administrative staff | `administrativo@kforge.dev` |
 | anything else | none: KApp gives `ROLE_UNASSIGNED` ("Sin rol") | `<name>@kforge.dev` |
