@@ -18,6 +18,7 @@ final class ClaimsTests: XCTestCase {
         var lists: [Result<[MyClaim], LostFoundProblem>] = [.success([])]
         var cancelAnswer: Result<MyClaim, LostFoundProblem> = .failure(.offline)
         var claimDelay: Duration?
+        var listDelays: [Duration?] = []
         private(set) var claimCalls: [String] = []
         private(set) var cancelCalls: [String] = []
         private var reads = 0
@@ -30,8 +31,10 @@ final class ClaimsTests: XCTestCase {
             return try claimAnswer.get()
         }
         func myClaims(cursor: String?, limit: Int) async throws -> MyClaimPage {
-            defer { reads += 1 }
-            let answer = lists[min(reads, lists.count - 1)]
+            let index = reads
+            reads += 1
+            if index < listDelays.count, let wait = listDelays[index] { try await Task.sleep(for: wait) }
+            let answer = lists[min(index, lists.count - 1)]
             return MyClaimPage(items: try answer.get(), nextCursor: nil)
         }
         func cancel(claimId: String) async throws -> MyClaim {
@@ -117,9 +120,15 @@ final class ClaimsTests: XCTestCase {
         let model = ClaimModel(service: service, itemId: "obj")
         await model.send(valid)
         XCTAssertEqual(model.state, .unsure)
-        let before = ClaimModel(service: { let s = Service(); s.lists = [.failure(.offline), .success([claim("x")])]; return s }(), itemId: "obj")
-        await before.send(valid)
-        XCTAssertEqual(before.state, .unsure, "without the ids from before nothing can be told apart")
+    }
+
+    func testIfTheClaimsCannotBeReadBeforeSendingNothingIsSent() async {
+        let service = Service()
+        service.lists = [.failure(.offline)]
+        let model = ClaimModel(service: service, itemId: "obj")
+        await model.send(valid)
+        XCTAssertEqual(model.state, .editing(problem: .offline), "nothing was sent: the text stays and it can be tried again")
+        XCTAssertTrue(service.claimCalls.isEmpty)
     }
 
     // MARK: refusals
@@ -207,9 +216,50 @@ final class ClaimsTests: XCTestCase {
         let model = MyClaimsModel(service: service)
         await model.load()
         await model.retire("a")
-        XCTAssertEqual(model.cancelNote, .conflict)
+        XCTAssertEqual(model.cancelNote, .refused(.conflict))
         guard case .loaded(let claims, _, _, _, _) = model.listing else { return XCTFail("\(model.listing)") }
         XCTAssertEqual(claims.first?.state, .completed, "the list shows where it really stands")
+    }
+
+    func testALostRetireWithAnUnreadableListSaysNobodyKnows() async {
+        let service = Service()
+        service.lists = [.success([claim("a")]), .failure(.offline)]
+        service.cancelAnswer = .failure(.offline)
+        let model = MyClaimsModel(service: service)
+        await model.load()
+        await model.retire("a")
+        XCTAssertEqual(model.cancelNote, .unknown)
+    }
+
+    func testASlowReadThatLeftBeforeTheCancelNeverBringsTheClaimBackToPending() async throws {
+        let service = Service()
+        service.lists = [.success([claim("a")]), .success([claim("a")])]
+        service.listDelays = [nil, .milliseconds(200)]
+        service.cancelAnswer = .success(claim("a", status: "CANCELLED"))
+        let model = MyClaimsModel(service: service)
+        await model.load()
+        let refreshing = Task { await model.load() }
+        try await Task.sleep(for: .milliseconds(40))
+        await model.retire("a")
+        await refreshing.value
+        guard case .loaded(let claims, _, let loadingMore, _, _) = model.listing else { return XCTFail("\(model.listing)") }
+        XCTAssertEqual(claims.first?.state, .cancelled)
+        XCTAssertFalse(loadingMore)
+    }
+
+    func testEmojisCountAsTheServiceCountsThem() async {
+        // 300 emojis are 300 characters but 600 UTF-16 units: the service answers 400 for them.
+        let text = String(repeating: "😀", count: 300)
+        XCTAssertEqual(ClaimModel.length(text), 600)
+        let service = Service()
+        let model = ClaimModel(service: service, itemId: "obj")
+        await model.send(text)
+        XCTAssertEqual(model.state, .editing(tooLong: true))
+        XCTAssertTrue(service.claimCalls.isEmpty)
+        service.claimAnswer = .success(claim("c1"))
+        await model.send("😀😀😀😀😀")
+        XCTAssertEqual(model.state, .sent, "ten units: long enough")
+        XCTAssertEqual(service.claimCalls.count, 1)
     }
 
     func testAClaimStatusThisBuildDoesNotKnowStillDraws() {

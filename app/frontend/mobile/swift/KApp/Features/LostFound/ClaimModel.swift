@@ -61,7 +61,8 @@ final class ClaimModel {
     }
 
     /// The length that counts: after trimming, as the contract counts it.
-    static func length(_ text: String) -> Int { text.trimmingCharacters(in: .whitespacesAndNewlines).count }
+    /// UTF-16 units, as the service counts (Java's `length()`): an emoji is two, so 500 of them are not 500.
+    static func length(_ text: String) -> Int { text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count }
 
     func send(_ description: String) async {
         switch state {
@@ -69,11 +70,17 @@ final class ClaimModel {
         default: break
         }
         let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count < Self.minLength { state = .editing(tooShort: true); return }
-        if text.count > Self.maxLength { state = .editing(tooLong: true); return }
+        let length = text.utf16.count
+        if length < Self.minLength { state = .editing(tooShort: true); return }
+        if length > Self.maxLength { state = .editing(tooLong: true); return }
         state = .sending
-        // What is there now, so a claim that arrives with a lost answer can be told from an old one.
-        let before = await firstPage().map { Set($0.map(\.id)) }
+        // What is there now, so a claim that arrives with a lost answer can be told from an old one. If that
+        // cannot be read, nothing was sent yet: say so, keep the text, and let the person try again.
+        let before: Set<String>
+        switch await firstPage() {
+        case .success(let claims): before = Set(claims.map(\.id))
+        case .failure(let problem): state = .editing(problem: problem); return
+        }
         do {
             _ = try await service.claim(itemId: itemId, description: text)
             state = .sent
@@ -81,14 +88,14 @@ final class ClaimModel {
             let problem = error as? LostFoundProblem ?? .failed
             if problem.outcomeUnknown {
                 state = .checking
-                switch Arrival.of(itemId: itemId, before: before, after: await firstPage()) {
+                switch Arrival.of(itemId: itemId, before: before, after: try? await firstPage().get()) {
                 case .arrived: state = .sent
                 case .notSeen: state = .notSent
                 case .unknown: state = .unsure
                 }
             } else if problem == .conflict {
                 // A send that arrived late can make the retry a 409: say so, not a bare refusal.
-                let mine = await firstPage()
+                let mine = try? await firstPage().get()
                 state = mine?.contains { $0.item.id == itemId && $0.state.isOpen } == true ? .alreadyClaimed : .editing(problem: problem)
             } else {
                 state = .editing(problem: problem)
@@ -96,7 +103,8 @@ final class ClaimModel {
         }
     }
 
-    private func firstPage() async -> [MyClaim]? {
-        try? await service.myClaims(cursor: nil, limit: RemoteLostFoundService.pageSize).items
+    private func firstPage() async -> Result<[MyClaim], LostFoundProblem> {
+        do { return .success(try await service.myClaims(cursor: nil, limit: RemoteLostFoundService.pageSize).items) }
+        catch { return .failure(error as? LostFoundProblem ?? .failed) }
     }
 }
