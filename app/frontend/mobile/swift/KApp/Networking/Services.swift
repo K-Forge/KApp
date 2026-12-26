@@ -9,6 +9,8 @@ struct Services {
     let semaphore: SemaphoreService
     /// Lost and found (#380). Nil where a build has no such service (the demo until it is wired).
     var lostFound: LostFoundService?
+    /// Damage reports (#417). Nil where a build has no such service.
+    var damageReports: DamageReportService?
 }
 
 protocol AuthService {

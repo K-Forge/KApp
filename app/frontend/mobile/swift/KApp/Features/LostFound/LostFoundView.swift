@@ -76,7 +76,7 @@ struct LostFoundView: View {
             ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
         if typeSize.isAccessibilitySize {
-            picker.pickerStyle(.menu).frame(minHeight: 44)
+            picker.pickerStyle(.menu).tint(KColor.action).frame(minHeight: 44)
         } else {
             picker.pickerStyle(.segmented)
         }
@@ -140,7 +140,7 @@ struct LostFoundView: View {
             if model.categories == .failed || model.buildings == .failed {
                 HStack {
                     Text("No pudimos leer las opciones.").font(KType.meta).foregroundStyle(KColor.textSoft)
-                    Button("Reintentar") { Task { await model.loadOptions() } }.font(KType.meta).frame(minHeight: 44)
+                    Button("Reintentar") { Task { await model.loadOptions() } }.font(KType.meta).tint(KColor.action).frame(minHeight: 44)
                 }
             }
         }
