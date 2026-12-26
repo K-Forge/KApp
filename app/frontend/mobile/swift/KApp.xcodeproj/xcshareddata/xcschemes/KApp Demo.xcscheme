@@ -39,6 +39,17 @@
                ReferencedContainer = "container:KApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "1A0000000000000000000045"
+               BuildableName = "KAppDemoUITests.xctest"
+               BlueprintName = "KAppDemoUITests"
+               ReferencedContainer = "container:KApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

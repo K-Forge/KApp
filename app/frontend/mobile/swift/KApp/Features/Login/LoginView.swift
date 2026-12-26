@@ -120,13 +120,17 @@ struct LoginView: View {
         }
     }
 
+    private var pickerTitle: String {
+        app.environment.isDemo ? "Perfil de ejemplo" : "Perfil de prueba en los mocks"
+    }
+
     /// Which example the mocks answer `GET /api/users/me` with, and so which tabs open.
     private var mockProfilePicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Perfil de prueba en los mocks")
+            Text(pickerTitle)
                 .font(KType.fieldLabel)
                 .foregroundStyle(KColor.textSoft)
-            Picker("Perfil de prueba en los mocks", selection: $app.mockProfile) {
+            Picker(pickerTitle, selection: $app.mockProfile) {
                 ForEach(MockProfile.allCases) { profile in
                     Text(profile.label).tag(profile)
                 }
