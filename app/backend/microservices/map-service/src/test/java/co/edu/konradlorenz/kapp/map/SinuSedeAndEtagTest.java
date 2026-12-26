@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.map;
 import co.edu.konradlorenz.kapp.map.domain.BuildingDocument;
 import co.edu.konradlorenz.kapp.map.domain.BuildingRepository;
 import co.edu.konradlorenz.kapp.map.migration.V015_CentralBuildingSede;
+import co.edu.konradlorenz.kapp.map.migration.V019_CentralBuildingSedeAgain;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -204,6 +205,38 @@ class SinuSedeAndEtagTest {
             assertThat(buildings.findByCode("EC").orElseThrow().sinuSedes()).containsExactly("Sede Central");
         } finally {
             buildings.findByCode("EC").ifPresent(buildings::delete);
+        }
+    }
+
+    @Test
+    @DisplayName("V019 gives the sede back to an EC that lost it, and changes nothing where it is somebody's")
+    void centralBuildingSedeAgain() {
+        V019_CentralBuildingSedeAgain repair = new V019_CentralBuildingSedeAgain();
+        org.springframework.mock.env.MockEnvironment environment = new org.springframework.mock.env.MockEnvironment();
+        try {
+            // An EC that lost its sede: V019 maps it, and a second run changes nothing.
+            buildings.save(MapFixtures.building("EC"));
+            repair.execute(mongo, environment);
+            assertThat(buildings.findByCode("EC").orElseThrow().sinuSedes()).containsExactly("Sede Principal");
+            repair.execute(mongo, environment);
+            assertThat(buildings.findByCode("EC").orElseThrow().sinuSedes()).containsExactly("Sede Principal");
+
+            // The sede is another building's: EC stays without it.
+            buildings.findByCode("EC").ifPresent(buildings::delete);
+            buildings.save(MapFixtures.building("EC"));
+            buildings.save(withSedes(MapFixtures.building("ZS8"), List.of("Sede Principal")));
+            repair.execute(mongo, environment);
+            assertThat(buildings.findByCode("EC").orElseThrow().sinuSedes()).isEmpty();
+            assertThat(buildings.findByCode("ZS8").orElseThrow().sinuSedes()).containsExactly("Sede Principal");
+
+            // An EC with a sede somebody set in the portal keeps it.
+            buildings.findByCode("EC").ifPresent(buildings::delete);
+            buildings.save(withSedes(MapFixtures.building("EC"), List.of("Sede Central")));
+            repair.execute(mongo, environment);
+            assertThat(buildings.findByCode("EC").orElseThrow().sinuSedes()).containsExactly("Sede Central");
+        } finally {
+            buildings.findByCode("EC").ifPresent(buildings::delete);
+            buildings.findByCode("ZS8").ifPresent(buildings::delete);
         }
     }
 
