@@ -449,3 +449,16 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   shown as it comes. Also: a move answered while its detail was closed and reopened now shows its result. The end-to-end path is a
   whole-page test with the real route and guards and a hand-answered API (the portal has no browser tests). Closes #415.
 - **Next:** #57 (notices and points delivery for the reports service).
+
+## End-to-end journeys (#57)
+
+- **Step 1 (`feature/e2e-stack-student`):** `app/backend/e2e/`, a Maven module outside the reactor (JUnit, Java's HTTP client, Jackson), and an `e2e`
+  job in `ci.yml` that builds the six images from the commit, starts `local-db` + `academic` + `map` (project `kapp-e2e`) and walks the student
+  through the gateway: sign-in with the test OIDC (code + PKCE), refresh rotation (the used token is refused), semáforo, a plan with an elective
+  read back and deleted, another student cannot see it, the room of a class opened on the map. Keys and passwords are generated in the run and never
+  printed; `collect-logs.sh` fails the job when a service log holds a token, an address or a generated secret. Not required yet: required after
+  about ten green runs on `develop`. The images read the `dev-images` cache and never write it.
+- **Second student:** `estudiante2` in `fake-oidc/config.json`. The test SINU serves every student the same record, so what the journey proves is
+  that the plans are separate, not the records.
+- **Next:** step 2 (professor, administrative staff, visitor), step 3 (lost and found and damage reports; needs the `kapp_report` and
+  `kapp_lost_and_found` accounts in `mongo-init/rs-init.js`).
