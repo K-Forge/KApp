@@ -19,7 +19,7 @@ struct DirectionsSection: View {
                 Toggle("Sin escaleras", isOn: Binding(get: { model.stepFree }, set: { on in Task { await model.setStepFree(on) } }))
                     .font(KType.body)
                     .frame(minHeight: 44)
-                if case .found(let directions) = model.state, let said = directions.lines(stepFreeAsked: model.stepFree).stepFree {
+                if case .found(let directions) = model.state, let said = directions.lines(stepFreeAsked: model.stepFree, wingName: model.wingName(of: directions)).stepFree {
                     // The answer about stairs goes with the switch, in normal contrast: it is what a person who cannot climb reads first.
                     Text(said).font(KType.body).foregroundStyle(KColor.text)
                 }
@@ -36,11 +36,11 @@ struct DirectionsSection: View {
         case .loading:
             ProgressView().frame(maxWidth: .infinity)
         case .found(let directions):
-            let lines = directions.lines(stepFreeAsked: model.stepFree)
+            let lines = directions.lines(stepFreeAsked: model.stepFree, wingName: model.wingName(of: directions))
             VStack(alignment: .leading, spacing: 10) {
                 Text(lines.precision).font(KType.rowTitle)
                 // What the map says of where the room is, as Android's Cómo llegar card does.
-                if let wing = directions.destination.wing { place("Ala", wing) }
+                if let wing = directions.destination.wing { place("Ala", model.wingName(of: directions) ?? wing) }
                 if let address = directions.destination.address { place("Dirección", address) }
                 ForEach(Array(lines.steps.enumerated()), id: \.offset) { index, text in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {

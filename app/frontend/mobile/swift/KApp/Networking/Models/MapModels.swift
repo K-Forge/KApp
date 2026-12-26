@@ -12,16 +12,39 @@ struct Building: Decodable, Equatable, Identifiable {
     /// Its street address as people write it. Absent when nobody has said.
     let address: String?
     let floors: [BuildingFloor]
+    /// The wings the building declares, each with the name people use. Empty when it declares none
+    /// or the answer does not carry them.
+    let wings: [BuildingWing]
 
     var id: String { code }
 
-    init(code: String, name: String, campus: String, address: String? = nil, floors: [BuildingFloor] = []) {
+    init(code: String, name: String, campus: String, address: String? = nil, floors: [BuildingFloor] = [], wings: [BuildingWing] = []) {
         self.code = code
         self.name = name
         self.campus = campus
         self.address = address
         self.floors = floors
+        self.wings = wings
     }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: Keys.self)
+        code = try values.decode(String.self, forKey: .code)
+        name = try values.decode(String.self, forKey: .name)
+        campus = try values.decode(String.self, forKey: .campus)
+        address = try values.decodeIfPresent(String.self, forKey: .address)
+        floors = try values.decode([BuildingFloor].self, forKey: .floors)
+        // Read forgivingly: a missing or odd `wings` is no wings, never a building that fails to load.
+        wings = (try? values.decodeIfPresent([BuildingWing].self, forKey: .wings)) ?? []
+    }
+
+    private enum Keys: String, CodingKey { case code, name, campus, address, floors, wings }
+}
+
+/// A wing of a building: `code` is what the doors and directions carry, `name` what a person says.
+struct BuildingWing: Decodable, Equatable {
+    let code: String
+    let name: String
 }
 
 /// One level of a building: a basement, a mezzanine and a terrace count as levels too. `level` only

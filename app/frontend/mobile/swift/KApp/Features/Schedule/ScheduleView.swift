@@ -287,12 +287,13 @@ private struct ClassRow: View {
 
 /// The words of a class's sheet that are built, not literal: the same as Android's.
 enum ClassSheetText {
-    /// "17070 · grupo 51".
+    /// What the sheet says when the room cannot be placed: Android's sentences.
     static let noRoom = "SINU todavía no tiene un salón asignado para esta clase en estas fechas."
     static let notMapped = "Esta sede todavía no está en el mapa."
     static let notOnMap = "Este salón todavía no está en el mapa."
     static let failed = "No pudimos buscar el salón en el mapa."
 
+    /// "17070 · grupo 51".
     static func codeAndGroup(code: String, group: String) -> String { "\(code) · grupo \(group)" }
 }
 
