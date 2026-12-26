@@ -99,8 +99,7 @@ enum HandInState: Equatable {
 extension Arrival {
     /// Whether a hand-in whose answer was lost was applied: an id that was not there before. The same rules as a claim's.
     static func ofHandIn(before: Set<String>?, after: [HandedInItem]?) -> Arrival {
-        guard let before, let after else { return .unknown }
-        return after.contains { !before.contains($0.id) } ? .arrived : .notSeen
+        ofNew(before: before, after: after?.map(\.id))
     }
 }
 

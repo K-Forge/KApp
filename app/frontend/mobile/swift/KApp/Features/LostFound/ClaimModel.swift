@@ -16,6 +16,13 @@ enum Arrival: Equatable {
         guard let before, let after else { return .unknown }
         return after.contains { $0.item.id == itemId && !before.contains($0.id) } ? .arrived : .notSeen
     }
+
+    /// The pattern the three kinds of send share (a claim, a hand-in, a damage report): an id that was not there before.
+    /// `before`: the ids read before the send, or nil if they could not be read. `after`: the ids read now, or nil.
+    static func ofNew(before: Set<String>?, after: [String]?) -> Arrival {
+        guard let before, let after else { return .unknown }
+        return after.contains { !before.contains($0) } ? .arrived : .notSeen
+    }
 }
 
 /// Where the claim form stands. The text lives in the screen; nothing here keeps it.
