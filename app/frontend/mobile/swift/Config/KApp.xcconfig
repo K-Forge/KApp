@@ -1,0 +1,25 @@
+// Settings of the KApp target that depend on who builds it (#135).
+//
+// Nothing here names a server, a tenant, a client or a team: those live in two files git ignores, and
+// without them the app is what it has always been (the Prism mocks, the fake OIDC server of the local stack).
+//
+//   Signing.local.xcconfig   the Apple team (the same file the KApp Demo target reads)
+//   Server.local.xcconfig    the server, the tenant and the client id of the Microsoft sign-in
+//
+// Copy each .example, fill it in, and no change to the Xcode project is needed or committed.
+
+// What the app is called to the system. Server.local.xcconfig may change it: a free Apple account cannot use an
+// identifier another team holds. The Microsoft redirect is built from it, so the app registration must match.
+KAPP_BUNDLE_ID = co.edu.konradlorenz.kapp
+
+// Empty unless Server.local.xcconfig says otherwise; Info.plist hands them to the app.
+KAPP_API_BASE_URL =
+KAPP_TENANT_ID =
+KAPP_CLIENT_ID =
+
+#include? "Signing.local.xcconfig"
+#include? "Server.local.xcconfig"
+
+// After the includes, so that the identifier of the demo that Signing.local.xcconfig may set does not leak in here:
+// the two apps would be one on the phone.
+PRODUCT_BUNDLE_IDENTIFIER = $(KAPP_BUNDLE_ID)

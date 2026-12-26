@@ -1,0 +1,18 @@
+// Copy to Server.local.xcconfig, which git ignores, and fill in what is yours. All three or none:
+// a build with only some of them stops at launch and says which is missing.
+//
+// With none of them the app talks to the Prism mocks on localhost, as always.
+
+// The address of the server, with https. In an .xcconfig "//" starts a comment, so it is written
+// "https:/$()/" and Xcode joins it back. Launch arguments (-KAppBaseURL, -KAppAPI) win over it in a debug
+// build only; a release build ignores them.
+KAPP_API_BASE_URL = https:/$()/kapp.example.org
+
+// The directory (tenant) id and the application (client) id of the app's registration in Entra ID:
+// each is a UUID, as the portal shows it.
+KAPP_TENANT_ID = 00000000-0000-0000-0000-000000000000
+KAPP_CLIENT_ID = 00000000-0000-0000-0000-000000000000
+
+// Only if Xcode says the bundle identifier is not available (a free account cannot use one another team holds).
+// The redirect registered for the app is msauth.<this identifier>://auth, so register that one too.
+// KAPP_BUNDLE_ID = com.example.kapp
