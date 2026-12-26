@@ -232,4 +232,11 @@ final class AppModelTests: XCTestCase {
         await app.start(Self.token(["ROLE_STUDENT"]))
         XCTAssertNil(app.workspace?.photo)
     }
+
+    func testASignedInMemberCannotLeaveAsAVisitor() async {
+        let app = app(profile: StubProfile(.success(Self.profile(["ROLE_STUDENT"]))))
+        await app.start(Self.token(["ROLE_STUDENT"]))
+        app.leaveAsVisitor()
+        XCTAssertNotNil(app.workspace, "a member's way out is Cerrar sesión, which revokes the session")
+    }
 }

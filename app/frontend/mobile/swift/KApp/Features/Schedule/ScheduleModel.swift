@@ -73,6 +73,8 @@ final class ScheduleModel {
     private let map: MapService
     /// The walks between buildings, for Horario's warning.
     let walks: Walks
+    /// The map's names for rooms SINU gives as codes.
+    let rooms: RoomNames
     private let clock: () -> Date
     private let defaults: UserDefaults
     static let viewKey = "schedule.view"
@@ -83,6 +85,7 @@ final class ScheduleModel {
         service: ScheduleService,
         map: MapService,
         walks: Walks? = nil,
+        rooms: RoomNames? = nil,
         today: Date = AppClock.now(),
         calendar: ScheduleCalendar = ScheduleCalendar(),
         defaults: UserDefaults = .standard,
@@ -92,6 +95,7 @@ final class ScheduleModel {
         self.service = service
         self.map = map
         self.walks = walks ?? Walks(map: map)
+        self.rooms = rooms ?? RoomNames(map: map)
         self.defaults = defaults
         view = defaults.string(forKey: Self.viewKey).flatMap(ScheduleViewKind.init(rawValue:)) ?? .day
         self.calendar = calendar
@@ -317,5 +321,10 @@ final class ScheduleModel {
     /// writes it until then.
     func place(of occurrence: ClassOccurrence) -> String {
         occurrence.buildingCode.flatMap { buildingNames[$0] } ?? occurrence.sede
+    }
+
+    /// The room line of a class: the map's name when it has one, SINU's code until then.
+    func roomLine(of occurrence: ClassOccurrence, compact: Bool) -> String {
+        RoomText.text(room: occurrence.room, name: rooms.name(for: occurrence), place: compact ? nil : place(of: occurrence))
     }
 }
