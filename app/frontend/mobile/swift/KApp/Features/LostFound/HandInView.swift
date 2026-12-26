@@ -358,6 +358,7 @@ struct PickerField: View {
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: KMetrics.fieldHeight, alignment: .leading)
                 .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous).stroke(KColor.border))
             }
             .disabled(disabled || options.isEmpty)
             .accessibilityLabel("\(placeholder): \(value ?? "sin elegir")")
