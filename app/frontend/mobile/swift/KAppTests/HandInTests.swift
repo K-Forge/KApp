@@ -128,6 +128,104 @@ final class HandInModelTests: XCTestCase {
         XCTAssertEqual(nobodyKnows.state, .unsure)
     }
 
+    func testNothingIsSentFromUnsureAndRecheckNeverSends() async {
+        let service = Service()
+        service.lists = [.success([]), .failure(.offline), .failure(.offline), .success([handedIn("new")])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .unsure)
+        XCTAssertEqual(service.handInCalls, 1)
+        await model.send(form(), now: now)
+        XCTAssertEqual(service.handInCalls, 1, "unsure does not send again")
+        await model.recheck()
+        XCTAssertEqual(model.state, .unsure, "still cannot read")
+        await model.recheck()
+        XCTAssertEqual(model.state, .sent)
+        XCTAssertEqual(service.handInCalls, 1, "recheck never posts")
+    }
+
+    func testRecheckCanEndInNotSent() async {
+        let service = Service()
+        service.lists = [.success([]), .failure(.offline), .success([])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        await model.recheck()
+        XCTAssertEqual(model.state, .notSent)
+        XCTAssertEqual(service.handInCalls, 1)
+    }
+
+    func testAfterNotSentAResendThatIsRefusedBecauseTheCodeWasSpentIsSentWhenTheObjectArrivedLate() async {
+        let service = Service()
+        // First attempt: lost, and not there. Resend: the object is now there (it arrived late) and the code is refused.
+        service.lists = [.success([]), .success([]), .success([]), .success([handedIn("late")])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .notSent)
+        service.handInAnswer = .failure(.codeRejected)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .sent, "a new id against the first attempt's ids: it is registered")
+        XCTAssertEqual(service.handInCalls, 2)
+    }
+
+    func testAfterNotSentAResendRefusedWithNoNewIdIsTheCodesRefusalAndUnreadableIsUnsure() async {
+        let service = Service()
+        service.lists = [.success([]), .success([]), .success([]), .success([])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        service.handInAnswer = .failure(.codeRejected)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .editing(issues: [.code: .codeRejected], problem: nil))
+
+        let broken = Service()
+        broken.lists = [.success([]), .success([]), .success([]), .failure(.offline)]
+        let other = HandInModel(service: broken)
+        await other.send(form(), now: now)
+        broken.handInAnswer = .failure(.codeRejected)
+        await other.send(form(), now: now)
+        XCTAssertEqual(other.state, .unsure)
+    }
+
+    func testTheReadBeforeAResendThatAlreadyShowsTheNewIdIsSentWithoutAPost() async {
+        let service = Service()
+        service.lists = [.success([]), .success([]), .success([handedIn("late")])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .notSent)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .sent)
+        XCTAssertEqual(service.handInCalls, 1, "no second POST")
+    }
+
+    func testAnotherObjectForgetsTheEarlierAttemptAndAPlain403KeepsItsMessageWithoutAnExtraRead() async {
+        let service = Service()
+        service.lists = [.success([]), .success([]), .success([handedIn("other")])]
+        let model = HandInModel(service: service)
+        await model.send(form(), now: now)
+        XCTAssertEqual(model.state, .notSent)
+        // Another object: the ids of the first attempt are forgotten, so "other" in the read before is just what is there.
+        service.handInAnswer = .failure(.codeRejected)
+        await model.send(form { $0.description = "Un paraguas negro" }, now: now)
+        XCTAssertEqual(model.state, .editing(issues: [.code: .codeRejected], problem: nil))
+
+        let plain = Service()
+        plain.handInAnswer = .failure(.codeRejected)
+        plain.lists = [.success([])]
+        let fresh = HandInModel(service: plain)
+        await fresh.send(form(), now: now)
+        XCTAssertEqual(fresh.state, .editing(issues: [.code: .codeRejected], problem: nil))
+    }
+
+    func testTheFormUsesTheAppsClockSoTheDemoMonthIsNotTooOld() async {
+        let service = Service()
+        service.handInAnswer = .success(handedIn("new"))
+        let model = HandInModel(service: service)
+        AppClock.offset = -100 * 24 * 3600
+        defer { AppClock.offset = 0 }
+        let demoNow = AppClock.now()
+        await model.send(form { $0.foundAt = demoNow.addingTimeInterval(-3600) })
+        XCTAssertEqual(model.state, .sent, "a date of the demo is an hour ago, not a hundred days ago")
+    }
+
     func testTheCodes403IsOneMessageUnderTheCode() async {
         let service = Service()
         service.handInAnswer = .failure(.codeRejected)
