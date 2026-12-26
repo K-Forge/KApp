@@ -39,6 +39,9 @@ struct DirectionsSection: View {
             let lines = directions.lines(stepFreeAsked: model.stepFree)
             VStack(alignment: .leading, spacing: 10) {
                 Text(lines.precision).font(KType.rowTitle)
+                // What the map says of where the room is, as Android's Cómo llegar card does.
+                if let wing = directions.destination.wing { place("Ala", wing) }
+                if let address = directions.destination.address { place("Dirección", address) }
                 ForEach(Array(lines.steps.enumerated()), id: \.offset) { index, text in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(index + 1).").font(KType.body.weight(.bold)).frame(minWidth: 24, alignment: .leading)
@@ -57,6 +60,15 @@ struct DirectionsSection: View {
         case .failed:
             message("No pudimos consultar los pasos. Inténtalo de nuevo en un momento.", retry: true)
         }
+    }
+
+    private func place(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(KType.body).foregroundStyle(KColor.textSoft)
+            Spacer(minLength: 16)
+            Text(value).font(KType.body.weight(.medium)).foregroundStyle(KColor.text).multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func message(_ text: String, retry: Bool) -> some View {

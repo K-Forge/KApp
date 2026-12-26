@@ -288,6 +288,11 @@ private struct ClassRow: View {
 /// The words of a class's sheet that are built, not literal: the same as Android's.
 enum ClassSheetText {
     /// "17070 · grupo 51".
+    static let noRoom = "SINU todavía no tiene un salón asignado para esta clase en estas fechas."
+    static let notMapped = "Esta sede todavía no está en el mapa."
+    static let notOnMap = "Este salón todavía no está en el mapa."
+    static let failed = "No pudimos buscar el salón en el mapa."
+
     static func codeAndGroup(code: String, group: String) -> String { "\(code) · grupo \(group)" }
 }
 
@@ -385,18 +390,18 @@ struct ClassSheet: View {
     @ViewBuilder private var where_: some View {
         switch model.room {
         case .noRoom:
-            note("SINU todavía no le asignó un salón a esta clase en estas fechas.")
+            note(ClassSheetText.noRoom)
         case .notMapped:
             detail("Salón", occurrence.room ?? "")
-            note("Esta sede todavía no está en el mapa.")
+            note(ClassSheetText.notMapped)
         case .loading:
             ProgressView()
         case .notOnMap:
             detail("Salón", occurrence.room ?? "")
-            note("El mapa no tiene este salón todavía.")
+            note(ClassSheetText.notOnMap)
         case .failed:
             detail("Salón", occurrence.room ?? "")
-            note("El mapa no respondió, así que no sabemos dónde queda. Puede que no tengas conexión.")
+            note(ClassSheetText.failed)
             Button("Reintentar") { model.open(occurrence) }.frame(minHeight: 44)
         case .ready(let space):
             detail("Salón", space.doorCode ?? space.code)
