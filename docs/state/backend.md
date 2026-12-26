@@ -443,4 +443,9 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   the text becomes public; dismiss needs 10 to 300 characters counted as the server does and keeps the reason if the request fails.
   `409` and "no answer" (0, 500, 502, 504) read the report again and say where it stands, repeating nothing; `503` says nothing was done.
   The row shows the new state until the list is refreshed. Captures `docs/design/portal-maintenance/pr2-*`.
-- **Next:** PR 3 the history and the end-to-end; then #57.
+- **PR 3 (`feature/portal-maintenance-history`):** the history, folded inside the detail and read only when opened (and again after a
+  move, if open): what happened, when, from which state to which, oldest first as it arrives, the dismissal reason. Who: "You", "Whoever
+  sent the report" or "Another person from maintenance" (the contract gives an id, never shown nor looked up). An unknown event type is
+  shown as it comes. Also: a move answered while its detail was closed and reopened now shows its result. The end-to-end path is a
+  whole-page test with the real route and guards and a hand-answered API (the portal has no browser tests). Closes #415.
+- **Next:** #57 (notices and points delivery for the reports service).
