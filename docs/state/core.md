@@ -41,10 +41,10 @@ has to catch up with Android. Kotlin is paused and Swift has two sessions, one p
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | #459 the profile photo, kept on the phone as on Android | A finer comparison with Android, screen by screen |
-| Swift, second session | #424 the iOS demo: plans that change (#443) and the lost-and-found desk (#451) are in. Next: damage reports, then the visitor pass, both still unanswered in the demo; a smoke test that failed now and then is being fixed (#455) | Closes when #424 does, and Backend takes its slot |
-| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, and so are validate and start (#427), off on the dev server. Paused, with maintenance's own reads half done, until a session slot is free | #57 the end-to-end journeys in CI, which unblocks #46, #47, #135 and #137. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
-| Kotlin | Paused. #379 lost objects: only the hand-in is left, noted in [kotlin.md](kotlin.md) | The hand-in, #396 floor drag limit, #393 notices inbox, #416 damage reports |
+| Swift | #468 the differences with Android, screen by screen. Done: the visitor's "Salir" (#470), the map's name for a room (#472), a course's detail (#473) and the shared words (#475). Now: a compact "Tu semestre" in Inicio | Rows 2, 3 and 15 of #468 |
+| Swift, second session | Finished: #424 the iOS demo answers everything with no server, the visitor pass included (#471, #476) | Closed; Backend takes its slot |
+| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, and so are validate and start (#427), off on the dev server. Now: maintenance's own reads | #57 the end-to-end journeys in CI, which unblocks #46. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
+| Kotlin | Paused. #379 lost objects: only the hand-in is left, noted in [kotlin.md](kotlin.md) | The hand-in, #396 floor drag limit, #393 notices inbox, #416 damage reports, and what iOS does better: #462, #465, #469 |
 | Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | #415 maintenance's desk for damage reports, once its routes are in `develop` |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
@@ -63,8 +63,9 @@ the search. "Cómo llegar" and when to leave are in too (#409 closed: #410, #419
 iPhone either.
 
 **Also complete on iOS, and not yet tried on a real iPhone:** lost objects (#380), damage reports (#417, which Android
-does not have yet) and entering as a visitor with Reception's code (#456). Of what Android has, iOS lacks the profile
-photo (#459). That comparison looked at files and names, not at the finer behaviour.
+does not have yet), entering as a visitor with Reception's code (#456) and the profile photo (#459). #468 compares both
+apps screen by screen and says who adopts what: iOS's part is there, Android's is #469. One failure of the photo in the
+simulator was not explained and has to be tried on a real iPhone (#477).
 
 #311 is complete in `develop` and stays open until Brian tries Planear on a real phone.
 
@@ -75,8 +76,8 @@ run the service. It waits for the Firebase project, an Atlas account and Brian's
 **Two classes never overlap** (Brian, 2026-12-24): SINU does not allow it. Only a university event or a club meeting
 could coincide with a class, so Horario's side-by-side columns are for those. No crossing classes in sample data.
 
-Waiting for something outside the code: #58, #220 and #248 (sketches and measures), #59 (production server), #135 and
-#137 (an end-to-end try with Docker).
+Waiting for something outside the code: #58, #220 and #248 (sketches and measures), #59 (production server) and #135
+(the iOS app's registration).
 
 ## Merged on 2026-12-24
 
@@ -90,19 +91,23 @@ absorbed by #311.
 On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408, #410 to #414, #418 to #423, and #425 to #448. Issues closed: #44, #45,
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
-On 2026-12-26: #449 to #454, #457 and #458. Issues closed: #417 and #456.
+On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467 and #470 to #476. Issues closed: #47, #137, #417, #424, #456
+and #459.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
   code could change which resource map-service was asked for. Both services that name a place now accept only the map's
   own kind of code and check that the answer is about what was asked (#411, #414).
 - `restack.yml` works: after a squash it rebases and force-pushes the pull requests stacked on it. When it finds a
   conflict it leaves the branch alone and comments. Core then merges `develop` into the branch, with no force-push.
+- **The iOS job needs up to 60 minutes** (#474). With the old limit of 30 it could not finish both suites. The first
+  complete green run of `develop` with both was at `ed4f2e2`. Every merge cancels the run before it, so Core lets one
+  finish after each batch.
 - **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
   check, and it shows red once GitHub gives up waiting. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
   the result on the pull request before merging (#328, #334, #395, #399, #400).
 - **One simulator at a time.** Three test runs at once left the Mac unusable on 2026-12-25. Every local iOS test, by any
   session, goes through `lockf -k /tmp/kapp-simulator.lock xcodebuild test … -parallel-testing-enabled NO`.
-- #135 and #137 stay open until the iOS sign-in is tried end to end with the fake OIDC users, which needs Docker.
+- #135 stays open only for MSAL on iOS, which waits for the app's registration (below).
 
 ## Waiting on Brian
 
@@ -110,6 +115,8 @@ On 2026-12-26: #449 to #454, #457 and #458. Issues closed: #417 and #456.
   README, "The demo build"; with a free account the app expires after 7 days) and the two Android phones (USB debugging, Android 8 or later). Core compares the two and recommends one.
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
+- **A release to `main`**, after he tries the phones: GitHub's three dependency alerts (one critical) are on `main` and
+  close with it.
 - **The profile photo on a real Android phone** (#296, fixed in #389): the original failure was not reproduced.
 - **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
   right has to be seen in the building. Until then they carry no `verticalCode`.
