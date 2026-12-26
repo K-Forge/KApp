@@ -166,20 +166,21 @@ struct KTabBar: View {
                                 .font(.system(.footnote, weight: .semibold))
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(0.7)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .foregroundStyle(active ? KColor.action : KColor.iconIdle)
                     .padding(.horizontal, active ? 12 : 0)
                     .frame(height: 44)
                     .background(active ? KColor.action.opacity(0.14) : .clear, in: Capsule())
-                    // The active tab keeps what its name needs; the others share what is left.
-                    .fixedSize(horizontal: active, vertical: false)
-                    .frame(maxWidth: active ? nil : .infinity, minHeight: KMetrics.buttonHeight)
+                    // The active tab always says its name: the inactive ones give way first, from 48 down to 44 points,
+                    // and only then does the name shrink (to 70 %), as on Android (`tabSizing`).
+                    .frame(minWidth: active ? nil : 44, maxWidth: active ? .infinity : 48, minHeight: KMetrics.buttonHeight)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .layoutPriority(active ? 1 : 0)
+                .layoutPriority(active ? 0 : 1)
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(active ? [.isSelected] : [])
             }
