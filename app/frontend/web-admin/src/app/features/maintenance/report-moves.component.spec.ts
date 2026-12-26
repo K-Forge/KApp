@@ -296,4 +296,27 @@ describe('ReportMovesComponent', () => {
     start.click();
     http.expectNone(url('start'));
   });
+  for (const answer of [200, 504]) {
+    it(`shows the result of a move that was sent, then closed and opened again before the answer (${answer})`, () => {
+      const { http, url, get, button, fixture } = open({ ...REPORT, status: 'VALIDATED' });
+      button('Start the work').click();
+      const request = http.expectOne(url('start'));
+      fixture.destroy();
+      const again = TestBed.createComponent(ReportMovesComponent);
+      again.componentRef.setInput('report', { ...REPORT, status: 'VALIDATED' });
+      again.detectChanges();
+      const el = again.nativeElement as HTMLElement;
+      if (answer === 200) {
+        request.flush({ ...REPORT, status: 'IN_PROGRESS' });
+      } else {
+        request.flush(...ERR(504));
+        http.expectOne(get()).flush({ ...REPORT, status: 'VALIDATED' });
+      }
+      again.detectChanges();
+      const text = el.querySelector('#move-result')?.textContent ?? '';
+      expect(text).toContain(answer === 200 ? 'The work started.' : 'it was not done');
+      // Said once, and read: the list has nothing left to repeat.
+      expect(TestBed.inject(ReportMovesService).notice(REPORT.id)).toBeNull();
+    });
+  }
 });

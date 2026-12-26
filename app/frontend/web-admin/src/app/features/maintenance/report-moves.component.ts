@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, untracked, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { t } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
@@ -123,7 +123,7 @@ import { type MoveOutcome, ReportMovesService } from './report-moves.service';
     }
   `,
 })
-export class ReportMovesComponent implements OnInit {
+export class ReportMovesComponent {
   private readonly moves$ = inject(ReportMovesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -132,6 +132,19 @@ export class ReportMovesComponent implements OnInit {
   private readonly confirmBox = viewChild<ElementRef<HTMLElement>>('confirmBox');
 
   readonly report = input.required<MaintenanceReport>();
+
+  constructor() {
+    // What a move left unread while this detail was closed, or closed and opened again before the answer came.
+    // `show` acknowledges what it shows, so this does not say a thing twice.
+    effect(() => {
+      const left = this.moves$.notice(this.report().id);
+      if (!left) return;
+      untracked(() => {
+        this.moves$.acknowledge(left.id);
+        this.say(left.text, left.warn);
+      });
+    });
+  }
   /** Whether the report is the signed-in account's own. */
   readonly own = input(false);
 
@@ -153,15 +166,6 @@ export class ReportMovesComponent implements OnInit {
     if (problem === 'short') return t('Write at least {n} characters.', { n: REASON_MIN });
     return problem === 'long' ? t('Write at most {n} characters.', { n: REASON_MAX }) : null;
   });
-
-  ngOnInit(): void {
-    // What a move left unread while this detail was closed.
-    const left = this.moves$.notice(this.report().id);
-    if (left) {
-      this.moves$.acknowledge(left.id);
-      this.say(left.text, left.warn);
-    }
-  }
 
   moveLabel(move: Move): string {
     switch (move) {
