@@ -165,10 +165,13 @@ struct DemoDamageReports {
     private mutating func create(body: Data, route: String, now: Date) -> DemoResponse {
         let asked = (try? JSONSerialization.jsonObject(with: body)) as? JSON
         let categoryCode = asked?["categoryCode"] as? String ?? ""
-        let raw = asked?["description"] as? String ?? ""
+        // As the service does (`tidy`): `\r\n`, `\n` and `\t` become one space, then the ends are stripped; length and
+        // control characters are checked after that. `\r\n` is one Character in Swift, so it goes first.
+        let raw = (asked?["description"] as? String ?? "")
+            .replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\r", with: " ")
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        // "No control characters": a line break is how a person writes two lines, so it is kept.
-        let controls = text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) && $0 != "\n" }
+        let controls = text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
         guard let category = Self.categories.first(where: { $0.code == categoryCode }),
               (10...500).contains(text.utf16.count), !controls,
               let place = DemoPlaces(files: files).view(asked?["place"] as? JSON) else {
@@ -178,13 +181,13 @@ struct DemoDamageReports {
         guard mine.count < Self.maxOpenReports else {
             return error(409, "Ya tienes 10 reportes abiertos. Espera a que se resuelvan algunos.", route, now)
         }
-        guard !mine.contains(where: { $0.categoryCode == categoryCode && Self.samePlace($0.place, place) }) else {
-            return error(409, "Ya tienes un reporte abierto de este daño en este lugar.", route, now)
-        }
-        // Only a request that would have been accepted spends one of the five of the last 24 hours.
+        // The service refuses in this order: ten open (409), the sixth in 24 hours (429), the same damage again (409).
         let recent = reports.compactMap { $0.mine ? $0.sentAt : nil }.filter { now.timeIntervalSince($0) < 86_400 }.sorted()
         if recent.count >= Self.reportsPerDay, let oldest = recent.first {
             return tooMany(after: oldest.addingTimeInterval(86_400).timeIntervalSince(now), route, now)
+        }
+        guard !mine.contains(where: { $0.categoryCode == categoryCode && Self.samePlace($0.place, place) }) else {
+            return error(409, "Ya tienes un reporte abierto de este daño en este lugar.", route, now)
         }
         let report = Report(id: UUID().uuidString.lowercased(), status: "REPORTED", categoryCode: category.code, place: place,
                             ageDays: 0, sentAt: now, affected: 1, mine: true, affectedByMe: true, text: text, dismissalReason: nil)

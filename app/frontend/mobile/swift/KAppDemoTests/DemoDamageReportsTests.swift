@@ -160,6 +160,28 @@ final class DemoDamageReportsTests: XCTestCase {
         XCTAssertEqual(try send(place: ["buildingCode": "EC", "floorCode": "P3", "spaceCode": "306"]).status, 201)
     }
 
+    func testTheTextIsTidiedLikeTheServiceDoesBeforeItIsChecked() throws {
+        // A tab, a line break and `\r\n` become one space each (the service's `tidy`), then the ends are stripped.
+        let made = try send("EQUIPMENT", "\n  El proyector\tdel aula\r\nmuestra la imagen partida.\t\n")
+        XCTAssertEqual(made.status, 201)
+        XCTAssertEqual(made.json?["description"] as? String, "El proyector del aula muestra la imagen partida.")
+        // Ten characters only after tidying: spaces from line breaks do not count at the ends.
+        XCTAssertEqual(try send("CLEANING", "\r\n\t corto \r\n\t").status, 400)
+        // Any other control character is still refused.
+        XCTAssertEqual(try send("CLIMATE", "El aire hace un ruido\u{0007} muy fuerte en el aula").status, 400)
+        XCTAssertEqual(try send("CLIMATE", "El aire hace un ruido\u{0000} muy fuerte en el aula").status, 400)
+    }
+
+    func testTheRefusalsComeInTheServicesOrderTenOpenThenTheDayThenTheSameDamage() throws {
+        let rooms = ["301", "302", "303", "304", "305"]
+        for room in rooms { XCTAssertEqual(try send(place: ["buildingCode": "EC", "floorCode": "P3", "spaceCode": room]).status, 201) }
+        // Five in a day: repeating one of them is the sixth in 24 hours, and that is refused first.
+        XCTAssertEqual(try send(place: ["buildingCode": "EC", "floorCode": "P3", "spaceCode": "301"]).status, 429)
+        // A day later the day's count is free and the same damage is what refuses.
+        now = now.addingTimeInterval(86_401)
+        XCTAssertEqual(try send(place: ["buildingCode": "EC", "floorCode": "P3", "spaceCode": "301"]).status, 409)
+    }
+
     // MARK: Joining and leaving
 
     func testJoiningAndLeavingAreIdempotentAndCountOnce() throws {
