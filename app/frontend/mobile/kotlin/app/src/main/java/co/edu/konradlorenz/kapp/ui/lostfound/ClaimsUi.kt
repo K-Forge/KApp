@@ -67,10 +67,14 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
 
 private val CardShape = RoundedCornerShape(16.dp)
 
-/** Buscar and Mis reclamos: two choices, one chosen, each a target of at least 48 dp. */
+/** Buscar, Mis reclamos and Entregados: three choices, one chosen, each a target of at least 48 dp. */
 @Composable
 internal fun Tabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(stringResource(R.string.lostfound_tab_search), stringResource(R.string.lostfound_tab_claims))
+    val labels = listOf(
+        stringResource(R.string.lostfound_tab_search),
+        stringResource(R.string.lostfound_tab_claims),
+        stringResource(R.string.lostfound_tab_handed),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -351,7 +355,7 @@ private fun ClaimList(claims: MyClaimsController, list: ClaimListState.Loaded, o
 }
 
 @Composable
-private fun Banner(text: String, actionLabel: String? = null, onAction: () -> Unit = {}, onDismiss: (() -> Unit)? = null) {
+internal fun Banner(text: String, actionLabel: String? = null, onAction: () -> Unit = {}, onDismiss: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
