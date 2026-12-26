@@ -12,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -105,6 +106,14 @@ public class GlobalExceptionHandler {
                                                            HttpServletRequest request) {
         var issue = new ApiError.FieldIssue(ex.getParameterName(), "is required");
         return build(HttpStatus.BAD_REQUEST, "Missing required parameter", request, List.of(issue));
+    }
+
+    /** A multipart request without a part the route needs: the caller's mistake, like a missing parameter. */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException ex,
+                                                      HttpServletRequest request) {
+        var issue = new ApiError.FieldIssue(ex.getRequestPartName(), "is required");
+        return build(HttpStatus.BAD_REQUEST, "Missing required part", request, List.of(issue));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
