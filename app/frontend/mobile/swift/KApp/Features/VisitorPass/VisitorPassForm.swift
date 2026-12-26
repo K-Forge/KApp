@@ -83,13 +83,14 @@ struct VisitorPassForm: Equatable {
             let number = documentNumber.trimmingCharacters(in: .whitespacesAndNewlines)
             if number.isEmpty { return .numberEmpty }
             if !number.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) { return .numberCharacters }
-            if number.count < 4 { return .numberTooShort }
-            if number.count > 20 { return .numberTooLong }
+            if number.utf16.count < 4 { return .numberTooShort }
+            if number.utf16.count > 20 { return .numberTooLong }
             return nil
         case .visitorName:
             let name = visitorName.trimmingCharacters(in: .whitespacesAndNewlines)
             if name.isEmpty { return .nameEmpty }
-            return name.count > 120 ? .nameTooLong : nil
+            // In UTF-16 units, as the service counts them (a Java `String`), like the damage reports' text.
+            return name.utf16.count > 120 ? .nameTooLong : nil
         }
     }
 

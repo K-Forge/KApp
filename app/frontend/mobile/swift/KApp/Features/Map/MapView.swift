@@ -7,6 +7,8 @@ struct MapView: View {
     @Bindable var model: MapModel
     /// Nil for a role that cannot report: the space's card then offers no report.
     var damageReports: DamageReportsModel?
+    /// A visitor's pass says when it ends; nil for everyone else.
+    var passEnd: VisitorPassEnd?
     @State private var reporting = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var detent: PresentationDetent = .fraction(0.4)
@@ -41,6 +43,7 @@ struct MapView: View {
             VStack(spacing: 0) {
                 CampusSearchField(model: model)
                 if model.search.state == .idle {
+                    if let passEnd { InlineMessage(kind: .info, text: "Tu pase de visitante termina \(passEnd.tomorrow ? "mañana" : "hoy") a las \(passEnd.time).").padding(.horizontal, KMetrics.screenPadding) }
                     if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding) }
                     pickers
                     floor

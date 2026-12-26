@@ -18,6 +18,9 @@ final class SessionManager: AccessTokenProvider {
     /// The session, or nil when nobody is signed in.
     private(set) var session: Session?
 
+    /// A visitor's pass was found over when the app opened: the login says so, since nobody was there to see it end.
+    private(set) var passEndedWhileClosed = false
+
     /// Called when the session ends. `expired` is true when it was not the person's choice: the
     /// server refused to renew it, or a visitor's pass ran out.
     var onEnded: ((_ expired: Bool) -> Void)?
@@ -42,6 +45,7 @@ final class SessionManager: AccessTokenProvider {
             if saved.isUsable(at: now()) {
                 session = saved
             } else {
+                passEndedWhileClosed = saved.refreshToken == nil
                 store.clear()
             }
         }
@@ -51,6 +55,13 @@ final class SessionManager: AccessTokenProvider {
     @discardableResult
     func start(_ token: TokenResponse) -> Session {
         save(Session(token, issuedAt: now()))
+    }
+
+    /// Looks at the clock for a pass that may have run out while the app waited: a visitor's token cannot be renewed, so
+    /// its end ends the session (`onEnded(expired: true)`). Does nothing for a session that renews.
+    func endPassIfOver() {
+        guard let session, session.refreshToken == nil, now() >= session.accessExpiresAt else { return }
+        end(expired: true)
     }
 
     /// Records what `GET /api/users/me` said the roles are. They decide the tabs.
