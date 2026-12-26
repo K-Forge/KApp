@@ -429,3 +429,13 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
 4. **#256:** an outline on every EC floor, traced with `scripts/plan-tracing` like #221, never by eye. The overlays go
    to Core before the PR.
+
+## Portal: maintenance desk (#415)
+
+- **PR 1 (`feature/portal-maintenance-queue`):** `/maintenance`, read only, for `ROLE_MAINTENANCE` alone (`ROLE_ADMIN` alone neither
+  sees the entry nor enters the route). Opens on `status=REPORTED`, oldest first, and says so. Filters by state, category and
+  place (floor needs the building, space needs the floor); names come from the map API and `GET /categories`. "Not available",
+  "could not read" and "no reports" are three different messages (`deskProblem` is reused from Reception). Paging by `nextCursor`;
+  a new filter drops the cursor and a stale answer is ignored. The text and the e-mail stay on screen only. Captures in
+  `docs/design/portal-maintenance/`.
+- **Next:** PR 2 the four moves, PR 3 the history and the end-to-end; then #57.
