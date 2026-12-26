@@ -14,6 +14,7 @@ struct ChainCardView: View {
     var model: SemaphoreModel?
     var onElective: (String) -> Void = { _ in }
     let onClose: () -> Void
+    @State private var showingDetail = false
 
     var body: some View {
         let code = item.course.pensumItemCode
@@ -46,6 +47,11 @@ struct ChainCardView: View {
             Text(SemaphoreStyle.opens(data.opens(code)))
                 .font(KType.rowTitle)
                 .foregroundStyle(KColor.text)
+            Button("Ver detalle") { showingDetail = true }
+                .font(KType.rowTitle)
+                .foregroundStyle(KColor.action)
+                .frame(minHeight: KMetrics.buttonHeight, alignment: .leading)
+                .accessibilityHint("Periodo, nota, créditos y horas de esta materia")
             if data.takesAnElective(item) {
                 ElectiveCardSection(data: data, item: item, canChoose: canChoose, model: model) { onElective(code) }
             }
@@ -59,5 +65,6 @@ struct ChainCardView: View {
             if framed { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(KColor.border, lineWidth: 1) }
         }
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $showingDetail) { CourseDetailView(data: data, item: item) }
     }
 }
