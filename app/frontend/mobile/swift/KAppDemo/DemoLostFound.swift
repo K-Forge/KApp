@@ -11,9 +11,10 @@ enum DemoLostFound {
     static let pageSize = 2
 
     static func items(
-        firstPage: Data, lastPage: Data, categoryCode: String?, buildingCode: String?, cursor: String?
+        firstPage: Data, lastPage: Data, added: [[String: Any]] = [], categoryCode: String?, buildingCode: String?, cursor: String?
     ) -> Data {
-        let all = [firstPage, lastPage].flatMap(items(in:))
+        // What was handed in while the app was open is the newest: it goes first.
+        let all = (added + [firstPage, lastPage].flatMap(items(in:)))
             .filter { categoryCode == nil || $0["categoryCode"] as? String == categoryCode }
             .filter { buildingCode == nil || ($0["place"] as? [String: Any])?["buildingCode"] as? String == buildingCode }
         let start = cursor.flatMap { $0.hasPrefix("demo-") ? Int($0.dropFirst(5)) : nil }.map { min(max($0, 0), all.count) } ?? 0
@@ -23,7 +24,7 @@ enum DemoLostFound {
         return (try? JSONSerialization.data(withJSONObject: page, options: [.sortedKeys])) ?? Data()
     }
 
-    private static func items(in page: Data) -> [[String: Any]] {
+    static func items(in page: Data) -> [[String: Any]] {
         ((try? JSONSerialization.jsonObject(with: page)) as? [String: Any])?["items"] as? [[String: Any]] ?? []
     }
 }

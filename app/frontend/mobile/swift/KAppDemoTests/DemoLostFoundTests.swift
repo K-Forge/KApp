@@ -55,8 +55,9 @@ final class DemoLostFoundTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PublicItemPage.self, from: items.body).items.count, 1)
         let claims = await backend.answer(DemoFixtures.request("GET", "api/lost-and-found/me/claims"))
         XCTAssertEqual(claims.status, 200)
+        // Claiming is answered by the desk, with the service's rules: no description is a 400, an unlisted object a 404.
         let claim = await backend.answer(DemoFixtures.request("POST", "api/lost-and-found/items/x/claims"))
-        XCTAssertEqual(claim.status, 404)
+        XCTAssertEqual(claim.status, 400)
     }
 }
 
