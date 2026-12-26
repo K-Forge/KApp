@@ -59,12 +59,12 @@ actor DemoBackend {
             case "api/lost-and-found/items":
                 if let first = files.read("get/api/lost-and-found/items.json"),
                    let last = files.read("get/api/lost-and-found/items.next.json") {
-                    return DemoResponse(status: 200, body: DemoLostFound.items(
+                    return DemoResponse(status: 200, body: onTheDemoDay(DemoLostFound.items(
                         firstPage: first, lastPage: last,
                         categoryCode: request.query["categoryCode"],
                         buildingCode: request.query["buildingCode"],
                         cursor: request.query["cursor"]
-                    ))
+                    )))
                 }
             case "api/schedule/me/week":
                 // The same classes under the dates of the week asked for.
@@ -97,7 +97,7 @@ actor DemoBackend {
             return DemoResponse(status: 204, body: Data())
         case .file(let path):
             if let data = files.read(path) {
-                return DemoResponse(status: 200, body: data)
+                return DemoResponse(status: 200, body: route.hasPrefix("api/lost-and-found") ? onTheDemoDay(data) : data)
             }
             // A room the demo has no file for is still on a floor the demo draws.
             if route.hasPrefix("api/map/spaces/"),
@@ -108,6 +108,12 @@ actor DemoBackend {
             break
         }
         return notFound(request)
+    }
+
+    /// The lost-and-found examples with their dates moved to the demo's day (see `DemoDates`).
+    private func onTheDemoDay(_ data: Data) -> Data {
+        let examples = ["items", "items.next", "me/claims", "me/handed-in"].compactMap { files.read("get/api/lost-and-found/\($0).json") }
+        return DemoDates.shifted(data, byDays: DemoDates.days(newestIn: examples, now: AppClock.now()))
     }
 
     private func notFound(_ request: DemoRequest) -> DemoResponse {
