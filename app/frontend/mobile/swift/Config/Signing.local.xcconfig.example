@@ -1,0 +1,9 @@
+// Copy to Signing.local.xcconfig, which git ignores, and fill in what is yours.
+
+// The ten-character Team ID of your Apple account: developer.apple.com > Membership details, or Xcode >
+// Settings > Accounts > your team. A free Apple ID has one ("Nombre (Personal Team)").
+DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// Only if Xcode says the bundle identifier is not available: a free account cannot use one another
+// team already holds. Any identifier of yours will do.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.kappdemo

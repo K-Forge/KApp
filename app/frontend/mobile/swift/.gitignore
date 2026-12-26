@@ -21,3 +21,6 @@ xcuserdata/
 .swiftpm/
 Packages/
 Package.resolved
+
+# Signing of whoever installs the demo on a phone (Config/KAppDemo.xcconfig): never committed
+Config/Signing.local.xcconfig
