@@ -41,6 +41,7 @@
 		1A0000000000000000000021 /* KAppDemoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KAppDemoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A0000000000000000000022 /* demo */ = {isa = PBXFileReference; lastKnownFileType = folder; name = demo; path = ../kotlin/app/src/demo/assets/demo; sourceTree = "<group>"; };
 		1A0000000000000000000040 /* KAppDemoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KAppDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A0000000000000000000050 /* KAppDemo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = KAppDemo.xcconfig; path = Config/KAppDemo.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -132,6 +133,7 @@
 				1A0000000000000000000024 /* KAppDemoTests */,
 				1A0000000000000000000041 /* KAppDemoUITests */,
 				1A0000000000000000000022 /* demo */,
+				1A0000000000000000000050 /* KAppDemo.xcconfig */,
 				1A0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -589,6 +591,7 @@
 		};
 		1A0000000000000000000031 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A0000000000000000000050 /* KAppDemo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -606,7 +609,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "co.edu.konradlorenz.kapp.demo";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -616,6 +618,7 @@
 		};
 		1A0000000000000000000032 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A0000000000000000000050 /* KAppDemo.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -633,7 +636,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "co.edu.konradlorenz.kapp.demo";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

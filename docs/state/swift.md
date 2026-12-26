@@ -35,10 +35,19 @@ Both need Docker, which Brian starts. Agents never open Docker Desktop.
 
 ---
 
+## The iOS demo (#424)
+
+The `KApp Demo` target runs with no server on the data Android's demo carries; how it works and how to install it on an
+iPhone with a free Apple account (iOS 17 or later) is in
+[`app/frontend/mobile/swift/README.md`](../../app/frontend/mobile/swift/README.md), "The demo build". Merged or in
+review: the target and routes (#428), search and rooms (#431), the strip, "Sin rol" and the smoke test (#434), the
+fixed day and re-dated weeks (#435), the install guide (#437), lost and found reads. Still to come: plans that change
+while the app runs, and claiming, the delivery code and cancelling with their screens.
+
+---
+
 ## Pending decisions
 
-- **iOS demo mode.** Kotlin has a `demo` variant (`DemoBackend` serving assets). iOS has none, and nothing in the queue
-  asks for one. Decide before any delivery that has to show iOS without a server.
 - **The sede in the week rows** changes to the map's building name once a class is opened: one decision with Kotlin,
   #293, that #313 can settle.
 

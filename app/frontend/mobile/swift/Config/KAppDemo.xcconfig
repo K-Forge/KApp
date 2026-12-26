@@ -1,0 +1,10 @@
+// Settings of the KApp Demo target that depend on who builds it (#424).
+//
+// Nothing about signing is in the repository. To install the demo on a phone, copy
+// Signing.local.xcconfig.example to Signing.local.xcconfig (ignored by git) and put your own team in it:
+// the team is chosen on the Mac that installs, and no change to the Xcode project is needed or committed.
+
+PRODUCT_BUNDLE_IDENTIFIER = co.edu.konradlorenz.kapp.demo
+
+// Optional: absent on a CI runner and on any Mac that only runs the simulator.
+#include? "Signing.local.xcconfig"
