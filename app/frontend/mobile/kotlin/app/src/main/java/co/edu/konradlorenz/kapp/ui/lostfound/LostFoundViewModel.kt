@@ -32,7 +32,12 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         cancel = { id -> repository.cancelClaim(id) },
     )
 
-    /** 0 is Buscar, 1 is Mis reclamos. */
+    val handedIn = HandedInController(
+        scope = viewModelScope,
+        loadPage = { cursor -> repository.myHandIns(cursor) },
+    )
+
+    /** 0 is Buscar, 1 is Mis reclamos, 2 is Entregados. */
     var tab by mutableIntStateOf(0)
         private set
 
@@ -81,6 +86,12 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         tab = 1
         // Reception can confirm while the app is open: every visit reads again, keeping what is shown.
         claims.start()
+    }
+
+    fun showHandedIn() {
+        tab = 2
+        // Reception hands objects over while the app is open: every visit reads again, keeping what is shown.
+        handedIn.start()
     }
 
     fun openClaim(item: PublicItem) {

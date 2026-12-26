@@ -469,6 +469,18 @@
     <!-- Reclamar y Mis reclamos (#379) -->
     <string name="lostfound_tab_search">Buscar</string>
     <string name="lostfound_tab_claims">Mis reclamos</string>
+    <string name="lostfound_tab_handed">Entregados</string>
+    <string name="lostfound_handed_loading">Leyendo lo que entregaste…</string>
+    <string name="lostfound_handed_empty_title">Todavía no has entregado objetos</string>
+    <string name="lostfound_handed_empty_body">Cuando entregues uno en Recepción, lo ves aquí con su estado.</string>
+    <string name="lostfound_handed_stale">No pudimos actualizar tus entregas. Lo que ves puede estar desactualizado.</string>
+    <string name="lostfound_handed_more_loading">Leyendo más entregas…</string>
+    <string name="lostfound_handed_more_failed">No pudimos leer más entregas. Lo que ves sigue ahí.</string>
+    <string name="lostfound_handed_state_in_storage">En Recepción</string>
+    <string name="lostfound_handed_state_reserved">Reservado</string>
+    <string name="lostfound_handed_state_delivered">Entregado a su dueño</string>
+    <string name="lostfound_handed_state_unknown">Estado sin leer</string>
+    <string name="lostfound_handed_row_description">%1$s. %2$s. %3$s. Encontrado el %4$s.</string>
     <string name="lostfound_item_claim_action">Reclamar</string>
     <string name="lostfound_claim_title">Reclamar un objeto</string>
     <string name="lostfound_claim_close">Cerrar</string>

@@ -3,6 +3,9 @@ package co.edu.konradlorenz.kapp.ui.lostfound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,13 +71,19 @@ import co.edu.konradlorenz.kapp.ui.theme.toned
 
 private val CardShape = RoundedCornerShape(16.dp)
 
-/** Buscar and Mis reclamos: two choices, one chosen, each a target of at least 48 dp. */
+/** Buscar, Mis reclamos and Entregados: three choices, one chosen, each a target of at least 48 dp. */
 @Composable
 internal fun Tabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(stringResource(R.string.lostfound_tab_search), stringResource(R.string.lostfound_tab_claims))
+    val labels = listOf(
+        stringResource(R.string.lostfound_tab_search),
+        stringResource(R.string.lostfound_tab_claims),
+        stringResource(R.string.lostfound_tab_handed),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // With a large font one label wraps: all three take the height of the tallest.
+            .height(IntrinsicSize.Min)
             .padding(horizontal = ScreenPadding, vertical = 10.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -83,6 +93,7 @@ internal fun Tabs(selected: Int, onSelect: (Int) -> Unit) {
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) Brand else MaterialTheme.colorScheme.surface)
@@ -92,8 +103,11 @@ internal fun Tabs(selected: Int, onSelect: (Int) -> Unit) {
             ) {
                 Text(
                     text = label,
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
+                    textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    // Three labels share one row: at 1.5x a longer size breaks "Entregados" in the middle of the word.
+                    fontSize = 13.sp,
                     color = if (on) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -351,7 +365,7 @@ private fun ClaimList(claims: MyClaimsController, list: ClaimListState.Loaded, o
 }
 
 @Composable
-private fun Banner(text: String, actionLabel: String? = null, onAction: () -> Unit = {}, onDismiss: (() -> Unit)? = null) {
+internal fun Banner(text: String, actionLabel: String? = null, onAction: () -> Unit = {}, onDismiss: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -102,7 +102,16 @@ fun LostFoundScreen(
                 }
             },
         )
-        Tabs(selected = viewModel.tab, onSelect = { if (it == 0) viewModel.showSearch() else viewModel.showClaims() })
+        Tabs(
+            selected = viewModel.tab,
+            onSelect = {
+                when (it) {
+                    0 -> viewModel.showSearch()
+                    1 -> viewModel.showClaims()
+                    else -> viewModel.showHandedIn()
+                }
+            },
+        )
         if (viewModel.tab == 0) {
             Filters(search)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -116,8 +125,10 @@ fun LostFoundScreen(
                     }
                 }
             }
-        } else {
+        } else if (viewModel.tab == 1) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) { MyClaims(viewModel.claims, onAtDesk = viewModel::openDelivery) }
+        } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { HandedIn(viewModel.handedIn) }
         }
     }
     val item = viewModel.claiming
