@@ -116,11 +116,25 @@ class ClaimControllerTest {
 
     @Test
     fun `a lost answer with the list unreadable affirms nothing and offers nothing`() {
-        reads = mutableListOf(LostFoundResult.Failed(LostFoundProblem.Offline))
+        reads = mutableListOf(ok(), LostFoundResult.Failed(LostFoundProblem.Offline))
         send = { LostFoundResult.Failed(LostFoundProblem.Offline) }
         val c = controller()
         c.send(text)
         c.await { it == ClaimFormState.Unsure }
+    }
+
+    @Test
+    fun `when the list before sending cannot be read nothing is sent and the form stays open`() {
+        reads = mutableListOf(LostFoundResult.Failed(LostFoundProblem.Offline))
+        val c = controller()
+        c.send(text)
+        c.await { it == ClaimFormState.Editing(problem = LostFoundProblem.Offline) }
+        assertEquals(0, sends)
+        // The retry is a new tap on the same text, and this time the list is there.
+        reads = mutableListOf(ok())
+        c.send(text)
+        c.await { it == ClaimFormState.Sent }
+        assertEquals(1, sends)
     }
 
     @Test
