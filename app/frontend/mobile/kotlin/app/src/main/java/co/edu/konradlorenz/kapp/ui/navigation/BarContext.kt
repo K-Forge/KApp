@@ -20,6 +20,8 @@ sealed interface BarContext {
     data class Lesson(
         val course: String,
         val room: String?,
+        /** The map's name for the room, when it has one (`Sala de cómputo 1` for a SINU code). */
+        val roomName: String?,
         /** Minutes until it starts, or `null` while it is under way. */
         val startsInMinutes: Int?,
         val ref: ClassRef,
@@ -39,13 +41,17 @@ fun barContext(day: DayState?, now: LocalTime, hasMap: Boolean): BarContext? {
     // The minutes are worked out again at [now]: the plan was made when the day was read.
     val lessons = day.plan.items.filterIsInstance<DayItem.Lesson>().map { it.occurrence }
     return when (val focus = dayPlan(lessons, now).focus) {
-        is DayFocus.Current -> BarContext.Lesson(focus.occurrence.courseName, focus.occurrence.room, null, focus.occurrence.ref())
+        is DayFocus.Current -> BarContext.Lesson(focus.occurrence.courseName, focus.occurrence.room, day.roomName(focus.occurrence), null, focus.occurrence.ref())
         is DayFocus.Upcoming -> BarContext.Lesson(
             focus.occurrence.courseName,
             focus.occurrence.room,
+            day.roomName(focus.occurrence),
             focus.startsInMinutes,
             focus.occurrence.ref(),
         )
         DayFocus.AllDone, DayFocus.NoClasses -> BarContext.FindRoom
     }
 }
+
+private fun DayState.Classes.roomName(occurrence: co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence): String? =
+    co.edu.konradlorenz.kapp.ui.schedule.roomKey(occurrence)?.let { roomNames[it] }

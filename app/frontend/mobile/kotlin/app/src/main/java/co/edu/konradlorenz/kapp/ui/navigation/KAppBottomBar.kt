@@ -1,12 +1,22 @@
 package co.edu.konradlorenz.kapp.ui.navigation
 
+import android.content.Context
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +25,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,35 +35,58 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.ui.common.LocalGoHome
 import co.edu.konradlorenz.kapp.ui.common.ScreenPadding
-import co.edu.konradlorenz.kapp.ui.theme.tones
 import co.edu.konradlorenz.kapp.ui.theme.Brand
+import co.edu.konradlorenz.kapp.ui.theme.tones
 
-// Read off the bar of docs/design/mobile/HomeAndroid.dc.html, drawn on a 360x800 canvas.
 private val BarHeight = 62.dp
-private val BarBottomInset = 24.dp
-private val BarShape = RoundedCornerShape(22.dp)
-private val TabShape = RoundedCornerShape(16.dp)
-private const val LabelFontScaleCap = 1.2f
+private val BarBottomInset = 14.dp
+private val BarShape = RoundedCornerShape(31.dp)
+private val TabShape = RoundedCornerShape(22.dp)
+private val TabSlot = 48.dp
+private val ScrimFade = 36.dp
+
+/** How far the content goes down before the bar folds, and how far back up before it opens. */
+private val CollapseAfter = 16.dp
+private val ExpandAfter = 8.dp
 
 /**
  * What a screen has to leave free at its bottom so the bar does not cover its last row.
  *
  * The bar floats over the content rather than pushing it up, which is the whole point of the
- * shape: a card can scroll under it and still be reachable.
+ * shape: a card can scroll under it and still be reachable. It is short and close to the edge
+ * (#494): at 320 dp a taller bar left room for half a card between it and the screen's edge.
  */
 val BarContentPadding = BarHeight + BarBottomInset + 14.dp
 
@@ -59,13 +94,15 @@ val BarContentPadding = BarHeight + BarBottomInset + 14.dp
  * A screen with the floating bar over it.
  *
  * The bar is drawn after the content and inside the same box, so it sits on top of whatever
- * scrolls under it. Login and the invitation code are outside this: they are not places the bar
- * can take you, and showing it there would offer four destinations to somebody who has not signed
- * in yet.
+ * scrolls under it, and under it the background is painted from the bar's middle to the edge with a
+ * short fade above, so nothing legible shows below it. Login and the invitation code are outside
+ * this: they are not places the bar can take you.
  *
- * [destinations] are the tabs the profile role sees (destinationsFor), so a professor's bar has
- * four and staff's three. The tabs share the width, so fewer tabs are wider, not gapped. A visitor
- * has the map alone: no bar at all, and a crest that goes nowhere, since there is no Inicio (#232).
+ * Scrolling down folds the bar into a circle with the active tab's icon, and a capsule beside it
+ * offers [context]; scrolling up, or tapping the circle, opens it ([BarShrink]). With TalkBack or
+ * any touch exploration on it never folds. [destinations] are the tabs the profile role sees
+ * (destinationsFor), a list and not five fixed ones so the set can change without this changing. A
+ * visitor has the map alone: no bar at all, and a crest that goes nowhere, since there is no Inicio (#232).
  */
 @Composable
 fun MainShell(
@@ -73,8 +110,29 @@ fun MainShell(
     onSelect: (KAppDestination) -> Unit,
     modifier: Modifier = Modifier,
     destinations: List<KAppDestination> = KAppDestination.entries,
+    context: BarContext? = null,
+    onContext: (BarContext) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val density = LocalDensity.current
+    val exploring = rememberTouchExploration()
+    val shrink = remember(current) {
+        BarShrink(collapseAfter = with(density) { CollapseAfter.toPx() }, expandAfter = with(density) { ExpandAfter.toPx() })
+    }
+    shrink.enabled = !exploring
+    var collapsed by remember(current) { mutableStateOf(false) }
+    if (exploring && collapsed) collapsed = false
+    val connection = remember(shrink) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // consumed.y < 0: the content went up, the finger too. Pulling down against the top is "at the top".
+                val atTop = consumed.y == 0f && available.y > 0f
+                shrink.scrolled(-consumed.y, atTop)
+                if (collapsed != shrink.collapsed) collapsed = shrink.collapsed
+                return Offset.Zero
+            }
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         // The crest on every tab's band goes to Inicio (BrandBand).
         val goHome = if (KAppDestination.Home in destinations) {
@@ -83,69 +141,176 @@ fun MainShell(
             null
         }
         CompositionLocalProvider(LocalGoHome provides goHome) {
-            content()
+            Box(Modifier.fillMaxSize().nestedScroll(connection)) { content() }
         }
         if (destinations.size > 1) {
             KAppBottomBar(
                 current = current,
                 destinations = destinations,
+                collapsed = collapsed,
+                context = context,
                 onSelect = onSelect,
+                onContext = onContext,
+                onOpen = {
+                    shrink.open()
+                    collapsed = false
+                },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
+/** Whether TalkBack, or another service that explores by touch, is on; it changes while the app runs. */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager }
+    var on by remember { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
+}
+
+/** "Remove animations" in the system settings: the animator duration scale is zero. */
+@Composable
+private fun rememberReducedMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
 @Composable
 private fun KAppBottomBar(
     current: KAppDestination,
     destinations: List<KAppDestination>,
+    collapsed: Boolean,
+    context: BarContext?,
     onSelect: (KAppDestination) -> Unit,
+    onContext: (BarContext) -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val reduced = rememberReducedMotion()
+    val background = MaterialTheme.colorScheme.background
+    Box(
         modifier = modifier
-            .navigationBarsPadding()
-            .padding(start = ScreenPadding, end = ScreenPadding, bottom = BarBottomInset)
             .fillMaxWidth()
-            .heightIn(min = BarHeight)
-            .shadow(12.dp, BarShape, ambientColor = Brand, spotColor = Brand)
-            .clip(BarShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, tones.borderSoft, BarShape)
-            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        destinations.forEach { destination ->
-            Tab(
-                destination = destination,
-                active = destination == current,
-                onClick = { onSelect(destination) },
+            // Nothing legible below the bar: clear above it, then the screen's own background to the edge (no blur: Android 10 has none).
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.6f to background,
+                ),
             )
+            .padding(top = ScrimFade)
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, bottom = BarBottomInset),
+    ) {
+        AnimatedContent(
+            targetState = collapsed,
+            transitionSpec = {
+                if (reduced) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                }
+            },
+            label = "bar",
+        ) { folded ->
+            if (folded) {
+                FoldedBar(current, context, onOpen, onContext)
+            } else {
+                OpenBar(current, destinations, onSelect)
+            }
         }
     }
 }
 
-/** The active tab carries Material's pill; the other four are the icon and its label. */
+private val surfaceModifier: @Composable (androidx.compose.ui.graphics.Shape) -> Modifier = { shape ->
+    Modifier
+        .shadow(10.dp, shape, ambientColor = Brand, spotColor = Brand)
+        .clip(shape)
+        // Almost solid: nothing to read through it.
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+        .border(1.dp, tones.borderSoft, shape)
+}
+
+/** Five icons; only the active one says its name, and only when its name fits whole. */
 @Composable
-private fun RowScope.Tab(
+private fun OpenBar(
+    current: KAppDestination,
+    destinations: List<KAppDestination>,
+    onSelect: (KAppDestination) -> Unit,
+) {
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(surfaceModifier(BarShape))
+            .padding(4.dp),
+    ) {
+        // The active tab takes what the inactive ones leave. If its name does not fit in that, it stays an icon.
+        val inactive = destinations.size - 1
+        val room = maxWidth - TabSlot * inactive
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = BarHeight - 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { destination ->
+                val active = destination == current
+                val name = stringResource(destination.label)
+                val fits = active && labelFits(measurer, name, labelStyle, room)
+                Tab(
+                    destination = destination,
+                    name = name,
+                    active = active,
+                    showName = fits,
+                    labelStyle = labelStyle,
+                    modifier = if (active) Modifier.weight(1f) else Modifier.width(TabSlot),
+                    onClick = { onSelect(destination) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun labelFits(
+    measurer: TextMeasurer,
+    name: String,
+    style: androidx.compose.ui.text.TextStyle,
+    room: androidx.compose.ui.unit.Dp,
+): Boolean {
+    val density = LocalDensity.current
+    val width = remember(name, style, density) {
+        with(density) { measurer.measure(name, style, maxLines = 1, softWrap = false).size.width.toDp() }
+    }
+    // The icon (24), the gap before the name (6) and the pill's padding on both sides (12 + 12).
+    return width + 24.dp + 6.dp + 24.dp <= room
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.Tab(
     destination: KAppDestination,
+    name: String,
     active: Boolean,
+    showName: Boolean,
+    labelStyle: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val colour = if (active) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Column(
-        modifier = Modifier
-            .weight(1f)
+    val colour = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier = modifier
+            .heightIn(min = TabSlot)
             .clip(TabShape)
-            // selectable rather than clickable: a tab is one of a set, and this is what makes
-            // TalkBack say "selected" instead of reading five buttons that all look alike. The
-            // press ripples in the brand's pink, the colour the pill turns, rather than Android's
-            // grey, which clashed with it.
+            // selectable rather than clickable: a tab is one of a set, and this is what makes TalkBack say "tab, selected".
+            // The name is always the full one, whether it is drawn or not.
+            .semantics { contentDescription = name }
             .selectable(
                 selected = active,
                 interactionSource = null,
@@ -153,38 +318,126 @@ private fun RowScope.Tab(
                 role = Role.Tab,
                 onClick = onClick,
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        // The pill is 56 wide; an inactive tab is the same 32 dp box with nothing painted in it.
-        Box(
+        Row(
             modifier = Modifier
-                .height(32.dp)
-                .width(if (active) 56.dp else 32.dp)
                 .clip(TabShape)
-                .background(if (active) colour.copy(alpha = 0.14f) else Color.Transparent),
-            contentAlignment = Alignment.Center,
+                .background(if (active) colour.copy(alpha = 0.14f) else Color.Transparent)
+                .height(40.dp)
+                .padding(horizontal = if (showName) 12.dp else if (active) 12.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
                 painter = painterResource(destination.icon),
-                // The label below says the same thing.
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
                 tint = colour,
             )
+            if (showName) {
+                Text(text = name, style = labelStyle, color = colour, maxLines = 1, softWrap = false)
+            }
         }
-        // Five labels share the width: past 1.2x "Semáforo" loses its last letter. The label grows with the
-        // text up to that, and the bar grows with it (heightIn), so nothing is cut at the bottom either.
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, LabelFontScaleCap))) {
-            Text(
-                text = stringResource(destination.label),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                color = colour,
-                maxLines = 1,
+    }
+}
+
+/** The circle with the active icon, which opens the bar, and the capsule beside it. */
+@Composable
+private fun FoldedBar(
+    current: KAppDestination,
+    context: BarContext?,
+    onOpen: () -> Unit,
+    onContext: (BarContext) -> Unit,
+) {
+    val open = stringResource(R.string.bar_open)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(BarHeight)
+                .then(surfaceModifier(CircleShape))
+                .clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
+                .semantics { contentDescription = open },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(current.icon),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (context != null) {
+            ContextCapsule(context, onClick = { onContext(context) }, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** What the folded bar offers next to its circle: the class next or under way with "Cómo llegar", or a room to look for. */
+@Composable
+private fun ContextCapsule(context: BarContext, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(28.dp)
+    val label = when (context) {
+        is BarContext.Lesson -> stringResource(R.string.home_directions)
+        BarContext.FindRoom -> stringResource(R.string.bar_find_room)
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = BarHeight)
+            .then(surfaceModifier(shape))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (context) {
+            is BarContext.Lesson -> {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = context.course,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                    )
+                    Text(
+                        text = lessonLine(context),
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // The action is the capsule itself ("Cómo llegar" is what it says to TalkBack); the arrow is its mark.
+                Box(
+                    modifier = Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Text(text = "›", fontSize = 26.sp, color = MaterialTheme.colorScheme.onPrimary) }
+            }
+            BarContext.FindRoom -> Text(
+                text = label,
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
+}
+
+@Composable
+private fun lessonLine(lesson: BarContext.Lesson): String {
+    val when_ = lesson.startsInMinutes?.let { minutes ->
+        if (minutes >= 60) {
+            pluralStringResource(R.plurals.bar_in_hours, minutes / 60, minutes / 60)
+        } else {
+            pluralStringResource(R.plurals.bar_in_minutes, maxOf(minutes, 1), maxOf(minutes, 1))
+        }
+    } ?: stringResource(R.string.bar_now)
+    val where = lesson.room?.let { co.edu.konradlorenz.kapp.ui.common.roomText(it, lesson.roomName, null) }
+    return where?.let { "$when_ · $it" } ?: when_
 }

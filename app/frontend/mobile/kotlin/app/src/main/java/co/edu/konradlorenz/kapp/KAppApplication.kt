@@ -116,6 +116,12 @@ class AppContainer(context: Context) {
     /** Lost and found, for the three profile roles that may use it (#379). Nothing is kept: the screens hold what they show. */
     val lostFound = LostFoundRepository(api.lostFound)
 
+    /**
+     * The day Inicio last read, for the capsule beside the folded bar: only what was read, `null` until then.
+     * Inicio publishes it and the bar reads it; nothing here is fetched for the bar.
+     */
+    val barDay = kotlinx.coroutines.flow.MutableStateFlow<co.edu.konradlorenz.kapp.ui.home.DayState?>(null)
+
     /** The steps to a room, from what the map knows (#301). */
     val directions = DirectionsLoader(api.directions)
 
