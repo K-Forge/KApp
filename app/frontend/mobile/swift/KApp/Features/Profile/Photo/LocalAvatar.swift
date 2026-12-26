@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import Observation
 import UniformTypeIdentifiers
 
 /// The profile photo kept on this phone (#459). `user.openapi.yaml` takes a photo only as a URL and has nowhere to upload one, so a
@@ -12,11 +11,18 @@ import UniformTypeIdentifiers
 ///
 /// What is written is **pixels only**: it is encoded again from the decoded image, so no location, camera or date goes with it.
 /// The files are left out of the iCloud backup and protected on disk. Nothing here logs.
-@Observable
-@MainActor
-final class LocalAvatar {
-    /// Moves on every save and removal, so Inicio, alive behind Perfil, shows the new photo when it is next on screen.
-    private(set) var changes = 0
+///
+/// Not tied to the main thread: reading, encoding and writing a picture take time, and the screens call it from a background task.
+final class LocalAvatar: @unchecked Sendable {
+    /// Moves on every save and removal.
+    var changes: Int { countLock.withLock { count } }
+    private var count = 0
+    private let countLock = NSLock()
+    private func changed() { countLock.withLock { count += 1 } }
+
+    /// Every operation on the files (a save, a removal, a read) goes through this one at a time: a read never sees half a pair, and two
+    /// saves, or a removal during a save, never mix one picture's photo with another's original.
+    private let filesLock = NSLock()
 
     static let photoSide = 512
     private static let quality = 0.9
@@ -36,15 +42,19 @@ final class LocalAvatar {
         return LocalAvatar(folder: base.appendingPathComponent("avatars", isDirectory: true))
     }
 
-    func photo(userId: String) -> CGImage? { read(file(userId, "photo")) }
+    func photo(userId: String) -> CGImage? { filesLock.withLock { read(file(userId, "photo")) } }
 
-    func original(userId: String) -> CGImage? { read(file(userId, "original")) }
+    func original(userId: String) -> CGImage? { filesLock.withLock { read(file(userId, "original")) } }
 
     /// Keeps `photo` and `original` for the account: **both change or neither does** (Ajustar must open the picture the photo came
     /// from). Both are written first to temporary files of the same folder; only when both are on the disk are they put in place,
     /// and if the second cannot be, the first goes back as it was. `false` when the phone could not (nothing of the old pair is lost).
     @discardableResult
     func save(userId: String, photo: CGImage, original: CGImage) -> Bool {
+        filesLock.withLock { write(userId: userId, photo: photo, original: original) }
+    }
+
+    private func write(userId: String, photo: CGImage, original: CGImage) -> Bool {
         let manager = FileManager.default
         var directory = folder
         var staged: [URL] = []
@@ -71,7 +81,7 @@ final class LocalAvatar {
                 if let before { try? before.write(to: originalFile, options: .atomic) } else { try? manager.removeItem(at: originalFile) }
                 return false
             }
-            changes += 1
+            changed()
             return true
         } catch {
             return false
@@ -82,12 +92,16 @@ final class LocalAvatar {
     /// could not delete one: it is a personal photo, so the person is told.
     @discardableResult
     func remove(userId: String) -> Bool {
+        filesLock.withLock { delete(userId: userId) }
+    }
+
+    private func delete(userId: String) -> Bool {
         let manager = FileManager.default
         for kind in ["photo", "original"] {
             let url = file(userId, kind)
             if manager.fileExists(atPath: url.path) { try? manager.removeItem(at: url) }
         }
-        changes += 1
+        changed()
         return !["photo", "original"].contains { manager.fileExists(atPath: file(userId, $0).path) }
     }
 
