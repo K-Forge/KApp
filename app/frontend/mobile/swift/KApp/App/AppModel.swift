@@ -72,7 +72,8 @@ final class AppModel {
             schedule: RemoteScheduleService(client: client),
             map: RemoteMapService(client: client),
             semaphore: RemoteSemaphoreService(client: client),
-            lostFound: RemoteLostFoundService(client: client)
+            lostFound: RemoteLostFoundService(client: client),
+            damageReports: RemoteDamageReportService(client: client)
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
@@ -168,6 +169,8 @@ final class Workspace {
     let map: MapModel
     /// Lost objects, born with the workspace; nil where the build has no such service or the role may not use it.
     let lostFound: LostFoundModel?
+    /// Damage reports, born with the workspace; nil where the build has no such service or the role may not use it.
+    let damageReports: DamageReportsModel?
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -187,6 +190,7 @@ final class Workspace {
         semaphore = SemaphoreModel(service: services.semaphore)
         map = MapModel(service: services.map)
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
+        damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }

@@ -224,7 +224,7 @@ struct HandInSheet: View {
             // The space is optional: without the map's list the form goes on with the floor.
             HStack {
                 Text("No pudimos leer los espacios de este piso. Puedes seguir sin elegir uno.").font(KType.meta).foregroundStyle(KColor.textSoft)
-                Button("Reintentar") { Task { await loadSpaces() } }.font(KType.meta).frame(minHeight: 44)
+                Button("Reintentar") { Task { await loadSpaces() } }.font(KType.meta).tint(KColor.action).frame(minHeight: 44)
             }
         case .loaded(let all):
             PickerField(
@@ -317,7 +317,7 @@ struct HandInSheet: View {
 
 /// A choice from a list read from the API or the map: a menu with the value, or the question it answers. With
 /// `clearTitle`, a first entry takes the choice back.
-private struct PickerField: View {
+struct PickerField: View {
     let placeholder: String
     let value: String?
     let options: [(code: String, name: String)]
@@ -342,7 +342,7 @@ private struct PickerField: View {
         if failed {
             HStack {
                 Text("No pudimos leer las opciones.").font(KType.meta).foregroundStyle(KColor.textSoft)
-                Button("Reintentar", action: retry).font(KType.meta).frame(minHeight: 44)
+                Button("Reintentar", action: retry).font(KType.meta).tint(KColor.action).frame(minHeight: 44)
             }
         } else {
             Menu {
