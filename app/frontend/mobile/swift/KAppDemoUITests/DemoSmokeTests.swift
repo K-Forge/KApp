@@ -95,6 +95,44 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20), "Volver returns to the tabs")
     }
 
+    /// Semáforo, Planear: a pending course moves to another semester, and the move is still there after the
+    /// student leaves Semáforo and comes back. It is what a person tries first on the phone.
+    func testAStudentMovesACourseInAPlanAndItStaysMoved() {
+        let app = launch(profile: "student")
+        signIn(app)
+        app.buttons["Semáforo"].tap()
+        let plan = app.buttons["Planear"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 20), "Semáforo offers Planear")
+        plan.tap()
+        // The Lista has a row per course, which a finger can reach; the canvas draws the same course very small.
+        app.buttons["Lista"].tap()
+
+        func course(in semester: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Gerencia de Proyectos TIC", "semestre \(semester)")).firstMatch
+        }
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<25 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .fast) }
+        }
+        // The palette goes to semester X and the tap paints the course there.
+        let ten = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Semestre X,")).firstMatch
+        XCTAssertTrue(ten.waitForExistence(timeout: 20), "the palette offers semester X")
+        ten.tap()
+        reveal(course(in: "IX"))
+        XCTAssertTrue(course(in: "IX").exists, "the course starts in semester IX")
+        course(in: "IX").tap()
+        XCTAssertTrue(course(in: "X").waitForExistence(timeout: 20), "the course moved to semester X")
+        save(app, "student-Planear-movida")
+        app.buttons["Listo"].tap()
+
+        app.buttons["Perfil"].tap()
+        XCTAssertTrue(app.buttons["Semáforo"].waitForExistence(timeout: 20))
+        app.buttons["Semáforo"].tap()
+        app.buttons["Lista"].tap()
+        reveal(course(in: "X"))
+        XCTAssertTrue(course(in: "X").exists, "the move is still there after coming back")
+        XCTAssertEqual(app.activityIndicators.count, 0)
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)
