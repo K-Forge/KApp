@@ -35,12 +35,21 @@ final class ProfilePhotoModel {
 
     private let store: LocalAvatar
     private let read: @Sendable (URL) -> PictureResult
+    private let loadPhoto: @Sendable (LocalAvatar, String) -> CGImage?
     private var epoch = 0
     private var choice = 0
+    /// Moves when a save or a removal ends: a read that began before it may hold what was there before, so it is dropped. Not
+    /// `choice`: choosing another picture must not throw away the read of the photo that is on the phone.
+    private var written = 0
 
-    init(store: LocalAvatar, read: @escaping @Sendable (URL) -> PictureResult = { PictureReader.read($0) }) {
+    init(
+        store: LocalAvatar,
+        read: @escaping @Sendable (URL) -> PictureResult = { PictureReader.read($0) },
+        loadPhoto: @escaping @Sendable (LocalAvatar, String) -> CGImage? = { $0.photo(userId: $1) }
+    ) {
         self.store = store
         self.read = read
+        self.loadPhoto = loadPhoto
     }
 
     var hasPhoto: Bool { image != nil }
@@ -67,9 +76,9 @@ final class ProfilePhotoModel {
     /// Reads the account's photo again, off the main thread.
     func reload() async {
         guard let id = account else { image = nil; return }
-        let mine = epoch, store = store
-        let loaded = await Task.detached { store.photo(userId: id) }.value
-        guard mine == epoch else { return }
+        let mine = epoch, version = written, store = store, load = loadPhoto
+        let loaded = await Task.detached { load(store, id) }.value
+        guard mine == epoch, version == written else { return }
         image = loaded
     }
 
@@ -110,22 +119,29 @@ final class ProfilePhotoModel {
         busy = false
     }
 
-    /// Ajustar's Guardar: crops as framed and keeps both files, off the main thread.
+    /// Ajustar's Guardar: crops as framed and keeps both files, off the main thread. Ajustar stays open, with its picture, until the
+    /// files are written: if they could not be, the person retries or cancels from where they were.
     func save(_ crop: AvatarCrop) async {
-        guard let picture = adjusting, picture.account == account else { return }
+        guard let picture = adjusting, picture.account == account, !busy else { return }
         choice += 1
         let mine = choice, mineEpoch = epoch, store = store
-        adjusting = nil
+        problem = nil
         busy = true
         let saved: CGImage? = await Task.detached {
             guard let photo = LocalAvatar.crop(picture.image, square: crop.sourceSquare()),
                   store.save(userId: picture.account, photo: photo, original: picture.image) else { return nil }
             return photo
         }.value
-        // The account may have changed while it was written: it is in its own files, but it is not what is on screen now.
-        guard mine == choice, mineEpoch == epoch else { return }
-        busy = false
-        if let saved { image = saved } else { problem = .couldNotSave }
+        // Another account is on screen now: what was written is in its own files and nothing here is touched.
+        guard mineEpoch == epoch else { return }
+        written += 1
+        // What is on disk for the account on screen always shows; `choice` only decides what the person is doing now.
+        if let saved { image = saved }
+        if mine == choice {
+            busy = false
+            if saved != nil { adjusting = nil } else { problem = .couldNotSave }
+        }
+        if saved == nil { await reload() }
     }
 
     /// Quitar foto: both files. When they could not be deleted the person is told, and what is on disk is read again.
@@ -136,12 +152,14 @@ final class ProfilePhotoModel {
         problem = nil
         busy = true
         let gone = await Task.detached { store.remove(userId: id) }.value
-        guard mine == choice, mineEpoch == epoch else { return }
-        busy = false
-        if gone { image = nil } else {
-            problem = .couldNotRemove
-            await reload()
+        guard mineEpoch == epoch else { return }
+        written += 1
+        if gone { image = nil }
+        if mine == choice {
+            busy = false
+            if !gone { problem = .couldNotRemove }
         }
+        if !gone { await reload() }
     }
 
     func dismissProblem() { problem = nil }
