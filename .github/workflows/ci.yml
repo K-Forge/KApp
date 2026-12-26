@@ -173,7 +173,7 @@ jobs:
             esac
           done < app/backend/microservices/.env
 
-      # Builds the six images from this commit. It READS the layers dev-images wrote (the same scopes) and never
+      # Builds the nine images from this commit. It READS the layers dev-images wrote (the same scopes) and never
       # writes them: a run of this job must not push out the cache the development server's images are built from.
       # A run only sees the cache of its own branch, the pull request's base and the default branch, so the first
       # run of a branch builds cold.
@@ -231,9 +231,36 @@ jobs:
           tags: kapp/map-service:e2e
           cache-from: type=gha,scope=map-service-amd64
 
+
+      - name: Build notification-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/notification-service/Dockerfile
+          load: true
+          tags: kapp/notification-service:e2e
+          cache-from: type=gha,scope=notification-service-amd64
+
+      - name: Build lost-and-found-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/lost-and-found-service/Dockerfile
+          load: true
+          tags: kapp/lost-and-found-service:e2e
+          cache-from: type=gha,scope=lost-and-found-service-amd64
+
+      - name: Build report-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/report-service/Dockerfile
+          load: true
+          tags: kapp/report-service:e2e
+          cache-from: type=gha,scope=report-service-amd64
       - name: Start the stack
         working-directory: app/backend/microservices
-        run: docker compose --profile local-db --profile academic --profile map up -d --no-build --wait --wait-timeout 300
+        run: docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report up -d --no-build --wait --wait-timeout 300
 
       - name: Walk the journeys
         run: app/backend/microservices/mvnw -B -ntp -f app/backend/e2e/pom.xml verify
@@ -266,7 +293,7 @@ jobs:
       - name: Take the stack down
         if: ${{ always() }}
         working-directory: app/backend/microservices
-        run: docker compose --profile local-db --profile academic --profile map down -v --remove-orphans
+        run: docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report down -v --remove-orphans
 
   openapi:
     name: Lint OpenAPI contracts

@@ -18,7 +18,7 @@ mkdir -p "$out"
 cd "$dir"
 
 compose() {
-  KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e docker compose --profile local-db --profile academic --profile map "$@"
+  KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report "$@"
 }
 
 # A check that read nothing must not say "clean": every way of reading nothing below is a failure of its own.
@@ -41,7 +41,7 @@ done
 
 services=$(compose config --services) || fail "docker compose could not list the stack's services"
 [ -n "$services" ] || fail "the stack lists no services"
-for needed in api-gateway auth-service user-service semaphore-service schedule-service map-service; do
+for needed in api-gateway auth-service user-service semaphore-service schedule-service map-service notification-service lost-and-found-service report-service; do
   grep -qx "$needed" <<< "$services" || fail "the stack lists no service called $needed"
 done
 
@@ -49,7 +49,7 @@ for service in $services; do
   compose logs --no-color --no-log-prefix "$service" > "$out/$service.raw" 2>&1 \
     || fail "docker compose could not read the log of $service"
   case "$service" in
-    api-gateway|auth-service|user-service|semaphore-service|schedule-service|map-service)
+    api-gateway|auth-service|user-service|semaphore-service|schedule-service|map-service|notification-service|lost-and-found-service|report-service)
       [ -s "$out/$service.raw" ] || fail "the log of $service is empty, so there was nothing to check"
       # A service that started says so; an error from compose instead of a log would not.
       grep -q "Started " "$out/$service.raw" || fail "the log of $service does not show that it started, so it is not a log"
