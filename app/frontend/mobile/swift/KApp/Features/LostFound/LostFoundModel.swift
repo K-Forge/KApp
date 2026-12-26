@@ -26,6 +26,9 @@ final class LostFoundModel {
     /// A refresh of the same filter failed and what is drawn is an older reading. Says so, instead of passing it off as current.
     private(set) var staleProblem: LostFoundProblem?
 
+    /// "Mis reclamos", beside "Buscar": one screen, two lists.
+    let claims: MyClaimsModel
+
     private let service: LostFoundService
     private let map: MapService
     /// Which reading is current: an answer for an older one is dropped.
@@ -35,7 +38,11 @@ final class LostFoundModel {
     init(service: LostFoundService, map: MapService) {
         self.service = service
         self.map = map
+        claims = MyClaimsModel(service: service)
     }
+
+    /// A claim form for one object, with its own state: closing it and opening it again starts clean.
+    func claimModel(for item: PublicItem) -> ClaimModel { ClaimModel(service: service, itemId: item.id) }
 
     /// Every time the screen opens: the filters' options (kept once read) and the first page, read again.
     /// A list already there stays while the new one arrives; a failure becomes loading again.
