@@ -10,5 +10,22 @@
 	<string>$(KAPP_TENANT_ID)</string>
 	<key>KAppClientID</key>
 	<string>$(KAPP_CLIENT_ID)</string>
+	<!-- The redirect of Microsoft's sign-in: msauth.<bundle identifier>://auth, registered for the iOS platform of the
+	     app registration. MSAL reads this scheme to know it may use it. -->
+	<!-- MSAL refuses to start without them: it asks whether Microsoft Authenticator is installed. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>msauthv2</string>
+		<string>msauthv3</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>msauth.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
