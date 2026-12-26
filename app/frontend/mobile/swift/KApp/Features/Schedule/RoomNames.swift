@@ -29,16 +29,30 @@ enum RoomText {
 /// The names the map gave to rooms, asked once per room and shared by Inicio and Horario. The room
 /// is drawn with SINU's code at once and the name replaces it when it arrives; a map that does not
 /// know the room, or does not answer, leaves the code.
+///
+/// Each question is its own task, kept by key: whoever asks while it is out waits for that same
+/// task, and a view that goes away (its `.task` cancelled) does not cancel it for the others.
 @Observable
 @MainActor
 final class RoomNames {
     private(set) var names: [String: String] = [:]
-    private var asked: Set<String> = []
+    /// Rooms the map answered, with a name or a 404: not asked again.
+    private var answered: Set<String> = []
+    @ObservationIgnored private var inFlight: [String: Task<Void, Never>] = [:]
     private let map: MapService
 
     init(map: MapService) { self.map = map }
 
     static func key(building: String, room: String) -> String { "\(building)/\(room)" }
+
+    /// The room codes of `classes` the map could name, as one string. A view asks again when it
+    /// changes: a room or a building moved by a new reading changes it, a class that stays does not.
+    static func askKey(_ classes: [ClassOccurrence]) -> String {
+        Set(classes.compactMap { occurrence -> String? in
+            guard let building = occurrence.buildingCode, let room = occurrence.room, RoomText.isRoomCode(room) else { return nil }
+            return key(building: building, room: room)
+        }).sorted().joined(separator: ",")
+    }
 
     /// The map's name for this class's room, once it is known.
     func name(for occurrence: ClassOccurrence) -> String? {
@@ -46,22 +60,36 @@ final class RoomNames {
         return names[Self.key(building: building, room: room)]
     }
 
-    /// Asks the room codes among `classes`, each once. Not found stays asked; a map that could not
-    /// answer is asked again on a later appearance.
+    /// Asks the room codes among `classes`, all at once and each once, and returns when they are
+    /// answered. Not found stays answered; a map that could not answer is asked again later.
     func ensure(day classes: [ClassOccurrence]) async {
+        var waiting: [Task<Void, Never>] = []
+        var seen: Set<String> = []
         for occurrence in classes {
             guard let building = occurrence.buildingCode, let room = occurrence.room, RoomText.isRoomCode(room) else { continue }
             let key = Self.key(building: building, room: room)
-            guard !asked.contains(key) else { continue }
-            asked.insert(key)
-            do {
-                let space = try await map.space(room: room, buildingCode: building)
-                if let name = RoomText.mapName(room: room, name: space.name) { names[key] = name }
-            } catch APIError.notFound {
-                // The map does not know this room: SINU's code stays.
-            } catch {
-                asked.remove(key)
+            guard seen.insert(key).inserted, !answered.contains(key) else { continue }
+            if let running = inFlight[key] {
+                waiting.append(running)
+            } else {
+                let task = Task { await self.ask(room: room, building: building, key: key) }
+                inFlight[key] = task
+                waiting.append(task)
             }
+        }
+        for task in waiting { await task.value }
+    }
+
+    private func ask(room: String, building: String, key: String) async {
+        defer { inFlight[key] = nil }
+        do {
+            let space = try await map.space(room: room, buildingCode: building)
+            answered.insert(key)
+            if let name = RoomText.mapName(room: room, name: space.name) { names[key] = name }
+        } catch APIError.notFound {
+            answered.insert(key)
+        } catch {
+            // Not answered: a later appearance asks again.
         }
     }
 }

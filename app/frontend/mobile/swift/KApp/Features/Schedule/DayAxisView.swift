@@ -79,10 +79,10 @@ private struct WalkWarnings: View {
         }
         .padding(.top, shown.isEmpty ? 0 : 12)
         .task(id: days.flatMap { model.classes(onWeekday: $0).map(\.id) }) {
-            for day in days {
-                await model.walks.ensure(day: model.classes(onWeekday: day))
-                await model.rooms.ensure(day: model.classes(onWeekday: day))
-            }
+            for day in days { await model.walks.ensure(day: model.classes(onWeekday: day)) }
+        }
+        .task(id: RoomNames.askKey(days.flatMap { model.classes(onWeekday: $0) })) {
+            await model.rooms.ensure(day: days.flatMap { model.classes(onWeekday: $0) })
         }
     }
 }

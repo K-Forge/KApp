@@ -42,10 +42,8 @@ struct DayView: View {
         // reading is old and the refresh failed): what today holds is not known, so it is not said.
         if let todays = weeks.classes(on: today, calendar: calendar) {
             content(weeks, DayPlan(classes: todays, minute: minuteOfDay), todays)
-                .task(id: walkKey(todays)) {
-                    await model.walks?.ensure(day: todays)
-                    await model.rooms?.ensure(day: todays)
-                }
+                .task(id: walkKey(todays)) { await model.walks?.ensure(day: todays) }
+                .task(id: RoomNames.askKey(todays)) { await model.rooms?.ensure(day: todays) }
         } else if model.isStale {
             FailureCard(error: .offline) { Task { await model.load(now: now) } }
         } else {

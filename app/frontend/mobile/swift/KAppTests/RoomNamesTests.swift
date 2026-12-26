@@ -95,4 +95,68 @@ final class RoomNamesTests: XCTestCase {
         XCTAssertEqual(model.roomLine(of: day, compact: true), "Sala de música")
         XCTAssertEqual(model.roomLine(of: day, compact: false), "Sala de música · Sede Principal")
     }
+
+    // MARK: one question, whoever asks
+
+    /// A map that holds its answer until it is released, and counts what it was asked.
+    private final class Held: MapService, @unchecked Sendable {
+        private(set) var asked = 0
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        let detail: SpaceDetail
+        init(_ detail: SpaceDetail) { self.detail = detail }
+        func release() { waiting.forEach { $0.resume() }; waiting = [] }
+        func space(room: String, buildingCode: String) async throws -> SpaceDetail {
+            asked += 1
+            await withCheckedContinuation { waiting.append($0) }
+            return detail
+        }
+        func buildings() async throws -> [Building] { [] }
+        func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
+        func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
+        func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.notFound }
+    }
+
+    private func settle() async { for _ in 0..<20 { await Task.yield() } }
+
+    func testTwoAsksAtOnceMakeOneRequestAndBothSeeTheName() async {
+        let map = Held(space("Sala de música"))
+        let rooms = RoomNames(map: map)
+        let day = [lesson(room: "P2-A")]
+        let first = Task { await rooms.ensure(day: day) }
+        await settle()
+        let second = Task { await rooms.ensure(day: day) }
+        await settle()
+        map.release()
+        await first.value
+        await second.value
+        XCTAssertEqual(map.asked, 1)
+        XCTAssertEqual(rooms.name(for: day[0]), "Sala de música")
+    }
+
+    func testCancellingTheFirstAskerDoesNotLeaveTheSecondWithoutTheName() async {
+        let map = Held(space("Sala de música"))
+        let rooms = RoomNames(map: map)
+        let day = [lesson(room: "P2-A")]
+        let first = Task { await rooms.ensure(day: day) }
+        await settle()
+        let second = Task { await rooms.ensure(day: day) }
+        await settle()
+        first.cancel()
+        map.release()
+        await first.value
+        await second.value
+        XCTAssertEqual(map.asked, 1)
+        XCTAssertEqual(rooms.name(for: day[0]), "Sala de música")
+    }
+
+    // MARK: when a view asks again
+
+    func testTheAskKeyChangesWhenARoomOrABuildingMovesEvenInOneBuilding() {
+        let before = RoomNames.askKey([lesson(room: "P2-A")])
+        XCTAssertNotEqual(before, RoomNames.askKey([lesson(room: "P2-B")]), "SINU moved the class of room")
+        XCTAssertNotEqual(before, RoomNames.askKey([lesson(room: "P2-A", building: "EC")]), "and of building")
+        XCTAssertEqual(before, RoomNames.askKey([lesson(room: "P2-A"), lesson(room: "P2-A")]), "the same room twice is one")
+        XCTAssertEqual(RoomNames.askKey([lesson(room: "405"), lesson(room: nil)]), "", "doors and no room ask nothing")
+    }
 }
