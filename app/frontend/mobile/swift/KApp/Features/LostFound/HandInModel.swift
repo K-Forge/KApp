@@ -63,6 +63,12 @@ struct HandInForm: Equatable {
         }
     }
 
+    /// Whether this is still the object of an earlier send: everything but the code, which may be a new one.
+    func isSameObject(as other: HandInForm) -> Bool {
+        categoryCode == other.categoryCode && trimmedDescription == other.trimmedDescription && buildingCode == other.buildingCode
+            && floorCode == other.floorCode && spaceCode == other.spaceCode && foundAt == other.foundAt
+    }
+
     func request() -> HandInRequest {
         let stamp = ISO8601DateFormatter()
         stamp.timeZone = TimeZone(identifier: "America/Bogota")
@@ -128,35 +134,46 @@ final class HandInModel {
         }
     }
 
-    func send(_ form: HandInForm, now: Date = Date()) async {
+    /// What a send whose answer never came left behind: the ids read before it and the form it was, kept across a
+    /// second send and a `recheck()` so a late arrival is still told from an old object. Forgotten when the form
+    /// becomes another object, when it is sent, or when the person starts again.
+    private var unresolved: (before: Set<String>, form: HandInForm)?
+
+    func send(_ form: HandInForm, now: Date = AppClock.now()) async {
         switch state {
-        case .sending, .checking, .sent, .waiting: return
+        // `unsure`: the first send may have arrived and its code is spent, so a new one would be refused for an object that is registered. `recheck()` is the only way on.
+        case .sending, .checking, .sent, .waiting, .unsure: return
         default: break
         }
         let issues = form.issues(now: now)
         if !issues.isEmpty { state = .editing(issues: issues); return }
         state = .sending
-        let before: Set<String>
+        // The same object as the unresolved attempt keeps that attempt's ids; another object forgets them.
+        if let kept = unresolved, !kept.form.isSameObject(as: form) { unresolved = nil }
+        let current: Set<String>
         switch await firstPage() {
-        case .success(let items): before = Set(items.map(\.id))
+        case .success(let items): current = Set(items.map(\.id))
         case .failure(let problem): state = .editing(problem: problem); return
         }
+        // The first attempt arrived after all: it is there, and nothing is sent again.
+        if let kept = unresolved, !current.isSubset(of: kept.before) { unresolved = nil; state = .sent; return }
+        let before = unresolved?.before ?? current
         do {
             _ = try await service.handIn(form.request())
+            unresolved = nil
             state = .sent
         } catch {
             let problem = error as? LostFoundProblem ?? .failed
             if problem.outcomeUnknown {
                 state = .checking
-                switch Arrival.ofHandIn(before: before, after: try? await firstPage().get()) {
-                case .arrived: state = .sent
-                case .notSeen: state = .notSent
-                case .unknown: state = .unsure
-                }
+                await settle(before: before, form: form)
                 return
             }
             switch problem {
-            case .codeRejected: state = .editing(issues: [.code: .codeRejected])
+            case .codeRejected:
+                // After a lost answer the "no" can be about a code the first send spent: read before saying it.
+                if unresolved != nil { state = .checking; await settle(before: before, form: form, refusal: [.code: .codeRejected]) }
+                else { state = .editing(issues: [.code: .codeRejected]) }
             case .invalid(let name, let message):
                 if let field = HandInForm.field(named: name) { state = .editing(issues: [field: .server(message)]) }
                 else { state = .editing(problem: problem) }
@@ -167,6 +184,27 @@ final class HandInModel {
                 state = .waiting
             default: state = .editing(problem: problem)
             }
+        }
+    }
+
+    /// Reads the hand-ins again against the ids from before the unresolved send, and never sends: the way on
+    /// from "no sabemos". It ends in `sent`, `notSent` or `unsure`.
+    func recheck() async {
+        guard state == .unsure, let kept = unresolved else { return }
+        state = .checking
+        await settle(before: kept.before, form: kept.form)
+    }
+
+    /// Reads and decides. `refusal`: what a `403` said, shown if the object is still not there.
+    private func settle(before: Set<String>, form: HandInForm, refusal: [HandInField: HandInIssue]? = nil) async {
+        switch Arrival.ofHandIn(before: before, after: try? await firstPage().get()) {
+        case .arrived: unresolved = nil; state = .sent
+        case .notSeen:
+            unresolved = (before, form)
+            state = refusal.map { .editing(issues: $0) } ?? .notSent
+        case .unknown:
+            unresolved = (before, form)
+            state = .unsure
         }
     }
 
