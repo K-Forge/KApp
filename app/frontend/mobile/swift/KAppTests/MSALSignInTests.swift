@@ -65,3 +65,20 @@ final class MSALSignInTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { !$0.contains("@") && !$0.contains("login.microsoftonline") })
     }
 }
+
+/// The log says which side a sign-in stopped at, with no identifier in it.
+final class SignInLogTests: XCTestCase {
+    func testItSaysWhetherMicrosoftOrTheServerStopped() {
+        XCTAssertEqual(SignInError.logLine(MicrosoftSignInError.noNetwork), "stopped at Microsoft: noNetwork")
+        XCTAssertEqual(SignInError.logLine(MicrosoftSignInError.refused), "stopped at Microsoft: refused")
+        XCTAssertEqual(SignInError.logLine(APIError.offline), "stopped at the KApp server: unreachable")
+        XCTAssertEqual(SignInError.logLine(APIError.server(status: 503)), "stopped at the KApp server: server error, status 503")
+        XCTAssertEqual(SignInError.logLine(APIError.unauthorized), "stopped at the KApp server: refused the ID token (401)")
+        XCTAssertEqual(SignInError.logLine(APIError.forbidden), "stopped at the KApp server: account deactivated (403)")
+        XCTAssertEqual(SignInError.logLine(CancellationError()), "stopped inside the app")
+    }
+
+    func testAServerMessageNeverReachesTheLog() {
+        XCTAssertFalse(SignInError.logLine(APIError.badRequest("ana@example.org")).contains("ana@"))
+    }
+}
