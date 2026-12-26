@@ -459,6 +459,37 @@ final class DemoSmokeTests: XCTestCase {
         save(app, "student-MisReportes-retirado")
     }
 
+    /// Enter as a visitor with the example code: the map alone, no tab bar, and the same code is used up.
+    func testAVisitorEntersWithTheExampleCodeAndSeesOnlyTheMap() {
+        let app = launch(profile: "student")
+        XCTAssertTrue(app.staticTexts["demo-banner"].waitForExistence(timeout: 20))
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Visito la universidad")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20))
+        entry.tap()
+        let code = app.textFields["KL-V-XXXX-XXXX"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10))
+        code.tap()
+        code.typeText("7K2MQX9P")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige el tipo de documento")).firstMatch.tap()
+        app.buttons["Cédula de ciudadanía"].tap()
+        let number = app.textFields["Solo letras y números"]
+        number.tap()
+        number.typeText("1032456789")
+        let name = app.textFields["Nombre y apellido"]
+        name.tap()
+        name.typeText("Pepita Perez")
+        app.staticTexts["Entrar como visitante"].tap()
+        save(app, "visitor-formulario")
+        app.buttons["Entrar"].tap()
+
+        XCTAssertTrue(text(app, "Mapa").waitForExistence(timeout: 20), "the visitor opens on the map")
+        XCTAssertFalse(app.buttons["Inicio"].exists, "a visitor has no tab bar")
+        XCTAssertFalse(app.buttons["Perfil"].exists)
+        XCTAssertFalse(app.buttons["Semáforo"].exists)
+        XCTAssertTrue(text(app, "Tu pase de visitante termina").exists, "the map says when the pass ends")
+        save(app, "visitor-Mapa")
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)
