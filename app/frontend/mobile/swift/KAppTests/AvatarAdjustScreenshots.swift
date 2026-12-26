@@ -6,7 +6,7 @@ import XCTest
 /// `TEST_RUNNER_KAPP_SCREENSHOT_DIR=<dir>`.
 @MainActor
 final class AvatarAdjustScreenshots: XCTestCase {
-    private func invented(_ width: Int, _ height: Int) -> CGImage {
+    func invented(_ width: Int, _ height: Int) -> CGImage {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         let colours: [CGColor] = [CGColor(red: 0.95, green: 0.78, blue: 0.4, alpha: 1), CGColor(red: 0.4, green: 0.75, blue: 0.7, alpha: 1), CGColor(red: 0.55, green: 0.45, blue: 0.85, alpha: 1)]
@@ -21,7 +21,7 @@ final class AvatarAdjustScreenshots: XCTestCase {
         return context.makeImage()!
     }
 
-    private func render<V: View>(_ view: V, dark: Bool, size: DynamicTypeSize) async throws -> UIImage {
+    func render<V: View>(_ view: V, dark: Bool, size: DynamicTypeSize) async throws -> UIImage {
         let host = UIHostingController(rootView: view.dynamicTypeSize(size))
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

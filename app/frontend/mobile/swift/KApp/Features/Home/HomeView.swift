@@ -105,22 +105,13 @@ struct HomeView: View {
 
     private var avatar: some View {
         Button { workspace.open(.profile) } label: {
-            Group {
-                if greeting.initials.isEmpty {
-                    Image(systemName: "person.fill").font(KType.body)
-                } else {
-                    Text(greeting.initials).font(.system(size: 13, weight: .semibold))
-                }
-            }
-            .foregroundStyle(.white)
-            .frame(width: 34, height: 34)
-            .background(Circle().fill(.white.opacity(0.18)))
-            .overlay(Circle().stroke(.white.opacity(0.28), lineWidth: 1))
+            ProfileAvatar(photo: workspace.photo?.image, initials: greeting.initials, size: 34, onBand: true)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Abrir tu perfil")
+        .accessibilityValue(workspace.photo?.hasPhoto == true ? "con tu foto" : "")
     }
 }
 
