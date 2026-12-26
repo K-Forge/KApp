@@ -166,8 +166,8 @@ internal fun HandInScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = ScreenPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
