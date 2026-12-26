@@ -114,6 +114,7 @@ KApp/
 │   └── generate-dev-secrets.sh  verify-db-isolation.sh
 ├── .githooks/
 │   ├── commit-msg                   # Refuses a commit that breaks CONTRIBUTING.md
+│   ├── pre-push                     # Refuses a push that updates main or develop
 │   └── post-checkout  post-merge    # Prune merged local branches after a switch to develop or a pull
 ├── .github/
 │   ├── CODEOWNERS                   # The lead reviews every path
@@ -274,6 +275,10 @@ Rules specific to KApp:
 - **KApp has no production deployment, so there are no hotfixes.** A defect is a `bugfix/*` into `develop`.
 - **Nobody pushes to `main` or `develop`**, administrators included. Admins may bypass only when merging a pull
   request, never to push. Every pull request needs the lead's review: `.github/CODEOWNERS` owns every path.
+  Two brakes enforce it on a machine, and neither is a lock: `.githooks/pre-push` refuses any push that updates
+  `main` or `develop` (deletes and `--all` included), and `.claude/settings.json` has an agent hook and deny rules
+  that refuse the same pushes. `--no-verify`, a clone without the hooks and the GitHub API get past them, so the
+  rule stays yours to keep: never try. `scripts/test-push-guards.sh` tests both against a local bare remote.
 - **`develop` only takes squash merges, through the merge queue.** The ruleset offers no other method, so the
   pull request title becomes the one commit on `develop`. Merge with "Merge when ready": the queue tests each
   pull request on top of the ones queued before it and merges them in order. CI runs only the jobs whose paths a

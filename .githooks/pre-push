@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Enabled by scripts/install-git-hooks.sh. Refuses any push that would create, move or delete main or develop
+# on the remote. Those only change through a pull request merged on GitHub (AGENTS.md, "Git").
+#
+# git gives this hook one line per ref it is about to update, on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# so every spelling of the same push (`develop`, `HEAD:develop`, `+develop`, `refs/heads/develop`, `:develop`,
+# `--delete develop`, `--all`, `--mirror`) arrives here as the same remote ref, and one test covers them all.
+#
+# It stops an ordinary push. It does not stop `git push --no-verify`, a clone whose hooks were never installed,
+# another client, or an API call: only a ruleset on the server could, and a private repository on the Free plan
+# has none. It is a brake against mistakes, not a lock.
+set -u
+status=0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case $remote_ref in
+    refs/heads/main | refs/heads/develop)
+      echo "pre-push: refused to update ${remote_ref#refs/heads/} on $1." >&2
+      status=1 ;;
+  esac
+done
+if [ "$status" -ne 0 ]; then
+  echo "main and develop only change through a pull request. Push a feature/, bugfix/ or chore/ branch and open one." >&2
+fi
+exit "$status"
