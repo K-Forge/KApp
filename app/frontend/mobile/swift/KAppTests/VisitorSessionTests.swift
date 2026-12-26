@@ -16,7 +16,8 @@ final class VisitorSessionTests: XCTestCase {
         private(set) var refreshes = 0
         func signInWithMicrosoft(idToken: String) async throws -> TokenResponse { throw APIError.offline }
         func refresh(refreshToken: String) async throws -> TokenResponse { refreshes += 1; throw APIError.unauthorized }
-        func logout(refreshToken: String) async throws {}
+        private(set) var logouts = 0
+        func logout(refreshToken: String) async throws { logouts += 1 }
     }
 
     private static let pass = TokenResponse(accessToken: "pass", tokenType: "Bearer", expiresIn: 86400, refreshToken: nil, refreshExpiresIn: nil, userId: "visitor:1", roles: ["ROLE_GUEST"])
@@ -86,6 +87,36 @@ final class VisitorSessionTests: XCTestCase {
         await app.start(Self.pass)
         let end = app.workspace?.passEnd(now: clock.now)
         XCTAssertEqual(end?.tomorrow, true, "a 24-hour pass ends tomorrow, or today if it was given late enough to wrap")
+    }
+
+    func testLeavingForgetsThePassAtOnceAndSaysNothingToTheServerNorToTheLogin() async {
+        let store = MemorySessionStore(), clock = Clock(), auth = Auth()
+        let app = app(store: store, clock: clock, profile: Profile(), auth: auth)
+        await app.start(Self.pass)
+        XCTAssertNotNil(store.session)
+        app.leaveAsVisitor()
+        XCTAssertNil(app.workspace, "nothing of the visit stays in memory")
+        XCTAssertNil(store.session, "nor in the Keychain")
+        XCTAssertNil(app.signedOutNotice, "the person chose to leave: the login does not say the pass ended")
+        XCTAssertEqual(auth.logouts, 0, "a pass has nothing to revoke, so the network is never asked")
+        XCTAssertEqual(auth.refreshes, 0)
+        // Opening the app again starts at the login.
+        let again = self.app(store: store, clock: clock, profile: Profile(), auth: auth)
+        XCTAssertNil(again.workspace)
+        XCTAssertNil(again.signedOutNotice)
+    }
+
+    func testLeavingTwiceOrAfterThePassEndedIsHarmless() async {
+        let store = MemorySessionStore(), clock = Clock()
+        let app = app(store: store, clock: clock, profile: Profile(), auth: Auth())
+        await app.start(Self.pass)
+        app.leaveAsVisitor()
+        app.leaveAsVisitor()
+        XCTAssertNil(app.workspace)
+    }
+
+    func testTheWarningSaysTheCodeWasUsedAndANewOneIsNeeded() {
+        XCTAssertEqual(MapView.leaveWarning, "Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de Recepción.")
     }
 }
 
