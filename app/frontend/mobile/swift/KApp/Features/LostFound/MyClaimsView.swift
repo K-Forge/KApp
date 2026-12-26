@@ -46,6 +46,14 @@ enum MyClaimsText {
 struct MyClaimsSection: View {
     let model: MyClaimsModel
     @State private var retiring: MyClaim?
+    /// The claim whose code is being asked for, with the model that owns that code.
+    @State private var delivering: Delivering?
+
+    private struct Delivering: Identifiable {
+        let claim: MyClaim
+        let model: DeliveryModel
+        var id: String { claim.id }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -55,6 +63,13 @@ struct MyClaimsSection: View {
             content
         }
         .task { await model.load() }
+        .sheet(item: $delivering) { open in
+            DeliverySheet(claim: open.claim, model: open.model) { _ in // already on Mis reclamos: "Ver mis reclamos" only closes
+                delivering = nil
+                // The claim may have changed while the code was asked for: read them again either way.
+                Task { await model.load() }
+            }
+        }
         .confirmationDialog(
             retiring.map { "¿Retirar tu reclamo de «\($0.item.categoryName)»?" } ?? "",
             isPresented: Binding(get: { retiring != nil }, set: { if !$0 { retiring = nil } }),
@@ -88,7 +103,7 @@ struct MyClaimsSection: View {
                     InlineMessage(kind: .info, text: "No pudimos actualizar tus reclamos. Lo que ves puede estar desactualizado.")
                 }
                 ForEach(claims) { claim in
-                    ClaimRow(claim: claim, retiring: model.retiring.contains(claim.id)) { retiring = claim }
+                    ClaimRow(claim: claim, retiring: model.retiring.contains(claim.id), onAtDesk: { delivering = Delivering(claim: claim, model: model.deliveryModel()) }) { retiring = claim }
                 }
                 if moreProblem != nil {
                     InlineMessage(kind: .error, text: "No pudimos leer más reclamos. Lo que ves sigue ahí.")
@@ -127,6 +142,7 @@ struct MyClaimsSection: View {
 private struct ClaimRow: View {
     let claim: MyClaim
     let retiring: Bool
+    let onAtDesk: () -> Void
     let onRetire: () -> Void
 
     var body: some View {
@@ -143,6 +159,9 @@ private struct ClaimRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([MyClaimsText.rowLabel(claim), MyClaimsText.note(claim.state)].compactMap { $0 }.joined(separator: " "))
+            if claim.state == .confirmed {
+                PrimaryButton(title: "Estoy en el mostrador", action: onAtDesk)
+            }
             if claim.state.isOpen {
                 Button(action: onRetire) {
                     // A quiet action: what matters on a card is the state and what to do next, not this.

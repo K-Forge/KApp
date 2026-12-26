@@ -31,6 +31,9 @@ final class MyClaimsModel {
 
     init(service: LostFoundService) { self.service = service }
 
+    /// The delivery code of one claim, with its own state: leaving the screen drops it.
+    func deliveryModel() -> DeliveryModel { DeliveryModel(service: service) }
+
     /// Every time the screen opens, and a retry: the first page again. What was shown stays while it arrives.
     func load() async {
         generation += 1
