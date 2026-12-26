@@ -68,6 +68,7 @@ public class JwtIssuer {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(userId)
                 .issuer(properties.issuer())
+                .audience(properties.audience())
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(expiry))
                 .claim("email", email)

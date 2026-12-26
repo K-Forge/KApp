@@ -1,5 +1,6 @@
 package co.edu.konradlorenz.kapp.auth.jwt;
 
+import co.edu.konradlorenz.kapp.common.security.KappTokens;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
@@ -27,6 +28,7 @@ import java.time.Duration;
  *                   so keys can be rotated without a flag day
  * @param ttl        how long an access token stays valid
  * @param issuer     the {@code iss} claim
+ * @param audience   the {@code aud} claim
  */
 @ConfigurationProperties(prefix = "kapp.auth.jwt")
 public record JwtProperties(
@@ -34,12 +36,14 @@ public record JwtProperties(
         String publicKey,
         String keyId,
         Duration ttl,
-        String issuer
+        String issuer,
+        String audience
 ) {
     public JwtProperties {
         keyId = (keyId == null || keyId.isBlank()) ? "kapp-signing-key" : keyId;
         ttl = ttl == null ? Duration.ofHours(1) : ttl;
-        issuer = (issuer == null || issuer.isBlank()) ? "https://kapp.konradlorenz.edu.co" : issuer;
+        issuer = (issuer == null || issuer.isBlank()) ? KappTokens.DEFAULT_ISSUER : issuer;
+        audience = (audience == null || audience.isBlank()) ? KappTokens.DEFAULT_AUDIENCE : audience;
     }
 
     public boolean hasConfiguredKeys() {

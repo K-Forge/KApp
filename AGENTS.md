@@ -419,11 +419,10 @@ through `area/kotlin` and `area/swift` issues.
 - **Start every session with [`docs/state/README.md`](docs/state/README.md)**, then read your area's file there.
   Sessions do not share memory, local or cloud, so that folder is how one session learns what the others did.
   Update your area's file before you end a piece of work.
-- **One session, one purpose, and Core rotates.** Core coordinates and is the long-lived session; Backend, Kotlin
-  and Swift do the work, one purpose each. When a worker's purpose is done or its conversation has grown long, it
-  hands over through `docs/state/` and sends Core its opening message; Core asks Brian and, on his yes, starts the
-  new session with the same name and archives the old one. The details are in
-  [`docs/state/README.md`](docs/state/README.md), "One session, one purpose".
+- **Fixed sessions.** Core coordinates; Backend, Kotlin and Swift do the work. The four stay open: none is closed or
+  replaced because a purpose ended or its conversation grew, since the context compacts itself (Brian, 2026-12-26).
+  A worker still takes one purpose at a time, and keeps `docs/state/` current so a compaction loses nothing. The
+  details are in [`docs/state/README.md`](docs/state/README.md), "Fixed sessions".
 - **Pull requests: the worker opens, Core reviews, Brian merges.** A worker pushes its branch from the first commit
   and opens the pull request **ready for review, never as a draft**, once the work is done and tested: an agent's
   permission to mark a draft ready is denied, so a draft would wait on Brian. Then it sends Core everything (the

@@ -107,6 +107,7 @@ kapp:
       key-id: ${KAPP_JWT_KEY_ID:kapp-signing-key}
       ttl: ${KAPP_JWT_TTL:1h}
       issuer: ${KAPP_JWT_ISSUER:https://kapp.konradlorenz.edu.co}
+      audience: ${KAPP_JWT_AUDIENCE:kapp}
     sessions:
       # How long a refresh token lasts if it is not used. Every renewal starts the count again.
       app-ttl: ${KAPP_SESSION_APP_TTL:30d}
