@@ -79,6 +79,8 @@ enum ReportSendState: Equatable {
 final class ReportSendModel {
     private(set) var state: ReportSendState = .editing()
     private(set) var waitSeconds = 0
+    /// The wait as it first arrived, so it is announced once and not on every tick.
+    private(set) var announcedWait: Int?
     /// The report the server created, for the screen that follows.
     private(set) var created: DamageReport?
 
@@ -130,12 +132,18 @@ final class ReportSendModel {
                 return
             }
             switch problem {
+            case .conflict:
+                // After a lost answer the "no" can be about a report the first send already created (it is now one of my
+                // open reports of that category and place): read before saying it. A new id is `sent`; none shows the 409.
+                if unresolved != nil { state = .checking; await settle(before: before, form: form, refusal: problem) }
+                else { state = .editing(problem: problem) }
             case .invalid(let name, let message):
                 if let field = ReportForm.field(named: name) { state = .editing(issues: [field: .server(message)]) }
                 else { state = .editing(problem: problem) }
             case .throttled(let seconds?) where seconds > 0:
                 waitUntil = nanos() &+ UInt64(seconds) * 1_000_000_000
                 waitSeconds = seconds
+                announcedWait = seconds
                 state = .waiting
             default: state = .editing(problem: problem)
             }
@@ -149,10 +157,13 @@ final class ReportSendModel {
         await settle(before: kept.before, form: kept.form)
     }
 
-    private func settle(before: Set<String>, form: ReportForm) async {
+    /// `refusal`: what a `409` said, shown if the report is still not there.
+    private func settle(before: Set<String>, form: ReportForm, refusal: DamageReportProblem? = nil) async {
         switch Arrival.ofNew(before: before, after: try? await firstPage().get().map(\.id)) {
         case .arrived: unresolved = nil; state = .sent
-        case .notSeen: unresolved = (before, form); state = .notSent
+        case .notSeen:
+            unresolved = (before, form)
+            state = refusal.map { .editing(problem: $0) } ?? .notSent
         case .unknown: unresolved = (before, form); state = .unsure
         }
     }
