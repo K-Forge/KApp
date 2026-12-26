@@ -11,7 +11,7 @@ import Observation
 /// `wipe()` empties them when the form closes or the pass is redeemed.
 @Observable
 @MainActor
-final class VisitorPassModel {
+final class VisitorPassModel: Identifiable {
     enum Notice: Equatable {
         case problem(VisitorPassProblem)
         /// The code answered "already redeemed" after an earlier try whose answer was lost: that try may have used it.
@@ -29,6 +29,8 @@ final class VisitorPassModel {
     private let onRedeemed: (TokenResponse) async -> Void
     /// The code of a try whose answer was lost, kept only to tell a later "already redeemed" apart.
     private var lostAnswerCode: String?
+    /// Which form this is: `wipe()` starts another, and an answer that arrives for an older one writes nothing.
+    private var epoch = 0
 
     init(service: VisitorPassService, onRedeemed: @escaping (TokenResponse) async -> Void) {
         self.service = service
@@ -53,13 +55,16 @@ final class VisitorPassModel {
         sending = true
         notice = nil
         let code = form.normalisedCode
-        defer { sending = false }
+        let mine = epoch
+        defer { if mine == epoch { sending = false } }
         do {
             let token = try await service.redeem(code: code, request: request)
-            lostAnswerCode = nil
+            // A token is always delivered, even if the form was closed meanwhile: the pass is already spent.
             wipe()
             await onRedeemed(token)
         } catch let problem as VisitorPassProblem {
+            // The form was emptied while this was on its way: nothing of it may come back (no notice, no memory of the code).
+            guard mine == epoch else { return }
             switch problem {
             case .outcomeUnknown: lostAnswerCode = code
             case .alreadyRedeemed where lostAnswerCode == code:
@@ -69,6 +74,7 @@ final class VisitorPassModel {
             }
             notice = .problem(problem)
         } catch {
+            guard mine == epoch else { return }
             lostAnswerCode = code
             notice = .problem(.outcomeUnknown(offline: false))
         }
@@ -76,6 +82,8 @@ final class VisitorPassModel {
 
     /// Empties everything personal: the form, what was left, and the memory of a lost answer.
     func wipe() {
+        epoch += 1
+        sending = false
         form = VisitorPassForm()
         left = []
         notice = nil
