@@ -25,8 +25,8 @@ final class People {
         people.byRole.put("PROFESSOR", Api.signIn("profesor"));
         people.byRole.put("UNASSIGNED", Api.signIn("sinrol"));
         people.byRole.put("STAFF", given(admin, "personal", "ROLE_STAFF", null));
-        people.byRole.put("RECEPTION", given(admin, "recepcion", "ROLE_UNASSIGNED", "ROLE_RECEPTION"));
-        people.byRole.put("MAINTENANCE", given(admin, "mantenimiento", "ROLE_UNASSIGNED", "ROLE_MAINTENANCE"));
+        people.byRole.put("RECEPTION", given(admin, "recepcion", "ROLE_STAFF", "ROLE_RECEPTION"));
+        people.byRole.put("MAINTENANCE", given(admin, "mantenimiento", "ROLE_STAFF", "ROLE_MAINTENANCE"));
         people.byRole.put("GUEST", visitor(admin));
         return people;
     }
