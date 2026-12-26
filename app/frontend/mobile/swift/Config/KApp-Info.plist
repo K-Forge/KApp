@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- What Config/KApp.xcconfig and the local files it includes say about the server and the sign-in.
+	     Xcode merges this with the Info.plist it generates. Empty means "not configured". -->
+	<key>KAppAPIBaseURL</key>
+	<string>$(KAPP_API_BASE_URL)</string>
+	<key>KAppTenantID</key>
+	<string>$(KAPP_TENANT_ID)</string>
+	<key>KAppClientID</key>
+	<string>$(KAPP_CLIENT_ID)</string>
+</dict>
+</plist>

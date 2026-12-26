@@ -42,6 +42,7 @@
 		1A0000000000000000000022 /* demo */ = {isa = PBXFileReference; lastKnownFileType = folder; name = demo; path = ../kotlin/app/src/demo/assets/demo; sourceTree = "<group>"; };
 		1A0000000000000000000040 /* KAppDemoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KAppDemoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A0000000000000000000050 /* KAppDemo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = KAppDemo.xcconfig; path = Config/KAppDemo.xcconfig; sourceTree = "<group>"; };
+		1A0000000000000000000051 /* KApp.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = KApp.xcconfig; path = Config/KApp.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -134,6 +135,7 @@
 				1A0000000000000000000041 /* KAppDemoUITests */,
 				1A0000000000000000000022 /* demo */,
 				1A0000000000000000000050 /* KAppDemo.xcconfig */,
+				1A0000000000000000000051 /* KApp.xcconfig */,
 				1A0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -503,6 +505,7 @@
 		};
 		1A000000000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A0000000000000000000051 /* KApp.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -510,6 +513,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/KApp-Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -519,7 +523,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "co.edu.konradlorenz.kapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -529,6 +532,7 @@
 		};
 		1A000000000000000000000F /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A0000000000000000000051 /* KApp.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -536,6 +540,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/KApp-Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -545,7 +550,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "co.edu.konradlorenz.kapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

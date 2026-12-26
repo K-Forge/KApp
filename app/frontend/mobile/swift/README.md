@@ -158,6 +158,22 @@ The app talks to the mocks on `http://localhost:4000` unless told otherwise. Lau
 | `-KAppOIDCIssuer http://192.168.1.20:8090/kapp` | Another fake OIDC server for the sign-in |
 | `-KAppResetSession YES` | Forgets the saved session, so the app opens on the login |
 
+### Which server, chosen at build time
+
+An app opened from its icon has no launch arguments, so on a phone it would always go to the mocks on `localhost`.
+To build the real app for a server and a tenant, copy `Config/Server.local.xcconfig.example` to
+`Config/Server.local.xcconfig` (git ignores it) and fill in the address of the server, the tenant id and the client
+id. They reach the app through `Config/KApp-Info.plist`. The `KApp` target also reads the signing team from
+`Config/Signing.local.xcconfig`, the same file `KApp Demo` reads (the demo and the app have different bundle
+identifiers: set `KAPP_BUNDLE_ID` in `Server.local.xcconfig` to change the app's, never `PRODUCT_BUNDLE_IDENTIFIER`).
+
+- **Without the file everything is as it was**: the mocks, and the launch arguments below.
+- **All three or none.** A build with only some of them, an address that is not `https://host`, or an identifier that is
+  not a UUID does not start: it shows what is wrong (the setting, never its value) instead of quietly using the mocks.
+- **Launch arguments win only in a debug build**, so Xcode's scheme can still point at another host. A release build
+  ignores them.
+- In `.xcconfig` a `//` starts a comment, so the address is written `https:/$()/host`.
+
 Against the mocks, "Ingresar con Microsoft" is a stand-in: the mocks take any ID token. Against the
 local stack (`scripts/run-locally.sh`) it opens the fake OIDC server at `http://localhost:8090/kapp`
 in a private browser session (authorization code with PKCE, client `kapp-app-dev`, redirect

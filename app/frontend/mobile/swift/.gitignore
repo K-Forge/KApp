@@ -24,3 +24,6 @@ Package.resolved
 
 # Signing of whoever installs the demo on a phone (Config/KAppDemo.xcconfig): never committed
 Config/Signing.local.xcconfig
+
+# Server, tenant and client id of whoever builds the real app (Config/KApp.xcconfig): never committed
+Config/Server.local.xcconfig
