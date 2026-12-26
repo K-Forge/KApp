@@ -21,9 +21,22 @@ enum ProfilePhotoText {
 struct PickedPicture: Transferable {
     let url: URL
 
+    static let prefix = "pick-"
+
+    /// The picker's copy is the original photo, with its place and its date: it is deleted as soon as it is read, but an app closed
+    /// before that leaves it in the temporary folder. Whatever is left from before is deleted when the sheet opens, except `keeping`.
+    static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory, keeping: Set<URL> = []) {
+        let manager = FileManager.default
+        let kept = Set(keeping.map { $0.standardizedFileURL })
+        for file in (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where file.lastPathComponent.hasPrefix(prefix) && !kept.contains(file.standardizedFileURL) {
+            try? manager.removeItem(at: file)
+        }
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .image) { received in
-            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("pick-\(UUID().uuidString)")
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("\(prefix)\(UUID().uuidString)")
             try FileManager.default.copyItem(at: received.file, to: copy)
             return PickedPicture(url: copy)
         }
@@ -38,6 +51,7 @@ struct ProfilePhotoSheet: View {
 
     @State private var choice: PhotosPickerItem?
     @State private var confirmingRemoval = false
+    @State private var transfer: Task<Void, Never>?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -55,7 +69,9 @@ struct ProfilePhotoSheet: View {
                 options
             }
         }
-        .interactiveDismissDisabled(model.busy)
+        // Sliding the sheet down is the gesture of dragging the photo down; Cancelar is the way out of Ajustar. Nor while it is kept.
+        .interactiveDismissDisabled(model.adjusting != nil || (model.busy && !model.picking))
+        .onAppear { if !model.picking { PickedPicture.removeLeftovers() } }
     }
 
     private var options: some View {
@@ -87,8 +103,21 @@ struct ProfilePhotoSheet: View {
                             .disabled(model.busy)
                     }
                 }
-                if model.busy { ProgressView().accessibilityLabel("Un momento") }
+                if model.picking {
+                    VStack(spacing: 6) {
+                        ProgressView().accessibilityLabel("Trayendo la foto")
+                        Text("Trayendo la foto…").font(KType.meta).foregroundStyle(KColor.textSoft)
+                        Button("Cancelar") {
+                            transfer?.cancel()
+                            model.cancelPick()
+                        }
+                        .font(KType.link).tint(KColor.action).frame(minHeight: 44)
+                    }
+                } else if model.busy {
+                    ProgressView().accessibilityLabel("Un momento")
+                }
                 Button("Listo", action: onClose).font(KType.link).tint(KColor.action).frame(minHeight: 44)
+                    .disabled(model.busy && !model.picking)
             }
             .padding(24)
             .frame(maxWidth: .infinity)
@@ -97,11 +126,13 @@ struct ProfilePhotoSheet: View {
         .onChange(of: choice) { _, item in
             guard let item else { return }
             choice = nil
-            Task {
+            // The turn is taken now, before the picture is brought over: a slow one never counts as newer than one chosen after it.
+            let turn = model.beginPick()
+            transfer = Task {
                 if let picked = try? await item.loadTransferable(type: PickedPicture.self) {
-                    await model.pick(picked.url)
+                    await model.pick(picked.url, turn: turn)
                 } else {
-                    model.pickFailed()
+                    model.pickFailed(turn: turn)
                 }
             }
         }

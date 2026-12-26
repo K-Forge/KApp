@@ -76,8 +76,6 @@ struct AvatarAdjustView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(red: 0.11, green: 0.08, blue: 0.17).ignoresSafeArea())
         .environment(\.colorScheme, .dark)
-        // Cancelling, or sliding the sheet away, while it is being kept would close it and keep the photo anyway.
-        .interactiveDismissDisabled(busy)
         .onAppear { if let message { announce(message) } }
         .onChange(of: message) { _, new in if let new { announce(new) } }
     }
@@ -141,6 +139,8 @@ struct AvatarAdjustView: View {
         )
         .accessibilityElement()
         .accessibilityLabel("Foto, dentro del círculo")
+        .accessibilityValue("Acercada al \(Int((crop.zoom * 100).rounded())) %. Movida \(Int(crop.offsetX.rounded())) en horizontal y \(Int(crop.offsetY.rounded())) en vertical.")
+        .accessibilityIdentifier("avatar-frame")
         .accessibilityHint("Mueve la foto con las acciones y acércala con la barra.")
         .accessibilityAction(named: "Mover a la izquierda") { framing.replace(with: crop.moved(dx: -Self.step)) }
         .accessibilityAction(named: "Mover a la derecha") { framing.replace(with: crop.moved(dx: Self.step)) }

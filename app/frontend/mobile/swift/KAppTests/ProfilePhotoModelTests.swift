@@ -235,4 +235,69 @@ final class ProfilePhotoModelTests: XCTestCase {
         XCTAssertNil(model.adjusting)
         XCTAssertNotNil(model.image)
     }
+
+    // MARK: Review of #467
+
+    func testAPictureThatArrivesLateNeverCountsAsNewerThanOneChosenAfterIt() async throws {
+        let model = ProfilePhotoModel(store: LocalAvatar(folder: folder))
+        model.useAccount("user-a")
+        await model.loaded()
+        let first = model.beginPick()
+        XCTAssertTrue(model.picking)
+        XCTAssertTrue(model.busy, "something shows while it is brought over")
+        let second = model.beginPick()
+        let slow = try pickedFile(), quick = try pickedFile(640, 640)
+        await model.pick(quick, turn: second)
+        XCTAssertEqual(model.adjusting?.image.width, 640)
+        XCTAssertFalse(model.picking)
+        await model.pick(slow, turn: first)
+        XCTAssertEqual(model.adjusting?.image.width, 640, "the old one is thrown away")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: slow.path), "and so is its copy")
+        model.pickFailed(turn: first)
+        XCTAssertNil(model.problem, "an old turn failing says nothing either")
+    }
+
+    func testGivingUpOnAPictureOnItsWayFreesTheSheetAndDropsTheCopy() async throws {
+        let model = ProfilePhotoModel(store: LocalAvatar(folder: folder))
+        model.useAccount("user-a")
+        await model.loaded()
+        let turn = model.beginPick()
+        model.cancelPick()
+        XCTAssertFalse(model.busy)
+        XCTAssertFalse(model.picking)
+        let late = try pickedFile()
+        await model.pick(late, turn: turn)
+        XCTAssertNil(model.adjusting)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: late.path))
+    }
+
+    func testClosingTheSheetForgetsWhatWasBeingAdjustedAndTheNotice() async throws {
+        let model = ProfilePhotoModel(store: LocalAvatar(folder: folder))
+        model.useAccount("user-a")
+        await model.loaded()
+        await model.pick(try pickedFile())
+        XCTAssertNotNil(model.adjusting)
+        model.closed()
+        XCTAssertNil(model.adjusting, "opening it again does not lead to the picture of before")
+        await model.pick(try pickedFile(10, 10))
+        XCTAssertNotNil(model.problem)
+        model.closed()
+        XCTAssertNil(model.problem)
+        // A picture still on its way when it closes is dropped.
+        let turn = model.beginPick()
+        model.closed()
+        await model.pick(try pickedFile(), turn: turn)
+        XCTAssertNil(model.adjusting)
+    }
+
+    func testTheCopiesLeftByAClosedAppAreDeletedButNotTheOneInUse() throws {
+        let kept = picks.appendingPathComponent("\(PickedPicture.prefix)in-use")
+        let left = picks.appendingPathComponent("\(PickedPicture.prefix)left-over")
+        let other = picks.appendingPathComponent("not-ours.jpg")
+        for url in [kept, left, other] { try Data([1]).write(to: url) }
+        PickedPicture.removeLeftovers(in: picks, keeping: [kept])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+    }
 }

@@ -34,7 +34,7 @@ struct ProfileView: View {
             }
             .padding(.top, 16)
         }
-        .sheet(isPresented: $editingPhoto) {
+        .sheet(isPresented: $editingPhoto, onDismiss: { workspace.photo?.closed() }) {
             if let photo = workspace.photo, case .loaded(let profile) = workspace.profile {
                 ProfilePhotoSheet(model: photo, initials: Greeting(profile).initials) { editingPhoto = false }
             }
@@ -71,6 +71,7 @@ private struct ProfileCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
+                .accessibilityIdentifier("profile-photo-button")
                 .padding(.bottom, 6)
             }
             Text(profile.fullName)
