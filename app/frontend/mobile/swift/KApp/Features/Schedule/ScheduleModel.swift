@@ -83,10 +83,10 @@ final class ScheduleModel {
         service: ScheduleService,
         map: MapService,
         walks: Walks? = nil,
-        today: Date = Date(),
+        today: Date = AppClock.now(),
         calendar: ScheduleCalendar = ScheduleCalendar(),
         defaults: UserDefaults = .standard,
-        clock: @escaping () -> Date = Date.init
+        clock: @escaping () -> Date = { AppClock.now() }
     ) {
         self.clock = clock
         self.service = service
@@ -133,7 +133,7 @@ final class ScheduleModel {
     /// one marked as today, the mark moves. What the person is looking at moves with it only when
     /// they had not gone anywhere else: on today's week with today selected, they follow today;
     /// on a week or a day they chose, they stay, and only the mark changes.
-    func refreshToday(_ now: Date = Date()) async {
+    func refreshToday(_ now: Date = AppClock.now()) async {
         let new = calendar.calendar.startOfDay(for: now)
         let old = today
         guard new != old else { return }

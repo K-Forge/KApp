@@ -34,7 +34,7 @@ struct DayArea: View {
                 VStack(alignment: .leading, spacing: 8) {
                     WalkWarnings(model: model, days: days)
                     TimelineView(.everyMinute) { context in
-                        AxisDays(model: model, axis: axis, days: days, now: context.date)
+                        AxisDays(model: model, axis: axis, days: days, now: AppClock.at(context.date))
                     }
                 }
             } else {

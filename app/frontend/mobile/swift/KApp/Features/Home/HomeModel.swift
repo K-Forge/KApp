@@ -64,7 +64,7 @@ final class HomeModel {
 
     /// Reads today's week, and the next one when nothing is left in this one after today. Called on
     /// the first appearance, on a pull to refresh and when the day changes.
-    func load(now: Date = Date()) async {
+    func load(now: Date = AppClock.now()) async {
         let today = calendar.calendar.startOfDay(for: now)
         do {
             let current = try await service.week(containing: calendar.text(today))
