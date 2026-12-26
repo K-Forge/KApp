@@ -141,6 +141,7 @@ final class ClaimsScreenshots: XCTestCase {
             ("codigo-mostrado-claro", try await delivery(ok, ask: true)),
             ("codigo-mostrado-oscuro", try await delivery(ok, ask: true, dark: true)),
             ("codigo-mostrado-texto-grande-claro", try await delivery(ok, ask: true, size: .accessibility3)),
+            ("codigo-mostrado-texto-grande-oscuro", try await delivery(ok, ask: true, dark: true, size: .accessibility5)),
             ("codigo-ultimo-minuto-claro", try await delivery(ok, ask: true, spent: 540)),
             ("codigo-oculto-pantalla-compartida-oscuro", try await delivery(ok, ask: true, captured: true, dark: true)),
             ("codigo-oculto-app-inactiva-claro", try await delivery(ok, ask: true, foreground: false)),
@@ -148,6 +149,7 @@ final class ClaimsScreenshots: XCTestCase {
             ("codigo-no-confirmado-claro", try await delivery(.failure(.conflict), ask: true)),
             ("codigo-sin-conexion-oscuro", try await delivery(.failure(.offline), ask: true, dark: true)),
             ("mis-reclamos-estoy-en-el-mostrador-claro", try await claimsScreen({ let s = Script(); s.lists = [.success(Self.mine)]; return s }())),
+            ("mis-reclamos-estoy-en-el-mostrador-texto-grande-claro", try await claimsScreen({ let s = Script(); s.lists = [.success(Self.mine)]; return s }(), size: .accessibility3)),
         ]
         for (name, image) in shots {
             try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
