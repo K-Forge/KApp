@@ -86,7 +86,7 @@ final class DamageReportsModel {
         if case .loaded = buildings {} else {
             do { buildings = .loaded(try await map.buildings()) } catch { buildings = .failed }
         }
-        if place.buildingCode != nil { await load() }
+        if let opening { await opening.value } else if place.buildingCode != nil { await load() }
         await kinds
     }
 
@@ -117,10 +117,33 @@ final class DamageReportsModel {
 
     /// Chooses the place. Without a building nothing is asked and what was on screen goes away; a new place starts again.
     func choose(building: String?, floor: String? = nil, space: String? = nil) async {
+        guard let floorChanged = changePlace(building: building, floor: floor, space: space) else { return }
+        await readPlace(floorChanged: floorChanged)
+    }
+
+    /// Opens the screen on a place at once: the place changes and the list is `.loading` before this returns, and the reading
+    /// goes on by itself. The screen's `start()` waits for that reading instead of reading the place again.
+    func open(building: String, floor: String?, space: String?) {
+        openingToken += 1
+        let token = openingToken
+        opening?.cancel()
+        opening = nil
+        guard let floorChanged = changePlace(building: building, floor: floor, space: space) else { return }
+        opening = Task {
+            await self.readPlace(floorChanged: floorChanged)
+            if self.openingToken == token { self.opening = nil }
+        }
+    }
+
+    private var opening: Task<Void, Never>?
+    private var openingToken = 0
+
+    /// The immediate part of choosing: nothing of the old place stays. Nil when the place is the same (or there is none).
+    private func changePlace(building: String?, floor: String?, space: String?) -> Bool? {
         let floor = building == nil ? nil : floor
         let space = floor == nil ? nil : space
         let new = ReportFilter(buildingCode: building, floorCode: floor, spaceCode: space)
-        guard new != place else { return }
+        guard new != place else { return nil }
         let floorChanged = new.floorCode != place.floorCode || new.buildingCode != place.buildingCode
         place = new
         notice = nil
@@ -133,9 +156,13 @@ final class DamageReportsModel {
             spaceRead?.cancel()
             spaces = .none
             listing = .needsPlace
-            return
+            return nil
         }
         listing = .loading
+        return floorChanged
+    }
+
+    private func readPlace(floorChanged: Bool) async {
         async let spacesRead: Void = floorChanged ? loadSpaces() : ()
         await load()
         await spacesRead
