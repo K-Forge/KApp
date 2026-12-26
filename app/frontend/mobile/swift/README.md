@@ -180,6 +180,26 @@ in a private browser session (authorization code with PKCE, client `kapp-app-dev
 `kapp-dev://oidc/callback`); the users are those of its README. Microsoft itself, through MSAL,
 replaces it once the iOS app is registered in the test tenant.
 
+### Microsoft sign-in (MSAL)
+
+A build with `Config/Server.local.xcconfig` signs in with Microsoft through [MSAL](https://github.com/AzureAD/microsoft-authentication-library-for-objc)
+(`KApp/SignIn/MSALSignIn.swift`, ADR 0003), the only dependency of the app, pinned to an exact version. The `KApp Demo`
+target does not link it. The sign-in is the authorization code with PKCE in the system's web authentication session
+(a private one), for the tenant of the university only, with the scope `User.Read`; its ID token goes to
+`POST /auth/microsoft`.
+
+- **Redirect:** `msauth.<bundle identifier>://auth`, declared in `Config/KApp-Info.plist` together with
+  `LSApplicationQueriesSchemes` (`msauthv2`, `msauthv3`), without which MSAL refuses to start.
+- **Keychain group:** MSAL's default, `com.microsoft.adalcache`, has to be declared in the app's entitlements. The app
+  uses its own bundle identifier as the group, which MSAL's header describes as "your private keychain group, which is
+  available only to your application": no Keychain Sharing capability. MSAL does need the app to be signed with a team
+  (an unsigned build says `-42008`), so it cannot run in CI; unit tests cover what does not need Microsoft.
+- **No Microsoft token is kept.** MSAL's cache is emptied as soon as the ID token is in hand, and before each sign-in.
+  Only KApp's own session is stored.
+- **What the person reads:** closing the page says nothing; no connection, a server that does not answer, an account
+  Microsoft refuses and an account KApp refuses each have their own message.
+- A debug launch argument (`-KAppAPI`, `-KAppBaseURL`) keeps the stand-ins that go with the mocks and the local stack.
+
 The session is kept in the Keychain, readable after the first unlock and never in a backup. The
 access token is renewed two minutes before it expires, one renewal at a time because the refresh
 token rotates and reusing one revokes its family; a `401` is renewed once and retried. A refused
