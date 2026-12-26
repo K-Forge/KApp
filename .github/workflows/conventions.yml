@@ -83,6 +83,12 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/test-push-guards.sh
 
+      # Same for scripts/verify.sh, which decides when the `local/verify` status may be published: its tests
+      # use a stub for `gh` and for every job, so nothing real runs.
+      - name: Try the local verification script
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-verify.sh
+
   contributing:
     # Deliberately NOT required: a change to the organization's guide would otherwise block every open
     # pull request here until someone syncs. The red mark on the pull request is the reminder.
