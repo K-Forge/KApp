@@ -360,4 +360,39 @@ describe('MaintenanceQueueComponent', () => {
       vi.useRealTimers();
     }
   });
+  it('after a move the row says the new state even though it no longer fits the filter, and the label follows the button', () => {
+    const { fixture, http, base, el, queue } = open();
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    const opener = el.querySelector<HTMLButtonElement>('button[data-open]')!;
+    expect(opener.getAttribute('aria-label')).toContain('Open the report of');
+    opener.click();
+    fixture.detectChanges();
+    expect(opener.getAttribute('aria-label')).toContain('Close the report of');
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    // The detail keeps only what the row does not say.
+    expect(el.querySelector('app-report-detail strong')).toBeNull();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === 'Dismiss this report')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('#dismiss-reason')).not.toBeNull();
+  });
+
+  it('writes the new state in the row after a validation, with no new request for the list', () => {
+    const { fixture, http, base, el, queue } = open();
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button[data-open]')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    const click = (text: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === text)!.click();
+    click('Validate');
+    fixture.detectChanges();
+    click('Yes, validate');
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}/validate`).flush({ ...REPORT, status: 'VALIDATED' });
+    fixture.detectChanges();
+    expect(el.querySelector('.report .badge')?.textContent?.trim()).toBe('Validated');
+    http.expectNone((r) => r.url.endsWith('/maintenance/reports') && r.method === 'GET');
+  });
 });
