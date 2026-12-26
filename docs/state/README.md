@@ -41,35 +41,32 @@ with Remote Control on, to spend fewer tokens. None of them changes model on its
 
 | Session | Role | Works on |
 |---|---|---|
-| Core | **Coordinates.** Plans, keeps this folder current, reviews every agent pull request, tells Brian what to merge, writes issues, and opens and archives the worker sessions. Does not write feature code | `docs/`, `.github/`, `README.md`, `AGENTS.md`, `scripts/` for the repository |
+| Core | **Coordinates.** Plans, keeps this folder current, reviews every agent pull request, tells Brian what to merge, writes issues, and gives each worker its next purpose. Does not write feature code | `docs/`, `.github/`, `README.md`, `AGENTS.md`, `scripts/` for the repository |
 | Backend | **Works**, one purpose at a time | `app/backend/`, `app/frontend/web-admin/`, `docs/api/`, `docs/map/`, `docs/pensums/` |
 | Kotlin | **Works**, one purpose at a time. The only one that runs the Android emulator on Brian's Mac, and turns it off when done | `app/frontend/mobile/kotlin/` |
 | Swift | **Works**, one purpose at a time. Runs the iOS simulator, and shuts it down when done | `app/frontend/mobile/swift/` |
 
-**At most two worker sessions work at the same time.** Core opens the next one when one finishes.
+**The three workers may work at the same time.** Heavy local work still takes turns: one iOS simulator run at a time.
 
 The Mac-only files (survey sketches, renders, the thesis proposal draft, `.env` files) are listed in `core.md`.
 
 ---
 
-## One session, one purpose
+## Fixed sessions
 
-Every message a session receives re-reads its whole history, so a long session spends more tokens on each turn than
-a fresh one with the same knowledge. The knowledge does not live in the history: it lives in this folder, in the
-issues and in the pull requests.
+Core, Backend, Kotlin and Swift are permanent (Brian, 2026-12-26). They are not archived when a purpose ends or when
+the conversation grows: Claude Code compacts the context by itself. This replaces the rule of one session per purpose,
+and Core's own rotation past 200 thousand tokens.
 
-**Workers (Backend, Kotlin, Swift) get one purpose each:** one issue or one pull request, never a queue. When it is
-done, the worker reports to Core (format below), updates its area's file in this folder, pushes everything, and is
-archived. Core opens a fresh session for the next purpose, with the same name and an opening message that names the
-purpose, passes on what the previous session handed over, and says "read `docs/state/README.md` and
-`docs/state/<area>.md` first".
+**One purpose at a time still holds.** A worker takes one issue or one pull request, reports to Core (format below),
+and gets the next one in the same session.
 
-**Core rotates itself** with the same hand-over when its conversation passes roughly 200 thousand tokens or is
-compacted: it updates `core.md`, writes the opening message for the new Core, and tells Brian, who archives the old
-one.
+**A compaction keeps a summary, not the history.** So the knowledge still lives in this folder, in the issues and in
+the pull requests. A worker commits and pushes often, and updates its area's file when it ends a piece of work: what
+is in flight, what waits on Brian, the pending decisions and the exact next step.
 
-**Before a session is archived** it has pushed everything (work that exists only in a session is lost when it ends)
-and its area's file says what is in flight, what waits on Brian, the pending decisions and the exact next step.
+**Extra hands:** Core may open a temporary session under one of the four when the work needs it, with one purpose and
+its own worktree. Core archives it when that purpose is done, once everything is pushed.
 
 ### Needs Opus
 

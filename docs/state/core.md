@@ -3,7 +3,7 @@
 > Owner: Core. As of 2026-12-26 in the evening, `develop` at `696c18c`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
-Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
+Docs/Chore"), and gives each worker session its next purpose. Decisions are recorded in issues, pull requests or ADRs.
 
 **Since 2026-12-24 Core also merges into `develop` and decides contracts and architecture**, on Brian's word. The
 exceptions are the-hive and any other infrastructure, which stay untouched until Brian says they are ready.
@@ -185,6 +185,6 @@ Cloud sessions cannot read these. Ask a local session, or ask Brian to attach th
 ## Next for Core
 
 1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and merge it when it is approved and green.
-2. Open the next worker from the queue above when one finishes. Never more than one per area.
+2. Give each worker its next purpose from the queue above when it finishes one. The sessions are fixed.
 3. Keep this folder current after each batch of merges, and close the issues by hand.
-4. Rotate itself past roughly 200 thousand tokens, or when compacted.
+4. Stay: Core no longer rotates. After a compaction, read this file first.
