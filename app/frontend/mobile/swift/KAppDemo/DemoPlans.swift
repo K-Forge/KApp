@@ -7,7 +7,8 @@ import Foundation
 /// The rules are the contract's (`docs/api/semaphore.openapi.yaml`), applied to the example student: the
 /// student is at the highest level with a course `IN_PROGRESS`, or else the level after the highest one
 /// with a course `PASSED`; a `PENDING` course cannot be planned before that level; a `FAILED` one goes only to
-/// the next period; and a course that is passed or in progress is not moved at all.
+/// the next period. Those are the only two rules: whether the app lets a passed or in-progress course be
+/// moved is the app's business, as in the service.
 struct DemoPlans {
     typealias JSON = [String: Any]
 
@@ -81,7 +82,10 @@ struct DemoPlans {
         let name = (asked?["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let pensumCode = asked?["pensumCode"] as? String ?? ""
         guard !name.isEmpty, name.count <= 80 else { return error(400, "Dale un nombre al plan, de hasta 80 letras.", route) }
-        guard pensums[pensumCode] != nil else { return error(400, "El demo solo conoce el pensum de la estudiante de ejemplo.", route) }
+        guard pensums[pensumCode] != nil else {
+            return json(404, ["timestamp": Self.timestamp(), "status": 404, "error": "Not Found",
+                              "message": "El demo solo conoce el pensum de la estudiante de ejemplo.", "path": "/" + route] as JSON)
+        }
         let ofPensum = plans.filter { $0["pensumCode"] as? String == pensumCode }
         guard ofPensum.count < Self.maxPerPensum else {
             return error(409, "Ya tienes \(Self.maxPerPensum) planes para este pensum.", route)
@@ -127,19 +131,22 @@ struct DemoPlans {
 
         var placements = plans[index]["placements"] as? [JSON] ?? []
         placements.removeAll { $0["pensumItemCode"] as? String == code }
-        // A plan records only what the student moved: back at its own level, with nothing chosen, it is not recorded.
-        if level != item["level"] as? Int || elective != nil {
-            placements.append([
-                "pensumItemCode": code, "plannedLevel": level,
-                "electiveSinuCode": elective.map { $0 as Any } ?? NSNull(), "electiveOffered": elective == nil ? NSNull() : true,
-            ])
-        }
+        // Always kept, even at the course's own level: that is what the service does, and what Deshacer relies on.
+        placements.append([
+            "pensumItemCode": code, "plannedLevel": level,
+            "electiveSinuCode": elective.map { $0 as Any } ?? NSNull(), "electiveOffered": elective == nil ? NSNull() : true,
+        ])
         return saved(index, placements)
     }
 
     private mutating func unplace(plan id: String, item code: String, route: String) -> DemoResponse {
         guard let index = plans.firstIndex(where: { $0["id"] as? String == id }) else { return notFound(route) }
         var placements = plans[index]["placements"] as? [JSON] ?? []
+        // Taking back what was never moved is a 404, as in the service.
+        guard placements.contains(where: { $0["pensumItemCode"] as? String == code }) else {
+            return json(404, ["timestamp": Self.timestamp(), "status": 404, "error": "Not Found",
+                              "message": "Esa materia nunca se movió en este plan.", "path": "/" + route] as JSON)
+        }
         placements.removeAll { $0["pensumItemCode"] as? String == code }
         return saved(index, placements)
     }
@@ -153,13 +160,13 @@ struct DemoPlans {
     /// Why `level` is not allowed for the course, or nil when it is.
     private func rule(item code: String, level: Int) -> String? {
         switch statuses[code] ?? "PENDING" {
-        case "PASSED", "IN_PROGRESS":
-            return "Una materia aprobada o en curso no se mueve."
         case "FAILED":
             let next = courseInProgress ? studentLevel + 1 : studentLevel
             return level == next ? nil : "Una materia perdida se repite en el próximo período: el semestre \(next)."
-        default:
+        case "PENDING":
             return level >= studentLevel ? nil : "Una materia pendiente no se puede planear antes del semestre \(studentLevel)."
+        default:
+            return nil
         }
     }
 
@@ -188,6 +195,6 @@ struct DemoPlans {
     }
 
     private static func timestamp() -> String {
-        ISO8601DateFormatter().string(from: Date())
+        ISO8601DateFormatter().string(from: AppClock.now())
     }
 }

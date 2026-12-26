@@ -94,11 +94,30 @@ final class DemoPlansTests: XCTestCase {
         XCTAssertEqual(try place(id, "17070", 0).status, 400, "a level below 1")
         XCTAssertEqual(try place(id, "17070", 13).status, 400, "a level above 12")
         XCTAssertEqual(try place(id, "17070", 9, elective: "59214").status, 400, "an elective in a slot that is not one")
-        XCTAssertEqual(try place(id, "11015", 9).status, 400, "a passed course does not move")
         XCTAssertEqual(try place(id, "59088", 5).status, 400, "a pending course before the student's level")
-        XCTAssertEqual(try place(id, "59035", 9).status, 400, "a course in progress does not move")
+        XCTAssertEqual(try place(id, "11015", 9).status, 200, "the service has no rule against a passed course")
+        XCTAssertEqual(try place(id, "59035", 9).status, 200, "nor against one in progress")
         XCTAssertEqual(try place(id, "17070", 12).status, 400, "a failed course goes only to the next period")
         XCTAssertEqual(try place(id, "17070", 9).status, 200, "and there it is allowed")
+    }
+
+    func testTakingBackWhatWasNeverMovedIs404() throws {
+        let id = try firstPlan
+        XCTAssertEqual(try call("DELETE", "api/semaphore/me/plans/\(id)/placements/59088").status, 404)
+    }
+
+    func testACourseAtItsOwnLevelIsKeptSoDeshacerFindsIt() throws {
+        let id = try firstPlan
+        // A passed course placed at its own level is kept, not dropped.
+        XCTAssertEqual(try place(id, "11015", 1).status, 200)
+        let placements = try XCTUnwrap(list().first?["placements"] as? [JSON])
+        XCTAssertNotNil(placements.first { $0["pensumItemCode"] as? String == "11015" })
+        XCTAssertEqual(try call("DELETE", "api/semaphore/me/plans/\(id)/placements/11015").status, 200)
+    }
+
+    func testAPlanForAnUnknownPensumIs404() throws {
+        let answer = try call("POST", "api/semaphore/me/plans", ["name": "X", "pensumCode": "0000"])
+        XCTAssertEqual(answer.status, 404)
     }
 
     func testAnUnknownPlanIsNotFound() throws {
