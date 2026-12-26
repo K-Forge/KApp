@@ -42,6 +42,8 @@ actor DemoBackend {
     private var desk: DemoLostFoundDesk
     /// Damage reports, which change while the app runs and start over when the session ends.
     private var damage: DemoDamageReports
+    /// The visitor's day pass, which is single use and starts over with the demo.
+    private var visitorPass: DemoVisitorPass
     private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
 
     init(files: DemoFiles) {
@@ -50,6 +52,7 @@ actor DemoBackend {
         plans = DemoPlans(files: files)
         desk = DemoLostFoundDesk(files: files)
         damage = DemoDamageReports(files: files)
+        visitorPass = DemoVisitorPass(files: files)
     }
 
     func answer(_ request: DemoRequest) -> DemoResponse {
@@ -60,7 +63,11 @@ actor DemoBackend {
             plans = DemoPlans(files: files)
             desk = DemoLostFoundDesk(files: files)
             damage = DemoDamageReports(files: files)
+            visitorPass.reset()
         }
+        // Signing in as a person ends any visit: the visitor's pass is not used any more.
+        if request.method == "POST", route == "auth/microsoft" { visitorPass.reset() }
+        if let answer = visitorPass.handle(method: request.method, route: route, body: request.body, now: AppClock.now()) { return answer }
         if let answer = damage.handle(method: request.method, route: route, query: request.query, body: request.body, now: AppClock.now()) {
             return answer
         }
