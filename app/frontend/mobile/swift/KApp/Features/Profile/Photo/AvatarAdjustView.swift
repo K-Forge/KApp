@@ -7,22 +7,31 @@ import SwiftUI
 /// two-finger gesture.
 struct AvatarAdjustView: View {
     let picture: CGImage
+    /// What went wrong while keeping it (shown here, with the picture and its framing still in place), and whether it is being kept.
+    var message: String?
+    var busy = false
     let onSave: (AvatarCrop) -> Void
     let onCancel: () -> Void
 
     static let frame: CGFloat = 300
     private static let step: CGFloat = 24
 
-    @State private var crop: AvatarCrop
-    @State private var lastDrag = CGSize.zero
-    @State private var lastMagnification: CGFloat = 1
+    /// The framing as of the last finished gesture; what is on screen is `crop` plus the gesture in progress. The two gesture states
+    /// go back to nothing by themselves, even when the system cancels a gesture, so the next one never starts with a jump.
+    @State private var settled: AvatarCrop
+    @GestureState private var drag = CGSize.zero
+    @GestureState private var pinch: CGFloat = 1
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(picture: CGImage, onSave: @escaping (AvatarCrop) -> Void, onCancel: @escaping () -> Void) {
+    private var crop: AvatarCrop { settled.moved(zoomBy: pinch, dx: drag.width, dy: drag.height) }
+
+    init(picture: CGImage, message: String? = nil, busy: Bool = false, onSave: @escaping (AvatarCrop) -> Void, onCancel: @escaping () -> Void) {
         self.picture = picture
+        self.message = message
+        self.busy = busy
         self.onSave = onSave
         self.onCancel = onCancel
-        _crop = State(initialValue: AvatarCrop(imageWidth: picture.width, imageHeight: picture.height, frame: Self.frame))
+        _settled = State(initialValue: AvatarCrop(imageWidth: picture.width, imageHeight: picture.height, frame: Self.frame))
     }
 
     var body: some View {
@@ -33,7 +42,7 @@ struct AvatarAdjustView: View {
                     .font(KType.body).foregroundStyle(.white.opacity(0.78)).multilineTextAlignment(.center)
                 framed
                 VStack(spacing: 4) {
-                    Slider(value: Binding(get: { crop.zoom }, set: { crop = crop.zoomed(to: $0) }), in: 1...AvatarCrop.maxZoom)
+                    Slider(value: Binding(get: { crop.zoom }, set: { settled = crop.zoomed(to: $0) }), in: 1...AvatarCrop.maxZoom)
                         .tint(.white)
                         .accessibilityLabel("Acercar")
                         .accessibilityValue("\(Int((crop.zoom * 100).rounded())) %")
@@ -45,6 +54,10 @@ struct AvatarAdjustView: View {
                     .font(KType.meta).foregroundStyle(.white.opacity(0.7))
                 }
                 .frame(maxWidth: Self.frame)
+                if let message {
+                    Text(message).font(KType.body).foregroundStyle(.white).multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isStaticText)
+                }
                 buttons
                     .frame(maxWidth: Self.frame + 40)
             }
@@ -63,6 +76,7 @@ struct AvatarAdjustView: View {
                 Text("Cancelar").font(KType.rowTitle).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
             }
             PrimaryButton(title: "Guardar", height: typeSize.isAccessibilitySize ? 76 : KMetrics.buttonHeight) { onSave(crop) }
+                .disabled(busy)
         }
     }
 
@@ -89,26 +103,20 @@ struct AvatarAdjustView: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture()
-                .onChanged { value in
-                    crop = crop.moved(dx: value.translation.width - lastDrag.width, dy: value.translation.height - lastDrag.height)
-                    lastDrag = value.translation
-                }
-                .onEnded { _ in lastDrag = .zero }
+                .updating($drag) { value, state, _ in state = value.translation }
+                .onEnded { value in settled = settled.moved(dx: value.translation.width, dy: value.translation.height) }
         )
         .simultaneousGesture(
             MagnifyGesture()
-                .onChanged { value in
-                    crop = crop.moved(zoomBy: value.magnification / lastMagnification)
-                    lastMagnification = value.magnification
-                }
-                .onEnded { _ in lastMagnification = 1 }
+                .updating($pinch) { value, state, _ in state = value.magnification }
+                .onEnded { value in settled = settled.moved(zoomBy: value.magnification) }
         )
         .accessibilityElement()
         .accessibilityLabel("Foto, dentro del círculo")
         .accessibilityHint("Mueve la foto con las acciones y acércala con la barra.")
-        .accessibilityAction(named: "Mover a la izquierda") { crop = crop.moved(dx: -Self.step) }
-        .accessibilityAction(named: "Mover a la derecha") { crop = crop.moved(dx: Self.step) }
-        .accessibilityAction(named: "Mover hacia arriba") { crop = crop.moved(dy: -Self.step) }
-        .accessibilityAction(named: "Mover hacia abajo") { crop = crop.moved(dy: Self.step) }
+        .accessibilityAction(named: "Mover a la izquierda") { settled = settled.moved(dx: -Self.step) }
+        .accessibilityAction(named: "Mover a la derecha") { settled = settled.moved(dx: Self.step) }
+        .accessibilityAction(named: "Mover hacia arriba") { settled = settled.moved(dy: -Self.step) }
+        .accessibilityAction(named: "Mover hacia abajo") { settled = settled.moved(dy: Self.step) }
     }
 }
