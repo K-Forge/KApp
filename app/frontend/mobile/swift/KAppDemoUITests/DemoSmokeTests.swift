@@ -77,6 +77,7 @@ final class DemoSmokeTests: XCTestCase {
         let found = NSPredicate(format: "label BEGINSWITH %@", "Encontrado el")
         let rows = app.staticTexts.matching(found)
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), "the list shows objects")
+        XCTAssertTrue(app.staticTexts["demo-banner"].exists, "the strip is also on a full-screen cover")
         XCTAssertEqual(rows.count, 2, "the first page has two objects")
         XCTAssertEqual(app.activityIndicators.count, 0)
         save(app, "student-ObjetosPerdidos")

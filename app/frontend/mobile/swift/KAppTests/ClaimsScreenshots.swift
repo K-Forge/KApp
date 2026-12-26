@@ -103,6 +103,59 @@ final class ClaimsScreenshots: XCTestCase {
         return try await render(LostFoundView(model: model, tab: tab) {}, dark: dark, size: size)
     }
 
+    // MARK: Delivery code
+
+    private final class Codes: LostFoundService, @unchecked Sendable {
+        var answer: Result<IssuedCode, LostFoundProblem>
+        init(_ answer: Result<IssuedCode, LostFoundProblem>) { self.answer = answer }
+        func categories() async throws -> [LostCategory] { [] }
+        func items(filter: ItemFilter, cursor: String?, limit: Int) async throws -> PublicItemPage { PublicItemPage(items: [], nextCursor: nil) }
+        func issueDeliveryCode(claimId: String) async throws -> IssuedCode { try answer.get() }
+    }
+
+    private final class Ticker { var now: UInt64 = 1_000 }
+
+    /// The code as the server would send it, with `left` seconds still to run on its own clock.
+    private static func issued(left: TimeInterval) -> IssuedCode {
+        let server = Date(timeIntervalSince1970: 1_800_000_000)
+        return IssuedCode(code: "6BTH4WNC", expiresAt: server.addingTimeInterval(left), serverTime: server)
+    }
+
+    private func delivery(_ answer: Result<IssuedCode, LostFoundProblem>, ask: Bool, captured: Bool = false, foreground: Bool = true, spent: Double = 0, dark: Bool = false, size: DynamicTypeSize = .large) async throws -> UIImage {
+        let ticker = Ticker()
+        let model = DeliveryModel(service: Codes(answer), nanos: { ticker.now })
+        if ask {
+            await model.request(claimId: "a")
+            ticker.now += UInt64(spent * 1e9)
+            model.tick()
+        }
+        return try await render(DeliverySheet(claim: Self.mine[0], model: model, captured: captured, foreground: foreground) { _ in }, dark: dark, size: size)
+    }
+
+    func testDeliveryCaptures() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else { throw XCTSkip("KAPP_SCREENSHOT_DIR is not set") }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let ok = Result<IssuedCode, LostFoundProblem>.success(Self.issued(left: 585))
+        let shots: [(String, UIImage)] = [
+            ("codigo-antes-de-pedir-claro", try await delivery(ok, ask: false)),
+            ("codigo-mostrado-claro", try await delivery(ok, ask: true)),
+            ("codigo-mostrado-oscuro", try await delivery(ok, ask: true, dark: true)),
+            ("codigo-mostrado-texto-grande-claro", try await delivery(ok, ask: true, size: .accessibility3)),
+            ("codigo-mostrado-texto-grande-oscuro", try await delivery(ok, ask: true, dark: true, size: .accessibility5)),
+            ("codigo-ultimo-minuto-claro", try await delivery(ok, ask: true, spent: 540)),
+            ("codigo-oculto-pantalla-compartida-oscuro", try await delivery(ok, ask: true, captured: true, dark: true)),
+            ("codigo-oculto-app-inactiva-claro", try await delivery(ok, ask: true, foreground: false)),
+            ("codigo-vencido-claro", try await delivery(ok, ask: true, spent: 600)),
+            ("codigo-no-confirmado-claro", try await delivery(.failure(.conflict), ask: true)),
+            ("codigo-sin-conexion-oscuro", try await delivery(.failure(.offline), ask: true, dark: true)),
+            ("mis-reclamos-estoy-en-el-mostrador-claro", try await claimsScreen({ let s = Script(); s.lists = [.success(Self.mine)]; return s }())),
+            ("mis-reclamos-estoy-en-el-mostrador-texto-grande-claro", try await claimsScreen({ let s = Script(); s.lists = [.success(Self.mine)]; return s }(), size: .accessibility3)),
+        ]
+        for (name, image) in shots {
+            try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+    }
+
     func testCaptures() async throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else { throw XCTSkip("KAPP_SCREENSHOT_DIR is not set") }
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)

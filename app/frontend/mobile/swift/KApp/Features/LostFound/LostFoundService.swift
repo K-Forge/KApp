@@ -13,6 +13,8 @@ protocol LostFoundService {
     func myClaims(cursor: String?, limit: Int) async throws -> MyClaimPage
     /// `POST /me/claims/{claimId}/cancel`: withdraws a pending or confirmed claim.
     func cancel(claimId: String) async throws -> MyClaim
+    /// `POST /me/claims/{claimId}/delivery-code`: the code, only for a `201`. A `409` means the claim is not confirmed.
+    func issueDeliveryCode(claimId: String) async throws -> IssuedCode
 }
 
 /// A service that does not do this: said as not available, never as a success. Test doubles only implement what they use.
@@ -20,6 +22,7 @@ extension LostFoundService {
     func claim(itemId: String, description: String) async throws -> MyClaim { throw LostFoundProblem.unavailable }
     func myClaims(cursor: String?, limit: Int) async throws -> MyClaimPage { throw LostFoundProblem.unavailable }
     func cancel(claimId: String) async throws -> MyClaim { throw LostFoundProblem.unavailable }
+    func issueDeliveryCode(claimId: String) async throws -> IssuedCode { throw LostFoundProblem.unavailable }
 }
 
 /// Who sees lost and found: the three profile roles the contract admits. A visitor has no account, and
@@ -58,6 +61,29 @@ struct RemoteLostFoundService: LostFoundService {
 
     func cancel(claimId: String) async throws -> MyClaim {
         try await send(.post, "api/lost-and-found/me/claims/\(Self.safe(claimId))/cancel")
+    }
+
+    private struct DeliveryCodeBody: Decodable {
+        let code: String
+        let expiresAt: String
+    }
+
+    func issueDeliveryCode(claimId: String) async throws -> IssuedCode {
+        let answer: RawResponse
+        do {
+            answer = try await client.rawRequest(.post, "api/lost-and-found/me/claims/\(Self.safe(claimId))/delivery-code")
+        } catch {
+            throw LostFoundProblem.offline
+        }
+        // The contract shows a code only for a 201: any other answer, a 200 too, is no code.
+        guard answer.status == 201 else {
+            if (200..<300).contains(answer.status) { throw LostFoundProblem.failed }
+            throw LostFoundProblem.of(status: answer.status, retryAfter: answer.retryAfter, body: answer.data)
+        }
+        guard let body = try? JSONDecoder().decode(DeliveryCodeBody.self, from: answer.data), !body.code.isEmpty else {
+            throw LostFoundProblem.failed
+        }
+        return IssuedCode(code: body.code, expiresAt: LostFoundDates.iso(body.expiresAt), serverTime: answer.date.flatMap(LostFoundDates.http))
     }
 
     /// An id from the API goes into a path: one with a slash or anything else odd never reaches it.
