@@ -113,7 +113,7 @@ fun LoginScreen(
         } else {
             null
         },
-        onUseInvitationCode = onUseInvitationCode.takeIf { BuildConfig.DEBUG },
+        onUseInvitationCode = onUseInvitationCode.takeIf { BuildConfig.DEV_TOOLS },
         modifier = modifier,
     )
 }

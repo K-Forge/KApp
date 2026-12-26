@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -267,7 +268,10 @@ private fun ProfileCard(
     )
     Spacer(Modifier.height(2.dp))
     Text(
-        text = profile.email,
+        // A line may end after "@" or a dot, never in the middle of a word (#494); the invisible break
+        // is not in what TalkBack reads or what is copied.
+        text = profile.email.replace("@", "@\u200B").replace(".", ".\u200B"),
+        modifier = Modifier.semantics { contentDescription = profile.email },
         fontSize = 14.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

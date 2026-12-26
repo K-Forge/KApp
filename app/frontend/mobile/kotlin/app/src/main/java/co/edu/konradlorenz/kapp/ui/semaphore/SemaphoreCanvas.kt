@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -105,6 +108,9 @@ private val HeadingHeight = 56.dp
 private val ZoomBarHeight = 52.dp
 private val MinTouch = 48.dp
 
+/** The controls sit above the fade the bar paints over the content, so they are never half faded. */
+private val ControlsLift = 24.dp
+
 /** What the card of a tapped course takes above the bar and the zoom controls, with its margin. */
 private val CardReserve = 190.dp
 
@@ -155,12 +161,16 @@ fun SemaphoreCanvas(
     val density = LocalDensity.current
     val slop = LocalViewConfiguration.current.touchSlop
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val frame = remember(size, contentWidth, contentHeight, density, bottomInset) {
+    // What the controls (and, planning, the palette) take above the bar. The canvas can be moved until its
+    // last row is clear of them (CanvasViewport.clamped), also on a short view.
+    var controlsHeight by remember { mutableStateOf(0) }
+    val navigationBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val frame = remember(size, contentWidth, contentHeight, density, bottomInset, controlsHeight, navigationBottom) {
         CanvasViewport.Frame(
             viewWidth = size.width.toFloat(), viewHeight = size.height.toFloat(),
             contentWidth = contentWidth, contentHeight = contentHeight, density = density.density,
             topInset = with(density) { (HeadingHeight + 8.dp).toPx() },
-            bottomInset = with(density) { (bottomInset + ZoomBarHeight + 8.dp).toPx() },
+            bottomInset = with(density) { (bottomInset + ControlsLift + 8.dp).toPx() } + navigationBottom + maxOf(controlsHeight.toFloat(), with(density) { ZoomBarHeight.toPx() }),
         )
     }
     val current by rememberUpdatedState(frame)
@@ -302,9 +312,17 @@ fun SemaphoreCanvas(
         }
         val chosen = selected?.let(itemOf::get)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = bottomInset + 12.dp),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = bottomInset + ControlsLift),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Column(
+                Modifier.onSizeChanged { controlsHeight = it.height },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             bottomContent()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             barLeading()
@@ -319,6 +337,7 @@ fun SemaphoreCanvas(
                     }
                 },
             )
+            }
             }
             if (chosen != null && showCard) {
                 ChainCard(

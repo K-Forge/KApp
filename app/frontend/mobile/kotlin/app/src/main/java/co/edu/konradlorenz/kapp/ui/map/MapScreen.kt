@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -112,6 +113,7 @@ fun MapScreen(
                 .padding(top = BandContentHeight - BandOverlap),
         ) {
             SearchHeader(search, modifier = Modifier.padding(horizontal = ScreenPadding))
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = list,
                 modifier = Modifier.fillMaxSize(),
@@ -144,6 +146,18 @@ fun MapScreen(
                         }
                     }
                 }
+            }
+            // A soft edge under the chips, so a card going up fades out instead of showing cut in half.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(MaterialTheme.colorScheme.background, Color.Transparent),
+                        ),
+                    ),
+            )
             }
         }
         // Over the content, so what scrolls up goes under the title (BrandBand).

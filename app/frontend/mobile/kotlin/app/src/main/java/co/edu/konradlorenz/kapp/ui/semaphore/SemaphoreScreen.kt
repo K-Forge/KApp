@@ -278,8 +278,10 @@ private fun CanvasMode(data: SemaphoreData, viewModel: SemaphoreViewModel) {
             ) {
                 ViewSwitch(SemaphoreView.Canvas, viewModel)
                 val bySemester = viewModel.colouring == CanvasColouring.Semester
+                val colourSaid = stringResource(if (bySemester) R.string.semaphore_color_by_semester else R.string.semaphore_color_by_status)
                 AssistChip(
                     onClick = viewModel::toggleColouring,
+                    modifier = Modifier.semantics { contentDescription = colourSaid },
                     label = {
                         Text(
                             stringResource(if (bySemester) R.string.semaphore_by_semester else R.string.semaphore_by_status),
@@ -456,7 +458,7 @@ private fun PlanMenu(data: SemaphoreData, plan: AcademicPlan?, viewModel: Semaph
                     (if (plan == null) stringResource(R.string.semaphore_original) else stringResource(R.string.semaphore_plan_picker, plan.name)) + " ▾",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 200.dp),
+                    modifier = Modifier.widthIn(max = 150.dp),
                 )
             },
         )
