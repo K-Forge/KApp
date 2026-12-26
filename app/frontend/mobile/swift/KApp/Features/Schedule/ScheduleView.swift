@@ -282,6 +282,12 @@ private struct ClassRow: View {
     }
 }
 
+/// The words of a class's sheet that are built, not literal: the same as Android's.
+enum ClassSheetText {
+    /// "17070 · grupo 51".
+    static func codeAndGroup(code: String, group: String) -> String { "\(code) · grupo \(group)" }
+}
+
 /// The Mes view: the month in rows of seven, a dot under each day with classes, one per class up
 /// to three, and today in the brand's colour. Tapping a day opens it in Día.
 private struct MonthCalendar: View {
@@ -350,17 +356,17 @@ struct ClassSheet: View {
                 Text(occurrence.courseName)
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)
-                Text("Código \(occurrence.sinuCode) · Grupo \(occurrence.group)")
+                Text(ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))
                     .font(KType.body)
                     .foregroundStyle(KColor.textSoft)
                     .padding(.bottom, 12)
-                detail("Horario", "\(occurrence.startTime) – \(occurrence.endTime)")
+                detail("Hora", "\(occurrence.startTime) – \(occurrence.endTime)")
                 detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
-                detail("Profesor", occurrence.professor)
+                detail("Docente", occurrence.professor)
                 // The map's building name once it answers; the sede as SINU writes it until then.
                 detail("Sede", model.place(of: occurrence))
 
-                Text("Dónde queda")
+                Text("Dónde es")
                     .font(KType.rowTitle)
                     .foregroundStyle(KColor.text)
                     .padding(.top, 16)
@@ -398,8 +404,8 @@ struct ClassSheet: View {
             if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
             // UNKNOWN must not be shown as either answer: most rooms are not checked yet.
             switch space.effectiveAccessibility {
-            case "STEP_FREE": detail("Acceso", "Sin escalones")
-            case "STAIRS_ONLY": detail("Acceso", "Solo por escalera")
+            case "STEP_FREE": detail("Acceso", "Sin escaleras")
+            case "STAIRS_ONLY": detail("Acceso", "Solo por escaleras")
             default: EmptyView()
             }
             if let text = space.note { note(text) }
