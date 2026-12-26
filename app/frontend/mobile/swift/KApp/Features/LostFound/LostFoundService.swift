@@ -7,6 +7,19 @@ protocol LostFoundService {
     func categories() async throws -> [LostCategory]
     /// `GET /api/lost-and-found/items`: the objects in storage, newest first. `cursor` goes back exactly as it came.
     func items(filter: ItemFilter, cursor: String?, limit: Int) async throws -> PublicItemPage
+    /// `POST /items/{itemId}/claims`: `201` with the pending claim.
+    func claim(itemId: String, description: String) async throws -> MyClaim
+    /// `GET /me/claims`: the caller's claims, newest first.
+    func myClaims(cursor: String?, limit: Int) async throws -> MyClaimPage
+    /// `POST /me/claims/{claimId}/cancel`: withdraws a pending or confirmed claim.
+    func cancel(claimId: String) async throws -> MyClaim
+}
+
+/// A service that does not do this: said as not available, never as a success. Test doubles only implement what they use.
+extension LostFoundService {
+    func claim(itemId: String, description: String) async throws -> MyClaim { throw LostFoundProblem.unavailable }
+    func myClaims(cursor: String?, limit: Int) async throws -> MyClaimPage { throw LostFoundProblem.unavailable }
+    func cancel(claimId: String) async throws -> MyClaim { throw LostFoundProblem.unavailable }
 }
 
 /// Who sees lost and found: the three profile roles the contract admits. A visitor has no account, and
@@ -31,6 +44,41 @@ struct RemoteLostFoundService: LostFoundService {
         if let code = filter.buildingCode { query.append(URLQueryItem(name: "buildingCode", value: code)) }
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         return try await read("api/lost-and-found/items", query)
+    }
+
+    func claim(itemId: String, description: String) async throws -> MyClaim {
+        try await send(.post, "api/lost-and-found/items/\(Self.safe(itemId))/claims", body: ClaimRequest(description: description))
+    }
+
+    func myClaims(cursor: String?, limit: Int = RemoteLostFoundService.pageSize) async throws -> MyClaimPage {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        return try await read("api/lost-and-found/me/claims", query)
+    }
+
+    func cancel(claimId: String) async throws -> MyClaim {
+        try await send(.post, "api/lost-and-found/me/claims/\(Self.safe(claimId))/cancel")
+    }
+
+    /// An id from the API goes into a path: one with a slash or anything else odd never reaches it.
+    private static func safe(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? ""
+    }
+
+    /// A write: a status of the contract is its own problem, and a call whose answer never came is `offline`,
+    /// which the caller reads as "may have been applied".
+    private func send<Response: Decodable>(_ method: APIClient.Method, _ path: String, body: (any Encodable)? = nil) async throws -> Response {
+        let answer: RawResponse
+        do {
+            answer = try await client.rawRequest(method, path, body: body)
+        } catch {
+            throw LostFoundProblem.offline
+        }
+        guard (200..<300).contains(answer.status) else {
+            throw LostFoundProblem.of(status: answer.status, retryAfter: answer.retryAfter, body: answer.data)
+        }
+        // A 2xx that cannot be read says nothing about whether it was applied.
+        do { return try JSONDecoder().decode(Response.self, from: answer.data) } catch { throw LostFoundProblem.failed }
     }
 
     /// A read of a list: a `404` of the whole route is the service not being there.
