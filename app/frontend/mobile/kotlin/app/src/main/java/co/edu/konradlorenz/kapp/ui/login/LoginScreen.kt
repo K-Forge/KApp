@@ -6,12 +6,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +66,12 @@ import co.edu.konradlorenz.kapp.ui.theme.tones
 // 360x800 canvas. The pixels there are dp here.
 private val BandHeight = 356.dp
 private val SheetTop = 328.dp
+
+// A screen shorter than this (a 320 dp wide phone with a 1.3 font is about 680 dp tall) gives the sheet
+// the room first: the brand block shrinks, so the button and the visitor's row are whole (#494).
+private val CompactBelow = 720.dp
+private val CompactBandHeight = 232.dp
+private val CompactSheetTop = 204.dp
 private val ButtonHeight = 52.dp
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
@@ -124,27 +137,30 @@ private fun LoginContent(
     microsoftUnavailable: Boolean = false,
     demoEntry: DemoEntry? = null,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
+        val compact = maxHeight < CompactBelow
+        val bandHeight = if (compact) CompactBandHeight else BandHeight
+        val sheetTop = if (compact) CompactSheetTop else SheetTop
         // The band runs to the very top of the display. Nothing is drawn for the status bar: the
         // system paints it over this, which is what canvas.json asks for.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(BandHeight)
+                .height(bandHeight)
                 .background(Brand),
         )
 
-        BrandMark(modifier = Modifier.align(Alignment.TopCenter))
+        BrandMark(compact = compact, modifier = Modifier.align(Alignment.TopCenter))
 
         // The sheet overlaps the band by 28 dp, so its rounded corners sit on purple.
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = SheetTop)
+                .padding(top = sheetTop)
                 .shadow(
                     elevation = 16.dp,
                     shape = SheetShape,
@@ -174,24 +190,26 @@ private fun LoginContent(
                 if (demoEntry != null) {
                     DemoSection(entry = demoEntry, signingIn = signingIn, opened = microsoftUnavailable)
                 }
+                // Compact: the copyright scrolls with the rest, so it does not take the room the visitor's link needs.
+                if (compact) Footer()
             }
 
-            Footer()
+            if (!compact) Footer()
         }
     }
 }
 
 /** The crest, the product name and the university, centred 80 dp down the band. */
 @Composable
-private fun BrandMark(modifier: Modifier = Modifier) {
+private fun BrandMark(compact: Boolean, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.padding(top = 80.dp),
+        modifier = if (compact) modifier.statusBarsPadding().padding(top = 8.dp) else modifier.padding(top = 80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 16.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(84.dp)
+                .size(if (compact) 56.dp else 84.dp)
                 .shadow(12.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color.White),
@@ -200,7 +218,7 @@ private fun BrandMark(modifier: Modifier = Modifier) {
             Icon(
                 painter = painterResource(R.drawable.konrad_logo),
                 contentDescription = stringResource(R.string.app_logo_description),
-                modifier = Modifier.size(60.dp),
+                modifier = Modifier.size(if (compact) 40.dp else 60.dp),
                 // The crest keeps its own colours.
                 tint = Color.Unspecified,
             )
@@ -216,6 +234,8 @@ private fun BrandMark(modifier: Modifier = Modifier) {
             )
             Text(
                 text = stringResource(R.string.app_subtitle),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = OnBrandSoft,
             )
@@ -402,14 +422,18 @@ private fun DemoSection(entry: DemoEntry, signingIn: Boolean, opened: Boolean) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun InvitationRow(onClick: () -> Unit) {
-    Row(
+    // A flow, not a row: on a 320 dp screen the link no longer fits beside the question and goes to its own line, whole.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(R.string.login_first_time),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -420,8 +444,11 @@ private fun InvitationRow(onClick: () -> Unit) {
             // The padding sits inside the clickable, so it widens the tap area rather than only
             // the text.
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
+                .padding(vertical = 8.dp)
+                .wrapContentHeight(Alignment.CenterVertically),
+            textAlign = TextAlign.Center,
         )
     }
 }

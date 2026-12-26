@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,21 +125,7 @@ fun BrandBand(
                     tint = Color.Unspecified,
                 )
             }
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                fontSize = 26.sp,
-                lineHeight = 32.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-                color = Color.White,
-                // One line, cut with an ellipsis. maxLines alone still breaks at the space, so a
-                // name too long for what is left of the line - "administrativo.prueba" - went to a
-                // second line the band hides, and the greeting read "Hola,".
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
+            BandTitle(title, Modifier.weight(1f))
             trailing?.invoke()
         }
     }
@@ -155,4 +142,36 @@ fun coverScrolled(scrollPx: () -> Int): Dp {
     val overlapPx = with(density) { BandOverlap.roundToPx() }
     val used by remember(overlapPx) { derivedStateOf { scrollPx().coerceIn(0, overlapPx) } }
     return with(density) { used.toDp() }
+}
+
+
+private val BandTitleSizes = listOf(26.sp, 24.sp, 22.sp, 20.sp, 18.sp)
+private val BandTitleTwoLines = listOf(16.sp, 14.sp, 12.sp)
+
+/**
+ * The title of the band, never cut. It starts at 26 sp on one line and shrinks a step at a time until it
+ * fits; at 18 sp it goes to two lines of 16 sp, shrinking to 12 sp for a word that still does not fit, which the band's row holds. There is no ellipsis:
+ * a name is not something to abbreviate, and at 320 dp with a 1.3 font "Hola, Estudiante" lost its last half.
+ */
+@Composable
+private fun BandTitle(title: String, modifier: Modifier = Modifier) {
+    var step by remember(title, LocalDensity.current.fontScale) { mutableIntStateOf(0) }
+    val twoLines = step >= BandTitleSizes.size
+    val size = if (twoLines) BandTitleTwoLines[(step - BandTitleSizes.size).coerceAtMost(BandTitleTwoLines.lastIndex)] else BandTitleSizes[step]
+    Text(
+        text = title,
+        modifier = modifier,
+        fontSize = size,
+        lineHeight = (size.value * if (twoLines) 1.15f else 1.23f).sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+        color = Color.White,
+        maxLines = if (twoLines) 2 else 1,
+        softWrap = twoLines,
+        onTextLayout = { layout ->
+            // A word broken in two is as bad as one cut off: the first line must end at a space.
+            val brokenWord = twoLines && layout.lineCount > 1 && layout.getLineEnd(0).let { it in 1 until title.length && !title[it - 1].isWhitespace() }
+            if ((layout.hasVisualOverflow || brokenWord) && step < BandTitleSizes.size + BandTitleTwoLines.lastIndex) step += 1
+        },
+    )
 }
