@@ -157,16 +157,20 @@ public class EntraIdAdapter implements IdentityProviderPort {
             return;
         }
         try {
+            // Numbered, never named: an e-mail address is a person's, and a log is read by more people than
+            // the list is.
+            int position = 0;
             for (String email : firstAdmins.stream().sorted().toList()) {
+                position++;
                 Optional<Credential> account = credentials.findByEmailIgnoreCase(email);
                 if (account.isEmpty()) {
-                    log.info("First administrator {} has no account yet: ROLE_ADMIN at its first sign-in", email);
+                    log.info("First administrator {} of the list has no account yet: ROLE_ADMIN at its first sign-in", position);
                 } else if (bootstrapsAdmin(account)) {
-                    log.info("First administrator {} has an account with no permission: ROLE_ADMIN at its next sign-in",
-                            email);
+                    log.info("First administrator {} of the list has an account with no permission: ROLE_ADMIN at its next sign-in",
+                            position);
                 } else {
-                    log.info("First administrator {} already has an account managed in the portal: the list no longer changes it",
-                            email);
+                    log.info("First administrator {} of the list already has an account managed in the portal: the list no longer changes it",
+                            position);
                 }
             }
         } catch (RuntimeException e) {
