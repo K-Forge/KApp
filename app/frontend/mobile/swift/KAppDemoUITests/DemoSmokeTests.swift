@@ -392,8 +392,8 @@ final class DemoSmokeTests: XCTestCase {
         signIn(app)
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reportar un daño")).firstMatch
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
-        for _ in 0..<6 where !entry.exists { app.swipeUp() }
         XCTAssertTrue(entry.waitForExistence(timeout: 20), "Inicio offers Reportar un daño")
+        scrollClear(app, entry)
         entry.tap()
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige un edificio")).firstMatch.tap()
@@ -427,6 +427,21 @@ final class DemoSmokeTests: XCTestCase {
         app.buttons["Cerrar"].firstMatch.tap()
         XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20), "the new report is in the floor's list")
         save(app, "student-ReportarDano-lista-con-el-nuevo")
+
+        // Mis reportes: the new report waits for maintenance and, being alone on it, can be withdrawn.
+        XCTAssertTrue(text(app, "Reporte enviado").waitForNonExistence(timeout: 20), "the sheet is gone")
+        // The list was long and the switch is at its top, scrolled away: bring it back before tapping.
+        let mine = app.segmentedControls.buttons["Mis reportes"]
+        for _ in 0..<6 where !mine.isHittable { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(mine.isHittable, "the switch to Mis reportes is on screen")
+        mine.tap()
+        XCTAssertTrue(app.buttons["Retirar reporte"].firstMatch.waitForExistence(timeout: 20), "Mis reportes offers to withdraw the new report")
+        save(app, "student-MisReportes-enviado")
+        app.buttons["Retirar reporte"].firstMatch.tap()
+        app.sheets.buttons["Retirar reporte"].tap()
+        XCTAssertTrue(text(app, "Retirado").waitForExistence(timeout: 20), "the report is withdrawn")
+        XCTAssertFalse(app.buttons["Retirar reporte"].exists, "a withdrawn report offers nothing")
+        save(app, "student-MisReportes-retirado")
     }
 
     func testAProfessorSeesTheirTabs() {
