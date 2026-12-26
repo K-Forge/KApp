@@ -73,6 +73,11 @@ class DemoBackend(private val assets: AssetManager) : Interceptor {
                 )
             }
             if (route == "api/map/space-types") return request.respond(200, spaces.types())
+            if (route == "api/schedule/me/week") {
+                // The same classes under the dates of the week asked for, not always those of the example.
+                val example = assets.open("demo/get/api/schedule/me/week.json").use { it.readBytes().decodeToString() }
+                DemoWeek.answer(example, request.url.queryParameter("date"))?.let { return request.respond(200, it) }
+            }
             if (route == "api/lost-and-found/items") {
                 val url = request.url
                 return request.respond(
