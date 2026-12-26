@@ -267,8 +267,8 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    and `GET .../history` (oldest first; two events in one millisecond keep the order of a report's life, then id).
    An unknown `status` or category is `400`, in the member list too: a typo is not an empty list. The reasons of a page
    come from one query for the whole page. `actorId` only appears here, never in a member route.
-5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
-   outbox. Notices wait for the notification topic.
+5. **Done in PR 2a, 3 and 5a:** the limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and
+   place) and the points event in the outbox. Only the notices are left: they wait for the notification topic.
 
 Core approved `WITHDRAWN` and that maintenance cannot validate or dismiss its own report (#401). Rules for the
 service, from Core's review:
