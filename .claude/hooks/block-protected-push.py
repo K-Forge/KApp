@@ -15,7 +15,10 @@ PROTECTED = {"main", "develop"}
 SEPARATORS = {";", "&&", "||", "|", "&", "\n", "(", ")"}
 # Options that take their value as the next word, before the git subcommand or after `push`.
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
-PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "-o", "--push-option", "--signed", "--force-with-lease"}
+# --force-with-lease and --signed take their value only with `=`, so they never swallow the next word.
+PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "-o", "--push-option"}
+# A shell or `eval` runs the string it is given, so the strings are checked too.
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "eval"}
 
 
 def refuse(why):
@@ -88,14 +91,14 @@ def without_heredoc_bodies(command):
             continue
         out.append(line)
         m = HEREDOC.search(line)
-        if m and not RUNS_ITS_BODY.search(line[:m.start()]):
+        if m and not RUNS_ITS_BODY.search(line):
             end = m.group(2)
     return "\n".join(out)
 
 
 def check_command(command, cwd):
     # A newline ends a command like `;` does; shlex would treat it as plain whitespace.
-    command = without_heredoc_bodies(command).replace("\n", " ; ")
+    command = without_heredoc_bodies(command).replace("\n", " ; ").replace("`", " ; ")
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
@@ -116,25 +119,33 @@ def check_command(command, cwd):
             current.append(w)
     simple.append(current)
     for cmd in simple:
-        # drop VAR=value prefixes
-        while cmd and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[0]):
-            cmd = cmd[1:]
-        if not cmd or cmd[0] != "git" and not cmd[0].endswith("/git"):
-            continue
-        i, skip = 1, False
-        while i < len(cmd):
-            w = cmd[i]
-            if skip:
-                skip = False
-            elif w in GIT_OPTIONS_WITH_VALUE:
-                skip = True
-            elif w.startswith("-"):
-                pass
-            else:
-                break
-            i += 1
-        if i < len(cmd) and cmd[i] == "push":
-            check_push(cmd[i + 1:], cwd)
+        for k, w in enumerate(cmd):
+            if w in SHELLS:
+                # bash -c "...", eval "...": look inside every string given to it.
+                for arg in cmd[k + 1:]:
+                    if " " in arg:
+                        check_command(arg, cwd)
+            # `git` can be anywhere in a simple command: after then, do, {, env, command, time, sudo...
+            if w == "git" or w.endswith("/git"):
+                check_git(cmd[k + 1:], cwd)
+
+
+def check_git(args, cwd):
+    """args are the words after `git`: skip git's own options, then look at the subcommand."""
+    i, skip = 0, False
+    while i < len(args):
+        w = args[i]
+        if skip:
+            skip = False
+        elif w in GIT_OPTIONS_WITH_VALUE:
+            skip = True
+        elif w.startswith("-"):
+            pass
+        else:
+            break
+        i += 1
+    if i < len(args) and args[i] == "push":
+        check_push(args[i + 1:], cwd)
 
 
 def main():

@@ -64,6 +64,16 @@ for c in "git push origin develop" "git push origin +develop" "git push origin H
          "git push origin refs/heads/*:refs/heads/*" "git push origin HEAD:\"develop"; do
   expect refused "hook: $c" claude_hook "$c"
 done
+# Wrapped in something else: a lease, a keyword, a prefix command, a subshell, a shell string.
+for c in "git push --force-with-lease origin develop" "git push --signed origin develop" \
+         "if true; then git push origin develop; fi" "for x in 1; do git push origin develop; done" \
+         "{ git push origin develop; }" "env git push origin develop" "command git push origin develop" \
+         "time git push origin develop" "sudo git push origin develop" 'echo `git push origin develop`' \
+         'echo $(git push origin develop)' 'bash -c "git push origin develop"' "sh -c 'git push origin develop'" \
+         "zsh -lc 'git push origin develop'" 'eval "git push origin develop"' \
+         $'cat <<\'E\' | bash\ngit push origin develop\nE'; do
+  expect refused "hook: ${c//$'\n'/ / }" claude_hook "$c"
+done
 git switch -q develop
 expect refused "hook: bare push on develop"    claude_hook "git push"
 expect refused "hook: HEAD on develop"         claude_hook "git push origin HEAD"
@@ -71,7 +81,8 @@ git switch -q chore/work
 for c in "git push" "git push -u origin chore/work" "git push --force-with-lease origin chore/work" \
          "git push origin HEAD" "git push origin feature/develop-notes" "git push origin chore/maintain-main" \
          "gh pr merge 12 --squash" "git status" "echo push to develop" "git log --oneline develop" \
-         "git commit -m x && git push origin chore/work" \
+         "git commit -m x && git push origin chore/work" "git push --force-with-lease origin chore/work" \
+         "bash -c 'echo hi'" "git commit -m 'never run git push origin develop'" "if true; then git push origin chore/work; fi" \
          $'cat <<\'E\'\nIt\'s a note: git push origin develop\nE' \
          $'gh pr create --body-file - <<\'E\'\nnever git push origin main\nE\n'; do
   expect allowed "hook: ${c//$'\n'/ / }" claude_hook "$c"
