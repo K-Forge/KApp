@@ -133,4 +133,46 @@ final class ReportSendTests: XCTestCase {
         waiting.tick()
         XCTAssertEqual(waiting.state, .editing())
     }
+
+    func testAConflictAfterALostAnswerReadsFirst() async {
+        // Case 1: the lost first send did arrive, so the repeat's 409 is about that very report: it is `sent`.
+        let arrived = Service()
+        arrived.createAnswer = .failure(.offline)
+        arrived.lists = [.success([report("old")]), .success([report("old")]), .success([report("old")]), .success([report("new"), report("old")])]
+        let a = ReportSendModel(service: arrived)
+        await a.send(form())
+        XCTAssertEqual(a.state, .notSent)
+        arrived.createAnswer = .failure(.conflict(message: "Ya tienes un reporte abierto de esta categoría en este lugar."))
+        await a.send(form())
+        XCTAssertEqual(a.state, .sent)
+
+        // Case 2: nothing new on the list, so the 409 is shown as the server said it.
+        let refused = Service()
+        refused.createAnswer = .failure(.offline)
+        refused.lists = [.success([report("old")])]
+        let b = ReportSendModel(service: refused)
+        await b.send(form())
+        refused.createAnswer = .failure(.conflict(message: "Ya tienes 10 reportes abiertos."))
+        await b.send(form())
+        XCTAssertEqual(b.state, .editing(problem: .conflict(message: "Ya tienes 10 reportes abiertos.")))
+
+        // Case 3: the list cannot be read, so nothing is affirmed: `unsure`, and nothing is offered to repeat.
+        let unread = Service()
+        unread.createAnswer = .failure(.offline)
+        unread.lists = [.success([report("old")]), .success([report("old")]), .success([report("old")]), .failure(.offline)]
+        let c = ReportSendModel(service: unread)
+        await c.send(form())
+        unread.createAnswer = .failure(.conflict(message: "x"))
+        await c.send(form())
+        XCTAssertEqual(c.state, .unsure)
+    }
+
+    func testAConflictWithNoEarlierSendIsShownAtOnce() async {
+        let service = Service()
+        service.createAnswer = .failure(.conflict(message: "Ya tienes un reporte abierto."))
+        let model = ReportSendModel(service: service)
+        await model.send(form())
+        XCTAssertEqual(model.state, .editing(problem: .conflict(message: "Ya tienes un reporte abierto.")))
+        XCTAssertEqual(service.createCalls, 1)
+    }
 }
