@@ -46,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -204,12 +206,14 @@ private fun KAppBottomBar(
         modifier = modifier
             .fillMaxWidth()
             // Nothing legible below the bar: clear above it, then the screen's own background to the edge (no blur: Android 10 has none).
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.6f to background,
-                ),
-            )
+            .drawBehind {
+                val fade = ScrimFade.toPx()
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, background), startY = 0f, endY = fade),
+                    size = Size(size.width, fade),
+                )
+                drawRect(background, topLeft = Offset(0f, fade), size = Size(size.width, size.height - fade))
+            }
             .padding(top = ScrimFade)
             .navigationBarsPadding()
             .padding(start = 14.dp, end = 14.dp, bottom = BarBottomInset),

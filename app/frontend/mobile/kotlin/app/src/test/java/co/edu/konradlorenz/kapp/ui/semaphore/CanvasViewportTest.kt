@@ -118,4 +118,27 @@ class CanvasViewportTest {
         val v = CanvasViewport(1f, 0f, 0f)
         assertNull(v.boxAt(frame, boxes, 700f * 3, 600f * 3, minTouch = 144f))
     }
+
+    // A short view: 1520 px high, where a quarter (380) is less than what the controls take.
+    private fun short(bottomInset: Float) = CanvasViewport.Frame(
+        viewWidth = 720f, viewHeight = 1520f, contentWidth = 1764f, contentHeight = 1000f,
+        density = 2.25f, topInset = 300f, bottomInset = bottomInset,
+    )
+
+    @Test
+    fun `on a short view the last row can be moved clear of the controls`() {
+        for (inset in listOf(520f, 760f)) { // controls alone, and with the palette of Planear
+            val f = short(inset)
+            val v = CanvasViewport(1f, 0f, -100000f).clamped(f)
+            val bottom = v.screenY(f, f.contentHeight)
+            assertTrue("inset $inset: bottom $bottom", bottom <= f.viewHeight - inset + 0.5f)
+        }
+    }
+
+    @Test
+    fun `on a short view the first row can sit under the headings`() {
+        val f = short(520f).copy(topInset = 500f) // headings taller than a quarter of the view
+        val v = CanvasViewport(1f, 0f, 100000f).clamped(f)
+        assertEquals(f.topInset, v.offsetY, 0.5f)
+    }
 }

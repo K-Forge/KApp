@@ -115,8 +115,10 @@
     <string name="semaphore_test_notice">Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real.</string>
     <string name="semaphore_view_canvas">Lienzo</string>
     <string name="semaphore_view_list">Lista</string>
-    <string name="semaphore_by_semester">Color: semestre</string>
-    <string name="semaphore_by_status">Color: estado</string>
+    <string name="semaphore_by_semester">Semestre</string>
+    <string name="semaphore_color_by_semester">Color: semestre</string>
+    <string name="semaphore_by_status">Estado</string>
+    <string name="semaphore_color_by_status">Color: estado</string>
     <string name="semaphore_plan_mode">Planear</string>
     <string name="semaphore_plan_done">Listo</string>
     <string name="semaphore_undo">Deshacer</string>

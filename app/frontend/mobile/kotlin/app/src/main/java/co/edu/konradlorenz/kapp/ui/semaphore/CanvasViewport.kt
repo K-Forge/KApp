@@ -46,16 +46,20 @@ data class CanvasViewport(val zoom: Float, val offsetX: Float, val offsetY: Floa
      * Kept where the canvas cannot be lost: a quarter of the view at most is empty on any side, so
      * a drag or a fling that goes too far stops at an edge instead of leaving a blank screen. At
      * a zoom where all of it fits, it can still be moved a little, but never out of sight.
+     * Vertically it can also always go as far as the headings and the controls need: the first
+     * row can sit under the headings, and the last one above the controls, even on a short view
+     * where a quarter of it is less than they take.
      */
     fun clamped(frame: Frame): CanvasViewport {
         val scale = frame.density * zoom
         val w = frame.contentWidth * scale
         val h = frame.contentHeight * scale
         val maxX = frame.viewWidth * EDGE_SLACK
-        val maxY = frame.viewHeight * EDGE_SLACK
+        val maxY = maxOf(frame.viewHeight * EDGE_SLACK, frame.topInset)
+        val endY = minOf(frame.viewHeight * (1 - EDGE_SLACK), frame.viewHeight - frame.bottomInset)
         return copy(
             offsetX = offsetX.coerceIn(minOf(frame.viewWidth * (1 - EDGE_SLACK) - w, 0f), maxX),
-            offsetY = offsetY.coerceIn(minOf(frame.viewHeight * (1 - EDGE_SLACK) - h, 0f), maxY),
+            offsetY = offsetY.coerceIn(minOf(endY - h, 0f), maxY),
         )
     }
 
