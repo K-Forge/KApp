@@ -22,8 +22,13 @@ final class LocalAvatar {
     private static let quality = 0.9
 
     private let folder: URL
+    private let writeFile: (Data, URL) throws -> Void
 
-    init(folder: URL) { self.folder = folder }
+    /// `writeFile` is where a file's bytes reach the disk; a test replaces it to make a write fail.
+    init(folder: URL, writeFile: @escaping (Data, URL) throws -> Void = LocalAvatar.writeProtected) {
+        self.folder = folder
+        self.writeFile = writeFile
+    }
 
     /// The app's own folder, which nothing else reads.
     static func standard() -> LocalAvatar {
@@ -35,18 +40,37 @@ final class LocalAvatar {
 
     func original(userId: String) -> CGImage? { read(file(userId, "original")) }
 
-    /// Keeps `photo` and `original` for the account. `false` when the phone could not write them (nothing is left half done).
+    /// Keeps `photo` and `original` for the account: **both change or neither does** (Ajustar must open the picture the photo came
+    /// from). Both are written first to temporary files of the same folder; only when both are on the disk are they put in place,
+    /// and if the second cannot be, the first goes back as it was. `false` when the phone could not (nothing of the old pair is lost).
     @discardableResult
     func save(userId: String, photo: CGImage, original: CGImage) -> Bool {
+        let manager = FileManager.default
+        var directory = folder
+        var staged: [URL] = []
+        defer { staged.forEach { try? manager.removeItem(at: $0) } }
         do {
-            var directory = folder
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
             guard let photoData = Self.jpeg(photo), let originalData = Self.jpeg(original) else { return false }
-            try write(originalData, to: file(userId, "original"))
-            try write(photoData, to: file(userId, "photo"))
+            let originalTemp = folder.appendingPathComponent(".\(UUID().uuidString).tmp")
+            let photoTemp = folder.appendingPathComponent(".\(UUID().uuidString).tmp")
+            staged = [originalTemp, photoTemp]
+            try writeFile(originalData, originalTemp)
+            try writeFile(photoData, photoTemp)
+
+            let originalFile = file(userId, "original"), photoFile = file(userId, "photo")
+            let before = try? Data(contentsOf: originalFile)
+            _ = try manager.replaceItemAt(originalFile, withItemAt: originalTemp)
+            do {
+                _ = try manager.replaceItemAt(photoFile, withItemAt: photoTemp)
+            } catch {
+                // The pair must not be half new: the old original goes back (or the new one goes if there was none).
+                if let before { try? before.write(to: originalFile, options: .atomic) } else { try? manager.removeItem(at: originalFile) }
+                return false
+            }
             changes += 1
             return true
         } catch {
@@ -54,10 +78,17 @@ final class LocalAvatar {
         }
     }
 
-    func remove(userId: String) {
-        try? FileManager.default.removeItem(at: file(userId, "photo"))
-        try? FileManager.default.removeItem(at: file(userId, "original"))
+    /// Deletes both files of the account. `true` when neither is left (one that was never there counts), `false` when the phone
+    /// could not delete one: it is a personal photo, so the person is told.
+    @discardableResult
+    func remove(userId: String) -> Bool {
+        let manager = FileManager.default
+        for kind in ["photo", "original"] {
+            let url = file(userId, kind)
+            if manager.fileExists(atPath: url.path) { try? manager.removeItem(at: url) }
+        }
         changes += 1
+        return !["photo", "original"].contains { manager.fileExists(atPath: file(userId, $0).path) }
     }
 
     /// The square `square` (left, top, side) of `original`, as a `side`-pixel photo.
@@ -85,7 +116,8 @@ final class LocalAvatar {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    private func write(_ data: Data, to url: URL) throws {
+    /// The default way to write: protected until first unlock, and out of the backup.
+    nonisolated static func writeProtected(_ data: Data, to url: URL) throws {
         // Until the first unlock after a restart: readable by the app in the background, unreadable on a locked, just-started phone.
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         var target = url

@@ -99,10 +99,21 @@ final class ProfilePhotoTests: XCTestCase {
         let broken = folder.appendingPathComponent("broken.jpg")
         try Data("esto no es una imagen".utf8).write(to: broken)
         guard case .problem(.damaged) = PictureReader.read(broken) else { return XCTFail("broken") }
+        // Cut short: ImageIO still builds a picture from what arrived (it reports the file complete), so the reader looks for the
+        // end mark of a JPEG or a PNG and refuses the file rather than keep a photo with half a grey picture.
         let whole = try Data(contentsOf: try file(image(800, 600), name: "whole.jpg"))
         let cut = folder.appendingPathComponent("cut.jpg")
         try whole.prefix(whole.count / 3).write(to: cut)
-        if case .picture = PictureReader.read(cut) { /* a decoder may show the part that arrived */ } else if case .problem(let p) = PictureReader.read(cut) { XCTAssertEqual(p, .damaged) }
+        guard case .problem(.damaged) = PictureReader.read(cut) else { return XCTFail("cut jpeg") }
+        let wholePNG = folder.appendingPathComponent("whole.png")
+        let png = CGImageDestinationCreateWithURL(wholePNG as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(png, image(400, 300), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(png))
+        if case .picture = PictureReader.read(wholePNG) {} else { XCTFail("a whole png is read") }
+        let cutPNG = folder.appendingPathComponent("cut.png")
+        let pngData = try Data(contentsOf: wholePNG)
+        try pngData.prefix(pngData.count / 2).write(to: cutPNG)
+        guard case .problem(.damaged) = PictureReader.read(cutPNG) else { return XCTFail("cut png") }
         guard case .problem(.unreadable) = PictureReader.read(folder.appendingPathComponent("nothing-here.jpg")) else { return XCTFail("missing") }
     }
 
@@ -116,7 +127,7 @@ final class ProfilePhotoTests: XCTestCase {
         XCTAssertNil(avatar.photo(userId: "user-b"), "another account never sees it")
         XCTAssertNil(avatar.original(userId: "user-b"))
         XCTAssertTrue(avatar.save(userId: "user-b", photo: image(512, 512), original: image(300, 300)))
-        avatar.remove(userId: "user-a")
+        XCTAssertTrue(avatar.remove(userId: "user-a"))
         XCTAssertNil(avatar.photo(userId: "user-a"))
         XCTAssertNil(avatar.original(userId: "user-a"))
         XCTAssertNotNil(avatar.photo(userId: "user-b"), "removing one account's photo leaves the other's")
@@ -154,6 +165,80 @@ final class ProfilePhotoTests: XCTestCase {
             XCTAssertNil(tiff[kCGImagePropertyTIFFMake], "\(kind) has no make")
             XCTAssertNil(tiff[kCGImagePropertyTIFFModel], "\(kind) has no model")
             XCTAssertTrue((properties[kCGImagePropertyOrientation] as? Int ?? 1) == 1, "\(kind) is already upright")
+        }
+    }
+
+    // MARK: Both change or neither
+
+    private struct Full: Error {}
+
+    func testWhenTheSecondWriteFailsTheOldPairIsStillThereAndSaveSaysFalse() throws {
+        var writes = 0
+        var failing = false
+        let avatar = LocalAvatar(folder: folder) { data, url in
+            writes += 1
+            if failing && writes % 2 == 0 { throw Full() }
+            try LocalAvatar.writeProtected(data, to: url)
+        }
+        let oldOriginal = image(800, 600), oldPhoto = image(512, 512)
+        XCTAssertTrue(avatar.save(userId: "user-a", photo: oldPhoto, original: oldOriginal))
+        let kept = try Data(contentsOf: folder.appendingPathComponent("user-a-original.jpg"))
+        let keptPhoto = try Data(contentsOf: folder.appendingPathComponent("user-a-photo.jpg"))
+        let changesBefore = avatar.changes
+        failing = true
+        writes = 0
+        XCTAssertFalse(avatar.save(userId: "user-a", photo: image(512, 512), original: image(300, 300)))
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("user-a-original.jpg")), kept, "the old original is untouched")
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("user-a-photo.jpg")), keptPhoto, "and so is the old photo")
+        XCTAssertEqual(avatar.changes, changesBefore)
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".tmp") }
+        XCTAssertEqual(left, [], "no temporary file is left")
+    }
+
+    func testRemovingSaysWhetherBothAreGone() throws {
+        let avatar = LocalAvatar(folder: folder)
+        XCTAssertTrue(avatar.remove(userId: "nobody"), "what was never there counts as gone")
+        XCTAssertTrue(avatar.save(userId: "user-a", photo: image(512, 512), original: image(300, 300)))
+        // A file that cannot be deleted: the folder is made read-only.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        XCTAssertFalse(avatar.remove(userId: "user-a"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        XCTAssertTrue(avatar.remove(userId: "user-a"))
+    }
+
+    // MARK: Transparency
+
+    private func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+        return Array(bytes[0..<3])
+    }
+
+    func testATransparentPixelIsWhiteInThePhotoAndInTheOriginal() throws {
+        // A PNG whose left half is clear.
+        let context = CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 100, y: 0, width: 100, height: 200))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("clear.png")
+        let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+
+        guard case .picture(let picked) = PictureReader.read(url) else { return XCTFail() }
+        XCTAssertEqual(pixel(picked, x: 20, y: 100), [255, 255, 255], "read: clear is white")
+        let avatar = LocalAvatar(folder: folder)
+        let photo = try XCTUnwrap(LocalAvatar.crop(picked, square: (0, 0, 200)))
+        XCTAssertEqual(pixel(photo, x: 20, y: 256), [255, 255, 255], "the photo: white, not black")
+        XCTAssertTrue(avatar.save(userId: "user-a", photo: photo, original: picked))
+        let keptPhoto = try XCTUnwrap(avatar.photo(userId: "user-a")), keptOriginal = try XCTUnwrap(avatar.original(userId: "user-a"))
+        for (name, image) in [("photo", keptPhoto), ("original", keptOriginal)] {
+            let p = pixel(image, x: 20, y: image.height / 2)
+            XCTAssertTrue(p.allSatisfy { $0 >= 250 }, "\(name) on disk is white: \(p)")
         }
     }
 }

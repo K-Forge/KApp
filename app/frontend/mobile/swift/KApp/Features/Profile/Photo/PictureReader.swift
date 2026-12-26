@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 /// Why a picked picture cannot be used: what the person is told, so they can pick another.
 enum PictureProblem: Equatable {
@@ -50,7 +51,39 @@ enum PictureReader {
             kCGImageSourceThumbnailMaxPixelSize: maxSide,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return .problem(.damaged) }
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return .problem(.damaged) }
+        // ImageIO calls a file cut short "complete" (its status is `.statusComplete` and it still gives a thumbnail with a grey
+        // half), so its own status cannot tell. For the two formats that end with a known mark, the end is looked for.
+        if isCutShort(url, type: CGImageSourceGetType(source) as String?) { return .problem(.damaged) }
+        guard let image = flattenedOnWhite(thumbnail) else { return .problem(.unreadable) }
         return min(image.width, image.height) < minimumSide ? .problem(.tooSmall) : .picture(image)
+    }
+
+    /// Whether the file ends where its format says it ends: a JPEG with its end-of-image marker (`FF D9`) and a PNG with its
+    /// `IEND` chunk, looking only at the last bytes. Any other format cannot be told, and is not called cut.
+    static func isCutShort(_ url: URL, type: String?) -> Bool {
+        guard let type, type == UTType.jpeg.identifier || type == UTType.png.identifier,
+              let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return false }
+        let tail = min(size, 64)
+        guard (try? handle.seek(toOffset: size - tail)) != nil, let bytes = try? handle.read(upToCount: Int(tail)) else { return false }
+        if type == UTType.png.identifier { return bytes.range(of: Data("IEND".utf8)) == nil }
+        // Some writers pad after the marker: it only has to be in the last bytes.
+        return bytes.range(of: Data([0xFF, 0xD9])) == nil
+    }
+
+    /// The picture with no transparency: drawn **once, here, on white**, so the photo, the original and what Ajustar shows are the
+    /// same pixels (a PNG's clear corners would otherwise come out black in one and whatever the encoder chose in the other).
+    static func flattenedOnWhite(_ image: CGImage) -> CGImage? {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(bounds)
+        context.draw(image, in: bounds)
+        return context.makeImage()
     }
 }
