@@ -65,3 +65,30 @@ struct FlingTracker {
         return result
     }
 }
+
+/// Whether a tap selects, once a tap can reach the canvas. A finger that lands on a canvas still moving only
+/// stops it, as in any iOS list: that tap must not also select (or, with Planear on, paint) the course under
+/// the finger. The next tap counts.
+///
+/// `fingerDown` is told at the start of each touch whether a fling was going; a touch that stopped one has its
+/// tap consumed. A finger that rests and lifts (no tap) leaves nothing behind: the next touch decides again.
+struct TapAfterFling {
+    private var touching = false
+    private var stoppedAFling = false
+
+    /// A finger came down. Only the first event of a touch counts: the drag reports on every move.
+    mutating func fingerDown(flingActive: Bool) {
+        guard !touching else { return }
+        touching = true
+        stoppedAFling = flingActive
+    }
+
+    /// The finger lifted.
+    mutating func fingerUp() { touching = false }
+
+    /// The touch ended as a single tap: whether it selects.
+    mutating func tapSelects() -> Bool {
+        defer { stoppedAFling = false }
+        return !stoppedAFling
+    }
+}
