@@ -166,7 +166,7 @@ jobs:
           bash scripts/generate-jwt-keys.sh > /dev/null
           while IFS= read -r line; do
             case "$line" in
-              MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
+              MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*|KAPP_LOST_AND_FOUND_CODE_SECRET=*)
                 value=${line#*=}; value=${value#\'}; value=${value%\'}
                 [ -n "$value" ] && echo "::add-mask::$value"
                 ;;
@@ -264,6 +264,21 @@ jobs:
 
       - name: Walk the journeys
         run: app/backend/microservices/mvnw -B -ntp -f app/backend/e2e/pom.xml verify
+
+      # Only when the stack did not come up: which services stopped, and the few lines in which Spring says why
+      # (its startup report). The generated values are masked in this log, and what a service writes before it
+      # has started holds no token and no address.
+      - name: Say which service did not start
+        if: ${{ failure() }}
+        run: |
+          for name in $(docker ps -a --filter "label=com.docker.compose.project=kapp-e2e" \
+                          --filter "status=exited" --format '{{.Names}}'); do
+            echo "::group::$name stopped"
+            docker logs --tail 80 "$name" 2>&1 \
+              | grep -E 'APPLICATION FAILED|^Description|^Action|Caused by|Error creating bean|must not|is required|Unable to' \
+              | cut -c1-240 | head -12
+            echo "::endgroup::"
+          done
 
       # Always: the logs are checked even when the journeys pass. The step fails when a log holds a token, an
       # address or a generated secret, and says which service and which kind, never the line.
