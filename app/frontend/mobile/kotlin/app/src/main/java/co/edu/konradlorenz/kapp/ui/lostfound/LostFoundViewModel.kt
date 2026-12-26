@@ -12,12 +12,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.konradlorenz.kapp.KAppApplication
 import co.edu.konradlorenz.kapp.data.lostfound.LostFoundRepository
+import co.edu.konradlorenz.kapp.data.lostfound.LostFoundResult
 import co.edu.konradlorenz.kapp.data.lostfound.MyClaim
 import co.edu.konradlorenz.kapp.data.lostfound.PublicItem
 import co.edu.konradlorenz.kapp.data.map.Building
+import co.edu.konradlorenz.kapp.data.map.FloorSpace
 
 /** Holds the controllers for as long as the screen is on the stack; Buscar reads once when it opens. */
-class LostFoundViewModel(private val repository: LostFoundRepository, buildings: suspend () -> List<Building>) : ViewModel() {
+class LostFoundViewModel(
+    private val repository: LostFoundRepository,
+    buildings: suspend () -> List<Building>,
+    private val floorSpaces: suspend (building: String, floor: String) -> List<FloorSpace>,
+) : ViewModel() {
 
     val search = ItemSearchController(
         scope = viewModelScope,
@@ -88,6 +94,30 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         claims.start()
     }
 
+    /** The hand-in form while it is open, and its controller. The code lives in the screen and nowhere else. */
+    var handingIn by mutableStateOf<HandInController?>(null)
+        private set
+
+    fun openHandIn() {
+        handingIn = HandInController(
+            scope = viewModelScope,
+            handIn = { request -> repository.handIn(request) },
+            firstPage = { repository.myHandIns(null) },
+            // Keeps counting while the phone sleeps; System.nanoTime would not.
+            nanos = SystemClock::elapsedRealtimeNanos,
+        )
+    }
+
+    /** Closes the form. What was handed in is read again either way; [seeHandedIn] goes to that tab. */
+    fun closeHandIn(seeHandedIn: Boolean = false) {
+        handingIn = null
+        if (seeHandedIn) showHandedIn() else handedIn.start()
+    }
+
+    /** The spaces of a floor, as the map names them, or `null` when they could not be read. */
+    suspend fun spaces(building: String, floor: String): List<FloorSpace>? =
+        (repository.attempt { floorSpaces(building, floor) } as? LostFoundResult.Ok)?.value
+
     fun showHandedIn() {
         tab = 2
         // Reception hands objects over while the app is open: every visit reads again, keeping what is shown.
@@ -118,7 +148,11 @@ class LostFoundViewModel(private val repository: LostFoundRepository, buildings:
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as KAppApplication).container
-                LostFoundViewModel(container.lostFound, container.api.map::buildings)
+                LostFoundViewModel(
+                    container.lostFound,
+                    container.api.map::buildings,
+                    floorSpaces = { building, floor -> container.floors.floor(building, floor).spaces },
+                )
             }
         }
     }
