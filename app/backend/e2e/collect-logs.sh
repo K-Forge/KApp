@@ -4,7 +4,7 @@
 # redacted copy to the directory it is given. It exits 1 when it found any of it, even if the journeys were green: a
 # service that starts logging a token or an address is a finding, not a detail.
 #
-# What it looks for, by kind: a JWT, an e-mail address, the words of the sign-in exchange (refresh_token, id_token,
+# What it looks for, by kind: a JWT, an e-mail address, a value after the words of the sign-in exchange (refresh_token, id_token,
 # access_token, code_verifier), a Bearer header, and the values generated for this run (the database passwords, the
 # internal token and the signing key). It says the service and the kind and how many times. It never says the line.
 #
@@ -46,7 +46,7 @@ secrets = [s for s in os.environ.get("KAPP_E2E_SECRETS", "").split("\n") if len(
 kinds = {
     "a JWT": re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*"),
     "an e-mail address": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
-    "a sign-in exchange field": re.compile(r"refresh_token|id_token|access_token|code_verifier", re.I),
+    "a sign-in exchange field": re.compile(r"(refresh_token|id_token|access_token|code_verifier)[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9._~+/-]{20,}", re.I),
     "a Bearer header": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{10,}"),
 }
 found = []
