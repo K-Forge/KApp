@@ -261,7 +261,12 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    place, so validating and starting keep both (`ValidateTest` shows it). The outbox, the affected people and the quota collections are made ahead by `V004_ReportCollections`, so two first writes at once do not collide creating them. Validating writes one `reportOutbox` document
    (`REPORT_VALIDATED`, id = kind + report, author, report, 10 points, time) in the same transaction, with nothing a
    person typed in it; no one delivers it yet and it needs no new variable. Nobody validates their own report (`409`).
-   Still to come: maintenance's own reads (list, one, history), as PR 5b.
+   **Maintenance's reads are done (PR 5b):** `GET /maintenance/reports` (every state, with text, author and the
+   dismissal reason; the `REPORTED` queue oldest first, everything else newest first; same filters and the same cursor
+   fingerprint as the member lists, so a cursor of another filter or list is `400`), `GET /maintenance/reports/{id}`
+   and `GET .../history` (oldest first; two events in one millisecond keep the order of a report's life, then id).
+   An unknown `status` or category is `400`, in the member list too: a typo is not an empty list. The reasons of a page
+   come from one query for the whole page. `actorId` only appears here, never in a member route.
 5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
    outbox. Notices wait for the notification topic.
 
