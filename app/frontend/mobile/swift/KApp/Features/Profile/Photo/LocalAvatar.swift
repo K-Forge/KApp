@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import Observation
 import UniformTypeIdentifiers
 
 /// The profile photo kept on this phone (#459). `user.openapi.yaml` takes a photo only as a URL and has nowhere to upload one, so a
@@ -12,11 +11,14 @@ import UniformTypeIdentifiers
 ///
 /// What is written is **pixels only**: it is encoded again from the decoded image, so no location, camera or date goes with it.
 /// The files are left out of the iCloud backup and protected on disk. Nothing here logs.
-@Observable
-@MainActor
-final class LocalAvatar {
-    /// Moves on every save and removal, so Inicio, alive behind Perfil, shows the new photo when it is next on screen.
-    private(set) var changes = 0
+///
+/// Not tied to the main thread: reading, encoding and writing a picture take time, and the screens call it from a background task.
+final class LocalAvatar: @unchecked Sendable {
+    /// Moves on every save and removal.
+    var changes: Int { lock.withLock { count } }
+    private var count = 0
+    private let lock = NSLock()
+    private func changed() { lock.withLock { count += 1 } }
 
     static let photoSide = 512
     private static let quality = 0.9
@@ -71,7 +73,7 @@ final class LocalAvatar {
                 if let before { try? before.write(to: originalFile, options: .atomic) } else { try? manager.removeItem(at: originalFile) }
                 return false
             }
-            changes += 1
+            changed()
             return true
         } catch {
             return false
@@ -87,7 +89,7 @@ final class LocalAvatar {
             let url = file(userId, kind)
             if manager.fileExists(atPath: url.path) { try? manager.removeItem(at: url) }
         }
-        changes += 1
+        changed()
         return !["photo", "original"].contains { manager.fileExists(atPath: file(userId, $0).path) }
     }
 
