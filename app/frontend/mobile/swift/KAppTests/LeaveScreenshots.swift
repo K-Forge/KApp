@@ -50,8 +50,8 @@ final class LeaveScreenshots: XCTestCase {
             try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
         let now = calendar.date("2026-09-21")!.addingTimeInterval(9 * 3600)
-        let before = ScheduleFixtures.occurrence(room: "P2-A", building: "MU", start: "06:30", end: "08:30")
-        let target = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "09:30", end: "11:00")
+        let before = ScheduleFixtures.occurrence(room: "P2-A", building: "MU", start: "06:30", end: "08:30", course: "CÁLCULO DIFERENCIAL")
+        let target = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "09:30", end: "11:00", course: "REDES DE COMPUTADORES")
 
         let map = Walking(minutes: 4)
         let walks = Walks(map: map)
@@ -61,8 +61,8 @@ final class LeaveScreenshots: XCTestCase {
         }
 
         // Horario: a gap of 10 minutes between two buildings 15 minutes apart on foot.
-        let short = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "09:40", end: "11:00")
-        let late = ScheduleFixtures.occurrence(room: "P2-A", building: "MU", start: "07:30", end: "09:30")
+        let short = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "09:40", end: "11:00", course: "REDES DE COMPUTADORES")
+        let late = ScheduleFixtures.occurrence(room: "P2-A", building: "MU", start: "07:30", end: "09:30", course: "CÁLCULO DIFERENCIAL")
         let stub = schedule([late, short])
         let model = ScheduleModel(service: stub, map: Walking(minutes: 15), today: now, calendar: calendar, clock: { now })
         await model.load()
