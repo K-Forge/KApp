@@ -312,10 +312,18 @@ class StudentJourneyTest {
         Answer buildings = Api.get("/api/map/buildings", student.accessToken());
         int listed = 0;
         int withSedes = 0;
+        int keyed = 0;
+        int centralFields = -1;
         boolean match = false;
         if (buildings.status() == 200) {
             for (JsonNode building : buildings.json()) {
                 listed++;
+                if (building.has("sinuSedes")) {
+                    keyed++;
+                }
+                if ("EC".equals(building.path("code").asText())) {
+                    centralFields = building.size();
+                }
                 for (JsonNode one : building.path("sinuSedes")) {
                     withSedes++;
                     match |= sede.trim().equals(one.asText("").trim());
@@ -323,7 +331,8 @@ class StudentJourneyTest {
             }
         }
         return "[the map answered " + buildings.status() + " with " + listed + " building(s), " + withSedes
-                + " sede name(s); the timetable's sede is " + (sede.isBlank() ? "blank" : "named") + " and "
+                + " sede name(s), " + keyed + " carry the sinuSedes field, building EC has " + centralFields
+                + " fields; the timetable's sede is " + (sede.isBlank() ? "blank" : "named") + " and "
                 + (match ? "IS" : "is NOT") + " among them]";
     }
 
