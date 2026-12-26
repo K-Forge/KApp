@@ -3,6 +3,7 @@ package co.edu.konradlorenz.kapp.report.service;
 import co.edu.konradlorenz.kapp.common.error.ApiError;
 import co.edu.konradlorenz.kapp.common.error.BusinessRuleException;
 import co.edu.konradlorenz.kapp.common.error.ResourceNotFoundException;
+import co.edu.konradlorenz.kapp.report.domain.Category;
 import co.edu.konradlorenz.kapp.report.domain.EventType;
 import co.edu.konradlorenz.kapp.report.domain.ReportStatus;
 import co.edu.konradlorenz.kapp.report.domain.StoredAffected;
@@ -53,7 +54,7 @@ public class ReportListService {
     public PageDto<ReportDto> publicList(String viewerId, String status, String categoryCode, String buildingCode,
                                          String floorCode, String spaceCode, int limit, String cursor) {
         Set<ReportStatus> states = status == null || status.isBlank() ? OPEN_BY_DEFAULT : Set.of(publicStatus(status));
-        String category = clean(categoryCode);
+        String category = checkedCategory(categoryCode);
         String building = clean(buildingCode);
         String floor = clean(floorCode);
         String space = clean(spaceCode);
@@ -155,7 +156,7 @@ public class ReportListService {
         return status;
     }
 
-    private static ReportStatus parse(String raw) {
+    static ReportStatus parse(String raw) {
         try {
             return ReportStatus.valueOf(raw.strip());
         } catch (IllegalArgumentException e) {
@@ -163,15 +164,24 @@ public class ReportListService {
         }
     }
 
-    private static Criteria and(Criteria where, String field, String value) {
+    static Criteria and(Criteria where, String field, String value) {
         return value == null ? where : where.and(field).is(value);
     }
 
-    private static String clean(String value) {
+    /** A category filter is one of the categories, or a 400: an unknown one is a typo, not an empty list. */
+    static String checkedCategory(String raw) {
+        String code = clean(raw);
+        if (code != null && Category.byCode(code).isEmpty()) {
+            throw badFilter("categoryCode", "is not one of the categories");
+        }
+        return code;
+    }
+
+    static String clean(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String n(String value) {
+    static String n(String value) {
         return value == null ? "" : value;
     }
 
@@ -179,7 +189,7 @@ public class ReportListService {
         return states.stream().sorted().map(ReportStatus::name).reduce((a, b) -> a + "," + b).orElse("");
     }
 
-    private static BusinessRuleException badFilter(String field, String problem) {
+    static BusinessRuleException badFilter(String field, String problem) {
         return new BusinessRuleException("El filtro no es válido.",
                 List.of(new ApiError.FieldIssue(field, problem)));
     }
