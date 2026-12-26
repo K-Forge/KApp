@@ -45,7 +45,8 @@ struct ReportSheet: View {
     let model: ReportSendModel
     /// The open reports of the place could not be read: the person is told before sending, and the warning stays in the form.
     let unchecked: Bool
-    let onClose: () -> Void
+    /// Closes the sheet; `seeMine` is true when the person asked to see their reports.
+    let onClose: (_ seeMine: Bool) -> Void
 
     @State private var form: ReportForm
     @State private var asking = false
@@ -53,7 +54,7 @@ struct ReportSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var focusedIssue: ReportField?
 
-    init(reports: DamageReportsModel, model: ReportSendModel, unchecked: Bool, form: ReportForm? = nil, onClose: @escaping () -> Void) {
+    init(reports: DamageReportsModel, model: ReportSendModel, unchecked: Bool, form: ReportForm? = nil, onClose: @escaping (_ seeMine: Bool) -> Void) {
         self.reports = reports
         self.model = model
         self.unchecked = unchecked
@@ -80,7 +81,7 @@ struct ReportSheet: View {
         .background(KColor.background)
         .interactiveDismissDisabled(working || (dirty && model.state != .sent && model.state != .unsure))
         .confirmationDialog("¿Descartar lo que escribiste?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Descartar", role: .destructive) { onClose() }
+            Button("Descartar", role: .destructive) { onClose(false) }
             Button("Seguir escribiendo", role: .cancel) {}
         } message: { Text("Lo que escribiste no se guarda si cierras.") }
         .task { await reports.loadCategories() }
@@ -105,7 +106,7 @@ struct ReportSheet: View {
         HStack(alignment: .top) {
             Text("Reportar un daño").font(KType.subject).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            Button { if dirty && model.state != .sent && model.state != .unsure { asking = true } else { onClose() } } label: {
+            Button { if dirty && model.state != .sent && model.state != .unsure { asking = true } else { onClose(false) } } label: {
                 Image(systemName: "xmark").font(KType.rowTitle).foregroundStyle(KColor.text).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             // Closing does not stop a send under way: the report would arrive anyway, so it waits for the answer.
@@ -225,8 +226,10 @@ struct ReportSheet: View {
             }
             .accessibilityElement(children: .combine)
             if conflicted {
-                Text("Para enviarlo otra vez, cambia la categoría o el lugar. También puedes cerrar y mirar los reportes abiertos.")
+                // True whichever the reason (a report of this kind and place, or ten open): the app never reads the server's sentence.
+                Text("Si es por la categoría o el lugar, cámbialos y vuelve a enviarlo. También puedes revisar tus reportes abiertos.")
                     .font(KType.meta).foregroundStyle(KColor.textSoft)
+                Button("Ver mis reportes") { onClose(true) }.font(KType.link).tint(KColor.action).frame(minHeight: 44)
             }
         }
     }
@@ -254,8 +257,9 @@ struct ReportSheet: View {
     private var sent: some View {
         VStack(spacing: 12) {
             NoticeCard(systemImage: "checkmark", tint: KColor.passed, title: "Reporte enviado",
-                       message: "Mantenimiento lo revisará. Hasta entonces solo tú y mantenimiento leen tu texto.")
-            PrimaryButton(title: "Cerrar", height: buttonHeight) { onClose() }
+                       message: "Mantenimiento lo revisará. Hasta entonces solo tú y mantenimiento leen tu texto. Mira cómo va en Mis reportes.")
+            PrimaryButton(title: "Ver mis reportes", height: buttonHeight) { onClose(true) }
+            Button("Cerrar") { onClose(false) }.font(KType.link).tint(KColor.action).frame(minHeight: 44)
         }
     }
 }

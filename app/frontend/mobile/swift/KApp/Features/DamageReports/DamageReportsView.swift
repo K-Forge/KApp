@@ -49,6 +49,9 @@ struct DamageReportsView: View {
     let onClose: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sending: Sending?
+    @State private var tab: Tab = .report
+
+    enum Tab: String, CaseIterable { case report = "Reportar", mine = "Mis reportes" }
 
     private struct Sending: Identifiable {
         let model: ReportSendModel
@@ -57,19 +60,35 @@ struct DamageReportsView: View {
     }
 
     var body: some View {
-        BandScreen(title: "Reportar un daño", onRefresh: { await model.load() }, trailing: { closeButton }) {
+        BandScreen(title: "Reportes de daños", onRefresh: { tab == .report ? await model.load() : await model.mine.load() }, trailing: { closeButton }) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Elige dónde está el daño para ver si ya lo reportaron.")
-                    .font(KType.body).foregroundStyle(KColor.textSoft).padding(.top, 44)
-                placeMenus
-                orphanNotice
-                content
+                tabPicker.padding(.top, 44)
+                switch tab {
+                case .report:
+                    Text("Elige dónde está el daño para ver si ya lo reportaron.").font(KType.body).foregroundStyle(KColor.textSoft)
+                    placeMenus
+                    orphanNotice
+                    content
+                case .mine:
+                    MyReportsSection(model: model.mine)
+                }
             }
         }
         .task { await model.start() }
-        .sheet(item: $sending, onDismiss: { Task { await model.load() } }) { open in
-            ReportSheet(reports: model, model: open.model, unchecked: open.unchecked) { sending = nil }
+        .onChange(of: tab) { _, now in if now == .report { Task { await model.returnToReport() } } }
+        .sheet(item: $sending, onDismiss: { Task { await model.load(); await model.mine.load() } }) { open in
+            ReportSheet(reports: model, model: open.model, unchecked: open.unchecked) { seeMine in
+                sending = nil
+                if seeMine { tab = .mine }
+            }
         }
+    }
+
+    /// The same control as lost and found's: segments, or a menu at accessibility sizes where two would not fit.
+    @ViewBuilder
+    private var tabPicker: some View {
+        let picker = Picker("Ver", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        if typeSize.isAccessibilitySize { picker.pickerStyle(.menu).tint(KColor.action).frame(minHeight: 44) } else { picker.pickerStyle(.segmented) }
     }
 
     private func openForm(unchecked: Bool) { sending = Sending(model: model.sendModel(), unchecked: unchecked) }
@@ -162,12 +181,13 @@ struct DamageReportsView: View {
                     }
                 }
                 if moreProblem != nil { InlineMessage(kind: .error, text: "No pudimos leer más reportes. Lo que ves sigue ahí.") }
-                PrimaryButton(title: items.isEmpty ? "Reportar un daño" : "Ninguno es el mío · Reportar uno nuevo", height: typeSize.isAccessibilitySize ? 76 : KMetrics.buttonHeight) { openForm(unchecked: false) }
                 if loadingMore {
                     HStack(spacing: 10) { ProgressView(); Text("Leyendo más reportes…").font(KType.body).foregroundStyle(KColor.textSoft) }.frame(minHeight: 44)
                 } else if next != nil {
                     Button { Task { await model.loadMore() } } label: { Text("Ver más").font(KType.rowTitle).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.bordered)
                 }
+                // After "Ver más": nobody can say "none is mine" without being able to see the rest first.
+                PrimaryButton(title: items.isEmpty ? "Reportar un daño" : "Ninguno es el mío · Reportar uno nuevo", height: typeSize.isAccessibilitySize ? 76 : KMetrics.buttonHeight) { openForm(unchecked: false) }
             }
         }
     }
