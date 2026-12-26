@@ -42,3 +42,41 @@ export function spaceOptions(spaces: MapSpace[]): { code: string; text: string }
     text: (seen.get(text) ?? 0) > 1 && !text.includes(space.code) ? `${text} (${space.code})` : text,
   }));
 }
+
+export type Move = 'validate' | 'start' | 'resolve' | 'dismiss';
+
+/** The contract's size for a dismissal reason. */
+export const REASON_MIN = 10;
+export const REASON_MAX = 300;
+
+/**
+ * What the contract lets each state do. `VALIDATED` may go straight to `RESOLVED`; the final states and any
+ * state this screen does not know offer nothing. The server decides in the end: this is only what is offered.
+ */
+export function movesFor(status: string): Move[] {
+  switch (status) {
+    case 'REPORTED':
+      return ['validate', 'dismiss'];
+    case 'VALIDATED':
+      return ['start', 'resolve', 'dismiss'];
+    case 'IN_PROGRESS':
+      return ['resolve', 'dismiss'];
+    default:
+      return [];
+  }
+}
+
+/** Maintenance cannot validate or dismiss its own report; the server says `409`. */
+export function offeredMoves(status: string, own: boolean): Move[] {
+  return movesFor(status).filter((move) => !(own && (move === 'validate' || move === 'dismiss')));
+}
+
+/** What the server does to a reason before it counts it: line breaks and tabs become spaces, then the ends are cut. */
+export function tidyReason(raw: string): string {
+  return raw.replace(/\r\n/g, ' ').replace(/\n/g, ' ').replace(/\t/g, ' ').trim();
+}
+
+export function reasonProblem(raw: string): 'short' | 'long' | null {
+  const length = tidyReason(raw).length;
+  return length < REASON_MIN ? 'short' : length > REASON_MAX ? 'long' : null;
+}

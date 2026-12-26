@@ -438,4 +438,9 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   "could not read" and "no reports" are three different messages (`deskProblem` is reused from Reception). Paging by `nextCursor`;
   a new filter drops the cursor and a stale answer is ignored. The text and the e-mail stay on screen only. Captures in
   `docs/design/portal-maintenance/`.
-- **Next:** PR 2 the four moves, PR 3 the history and the end-to-end; then #57.
+- **PR 2 (`feature/portal-maintenance-moves`):** validate, start, resolve and dismiss in the report's detail. Each state offers only what
+  the contract allows; an own report offers no validate or dismiss. Validate, resolve and dismiss ask first (start does not); validate says
+  the text becomes public; dismiss needs 10 to 300 characters counted as the server does and keeps the reason if the request fails.
+  `409` and "no answer" (0, 500, 502, 504) read the report again and say where it stands, repeating nothing; `503` says nothing was done.
+  The row shows the new state until the list is refreshed. Captures `docs/design/portal-maintenance/pr2-*`.
+- **Next:** PR 3 the history and the end-to-end; then #57.

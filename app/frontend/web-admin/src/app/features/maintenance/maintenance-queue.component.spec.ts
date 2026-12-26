@@ -360,4 +360,95 @@ describe('MaintenanceQueueComponent', () => {
       vi.useRealTimers();
     }
   });
+  it('after a move the row says the new state even though it no longer fits the filter, and the label follows the button', () => {
+    const { fixture, http, base, el, queue } = open();
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    const opener = el.querySelector<HTMLButtonElement>('button[data-open]')!;
+    expect(opener.getAttribute('aria-label')).toContain('Open the report of');
+    opener.click();
+    fixture.detectChanges();
+    expect(opener.getAttribute('aria-label')).toContain('Close the report of');
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    // The detail keeps only what the row does not say.
+    expect(el.querySelector('app-report-detail strong')).toBeNull();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === 'Dismiss this report')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('#dismiss-reason')).not.toBeNull();
+  });
+
+  it('writes the new state in the row after a validation, with no new request for the list', () => {
+    const { fixture, http, base, el, queue } = open();
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button[data-open]')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    const click = (text: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === text)!.click();
+    click('Validate');
+    fixture.detectChanges();
+    click('Yes, validate');
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}/validate`).flush({ ...REPORT, status: 'VALIDATED' });
+    fixture.detectChanges();
+    expect(el.querySelector('.report .badge')?.textContent?.trim()).toBe('Validated');
+    http.expectNone((r) => r.url.endsWith('/maintenance/reports') && r.method === 'GET');
+  });
+  describe('a move while the detail is closed', () => {
+    const start = () => {
+      const view = open();
+      view.queue().flush({ items: [REPORT], nextCursor: null });
+      view.fixture.detectChanges();
+      const opener = view.el.querySelector<HTMLButtonElement>('button[data-open]')!;
+      opener.click();
+      view.fixture.detectChanges();
+      view.http.expectOne(`${view.base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+      view.fixture.detectChanges();
+      const click = (text: string) => Array.from(view.el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === text)!.click();
+      click('Validate');
+      view.fixture.detectChanges();
+      click('Yes, validate');
+      const request = view.http.expectOne(`${view.base}/api/damage-reports/maintenance/reports/${REPORT.id}/validate`);
+      // The person closes the report while the request is on its way.
+      opener.click();
+      view.fixture.detectChanges();
+      return { ...view, request };
+    };
+
+    it('is not aborted by closing the detail, and the row says the new state when it answers', () => {
+      const { fixture, el, request } = start();
+      expect(el.querySelector('app-report-detail')).toBeNull();
+      expect(request.cancelled).toBe(false);
+      request.flush({ ...REPORT, status: 'VALIDATED' });
+      fixture.detectChanges();
+      expect(el.querySelector('.report .badge')?.textContent?.trim()).toBe('Validated');
+      expect(el.querySelector('.notice')?.textContent).toContain('Validated.');
+    });
+
+    it('says in the list, naming the report, when there was no answer', () => {
+      const { fixture, http, base, el, request } = start();
+      request.flush({ timestamp: 't', status: 504, error: 'e', message: 'x', path: '/p' }, { status: 504, statusText: 'e' });
+      http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+      fixture.detectChanges();
+      const notice = el.querySelector('.notice')!;
+      expect(notice.textContent).toContain('Report of Iluminación in Edificio Central · Piso 2');
+      expect(notice.textContent).toContain('it was not done');
+      notice.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.notice')).toBeNull();
+    });
+
+    it('does not start another move on the report while it is moving, even reopened', () => {
+      const { fixture, http, base, el } = start();
+      el.querySelector<HTMLButtonElement>('button[data-open]')!.click();
+      fixture.detectChanges();
+      http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+      fixture.detectChanges();
+      const validate = Array.from(el.querySelectorAll<HTMLButtonElement>('app-report-moves button')).find((b) => b.textContent?.trim() === 'Validate')!;
+      expect(validate.getAttribute('aria-disabled')).toBe('true');
+      validate.click();
+      http.expectNone(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}/validate`);
+    });
+  });
 });
