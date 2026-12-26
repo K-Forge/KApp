@@ -56,6 +56,16 @@ actor DemoBackend {
                 ))
             case "api/map/space-types":
                 return DemoResponse(status: 200, body: spaces.types())
+            case "api/lost-and-found/items":
+                if let first = files.read("get/api/lost-and-found/items.json"),
+                   let last = files.read("get/api/lost-and-found/items.next.json") {
+                    return DemoResponse(status: 200, body: DemoLostFound.items(
+                        firstPage: first, lastPage: last,
+                        categoryCode: request.query["categoryCode"],
+                        buildingCode: request.query["buildingCode"],
+                        cursor: request.query["cursor"]
+                    ))
+                }
             case "api/schedule/me/week":
                 // The same classes under the dates of the week asked for.
                 if let example = files.read("get/api/schedule/me/week.json"),
