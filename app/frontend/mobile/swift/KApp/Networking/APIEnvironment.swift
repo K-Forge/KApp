@@ -21,6 +21,9 @@ struct APIEnvironment: Equatable {
     /// The server a build was configured for (`BuildConfiguration`): the real one, not the mocks.
     static func server(_ baseURL: URL) -> APIEnvironment { APIEnvironment(name: "server", baseURL: baseURL) }
 
+    /// Whether this is the server a build was configured for, which is the one Microsoft's sign-in belongs to.
+    var isConfiguredServer: Bool { name == "server" }
+
     /// Whether the answers are the contracts' examples. Only the mocks let a client pick one with
     /// a `Prefer` header, which is how a debug build shows another profile's screens.
     var isMock: Bool { name == Self.mock.name || isDemo }

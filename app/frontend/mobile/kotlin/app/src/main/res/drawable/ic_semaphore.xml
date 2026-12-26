@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Semaforo: a traffic light, a rounded upright box with three lights in a column. Same 24-unit
+  viewport and 1.9 stroke as the other icons; the lights are small filled dots so they stay
+  readable at 24 dp. The colour is black because Compose tints it at the call site.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9,2 h6 a3,3 0 0 1 3,3 v14 a3,3 0 0 1 -3,3 h-6 a3,3 0 0 1 -3,-3 v-14 a3,3 0 0 1 3,-3 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,5.4 a1.7,1.7 0 1 0 0.001,0 Z M12,10.3 a1.7,1.7 0 1 0 0.001,0 Z M12,15.2 a1.7,1.7 0 1 0 0.001,0 Z" />
+</vector>

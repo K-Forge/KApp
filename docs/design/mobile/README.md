@@ -16,6 +16,7 @@ escribir la vista mirándolas, no para navegar. La del **Semáforo** es un proto
 | `Semaforo-lienzo.html` | Semáforo como lienzo (#311), interactivo: se arrastra, se amplía y se planea. Al final, bocetos de Inicio (#312) y Horario (#313). El pensum es el 1015 real; el estudiante es inventado |
 | `ObjetosPerdidos.html` | Objetos perdidos (#379): buscar, reclamar, código de entrega, entregar |
 | `ReportesDanos.html` | Reportes de daños (#417), para iOS y Android: entrada, mirar primero, sumarse, enviar, respuesta perdida, Mis reportes y retirar. Datos inventados, sin nombres de personas |
+| `Inicio-en-vivo.html` | Inicio y barra inferior (#496), interactivo y aprobado el 2026-12-26: la K y el panel de arriba cambian con lo que pasa ahora (salir a clase, en clase, evento, libre). Reemplaza a `HomeIOS` y `HomeAndroid`. Las siluetas salen del mapa de KApp y el suelo, de IDECA (CC BY 4.0); las clases y los eventos son inventados |
 | `Tokens.dc.html` | Paleta, semántica, tipografía, contraste |
 | `canvas.json` | Posición de cada lámina y las notas al margen |
 
