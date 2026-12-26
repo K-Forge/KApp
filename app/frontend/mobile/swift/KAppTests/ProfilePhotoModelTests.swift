@@ -133,4 +133,106 @@ final class ProfilePhotoModelTests: XCTestCase {
         XCTAssertNil(store.photo(userId: "user-a"))
         XCTAssertNil(store.original(userId: "user-a"))
     }
+
+    // MARK: Review of #466
+
+    private final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var number = 0
+        private var on = false
+        func next() -> Int { lock.withLock { number += 1; return number } }
+        var flag: Bool { get { lock.withLock { on } } set { lock.withLock { on = newValue } } }
+    }
+
+    private func solid(red: Bool, _ side: Int) -> CGImage {
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(CGColor(red: red ? 1 : 0, green: 0, blue: red ? 0 : 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        return context.makeImage()!
+    }
+
+    private func isRed(_ image: CGImage) -> Bool {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel[0] > pixel[2]
+    }
+
+    func testSavesAndRemovalsAtTheSameTimeNeverLeaveHalfAPair() {
+        let store = LocalAvatar(folder: folder)
+        let redPhoto = solid(red: true, 64), redOriginal = solid(red: true, 128)
+        let bluePhoto = solid(red: false, 64), blueOriginal = solid(red: false, 128)
+        DispatchQueue.concurrentPerform(iterations: 60) { index in
+            switch index % 3 {
+            case 0: store.save(userId: "u", photo: redPhoto, original: redOriginal)
+            case 1: store.save(userId: "u", photo: bluePhoto, original: blueOriginal)
+            default: store.remove(userId: "u")
+            }
+        }
+        let photo = store.photo(userId: "u"), original = store.original(userId: "u")
+        XCTAssertEqual(photo == nil, original == nil, "both are there or neither is")
+        if let photo, let original { XCTAssertEqual(isRed(photo), isRed(original), "both come from the same picture") }
+    }
+
+    func testAReadThatWasSlowNeverUndoesWhatWasSavedMeanwhile() async throws {
+        let store = LocalAvatar(folder: folder)
+        let gate = DispatchSemaphore(value: 0), calls = Box()
+        let model = ProfilePhotoModel(store: store, loadPhoto: { store, id in
+            if calls.next() == 1 { gate.wait(); return nil }
+            return store.photo(userId: id)
+        })
+        model.useAccount("user-a")
+        await model.pick(try pickedFile())
+        await model.save(crop(try XCTUnwrap(model.adjusting)))
+        XCTAssertNotNil(model.image)
+        gate.signal()
+        await model.loaded()
+        XCTAssertNotNil(model.image, "the old read, which found nothing, is dropped")
+    }
+
+    func testASaveThatEndsLateStillShowsWhatIsOnTheDiskEvenIfAnotherPictureWasChosen() async throws {
+        let gate = DispatchSemaphore(value: 0), started = Box(), calls = Box()
+        let store = LocalAvatar(folder: folder, writeFile: { data, url in
+            if calls.next() == 1 { started.flag = true; gate.wait() }
+            try LocalAvatar.writeProtected(data, to: url)
+        })
+        let model = ProfilePhotoModel(store: store)
+        model.useAccount("user-a")
+        await model.loaded()
+        await model.pick(try pickedFile())
+        let first = try XCTUnwrap(model.adjusting)
+        let saving = Task { await model.save(crop(first)) }
+        while !started.flag { try await Task.sleep(for: .milliseconds(10)) }
+        await model.pick(try pickedFile(640, 640))
+        let second = try XCTUnwrap(model.adjusting)
+        gate.signal()
+        await saving.value
+        XCTAssertNotNil(model.image, "what was written for this account is what is shown")
+        XCTAssertEqual(model.adjusting?.image.width, second.image.width, "the newer choice stays open")
+    }
+
+    func testAFailedSaveKeepsAjustarOpenToTryAgain() async throws {
+        let failing = Box()
+        failing.flag = true
+        let store = LocalAvatar(folder: folder, writeFile: { data, url in
+            if failing.flag { throw CocoaError(.fileWriteUnknown) }
+            try LocalAvatar.writeProtected(data, to: url)
+        })
+        let model = ProfilePhotoModel(store: store)
+        model.useAccount("user-a")
+        await model.loaded()
+        await model.pick(try pickedFile())
+        let picture = try XCTUnwrap(model.adjusting)
+        await model.save(crop(picture))
+        XCTAssertEqual(model.problem, .couldNotSave)
+        XCTAssertNotNil(model.adjusting, "the picture is still there")
+        XCTAssertFalse(model.busy)
+        failing.flag = false
+        await model.save(crop(picture))
+        XCTAssertNil(model.problem)
+        XCTAssertNil(model.adjusting)
+        XCTAssertNotNil(model.image)
+    }
 }
