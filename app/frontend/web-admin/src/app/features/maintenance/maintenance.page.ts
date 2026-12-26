@@ -50,7 +50,7 @@ type Phase = { name: 'loading' } | { name: 'ready' } | { name: 'problem'; proble
           </div>
         }
         @case ('ready') {
-          <app-maintenance-queue [categories]="categories()" [buildings]="buildings()" [placesProblem]="placesProblem()" />
+          <app-maintenance-queue [categories]="categories()" [buildings]="buildings()" [placesProblem]="placesProblem()" (retryPlaces)="loadPlaces()" />
         }
       }
     </div>
@@ -100,7 +100,7 @@ export class MaintenancePage {
   }
 
   /** The map names the places. If it cannot, the filters by place are off and the reports are not held back. */
-  private loadPlaces(): void {
+  loadPlaces(): void {
     this.placesProblem.set(false);
     this.service.buildings().subscribe({
       next: (buildings) => this.buildings.set(buildings),

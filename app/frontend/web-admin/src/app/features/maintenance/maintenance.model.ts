@@ -61,6 +61,8 @@ export interface MapBuilding {
 export interface MapSpace {
   code: string;
   name: string;
+  /** What is printed on the door; absent when the door has nothing on it. */
+  doorCode?: string | null;
 }
 
 export interface QueueFilter {

@@ -63,6 +63,10 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
     </section>
   `,
   styles: `
+    :host {
+      display: block;
+      width: 100%;
+    }
     h2,
     p {
       margin: 0;
