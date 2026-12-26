@@ -280,6 +280,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # The reports of the access rules are not kept: a failure there can say which operation let a caller in, and an
+      # artifact of this repository is public. The log carries only counts and codes.
+      - name: Drop the access rules' reports
+        if: ${{ failure() }}
+        run: rm -f app/backend/e2e/target/surefire-reports/*AccessRulesTest*
+
       - name: Upload the journeys' reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

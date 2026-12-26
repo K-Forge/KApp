@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.e2e;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import co.edu.konradlorenz.kapp.e2e.Api.Answer;
 import co.edu.konradlorenz.kapp.e2e.Api.Session;
@@ -107,10 +108,10 @@ class AccessRulesTest {
             }
             int got = call(operation, null).status();
             if (got != rule.path("withoutToken").asInt()) {
-                problems.add(operation.key() + " with no token: " + got + ", the rule says " + rule.path("withoutToken").asInt());
+                problems.add(code(operation));
             }
         }
-        assertTrue(problems.isEmpty(), String.join("; ", problems));
+        report("no token", problems);
     }
 
     @Test
@@ -128,11 +129,11 @@ class AccessRulesTest {
             for (Map.Entry<String, String> token : bad.entrySet()) {
                 int got = call(operation, token.getValue()).status();
                 if (got != rule.path("badToken").asInt()) {
-                    problems.add(operation.key() + " with " + token.getKey() + ": " + got + ", the rule says " + rule.path("badToken").asInt());
+                    problems.add(code(operation));
                 }
             }
         }
-        assertTrue(problems.isEmpty(), String.join("; ", problems));
+        report("bad token", problems);
     }
 
     @Test
@@ -148,22 +149,22 @@ class AccessRulesTest {
             JsonNode expected = rule.path("wrongRole");
             if (outsider == null) {
                 if (!expected.isNull()) {
-                    problems.add(operation.key() + ": the rule expects " + expected.asInt() + " for a person outside its roles, but every person made holds one of them");
+                    problems.add(code(operation));
                 } else if (rule.path("why").asText("").isBlank()) {
-                    problems.add(operation.key() + ": no person is outside its roles, and the rule does not say why");
+                    problems.add(code(operation));
                 }
                 continue;
             }
             if (expected.isNull()) {
-                problems.add(operation.key() + ": the rule says no person is outside its roles, but " + outsider.getKey() + " is");
+                problems.add(code(operation));
                 continue;
             }
             int got = call(operation, outsider.getValue().accessToken()).status();
             if (got != expected.asInt()) {
-                problems.add(operation.key() + " as " + outsider.getKey() + ": " + got + ", the rule says " + expected.asInt());
+                problems.add(code(operation));
             }
         }
-        assertTrue(problems.isEmpty(), String.join("; ", problems));
+        report("wrong role", problems);
     }
 
     @Test
@@ -183,6 +184,29 @@ class AccessRulesTest {
                 "POST /auth/microsoft",
                 "POST /auth/refresh",
                 "POST /auth/visitor-passes/{code}/redeem"), open, "The operations open without a session are not the ones written down");
+    }
+
+    /** Short, stable name of an operation: its place in `access-rules.json`, which is what a report says instead of the operation. */
+    private String code(Operation operation) {
+        int index = 0;
+        for (String key : rules.keySet()) {
+            if (key.equals(operation.key())) {
+                return "r" + String.format("%03d", index);
+            }
+            index++;
+        }
+        return "r???";
+    }
+
+    /**
+     * These messages go to a log anybody can read, so a failure says how many cases and which operations, by code, and
+     * nothing about which token was believed or what came back. The codes are read against `access-rules.json`.
+     */
+    private static void report(String caseType, List<String> problems) {
+        if (!problems.isEmpty()) {
+            List<String> codes = new ArrayList<>(new java.util.TreeSet<>(problems));
+            fail(problems.size() + " case(s) of '" + caseType + "' did not answer what their rule says; operations " + codes);
+        }
     }
 
     /** The first person made whose roles share none with the operation's. */
