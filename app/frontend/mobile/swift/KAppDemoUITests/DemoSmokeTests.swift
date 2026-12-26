@@ -42,22 +42,35 @@ final class DemoSmokeTests: XCTestCase {
         }
     }
 
-    /// With `TEST_RUNNER_DEMO_SHOTS_DIR` set, a capture of every screen lands there: how the repository's
-    /// pictures of the demo are made. Without it, nothing is written.
-    /// Scrolls until the whole element is above whatever covers the bottom of the screen: the tab bar and, while a plan is
-    /// being edited, the palette (its "Deshacer" button is the palette's top edge). `isHittable` is not enough: a row
-    /// half behind the bar is hittable at a point that the bar covers, and the tap lands on a tab. Far away it swipes;
-    /// near, it drags a short way so as not to pass the element.
-    private func scrollClear(_ app: XCUIApplication, _ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        func limit() -> CGFloat {
-            var bottom = app.frame.height
-            let tabs = app.tabBars.firstMatch
-            if tabs.exists { bottom = min(bottom, tabs.frame.minY) }
-            let palette = app.buttons["Deshacer"]
-            if palette.exists, palette.frame.minY > 0 { bottom = min(bottom, palette.frame.minY) }
-            return bottom
+    /// Scrolls until the whole element is above what covers the bottom of the screen, and fails if it cannot. `isHittable`
+    /// is not enough: a row half behind the bar is hittable at a point the bar covers, and the tap lands on a tab.
+    /// - `behindBar`: the floating tab bar (`KTabBar`, a row of buttons, not a `UITabBar`) is over the screen. Its top edge
+    ///   is that of its "Perfil" button, which every profile has, less a margin for the bar's padding and shadow. A full
+    ///   screen such as lost objects has no bar: say `false`.
+    /// - `behindPalette`: a plan is being edited and its palette is over the list. Its top edge is its "Deshacer" button.
+    /// A bar or a palette that is promised and not found is a failure, never the screen's height.
+    /// Far away it swipes; near, it drags a short way so as not to pass the element.
+    private func scrollClear(_ app: XCUIApplication, _ element: XCUIElement, behindBar: Bool = true, behindPalette: Bool = false,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        func limit() -> CGFloat? {
+            var edges: [CGFloat] = []
+            if behindBar {
+                let profile = app.buttons["Perfil"]
+                guard profile.exists else { return nil }
+                edges.append(profile.frame.minY - 8)
+            }
+            if behindPalette {
+                let undo = app.buttons["Deshacer"]
+                guard undo.exists else { return nil }
+                edges.append(undo.frame.minY - 8)
+            }
+            return edges.min() ?? app.frame.height
         }
-        func clear() -> Bool { element.exists && element.frame.maxY < limit() && element.frame.minY > app.frame.height * 0.12 }
+        func clear() -> Bool {
+            guard let limit = limit() else { return false }
+            return element.exists && element.frame.maxY < limit && element.frame.minY > app.frame.height * 0.12
+        }
+        XCTAssertNotNil(limit(), "the bar or the palette that covers the bottom is on screen", file: file, line: line)
         for _ in 0..<40 where !clear() {
             if !element.exists || element.frame.minY > app.frame.height {
                 app.swipeUp(velocity: .fast)
@@ -66,9 +79,11 @@ final class DemoSmokeTests: XCTestCase {
                 from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
             }
         }
-        XCTAssertTrue(clear(), "the element is fully above the bars that cover the bottom", file: file, line: line)
+        XCTAssertTrue(clear(), "the element is fully above what covers the bottom", file: file, line: line)
     }
 
+    /// With `TEST_RUNNER_DEMO_SHOTS_DIR` set, a capture of every screen lands there: how the repository's
+    /// pictures of the demo are made. Without it, nothing is written.
     private func save(_ app: XCUIApplication, _ name: String) {
         guard let directory = ProcessInfo.processInfo.environment["DEMO_SHOTS_DIR"] else { return }
         let file = URL(fileURLWithPath: directory).appendingPathComponent("\(name).png")
@@ -135,12 +150,12 @@ final class DemoSmokeTests: XCTestCase {
         func course(in semester: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Gerencia de Proyectos TIC", "semestre \(semester)")).firstMatch
         }
-        func reveal(_ element: XCUIElement) { scrollClear(app, element) }
+        func reveal(_ element: XCUIElement, planning: Bool) { scrollClear(app, element, behindPalette: planning) }
         // The palette goes to semester X and the tap paints the course there.
         let ten = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Semestre X,")).firstMatch
         XCTAssertTrue(ten.waitForExistence(timeout: 20), "the palette offers semester X")
         ten.tap()
-        reveal(course(in: "IX"))
+        reveal(course(in: "IX"), planning: true)
         XCTAssertTrue(course(in: "IX").exists, "the course starts in semester IX")
         course(in: "IX").tap()
         XCTAssertTrue(course(in: "X").waitForExistence(timeout: 20), "the course moved to semester X")
@@ -151,7 +166,7 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Semáforo"].waitForExistence(timeout: 20))
         app.buttons["Semáforo"].tap()
         app.buttons["Lista"].tap()
-        reveal(course(in: "X"))
+        reveal(course(in: "X"), planning: false)
         XCTAssertTrue(course(in: "X").exists, "the move is still there after coming back")
         XCTAssertEqual(app.activityIndicators.count, 0)
     }
