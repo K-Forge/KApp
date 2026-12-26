@@ -80,7 +80,7 @@ public class LocalIdentityProvider implements IdentityProviderPort {
         Credential credential = verify(password.email(), password.rawPassword());
         requireAllowedRole(credential, password.allowedRoles());
         if (credential.mustChangePassword()) {
-            log.info("Sign-in refused for {}: the password is temporary", credential.email());
+            log.info("Sign-in refused for account {}: the password is temporary", credential.userId());
             throw new PasswordChangeRequiredException();
         }
         return new AuthenticatedIdentity(
@@ -96,7 +96,7 @@ public class LocalIdentityProvider implements IdentityProviderPort {
         if (allowedRoles.isEmpty() || credential.roles().stream().anyMatch(allowedRoles::contains)) {
             return;
         }
-        log.info("Sign-in refused for {}: roles {} are none of {}", credential.email(), credential.roles(), allowedRoles);
+        log.info("Sign-in refused for account {}: roles {} are none of {}", credential.userId(), credential.roles(), allowedRoles);
         throw new RoleNotAllowedException();
     }
 
@@ -118,8 +118,7 @@ public class LocalIdentityProvider implements IdentityProviderPort {
 
         if (found.isEmpty() || !passwordMatches) {
             // Logged with the reason, returned without it.
-            log.info("Failed sign-in for {}: known={}, passwordMatches={}",
-                    email, found.isPresent(), passwordMatches);
+            log.info("Failed sign-in: account known={}, passwordMatches={}", found.isPresent(), passwordMatches);
             throw new InvalidCredentialsException();
         }
 
@@ -129,16 +128,16 @@ public class LocalIdentityProvider implements IdentityProviderPort {
         // an account can legitimately be ACTIVE with an unproven address when the
         // deployment does not require verification.
         if (credential.status() == Credential.Status.PENDING_VERIFICATION) {
-            log.info("Sign-in refused for {}: address not confirmed yet", email);
+            log.info("Sign-in refused for account {}: address not confirmed yet", credential.userId());
             throw new AccessDeniedException("E-mail address has not been confirmed");
         }
         if (!credential.canSignIn()) {
-            log.info("Sign-in refused for {}: status={}", email, credential.status());
+            log.info("Sign-in refused for account {}: status={}", credential.userId(), credential.status());
             throw new InvalidCredentialsException();
         }
         if (credential.temporaryPasswordExpired(Instant.now())) {
-            log.info("Sign-in refused for {}: the temporary password expired at {}",
-                    email, credential.temporaryPasswordExpiresAt());
+            log.info("Sign-in refused for account {}: the temporary password expired at {}",
+                    credential.userId(), credential.temporaryPasswordExpiresAt());
             throw new InvalidCredentialsException();
         }
         return credential;
