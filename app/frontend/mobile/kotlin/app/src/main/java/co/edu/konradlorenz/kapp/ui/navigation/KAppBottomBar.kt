@@ -65,6 +65,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import co.edu.konradlorenz.kapp.R
 import co.edu.konradlorenz.kapp.ui.common.LocalGoHome
@@ -239,12 +242,15 @@ private fun KAppBottomBar(
                     .then(surfaceModifier(BarShape)),
             ) {
                 // The tabs keep their full width inside and are clipped by the shrinking capsule, so they do not reflow while it moves.
-                Box(
-                    modifier = Modifier
-                        .wrapContentWidth(Alignment.Start, unbounded = true)
-                        .requiredWidth(full)
-                        .graphicsLayer { alpha = 1f - folded },
-                ) { OpenBar(current, destinations, onSelect, full) }
+                // Not composed once folded: with a keyboard or a switch they would stay reachable without being seen.
+                if (folded < 1f) {
+                    Box(
+                        modifier = Modifier
+                            .wrapContentWidth(Alignment.Start, unbounded = true)
+                            .requiredWidth(full)
+                            .graphicsLayer { alpha = 1f - folded },
+                    ) { OpenBar(current, destinations, onSelect, full) }
+                }
                 Icon(
                     painter = painterResource(current.icon),
                     contentDescription = null,
@@ -385,12 +391,21 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, enabled: Bo
         is BarContext.Lesson -> stringResource(R.string.home_directions)
         BarContext.FindRoom -> stringResource(R.string.bar_find_room)
     }
+    // TalkBack reads the whole of it, not the summary that fits: the full name, when and where, and what it does.
+    val spoken = when (context) {
+        is BarContext.Lesson -> "${context.course}. ${lessonLine(context)}. $label"
+        BarContext.FindRoom -> label
+    }
+    // A summary of one line and one line, always the height of the circle and level with it; its text stops growing at 1.2x.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.2f))) {
     Row(
         modifier = modifier
-            .heightIn(min = BarHeight)
+            .height(BarHeight)
             .then(surfaceModifier(shape))
             .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
-            .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            .clearAndSetSemantics { contentDescription = spoken }
+            .padding(start = 18.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -403,13 +418,16 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, enabled: Bo
                         lineHeight = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = lessonLine(context),
                         fontSize = 12.sp,
                         lineHeight = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 // The action is the capsule itself ("Cómo llegar" is what it says to TalkBack); the arrow is its mark.
@@ -433,6 +451,7 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, enabled: Bo
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+    }
     }
 }
 
