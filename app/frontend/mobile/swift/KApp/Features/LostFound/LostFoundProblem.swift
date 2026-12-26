@@ -66,12 +66,20 @@ enum LostFoundProblem: Error, Equatable {
         return .invalid(field: read?.details?.compactMap(\.field).first, message: read?.message)
     }
 
+    /// "1 segundo", "30 segundos", "2 minutos": the wait the service asked for, in the unit a person counts in.
+    static func wait(_ seconds: Int) -> String {
+        if seconds <= 1 { return "1 segundo" }
+        if seconds <= 60 { return "\(seconds) segundos" }
+        let minutes = (seconds + 59) / 60
+        return minutes == 1 ? "1 minuto" : "\(minutes) minutos"
+    }
+
     /// The words for a list or a search that could not be read.
     var listMessage: String {
         switch self {
         case .offline: "Sin conexión no podemos mostrar los objetos. Conéctate e inténtalo de nuevo."
         case .unavailable: "Objetos perdidos no está disponible por ahora. Inténtalo más tarde."
-        case .busy(let seconds): "Objetos perdidos está ocupado. Inténtalo de nuevo en \(seconds) segundos."
+        case .busy(let seconds): "Objetos perdidos está ocupado. Inténtalo de nuevo en \(Self.wait(seconds))."
         case .forbidden: "Tu cuenta no puede usar Objetos perdidos."
         case .signedOut: "Tu sesión expiró. Vuelve a ingresar."
         default: "No pudimos consultar los objetos. Inténtalo de nuevo en un momento."
