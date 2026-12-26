@@ -27,12 +27,13 @@ struct SemesterFigures: Equatable {
         inProgressFraction = min(max(Double(summary.creditsInProgress) / total, 0), 1 - passedFraction)
     }
 
-    static func credits(_ count: Int, _ kind: String) -> String {
-        count == 1 ? "1 crédito \(kind)" : "\(count) créditos \(kind)"
-    }
+    /// The three counts, in Android's words: the unit ("Créditos") is said once over them.
+    var passedText: String { passed == 1 ? "1 aprobado" : "\(passed) aprobados" }
+    var inProgressText: String { "\(inProgress) en curso" }
+    var remainingText: String { remaining == 1 ? "1 restante" : "\(remaining) restantes" }
 
     var accessibilityLabel: String {
-        "Tu semestre: semestre \(level), \(percent) % del plan. \(Self.credits(passed, "aprobado")), \(Self.credits(inProgress, "en curso")), \(Self.credits(remaining, "por cursar"))."
+        "Tu semestre: semestre \(level), \(percent) % del plan. Créditos: \(passedText), \(inProgressText), \(remainingText)."
     }
 }
 
@@ -66,15 +67,19 @@ struct SemesterCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Semestre \(figures.level)").font(KType.rowTitle).foregroundStyle(KColor.text)
                         Spacer(minLength: 8)
-                        Text("\(figures.percent) %")
-                            .font(.title.weight(.bold))
-                            .foregroundStyle(KColor.brandText)
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text("\(figures.percent) %")
+                                .font(.title.weight(.bold))
+                                .foregroundStyle(KColor.brandText)
+                            Text("del plan").font(KType.label).foregroundStyle(KColor.textSoft)
+                        }
                     }
                     bar
                     VStack(alignment: .leading, spacing: 2) {
-                        legend(figures.passed, "aprobados", color(.passed))
-                        legend(figures.inProgress, "en curso", color(.inProgress))
-                        legend(figures.remaining, "por cursar", KColor.border)
+                        Text("Créditos").font(KType.label.weight(.semibold)).foregroundStyle(KColor.textSoft)
+                        legend(figures.passedText, color(.passed))
+                        legend(figures.inProgressText, color(.inProgress))
+                        legend(figures.remainingText, KColor.border)
                     }
                 }
                 .padding(14)
@@ -107,10 +112,10 @@ struct SemesterCard: View {
         .accessibilityHidden(true)
     }
 
-    private func legend(_ count: Int, _ kind: String, _ swatch: Color) -> some View {
+    private func legend(_ text: String, _ swatch: Color) -> some View {
         HStack(spacing: 8) {
             Circle().fill(swatch).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text("\(count) \(kind)").font(KType.meta).foregroundStyle(KColor.textSoft)
+            Text(text).font(KType.meta).foregroundStyle(KColor.textSoft)
         }
     }
 }

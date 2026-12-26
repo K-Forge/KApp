@@ -30,7 +30,6 @@ struct HomeView: View {
             },
             trailing: { avatar }
         ) {
-
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {

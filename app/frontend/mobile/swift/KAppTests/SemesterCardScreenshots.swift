@@ -40,7 +40,7 @@ final class SemesterCardScreenshots: XCTestCase {
         ]))
         let home = HomeModel(service: stub, calendar: calendar)
         let figures = try XCTUnwrap(SemesterFigures(ProgressSummary(
-            creditsPassed: 60, creditsInProgress: 15, creditsRemaining: 105, totalCredits: 180, percentComplete: 78.9, currentLevel: 5
+            creditsPassed: 112, creditsInProgress: 8, creditsRemaining: 23, totalCredits: 143, percentComplete: 78.3, currentLevel: 5
         )))
         for (name, dark, size) in [("claro", false, DynamicTypeSize.large), ("oscuro", true, .large), ("texto-grande-claro", false, .accessibility3)] {
             let screen = ScrollView {
