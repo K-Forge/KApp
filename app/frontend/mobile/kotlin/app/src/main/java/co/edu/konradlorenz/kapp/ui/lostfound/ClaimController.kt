@@ -74,7 +74,14 @@ class ClaimController(
         state = ClaimFormState.Sending
         scope.launch {
             // What is there now, so a claim that arrives with a lost answer can be told from an old one.
-            val before = (firstPage() as? LostFoundResult.Ok)?.value?.items?.map { it.id }?.toSet()
+            // If this cannot be read nothing has been sent, so nothing is: the text stays and the person retries.
+            val before = when (val read = firstPage()) {
+                is LostFoundResult.Ok -> read.value.items.map { it.id }.toSet()
+                is LostFoundResult.Failed -> {
+                    state = ClaimFormState.Editing(problem = read.problem)
+                    return@launch
+                }
+            }
             state = when (val result = claim(itemId, text)) {
                 is LostFoundResult.Ok -> ClaimFormState.Sent
                 is LostFoundResult.Failed ->
