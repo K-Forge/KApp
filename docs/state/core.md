@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-26, `develop` at `83e0977`.
+> Owner: Core. As of 2026-12-26 in the evening, `develop` at `696c18c`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -36,15 +36,19 @@ Lines on the canvas: one kind only, solid, for the prerequisites printed in the 
 
 ## The queue
 
-**iOS goes first** (Brian, 2026-12-25). He will connect an iPhone and two Android phones to try the app by hand, so iOS
-has to catch up with Android. Kotlin is paused; Swift and Backend are the two active sessions, one purpose each.
+**Both apps working on both phones comes first** (Brian, 2026-12-26). His Android phone (an LG with a 720x1520 screen
+and Android 10) and his iPhone 16e always get the real app from the latest `develop`, never the demo, which is for people who
+look from the internet. The LG reaches the dev server over USB for now; the iPhone waits for MSAL (#135) and for the public
+entrance (#492).
+
+**The app is portrait only, on both platforms.** The active tab always shows its name, and an icon has to be what it
+opens.
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | #468 the differences with Android, screen by screen. Done: the visitor's "Salir" (#470), the map's name for a room (#472), a course's detail (#473), the shared words (#475), "Tu semestre" in Inicio (#478), and the building's address and the wing (#480). Now: row 15, Horario with large text | #310 and what a real iPhone shows (#477) |
-| Swift, second session | Finished: #424 the iOS demo answers everything with no server, the visitor pass included (#471, #476) | Closed; Backend takes its slot |
-| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, and so are validate and start (#427) and maintenance's own reads (#479): the service answers all of contract 1.0.0, off on the dev server, and only its notices are left. Now: the portal's desk (#415), below | #57 the end-to-end journeys in CI, which unblocks #46. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
-| Kotlin | Paused. #379 lost objects: only the hand-in is left, noted in [kotlin.md](kotlin.md) | The hand-in, #396 floor drag limit, #393 notices inbox, #416 damage reports, and what iOS does better: #462, #465, #469 |
+| Kotlin | Portrait only, the active tab's name at 320 dp, and a real traffic light for Semáforo. #494 is done: the bottom bar (#501), small screens (#500, #503, #504) and the `preview` build, which starts in about 0.7 s on the LG | The live Inicio (#496), one piece per pull request; #499 the bar the user arranges; #416, #469, #396, #393, #462, #465 |
+| Swift | #135 the real Microsoft sign-in with MSAL. The server and the tenant come from an ignored file (#495) | The new bottom bar, then the live Inicio (#496) |
+| Backend | #492 the public entrance, after every operation is tested against its access rule (#505, #506). The student's journey runs in CI (#486) and no e-mail reaches a log (#502) | Someone else's data and what each answer shows, then limits, the route list and the entrance itself, off by default. Then the rest of #57 |
 | Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
@@ -76,8 +80,7 @@ run the service. It waits for the Firebase project, an Atlas account and Brian's
 **Two classes never overlap** (Brian, 2026-12-24): SINU does not allow it. Only a university event or a club meeting
 could coincide with a class, so Horario's side-by-side columns are for those. No crossing classes in sample data.
 
-Waiting for something outside the code: #58, #220 and #248 (sketches and measures), #59 (production server) and #135
-(the iOS app's registration).
+Waiting for something outside the code: #58, #220 and #248 (sketches and measures), and #59 (production server).
 
 ## Merged on 2026-12-24
 
@@ -91,8 +94,9 @@ absorbed by #311.
 On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408, #410 to #414, #418 to #423, and #425 to #448. Issues closed: #44, #45,
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
-On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476 and #478 to #481. Issues closed: #47, #137, #417, #424, #456
-and #459.
+On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476, #478 to #491,
+#493, #495, #497, #498 and #500 to #504. Issues closed: #47, #137, #417, #424, #456,
+#459 and #494.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
   code could change which resource map-service was asked for. Both services that name a place now accept only the map's
@@ -107,12 +111,14 @@ and #459.
   the result on the pull request before merging (#328, #334, #395, #399, #400).
 - **One simulator at a time.** Three test runs at once left the Mac unusable on 2026-12-25. Every local iOS test, by any
   session, goes through `lockf -k /tmp/kapp-simulator.lock xcodebuild test … -parallel-testing-enabled NO`.
-- #135 stays open only for MSAL on iOS, which waits for the app's registration (below).
+- The iOS app is registered in the test tenant since 2026-12-26, so MSAL on iOS (#135) can go on.
 
 ## Waiting on Brian
 
-- **The phones**: the iPhone (iOS 17 or later, Developer Mode, and an Apple ID in Xcode; the steps are in the iOS
-  README, "The demo build"; with a free account the app expires after 7 days) and the two Android phones (USB debugging, Android 8 or later). Core compares the two and recommends one.
+- **The phones**: both are connected and take the app. Pending: a second Android phone to compare, and a complete
+  Microsoft sign-in with the `preview` build.
+- **The university's word on animating the K** (#496): it is its logo.
+- **Opening the public entrance** (#492): Core tells him before anything changes on the server.
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
 - **A release to `main`**, after he tries the phones: GitHub's three dependency alerts (one critical) are on `main` and
@@ -125,8 +131,6 @@ and #459.
   breaks.
 - **One real Microsoft sign-in** on Android with MSAL 8.7.1 (#295).
 - **Android platform 37.1** on the computers of whoever builds the app.
-- **The iOS app in the test tenant**, for MSAL on iOS (#135): Entra → App registrations → KApp → Authentication →
-  iOS / macOS, bundle id `co.edu.konradlorenz.kapp`. Swift uses the fake sign-in until then.
 - **The 9A measures** (84 to 94 in the survey sheet), for the provisional Carrera 9A exit of EC P1 (#221, #248).
 - **The photos of the plans**: `levantamiento edificios/` is almost entirely in iCloud only. Brian downloads the folder
   from Finder, and then #256 resumes.
