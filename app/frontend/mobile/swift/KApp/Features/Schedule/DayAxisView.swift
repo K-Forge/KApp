@@ -9,7 +9,8 @@ extension ScheduleModel {
 /// The days the Día and 2 días views show, on a time axis, swipeable to the day before and after.
 ///
 /// With large text the axis gives way to the list of classes: a row has to grow with its text, and a
-/// row that is as tall as its class cannot.
+/// row that is as tall as its class cannot. It does so from xxxLarge, like Android, which switches at
+/// a font scale of 1.3: xxxLarge is 1.35 and xxLarge 1.23.
 struct DayArea: View {
     let model: ScheduleModel
     /// Weekday indices, 0 being Monday: one for Día, two for 2 días.
@@ -18,7 +19,7 @@ struct DayArea: View {
 
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if typeSize >= .xxxLarge {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(days, id: \.self) { day in
                         if days.count > 1 {
@@ -156,6 +157,9 @@ private struct AxisDays: View {
                 Text(String(format: "%02d:00", hour))
                     .font(KType.label)
                     .foregroundStyle(KColor.textSoft)
+                    // One line always: "08:00" broke into "08:0" and "0" from xLarge on.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .frame(width: gutter - 6, alignment: .trailing)
                     .offset(y: y - 7)
                 Rectangle()
