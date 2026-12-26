@@ -187,10 +187,9 @@ extension MapView {
     fileprivate func reportHere(_ space: FloorSpace) -> (() -> Void)? {
         guard let damageReports, let building = model.buildingCode, let floor = model.floorCode else { return nil }
         return {
-            Task {
-                await damageReports.choose(building: building, floor: floor, space: space.code)
-                reporting = true
-            }
+            // At once: the screen shows "Leyendo…" itself, and never the list of the place before.
+            damageReports.open(building: building, floor: floor, space: space.code)
+            reporting = true
         }
     }
 }
