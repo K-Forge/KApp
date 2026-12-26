@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { map } from 'rxjs';
 import { ApiClientService } from '../../core/http/api-client.service';
+import { tidyReason } from './maintenance-format';
 import type { DamageCategory, MaintenanceReport, MapBuilding, MapSpace, Page, QueueFilter } from './maintenance.model';
 
 const BASE = '/api/damage-reports';
@@ -37,5 +38,23 @@ export class MaintenanceService {
     return this.api
       .get<{ spaces: MapSpace[] }>(`/api/map/buildings/${encodeURIComponent(buildingCode)}/floors/${encodeURIComponent(floorCode)}`)
       .pipe(map((floor) => floor.spaces));
+  }
+
+  /** `REPORTED` to `VALIDATED`: the text becomes visible to every member. */
+  validate(id: string): Observable<MaintenanceReport> {
+    return this.api.post(`${BASE}/maintenance/reports/${encodeURIComponent(id)}/validate`, null);
+  }
+
+  start(id: string): Observable<MaintenanceReport> {
+    return this.api.post(`${BASE}/maintenance/reports/${encodeURIComponent(id)}/start`, null);
+  }
+
+  resolve(id: string): Observable<MaintenanceReport> {
+    return this.api.post(`${BASE}/maintenance/reports/${encodeURIComponent(id)}/resolve`, null);
+  }
+
+  /** The reason goes in the body only, and its author reads it. */
+  dismiss(id: string, reason: string): Observable<MaintenanceReport> {
+    return this.api.post(`${BASE}/maintenance/reports/${encodeURIComponent(id)}/dismiss`, { reason: tidyReason(reason) });
   }
 }
