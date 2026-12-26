@@ -20,6 +20,7 @@ import co.edu.konradlorenz.kapp.data.semaphore.WriteResult
 import co.edu.konradlorenz.kapp.data.semaphore.canvasLinks
 import co.edu.konradlorenz.kapp.data.semaphore.orderWarnings
 import co.edu.konradlorenz.kapp.data.semaphore.semesterOfLevel
+import co.edu.konradlorenz.kapp.ui.common.TestDataNotice
 import co.edu.konradlorenz.kapp.ui.common.CompactBandHeight
 import co.edu.konradlorenz.kapp.ui.theme.SemesterColors
 import co.edu.konradlorenz.kapp.ui.theme.romanSemester
@@ -547,20 +548,7 @@ private fun CreditsBar(passed: Int, inProgress: Int, total: Int) {
 
 /** `source: TEST` (issue #44): say plainly that none of this is the student's record. */
 @Composable
-private fun TestNotice() {
-    Text(
-        text = stringResource(R.string.semaphore_test_notice),
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(InProgress.copy(alpha = 0.35f))
-            .padding(12.dp),
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        color = tones.onLime,
-    )
-}
+private fun TestNotice() = TestDataNotice(stringResource(R.string.semaphore_test_notice))
 
 /** The pensum as published, each plan, and a new one. The chosen one is what the grid shows. */
 @Composable

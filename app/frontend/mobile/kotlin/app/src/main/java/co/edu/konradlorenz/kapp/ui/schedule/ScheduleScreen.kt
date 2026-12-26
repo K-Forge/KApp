@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.konradlorenz.kapp.R
+import co.edu.konradlorenz.kapp.ui.common.TestDataNotice
 import co.edu.konradlorenz.kapp.ui.common.roomText
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.ClassRef
@@ -360,20 +361,7 @@ private fun WalkWarnings(warnings: List<WalkWarning>) {
 }
 
 @Composable
-private fun TestNotice() {
-    Text(
-        text = stringResource(R.string.schedule_test_notice),
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(InProgress.copy(alpha = 0.35f))
-            .padding(12.dp),
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        color = tones.onLime,
-    )
-}
+private fun TestNotice() = TestDataNotice(stringResource(R.string.schedule_test_notice))
 
 /** The date and classes of what Día or 2 días shows: the day open, and the next for 2 días; empty in the other views. */
 private fun shownDays(week: WeekAgenda?, viewModel: ScheduleViewModel): List<Pair<LocalDate, List<ClassOccurrence>>> {
