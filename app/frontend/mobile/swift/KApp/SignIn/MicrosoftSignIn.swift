@@ -56,7 +56,7 @@ struct MockMicrosoftSignIn: MicrosoftSignIn {
 /// The examples of `GET /api/users/me` a debug build can ask the mocks for, so the tabs of each
 /// profile role can be seen without an account of each kind.
 enum MockProfile: String, CaseIterable, Identifiable {
-    case student, professor, staffAdmin
+    case student, professor, staffAdmin, unassigned
 
     var id: String { rawValue }
 
@@ -65,6 +65,7 @@ enum MockProfile: String, CaseIterable, Identifiable {
         case .student: "Estudiante"
         case .professor: "Profesor"
         case .staffAdmin: "Administrativo"
+        case .unassigned: "Sin rol"
         }
     }
 }
