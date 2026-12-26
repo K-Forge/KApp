@@ -56,6 +56,12 @@ actor DemoBackend {
                 ))
             case "api/map/space-types":
                 return DemoResponse(status: 200, body: spaces.types())
+            case "api/schedule/me/week":
+                // The same classes under the dates of the week asked for.
+                if let example = files.read("get/api/schedule/me/week.json"),
+                   let week = DemoWeek.answer(example: example, containing: request.query["date"]) {
+                    return DemoResponse(status: 200, body: week)
+                }
             default:
                 break
             }
