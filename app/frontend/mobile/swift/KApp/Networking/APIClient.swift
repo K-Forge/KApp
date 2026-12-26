@@ -117,18 +117,19 @@ final class APIClient {
         guard authenticated, let token = await tokens?.accessToken() else {
             return try await exchange(request, acceptNotModified: acceptNotModified, passStatus: passStatus)
         }
+        let answer: (Data, HTTPURLResponse)
         do {
-            let answer = try await exchange(request, token: token, acceptNotModified: acceptNotModified, passStatus: passStatus)
-            guard passStatus, answer.1.statusCode == 401 else { return answer }
-            throw APIError.unauthorized
+            answer = try await exchange(request, token: token, acceptNotModified: acceptNotModified, passStatus: passStatus)
         } catch APIError.unauthorized {
             // Refused although it looked good: renewed once, and the request sent once more.
-            guard let renewed = await tokens?.renewAfterRejection(token) else {
-                if passStatus { return try await exchange(request, token: token, acceptNotModified: false, passStatus: true) }
-                throw APIError.unauthorized
-            }
+            guard let renewed = await tokens?.renewAfterRejection(token) else { throw APIError.unauthorized }
             return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified, passStatus: passStatus)
         }
+        guard passStatus, answer.1.statusCode == 401 else { return answer }
+        // A caller that reads the status itself still gets the renewal; with none, the answer it already has,
+        // not a second send (a write must never go twice).
+        guard let renewed = await tokens?.renewAfterRejection(token) else { return answer }
+        return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified, passStatus: true)
     }
 
     private func exchange(
