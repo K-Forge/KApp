@@ -99,7 +99,10 @@ final class LostFoundModel {
             guard !Task.isCancelled, mine == generation else { return }
             let problem = error as? LostFoundProblem ?? .failed
             // The same filter refreshed and failed: what was read stays, with a notice. A refusal of the account does not.
-            if case .loaded = listing, problem != .forbidden, problem != .signedOut {
+            // An empty list that could not be confirmed is not shown as "no objects": not knowing is not empty.
+            if case .loaded(let items, let cursor, _, _) = listing, !items.isEmpty, problem != .forbidden, problem != .signedOut {
+                // A "Ver más" under way was dropped with its generation: the list goes back to waiting for a tap.
+                listing = .loaded(items: items, nextCursor: cursor, loadingMore: false, moreProblem: nil)
                 staleProblem = problem
             } else {
                 listing = .failed(problem)

@@ -189,6 +189,37 @@ final class LostFoundModelTests: XCTestCase {
         XCTAssertEqual(items(model), ["b"])
     }
 
+    func testAnEmptyListThatCannotBeRefreshedIsAFailureNotNoObjects() async {
+        let service = Scripted()
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.load()
+        XCTAssertEqual(items(model), [])
+        service.pages["-|-|-"] = .failure(.offline)
+        await model.load()
+        XCTAssertEqual(model.listing, .failed(.offline), "not knowing is not empty")
+    }
+
+    func testAMoreInFlightWhenARefreshFailsCanBeAskedAgain() async throws {
+        let service = Scripted()
+        service.pages["-|-|-"] = page(["a"], next: "c1")
+        service.pages["-|-|c1"] = page(["b"])
+        service.delays["-|-|c1"] = .milliseconds(200)
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.load()
+        let more = Task { await model.loadMore() }
+        try await Task.sleep(for: .milliseconds(40))
+        service.pages["-|-|-"] = .failure(.offline)
+        await model.load()
+        await more.value
+        guard case .loaded(let all, let next, let loading, _) = model.listing else { return XCTFail("\(model.listing)") }
+        XCTAssertEqual(all.map(\.id), ["a"])
+        XCTAssertEqual(next, "c1")
+        XCTAssertFalse(loading, "no 'Leyendo más objetos…' forever")
+        service.delays["-|-|c1"] = nil
+        await model.loadMore()
+        XCTAssertEqual(items(model), ["a", "b"])
+    }
+
     func testARefusalOfTheAccountReplacesTheList() async {
         for refusal in [LostFoundProblem.forbidden, .signedOut] {
             let service = Scripted()
