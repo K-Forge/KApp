@@ -268,7 +268,7 @@ class StudentJourneyTest {
             fail("The week of " + weekStart + ", inside the period's own dates, has no classes");
         }
         if (chosen == null) {
-            fail("None of the " + classes + " classes of the week names a room and a building (" + withRoom + " name a room, "
+            fail(diagnoseMissingBuilding(schedule.json()) + " None of the " + classes + " classes of the week names a room and a building (" + withRoom + " name a room, "
                     + withBuilding + " a building), so there is no room to open");
         }
         String building = chosen.path("buildingCode").asText();
@@ -300,6 +300,31 @@ class StudentJourneyTest {
         Api.expect(Api.delete("/api/semaphore/me/plans/" + planId, student.accessToken()), 204, "deleting the plan");
         plansToDelete.remove(planId);
         Api.expect(Api.get("/api/semaphore/me/plans/" + planId, student.accessToken()), 404, "reading the plan after deleting it");
+    }
+
+    /** Says, without quoting any data, whether the map lists the sede the timetable names. */
+    private String diagnoseMissingBuilding(JsonNode schedule) {
+        String sede = "";
+        for (JsonNode section : schedule.path("sections")) {
+            sede = section.path("sede").asText("");
+            break;
+        }
+        Answer buildings = Api.get("/api/map/buildings", student.accessToken());
+        int listed = 0;
+        int withSedes = 0;
+        boolean match = false;
+        if (buildings.status() == 200) {
+            for (JsonNode building : buildings.json()) {
+                listed++;
+                for (JsonNode one : building.path("sinuSedes")) {
+                    withSedes++;
+                    match |= sede.trim().equals(one.asText("").trim());
+                }
+            }
+        }
+        return "[the map answered " + buildings.status() + " with " + listed + " building(s), " + withSedes
+                + " sede name(s); the timetable's sede is " + (sede.isBlank() ? "blank" : "named") + " and "
+                + (match ? "IS" : "is NOT") + " among them]";
     }
 
     private static String enc(String value) {
