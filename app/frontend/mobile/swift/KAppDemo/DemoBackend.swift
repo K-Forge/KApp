@@ -36,15 +36,21 @@ actor DemoBackend {
     private let files: DemoFiles
     /// The search, the catalogue of types and any room's detail, out of the same floors the demo draws.
     private let spaces: DemoSpaces
+    /// The student's plans, which change while the app runs and start over when the session ends.
+    private var plans: DemoPlans
     private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
 
     init(files: DemoFiles) {
         self.files = files
         spaces = DemoSpaces(files: files)
+        plans = DemoPlans(files: files)
     }
 
     func answer(_ request: DemoRequest) -> DemoResponse {
         let route = request.path.split(separator: "/").joined(separator: "/")
+        if let answer = plans.handle(method: request.method, route: route, body: request.body) { return answer }
+        // Signing out ends the session: the demo is as it was the next time.
+        if route == "auth/logout" { plans = DemoPlans(files: files) }
         if request.method == "GET" {
             switch route {
             case "api/map/spaces/search":
