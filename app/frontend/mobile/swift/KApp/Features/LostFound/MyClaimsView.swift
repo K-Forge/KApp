@@ -145,12 +145,14 @@ private struct ClaimRow: View {
             .accessibilityLabel([MyClaimsText.rowLabel(claim), MyClaimsText.note(claim.state)].compactMap { $0 }.joined(separator: " "))
             if claim.state.isOpen {
                 Button(action: onRetire) {
+                    // A quiet action: what matters on a card is the state and what to do next, not this.
                     Text(retiring ? "Retirando…" : "Retirar reclamo")
                         .font(KType.rowTitle)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(KColor.error)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .tint(KColor.error)
+                .buttonStyle(.plain)
                 .disabled(retiring)
             }
         }

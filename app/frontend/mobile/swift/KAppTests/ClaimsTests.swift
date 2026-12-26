@@ -47,6 +47,12 @@ final class ClaimsTests: XCTestCase {
 
     // MARK: the form's own limits
 
+    func testBeforeSendingOfflineAndUnavailableSayNothingWasSent() {
+        XCTAssertEqual(ClaimText.message(for: .editing(problem: .offline), length: 20)?.text, "Sin conexión. Tu reclamo no se envió; lo que escribiste sigue aquí.")
+        XCTAssertEqual(ClaimText.message(for: .editing(problem: .unavailable), length: 20)?.text, "Objetos perdidos no está disponible por ahora. Tu reclamo no se envió.")
+        XCTAssertEqual(ClaimText.message(for: .editing(problem: .failed), length: 20)?.text, "No pudimos enviar tu reclamo. Puedes intentarlo otra vez.")
+    }
+
     func testTheLimitsAreCheckedAfterTrimmingAndNothingIsSentOutsideThem() async {
         let service = Service()
         let model = ClaimModel(service: service, itemId: "obj")

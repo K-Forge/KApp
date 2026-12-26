@@ -20,6 +20,9 @@ enum ClaimText {
 
     static func refusal(_ problem: LostFoundProblem) -> String {
         switch problem {
+        // Only before anything was sent: a lost answer after a send is "checking", never these.
+        case .offline: "Sin conexión. Tu reclamo no se envió; lo que escribiste sigue aquí."
+        case .unavailable: "Objetos perdidos no está disponible por ahora. Tu reclamo no se envió."
         case .busy(let seconds): "El servicio está ocupado. Vuelve a intentarlo en \(LostFoundProblem.wait(seconds))."
         case .forbidden: "Tu cuenta no puede reclamar objetos. Si crees que es un error, escribe a TI."
         case .signedOut: "Tu sesión terminó. Vuelve a entrar para reclamar."
@@ -57,6 +60,8 @@ struct ClaimSheet: View {
     private var length: Int { ClaimModel.length(text) }
     private var working: Bool { model.state == .sending || model.state == .checking }
     private var finished: Bool { model.state == .sent }
+    /// Already sent or not known: "discard" would promise something nobody can say, so closing does not ask.
+    private var settled: Bool { model.state == .unsure || model.state == .alreadyClaimed }
     private var canSend: Bool {
         switch model.state {
         case .editing, .notSent: true
@@ -73,7 +78,7 @@ struct ClaimSheet: View {
             .padding(KMetrics.screenPadding)
         }
         .background(KColor.background)
-        .interactiveDismissDisabled(!text.isEmpty && !finished)
+        .interactiveDismissDisabled(working || (!text.isEmpty && !finished && !settled))
         .confirmationDialog("¿Descartar lo que escribiste?", isPresented: $asking, titleVisibility: .visible) {
             Button("Descartar", role: .destructive) { onClose(false) }
             Button("Seguir escribiendo", role: .cancel) {}
@@ -87,7 +92,7 @@ struct ClaimSheet: View {
             Text("Reclamar un objeto").font(KType.subject).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Button {
-                if !text.isEmpty && !finished { asking = true } else { onClose(false) }
+                if !text.isEmpty && !finished && !settled { asking = true } else { onClose(false) }
             } label: {
                 Image(systemName: "xmark")
                     .font(KType.rowTitle)
@@ -95,6 +100,8 @@ struct ClaimSheet: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            // A send under way cannot be stopped by closing: the claim would arrive anyway, so closing waits for the answer.
+            .disabled(working)
             .accessibilityLabel("Cerrar")
         }
     }

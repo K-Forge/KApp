@@ -9,9 +9,15 @@ struct LostFoundView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     enum Tab: String, CaseIterable { case search = "Buscar", claims = "Mis reclamos" }
-    @State var tab: Tab = .search
+    @State private var tab: Tab
     /// The object being claimed, while its form is open.
     @State private var claiming: ClaimingItem?
+
+    init(model: LostFoundModel, tab: Tab = .search, onClose: @escaping () -> Void) {
+        self.model = model
+        self.onClose = onClose
+        _tab = State(initialValue: tab)
+    }
 
     private struct ClaimingItem: Identifiable {
         let item: PublicItem
