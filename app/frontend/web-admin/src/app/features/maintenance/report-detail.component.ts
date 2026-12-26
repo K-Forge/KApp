@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppHttpError } from '../../core/http/api-http-error';
+import { TokenStore } from '../../core/auth/token.store';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { type DeskProblem, deskProblem, maintenanceMessage } from './maintenance-problem';
-import { placeText, statusLabel } from './maintenance-format';
+import { ReportMovesComponent } from './report-moves.component';
 import type { MaintenanceReport } from './maintenance.model';
 import { MaintenanceService } from './maintenance.service';
 
@@ -17,7 +18,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
  */
 @Component({
   selector: 'app-report-detail',
-  imports: [TranslatePipe, LocalDatePipe],
+  imports: [TranslatePipe, LocalDatePipe, ReportMovesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card stack" aria-labelledby="detail-title">
@@ -37,11 +38,6 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
         }
         @case ('ready') {
           @if (report(); as r) {
-            <div class="row-between">
-              <strong>{{ r.categoryName }}</strong>
-              <span class="badge">{{ label(r.status) }}</span>
-            </div>
-            <p class="text-muted">{{ place(r) }}</p>
             <p class="text">{{ r.description }}</p>
             <dl>
               <dt>{{ 'Sent by' | t }}</dt>
@@ -57,6 +53,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
                 <dd class="text">{{ r.dismissalReason }}</dd>
               }
             </dl>
+            <app-report-moves [report]="r" [own]="r.reportedById === ownId()" (changed)="moved($event)" />
           }
         }
       }
@@ -107,8 +104,11 @@ export class ReportDetailComponent {
   readonly closed = output<void>();
 
   readonly loaded = signal<Loaded>({ state: 'loading' });
-  readonly label = statusLabel;
-  readonly place = (r: MaintenanceReport) => placeText(r.place);
+  /** The account in session: its own report cannot be validated or dismissed by it. */
+  private readonly tokens = inject(TokenStore);
+  readonly ownId = computed(() => this.tokens.decoded()?.claims.sub ?? null);
+  /** The report after a move or after reading it again, for the row of the list to say its new state. */
+  readonly reportChanged = output<MaintenanceReport>();
 
   /** An answer for a report that was closed or replaced by another meanwhile is dropped. */
   private generation = 0;
@@ -120,6 +120,11 @@ export class ReportDetailComponent {
       // The person asked for this report: they land on it.
       queueMicrotask(() => setTimeout(() => this.heading()?.nativeElement.focus()));
     });
+  }
+
+  moved(report: MaintenanceReport): void {
+    this.loaded.set({ state: 'ready', report });
+    this.reportChanged.emit(report);
   }
 
   report(): MaintenanceReport | null {

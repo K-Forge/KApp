@@ -150,7 +150,7 @@ import { ReportDetailComponent } from './report-detail.component';
               </button>
               @if (openId() === report.id) {
                 <div class="inline-detail" [id]="'detail-' + report.id">
-                  <app-report-detail [reportId]="report.id" (closed)="close()" />
+                  <app-report-detail [reportId]="report.id" (closed)="close()" (reportChanged)="changed($event)" />
                 </div>
               }
             </li>
@@ -282,6 +282,9 @@ export class MaintenanceQueueComponent {
   }
 
   openLabel(report: MaintenanceReport): string {
+    if (this.openId() === report.id) {
+      return t('Close the report of {category} in {place}', { category: report.categoryName, place: placeText(report.place) });
+    }
     return t('Open the report of {category} in {place}', { category: report.categoryName, place: placeText(report.place) });
   }
 
@@ -387,6 +390,14 @@ export class MaintenanceQueueComponent {
     }
     this.opener = report.id;
     this.openId.set(report.id);
+  }
+
+  /**
+   * A move was made (or the report was read again): its row says the new state, even when it no longer fits
+   * the filter, until the list is refreshed. So the person sees what they did.
+   */
+  changed(report: MaintenanceReport): void {
+    this.reports.update((all) => all.map((r) => (r.id === report.id ? report : r)));
   }
 
   /** Closed from inside the detail: the focus goes back to the row's button. */
