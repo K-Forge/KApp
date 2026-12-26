@@ -84,3 +84,52 @@ struct MyClaimPage: Decodable, Equatable {
 }
 
 struct ClaimRequest: Encodable { let description: String }
+
+/// Where an object the caller handed in stands. `reserved`: somebody's claim was confirmed on it.
+enum ItemState: Equatable {
+    case inStorage, reserved, delivered, unknown
+
+    init(_ text: String) {
+        switch text {
+        case "IN_STORAGE": self = .inStorage
+        case "RESERVED": self = .reserved
+        case "DELIVERED": self = .delivered
+        default: self = .unknown
+        }
+    }
+}
+
+/// An object the caller handed in, as the caller sees it: never the description anybody else wrote.
+struct HandedInItem: Decodable, Equatable, Identifiable {
+    let id: String
+    let status: String
+    let categoryCode: String
+    let categoryName: String
+    let place: LostPlace
+    /// `YYYY-MM-DD`, in the campus's time zone.
+    let foundOn: String
+    let handedInAt: String
+    var state: ItemState { ItemState(status) }
+}
+
+struct HandedInPage: Decodable, Equatable {
+    let items: [HandedInItem]
+    let nextCursor: String?
+}
+
+/// A place by the map's own codes. The space only with its floor, and only the building is required.
+struct PlaceRequest: Encodable, Equatable {
+    let buildingCode: String
+    var floorCode: String?
+    var spaceCode: String?
+}
+
+/// The hand-in form as the API takes it.
+struct HandInRequest: Encodable, Equatable {
+    let handInCode: String
+    let categoryCode: String
+    let description: String
+    let place: PlaceRequest
+    /// ISO 8601 with the campus's offset.
+    let foundAt: String
+}
