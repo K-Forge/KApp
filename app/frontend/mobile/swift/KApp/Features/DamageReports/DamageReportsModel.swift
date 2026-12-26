@@ -38,6 +38,7 @@ final class DamageReportsModel {
     private(set) var listing: Listing = .needsPlace
     private(set) var place = ReportFilter()
     private(set) var buildings: Options<Building> = .loading
+    private(set) var categories: Options<DamageCategory> = .loading
     private(set) var spaces: Spaces = .none
     private(set) var staleProblem: DamageReportProblem?
     /// Reports with a join or a leave under way: one change per report at a time.
@@ -68,16 +69,38 @@ final class DamageReportsModel {
 
     /// Every time the screen opens: the buildings (kept once read) and, if a place was chosen, its reports again.
     func start() async {
+        async let kinds: Void = loadCategories()
         if case .loaded = buildings {} else {
             do { buildings = .loaded(try await map.buildings()) } catch { buildings = .failed }
         }
         if place.buildingCode != nil { await load() }
+        await kinds
     }
 
     func retryBuildings() async {
         buildings = .loading
         await start()
     }
+
+    func loadCategories() async {
+        if case .loaded = categories { return }
+        categories = .loading
+        do { categories = .loaded(try await service.categories()) } catch { categories = .failed }
+    }
+
+    var categoryOptions: [DamageCategory] { if case .loaded(let all) = categories { all } else { [] } }
+
+    /// A report form, with its own state: closing it and opening it again starts clean.
+    func sendModel() -> ReportSendModel { ReportSendModel(service: service) }
+
+    /// The spaces of one floor as the map draws them, for the form's place. Nil when the map could not be read.
+    func spaces(building: String, floor: String) async -> [FloorSpace]? {
+        guard case .fresh(let plan, _)? = try? await map.floor(building: building, floor: floor, etag: nil) else { return nil }
+        return plan.spaces
+    }
+
+    /// The form starts where the person was looking.
+    var initialForm: ReportForm { ReportForm(buildingCode: place.buildingCode, floorCode: place.floorCode, spaceCode: place.spaceCode) }
 
     /// Chooses the place. Without a building nothing is asked and what was on screen goes away; a new place starts again.
     func choose(building: String?, floor: String? = nil, space: String? = nil) async {

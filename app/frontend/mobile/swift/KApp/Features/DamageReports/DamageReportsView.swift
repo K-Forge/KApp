@@ -48,6 +48,13 @@ struct DamageReportsView: View {
     let model: DamageReportsModel
     let onClose: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var sending: Sending?
+
+    private struct Sending: Identifiable {
+        let model: ReportSendModel
+        let unchecked: Bool
+        let id = UUID()
+    }
 
     var body: some View {
         BandScreen(title: "Reportar un daño", onRefresh: { await model.load() }, trailing: { closeButton }) {
@@ -60,7 +67,12 @@ struct DamageReportsView: View {
             }
         }
         .task { await model.start() }
+        .sheet(item: $sending, onDismiss: { Task { await model.load() } }) { open in
+            ReportSheet(reports: model, model: open.model, unchecked: open.unchecked) { sending = nil }
+        }
     }
+
+    private func openForm(unchecked: Bool) { sending = Sending(model: model.sendModel(), unchecked: unchecked) }
 
     private var closeButton: some View {
         Button(action: onClose) {
@@ -150,6 +162,7 @@ struct DamageReportsView: View {
                     }
                 }
                 if moreProblem != nil { InlineMessage(kind: .error, text: "No pudimos leer más reportes. Lo que ves sigue ahí.") }
+                PrimaryButton(title: items.isEmpty ? "Reportar un daño" : "Ninguno es el mío · Reportar uno nuevo", height: typeSize.isAccessibilitySize ? 76 : KMetrics.buttonHeight) { openForm(unchecked: false) }
                 if loadingMore {
                     HStack(spacing: 10) { ProgressView(); Text("Leyendo más reportes…").font(KType.body).foregroundStyle(KColor.textSoft) }.frame(minHeight: 44)
                 } else if next != nil {
@@ -173,7 +186,13 @@ struct DamageReportsView: View {
             default: ("exclamationmark.triangle", "No pudimos ver los reportes de aquí", "No sabemos si ya lo reportaron. Eso no significa que no haya ninguno.")
             }
         }()
-        return NoticeCard(systemImage: icon, tint: KColor.error, title: title, message: message, actionTitle: problem == .forbidden ? nil : "Volver a mirar") { Task { await model.load() } }
+        return VStack(spacing: 8) {
+            NoticeCard(systemImage: icon, tint: KColor.error, title: title, message: message, actionTitle: problem == .forbidden ? nil : "Volver a mirar") { Task { await model.load() } }
+            // Not knowing is not "no reports": the form says so before it lets a new one go.
+            if problem != .forbidden && problem != .signedOut {
+                Button("Reportar de todos modos") { openForm(unchecked: true) }.font(KType.link).tint(KColor.action).frame(minHeight: 44)
+            }
+        }
     }
 }
 
