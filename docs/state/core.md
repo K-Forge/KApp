@@ -36,19 +36,19 @@ Lines on the canvas: one kind only, solid, for the prerequisites printed in the 
 
 ## The queue
 
-**Both apps working on both phones comes first** (Brian, 2026-12-26). His Android phone (an LG with a 720x1520 screen
-and Android 10) and his iPhone 16e always get the real app from the latest `develop`, never the demo, which is for people who
-look from the internet. The LG reaches the dev server over USB for now; the iPhone waits for MSAL (#135) and for the public
-entrance (#492).
+**iOS goes first until it is polished, and then Android copies it** (Brian, 2026-12-26). Solving each problem once saves
+quota. His iPhone 16e and his Android phone (an LG with a 720x1520 screen and Android 10) always get the real app from
+the latest `develop`, never the demo, which is for people who look from the internet. The LG reaches the dev server
+over USB for now; the iPhone waits for the public entrance (#492).
 
 **The app is portrait only, on both platforms.** The active tab always shows its name, and an icon has to be what it
 opens.
 
 | Area | Now | Then |
 |---|---|---|
-| Kotlin | Portrait only, the active tab's name at 320 dp, and a real traffic light for Semáforo. #494 is done: the bottom bar (#501), small screens (#500, #503, #504) and the `preview` build, which starts in about 0.7 s on the LG | The live Inicio (#496), one piece per pull request; #499 the bar the user arranges; #416, #469, #396, #393, #462, #465 |
-| Swift | #135 the real Microsoft sign-in with MSAL. The server and the tenant come from an ignored file (#495) | The new bottom bar, then the live Inicio (#496) |
-| Backend | #492 the public entrance, after every operation is tested against its access rule (#505, #506). The student's journey runs in CI (#486) and no e-mail reaches a log (#502) | Someone else's data and what each answer shows, then limits, the route list and the entrance itself, off by default. Then the rest of #57 |
+| Swift | #135 the real Microsoft sign-in with MSAL (#507). On Brian's iPhone it starts, through Microsoft Authenticator | The new bottom bar, then the live Inicio (#496) in four pieces: the model of "now", the top bar, the body, the campus map. Then what Android has and iOS does not |
+| Backend | #492 the public entrance. Every service checks a token's issuer and audience (#506); next, authorize before reading the body, and every operation against its access rule (#505) | Someone else's data and what each answer shows, then limits, the route list and the entrance itself, off by default. Then the rest of #57 |
+| Kotlin | On hold, session open. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The live Inicio, copied from iOS once it is polished; #499, #416, #469, #396, #393, #462, #465 |
 | Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
