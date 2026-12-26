@@ -36,7 +36,7 @@ final class DemoLostFoundDeskTests: XCTestCase {
     }
 
     private func handIn(code: String = DemoLostFoundDesk.handInCode, at: Date? = nil, place: JSON = ["buildingCode": "EC", "floorCode": "P2"], category: String = "KEYS") throws -> (status: Int, json: JSON?, headers: [String: String]) {
-        // In a test the app's clock is the device's (`AppClock.offset` is zero), so the demo's clock is the device's too.
+        // The form is dated with the same clock the desk is given, here the device's.
         let device = Date()
         return try call("POST", "api/lost-and-found/items", [
             "handInCode": code, "categoryCode": category, "description": "Llavero azul con tres llaves.",
@@ -169,5 +169,26 @@ final class DemoLostFoundDeskTests: XCTestCase {
         let device = Date()
         XCTAssertEqual(try handIn(at: device.addingTimeInterval(-31 * 86_400)).status, 400)
         XCTAssertEqual(try handIn(at: device.addingTimeInterval(3_600)).status, 400)
+    }
+
+    /// The app sends `foundAt` from `AppClock`, which is the demo's clock; the phone is months later than the demo.
+    func testAHandInDatedByTheDemoClockIsAcceptedThroughTheBackend() async throws {
+        let saved = AppClock.offset
+        defer { AppClock.offset = saved }
+        DemoClock.install()
+        XCTAssertGreaterThan(abs(AppClock.offset), 86_400, "the demo day is not the device's day")
+        let foundAt = AppClock.now().addingTimeInterval(-3_600)
+        let backend = DemoBackend(files: DemoFixtures.files)
+        let body = try JSONSerialization.data(withJSONObject: [
+            "handInCode": DemoLostFoundDesk.handInCode, "categoryCode": "KEYS", "description": "Llavero azul con tres llaves.",
+            "place": ["buildingCode": "EC", "floorCode": "P2"], "foundAt": ISO8601DateFormatter().string(from: foundAt),
+        ])
+        let answer = await backend.answer(DemoFixtures.request("POST", "api/lost-and-found/items", body: body))
+        XCTAssertEqual(answer.status, 201)
+        let made = try XCTUnwrap(JSONSerialization.jsonObject(with: answer.body) as? JSON)
+        var campus = Calendar(identifier: .gregorian)
+        campus.timeZone = TimeZone(identifier: "America/Bogota")!
+        let day = campus.dateComponents([.year, .month, .day], from: foundAt)
+        XCTAssertEqual(made["foundOn"] as? String, String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!))
     }
 }

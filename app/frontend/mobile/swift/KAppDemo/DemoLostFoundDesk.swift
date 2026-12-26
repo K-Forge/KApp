@@ -121,8 +121,8 @@ struct DemoLostFoundDesk {
               let foundAt = (asked?["foundAt"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) else {
             return error(400, "Revisa el formulario: hay un dato que no es válido.", route, stored)
         }
-        // The phone sends its own time and the demo lives on another day: the same moment, seen from the demo's clock.
-        let found = foundAt.addingTimeInterval(AppClock.offset)
+        // The app dates the form with `AppClock`, which is the demo's clock, and `now` is the same clock: compare them as they come.
+        let found = foundAt
         guard now.timeIntervalSince(found) <= 30 * 86_400, found.timeIntervalSince(now) <= 300 else {
             return error(400, "Cuándo lo encontraste no puede ser de hace más de 30 días ni del futuro.", route, stored)
         }

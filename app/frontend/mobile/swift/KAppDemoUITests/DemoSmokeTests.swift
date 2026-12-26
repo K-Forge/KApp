@@ -325,6 +325,44 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertFalse(text(app, "venció").exists, "it is not expired: the phone counts from the Date of the answer")
     }
 
+    /// Hand an object in with the example Reception code: it is registered, shows in Entregados and in Buscar.
+    func testAStudentHandsAnObjectIn() {
+        let app = launch(profile: "student")
+        signIn(app)
+        openLostAndFound(app)
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Encontraste algo")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20))
+        entry.tap()
+        XCTAssertTrue(text(app, "Entregar un objeto").waitForExistence(timeout: 10))
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige qué es")).firstMatch.tap()
+        app.buttons["Llaves"].tap()
+        let editor = app.textViews.firstMatch
+        editor.tap()
+        editor.typeText("Llavero azul con tres llaves")
+        app.staticTexts["Entregar un objeto"].tap()
+        let building = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Elige el edificio")).firstMatch
+        for _ in 0..<4 where !building.isHittable { app.swipeUp() }
+        building.tap()
+        app.buttons["Edificio Central"].tap()
+        let code = app.textFields["Código"]
+        for _ in 0..<4 where !code.isHittable { app.swipeUp() }
+        code.tap()
+        code.typeText("K7QM2XRP")
+        save(app, "student-ObjetosPerdidos-entrega-formulario")
+        app.staticTexts["Entregar un objeto"].tap()
+        app.buttons["Entregar objeto"].tap()
+        XCTAssertTrue(text(app, "Entrega registrada").waitForExistence(timeout: 20), "the example code is accepted and the hand-in is registered")
+        save(app, "student-ObjetosPerdidos-entrega-registrada")
+
+        app.buttons["Ver entregados"].tap()
+        XCTAssertTrue(text(app, "En Recepción").waitForExistence(timeout: 20), "the object is in Entregados, in storage")
+        save(app, "student-Entregados-objeto-nuevo")
+
+        app.buttons["Buscar"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Llaves")).firstMatch.waitForExistence(timeout: 20), "the object is in Buscar")
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)
