@@ -18,12 +18,15 @@ struct AvatarAdjustView: View {
 
     /// The framing as of the last finished gesture; what is on screen is `crop` plus the gesture in progress. The two gesture states
     /// go back to nothing by themselves, even when the system cancels a gesture, so the next one never starts with a jump.
-    @State private var settled: AvatarCrop
+    @State private var framing: AvatarFraming
+    /// Which gestures are still going on: a cancelled one never says so, which only delays settling (what is held is never lost).
+    @State private var dragging = false
+    @State private var pinching = false
     @GestureState private var drag = CGSize.zero
     @GestureState private var pinch: CGFloat = 1
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var crop: AvatarCrop { settled.moved(zoomBy: pinch, dx: drag.width, dy: drag.height) }
+    private var crop: AvatarCrop { framing.live(drag: drag, zoom: pinch) }
 
     init(picture: CGImage, message: String? = nil, busy: Bool = false, onSave: @escaping (AvatarCrop) -> Void, onCancel: @escaping () -> Void) {
         self.picture = picture
@@ -31,18 +34,22 @@ struct AvatarAdjustView: View {
         self.busy = busy
         self.onSave = onSave
         self.onCancel = onCancel
-        _settled = State(initialValue: AvatarCrop(imageWidth: picture.width, imageHeight: picture.height, frame: Self.frame))
+        _framing = State(initialValue: AvatarFraming(AvatarCrop(imageWidth: picture.width, imageHeight: picture.height, frame: Self.frame)))
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                Text("Ajustar foto").font(KType.subject).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+        // The frame is outside the scroll view: with large text the page scrolls, and a finger that drags the photo must never
+        // compete with it. Only the controls below the frame scroll.
+        VStack(spacing: 18) {
+            Text("Ajustar foto").font(KType.subject).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+                .padding(.top, 24)
+            framed
+            ScrollView {
+                VStack(spacing: 18) {
                 Text("Arrastra para moverla y pellizca, o usa la barra, para acercarla.")
                     .font(KType.body).foregroundStyle(.white.opacity(0.78)).multilineTextAlignment(.center)
-                framed
                 VStack(spacing: 4) {
-                    Slider(value: Binding(get: { crop.zoom }, set: { settled = crop.zoomed(to: $0) }), in: 1...AvatarCrop.maxZoom)
+                    Slider(value: Binding(get: { crop.zoom }, set: { framing.replace(with: crop.zoomed(to: $0)) }), in: 1...AvatarCrop.maxZoom)
                         .tint(.white)
                         .accessibilityLabel("Acercar")
                         .accessibilityValue("\(Int((crop.zoom * 100).rounded())) %")
@@ -60,12 +67,24 @@ struct AvatarAdjustView: View {
                 }
                 buttons
                     .frame(maxWidth: Self.frame + 40)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(red: 0.11, green: 0.08, blue: 0.17).ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        // Cancelling, or sliding the sheet away, while it is being kept would close it and keep the photo anyway.
+        .interactiveDismissDisabled(busy)
+        .onAppear { if let message { announce(message) } }
+        .onChange(of: message) { _, new in if let new { announce(new) } }
+    }
+
+    /// The notice is not found by a person who cannot see it: VoiceOver says it when it appears.
+    private func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
     }
 
     /// Side by side normally; stacked at accessibility sizes so "Guardar" never breaks in two.
@@ -73,8 +92,9 @@ struct AvatarAdjustView: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             Button(action: onCancel) {
-                Text("Cancelar").font(KType.rowTitle).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
+                Text("Cancelar").font(KType.rowTitle).foregroundStyle(.white.opacity(busy ? 0.4 : 1)).frame(maxWidth: .infinity, minHeight: 44)
             }
+            .disabled(busy)
             PrimaryButton(title: "Guardar", height: typeSize.isAccessibilitySize ? 76 : KMetrics.buttonHeight) { onSave(crop) }
                 .disabled(busy)
         }
@@ -104,19 +124,27 @@ struct AvatarAdjustView: View {
         .gesture(
             DragGesture()
                 .updating($drag) { value, state, _ in state = value.translation }
-                .onEnded { value in settled = settled.moved(dx: value.translation.width, dy: value.translation.height) }
+                .onChanged { _ in dragging = true }
+                .onEnded { value in
+                    dragging = false
+                    framing.dragEnded(value.translation, pinchRunning: pinching)
+                }
         )
         .simultaneousGesture(
             MagnifyGesture()
                 .updating($pinch) { value, state, _ in state = value.magnification }
-                .onEnded { value in settled = settled.moved(zoomBy: value.magnification) }
+                .onChanged { _ in pinching = true }
+                .onEnded { value in
+                    pinching = false
+                    framing.pinchEnded(value.magnification, dragRunning: dragging)
+                }
         )
         .accessibilityElement()
         .accessibilityLabel("Foto, dentro del círculo")
         .accessibilityHint("Mueve la foto con las acciones y acércala con la barra.")
-        .accessibilityAction(named: "Mover a la izquierda") { settled = settled.moved(dx: -Self.step) }
-        .accessibilityAction(named: "Mover a la derecha") { settled = settled.moved(dx: Self.step) }
-        .accessibilityAction(named: "Mover hacia arriba") { settled = settled.moved(dy: -Self.step) }
-        .accessibilityAction(named: "Mover hacia abajo") { settled = settled.moved(dy: Self.step) }
+        .accessibilityAction(named: "Mover a la izquierda") { framing.replace(with: crop.moved(dx: -Self.step)) }
+        .accessibilityAction(named: "Mover a la derecha") { framing.replace(with: crop.moved(dx: Self.step)) }
+        .accessibilityAction(named: "Mover hacia arriba") { framing.replace(with: crop.moved(dy: -Self.step)) }
+        .accessibilityAction(named: "Mover hacia abajo") { framing.replace(with: crop.moved(dy: Self.step)) }
     }
 }
