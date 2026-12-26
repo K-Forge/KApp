@@ -255,4 +255,28 @@ final class DamageReportsModelTests: XCTestCase {
         await m.returnToReport()
         XCTAssertEqual(service.asked.count, 2, "once is enough")
     }
+
+    func testOpeningOnASpaceChangesThePlaceAtOnceAndNeverShowsThePlaceBefore() async {
+        let service = Service()
+        service.lists = [.success([report("old-place")]), .success([report("space-report")])]
+        let m = model(service)
+        await m.choose(building: "EC")
+        guard case .loaded(let before, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(before.map(\.id), ["old-place"])
+        service.holdNextRead = true
+        m.open(building: "EC", floor: "P2", space: "P2-BANOS")
+        // Nothing awaited: the reading is held, and the screen already is the space's.
+        XCTAssertEqual(m.place, ReportFilter(buildingCode: "EC", floorCode: "P2", spaceCode: "P2-BANOS"))
+        XCTAssertEqual(m.listing, .loading)
+        while service.gate.isEmpty { await Task.yield() }
+        let startReading = Task { await m.start() }
+        await Task.yield()
+        XCTAssertEqual(m.listing, .loading)
+        service.release()
+        await startReading.value
+        guard case .loaded(let after, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(after.map(\.id), ["space-report"])
+        XCTAssertEqual(service.asked.count, 2, "start() waited for the reading instead of reading the old place or the new one again")
+        XCTAssertEqual(service.asked.last?.spaceCode, "P2-BANOS")
+    }
 }

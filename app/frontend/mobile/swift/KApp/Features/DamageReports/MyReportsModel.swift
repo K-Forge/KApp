@@ -150,6 +150,8 @@ final class MyReportsModel {
             return
         }
         apply(page)
+        // Seen withdrawn: it is applied, and the place's list (read before) is old.
+        if seen.state == .withdrawn { withdrawals += 1 }
         if seen.state != .withdrawn { note = Note(reportId: report.id, categoryName: report.categoryName, kind: .notWithdrawn) }
     }
 }

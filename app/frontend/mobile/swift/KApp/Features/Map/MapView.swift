@@ -5,6 +5,11 @@ import SwiftUI
 /// that it is empty, and a space that is not on the plan says so.
 struct MapView: View {
     @Bindable var model: MapModel
+    /// Nil for a role that cannot report: the space's card then offers no report.
+    var damageReports: DamageReportsModel?
+    /// A visitor's pass says when it ends; nil for everyone else.
+    var passEnd: VisitorPassEnd?
+    @State private var reporting = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var detent: PresentationDetent = .fraction(0.4)
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -38,6 +43,7 @@ struct MapView: View {
             VStack(spacing: 0) {
                 CampusSearchField(model: model)
                 if model.search.state == .idle {
+                    if let passEnd { InlineMessage(kind: .info, text: "Tu pase de visitante termina \(passEnd.tomorrow ? "mañana" : "hoy") a las \(passEnd.time).").padding(.horizontal, KMetrics.screenPadding) }
                     if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding) }
                     pickers
                     floor
@@ -164,12 +170,29 @@ struct MapView: View {
         }
         .sheet(isPresented: Binding(get: { model.space != nil }, set: { if !$0 { model.select(nil) } })) {
             if let space = model.space {
-                SpaceCard(space: space, floor: plan.name, building: model.building?.name, directions: model.directions(for: space)) { model.select(nil) }
+                SpaceCard(space: space, floor: plan.name, building: model.building?.name, directions: model.directions(for: space), onReport: reportHere(space)) { model.select(nil) }
+                    // From the sheet itself, so coming back leaves the same floor and the same space open.
+                    .fullScreenCover(isPresented: $reporting) {
+                        if let damageReports { DamageReportsView(model: damageReports) { reporting = false }.inFullScreenCover() }
+                    }
                     .dynamicTypeSize(typeSize)
                     .presentationDetents([.fraction(0.4), .medium, .large], selection: $detent)
                     .onAppear { detent = model.directionsOpen ? .medium : .fraction(0.4) }
                     .presentationBackground(KColor.surface)
             }
+        }
+    }
+}
+
+extension MapView {
+    /// "Reportar un daño aquí": opens the open reports of this very space first (looking comes before sending), with building,
+    /// floor and space already chosen.
+    fileprivate func reportHere(_ space: FloorSpace) -> (() -> Void)? {
+        guard let damageReports, let building = model.buildingCode, let floor = model.floorCode else { return nil }
+        return {
+            // At once: the screen shows "Leyendo…" itself, and never the list of the place before.
+            damageReports.open(building: building, floor: floor, space: space.code)
+            reporting = true
         }
     }
 }
@@ -181,6 +204,8 @@ struct SpaceCard: View {
     let building: String?
     /// How to get there; nil when the building of the card is not known.
     var directions: DirectionsModel?
+    /// Nil when the role cannot report damage.
+    var onReport: (() -> Void)?
     let onClose: () -> Void
 
     var body: some View {
@@ -199,6 +224,10 @@ struct SpaceCard: View {
                     InlineMessage(kind: .info, text: "Este espacio todavía no está dibujado en el plano.")
                 }
                 if let directions { DirectionsSection(model: directions) }
+                if let onReport {
+                    Button(action: onReport) { Label("Reportar un daño aquí", systemImage: "wrench.and.screwdriver").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.bordered).tint(KColor.action).padding(.top, 4)
+                }
                 Button("Cerrar", action: onClose)
                     .frame(minHeight: 44)
                     .padding(.top, 8)
