@@ -123,6 +123,8 @@ const band = (t, act = '') => `<div class="band"><div class="back">${I.back}</di
 const banner = (kind, text, icon = I.warn) => `<div class="banner ${kind}">${icon}<div>${text}</div></div>`;
 const phone = (inner, tabbar = false, on = 2) => `<div class="phone">${inner}${tabbar ? `<div class="tbar">${['Perfil', 'Semáforo', 'Inicio', 'Mapa', 'Horario'].map((x, i) => `<div class="${i === on ? 'on' : ''}">${I.home}${x}</div>`).join('')}</div>` : ''}</div>`;
 const screen = (title, body, act = '') => phone(band(title, act) + `<div class="body">${body}</div>`);
+const seg = (on) => `<div class="seg">${['Reportar', 'Mis reportes'].map((x, i) => `<div class="${i === on ? 'on' : ''}">${x}</div>`).join('')}</div>`;
+const screenR = (on, body) => screen('Reportes de daños', seg(on) + body);
 const center = (icon, h, s, btns = '') => `<div class="center"><div class="big">${icon}</div><div class="h" style="font-size:18px;line-height:24px">${h}</div><div class="s" style="font-size:14px;line-height:20px">${s}</div><div style="width:100%;margin-top:8px;display:flex;flex-direction:column;gap:2px">${btns}</div></div>`;
 const btn = (t, c = '') => `<div class="btn ${c}">${t}</div>`;
 const fixedBtn = (t, c = '') => `<div class="btn ${c}" style="position:absolute;left:16px;right:16px;bottom:24px">${t}</div>`;
@@ -130,10 +132,10 @@ const fixedBtn = (t, c = '') => `<div class="btn ${c}" style="position:absolute;
 // Estados del contrato (ReportStatus). Siempre con texto; un estado desconocido se muestra tal cual llega.
 const ST = {
   REPORTED: ['Enviado', 'st-pending'], VALIDATED: ['Validado', 'st-ok'], IN_PROGRESS: ['En trabajo', 'st-ok'],
-  RESOLVED: ['Resuelto', 'st-off'], DISMISSED: ['Descartado', 'st-err'], WITHDRAWN: ['Retirado', 'st-off'],
+  RESOLVED: ['Resuelto', 'st-off'], UNKNOWN: ['Estado sin leer', 'st-off'], DISMISSED: ['Descartado', 'st-err'], WITHDRAWN: ['Retirado', 'st-off'],
 };
 const chip = (s) => `<span class="status ${ST[s][1]}">${ST[s][0]}</span>`;
-const review = '<div class="s" style="display:flex;gap:6px;align-items:center;color:var(--text)">' + I.eye + '<span>En revisión por mantenimiento</span></div>';
+const review = '<div class="s" style="display:flex;gap:6px;align-items:center;color:var(--text)">' + I.eye + '<span>Su texto está en revisión por mantenimiento</span></div>';
 
 // Tarjeta de un reporte. 'text' null = aún no validado y de otra persona: nunca un espacio en blanco.
 const rep = ({ cat, place, day, st, n, text, mine = false, joined = false, action = '', reason = '' }) => `<div class="card">
@@ -144,7 +146,7 @@ const rep = ({ cat, place, day, st, n, text, mine = false, joined = false, actio
   ${reason ? `<div class="banner warn" style="margin-top:4px;padding:10px 12px;font-size:13px;line-height:18px">${I.info}<div><b>Motivo:</b> ${reason}</div></div>` : ''}
   ${action}</div>`;
 const alsoMe = '<div class="btn alt sm" style="margin-top:4px">Esto también me afecta</div>';
-const alsoMeOn = '<div class="btn sm off" style="margin-top:4px">Ya cuentas aquí · Quitarme</div>';
+const alsoMeOn = '<div class="s" style="display:flex;gap:6px;align-items:center;color:var(--text);margin-top:4px"><b>&#10003; Ya cuentas en este reporte</b></div><div class="btn alt sm">Quitarme</div>';
 
 // Lugar: viene del mapa (edificio → piso → espacio). Nada escrito a mano.
 const field = (label, v, ph = false, bad = false) => `<label class="f">${label}</label><div class="field${bad ? ' bad' : ''}"><span class="${ph ? 'ph' : ''}">${v}</span>${I.down}</div>`;
@@ -168,14 +170,14 @@ S.mapaEspacio = () => phone(`<div style="position:absolute;inset:0;background:li
     <div class="btn alt sm callout" style="margin-top:6px">${I.wrench} Reportar un daño aquí</div></div>`, true, 3);
 
 // B · mirar primero
-S.mirar = () => screen('Reportar un daño', `
-  <div class="m">Primero mira si ya lo reportaron: así se suma gente al mismo reporte en vez de repetirlo.</div>
+S.mirar = () => screenR(0, `
+  <div class="m">Mira si ya lo reportaron: así se suma gente al mismo reporte en vez de repetirlo.</div>
   ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
-  <div class="sec" style="margin:0">Reportes abiertos aquí</div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><div class="sec" style="margin:0">Reportes abiertos aquí</div><div class="link" style="height:44px;font-size:14px">Ver todo el piso</div></div>
   ${rep({ cat: 'Agua o baños', place: 'Edificio Central · Piso 2 · Baños', day: '22 de dic.', st: 'VALIDATED', n: 4, text: 'La llave del segundo lavamanos no cierra y gotea.', action: alsoMe })}
   ${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2 · Baños', day: '23 de dic.', st: 'REPORTED', n: 2, text: null, action: alsoMe })}
   ${fixedBtn('Ninguno es el mío · Reportar uno nuevo')}`);
-S.mirarYo = () => screen('Reportar un daño', `
+S.mirarYo = () => screenR(0, `
   ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
   <div class="sec" style="margin:0">Reportes abiertos aquí</div>
   ${rep({ cat: 'Agua o baños', place: 'Edificio Central · Piso 2 · Baños', day: '22 de dic.', st: 'IN_PROGRESS', n: 5, text: 'La llave del segundo lavamanos no cierra y gotea.', joined: true, action: alsoMeOn })}
@@ -191,19 +193,27 @@ S.unirse429 = () => screen('Reportar un daño', `
   ${banner('err', '<b>Has cambiado muchas veces.</b> Para no llenar la lista esperamos un rato. Podrás intentarlo de nuevo en <b>12 min</b>. Tu marca sigue como estaba.')}
   ${rep({ cat: 'Agua o baños', place: 'Edificio Central · Piso 2 · Baños', day: '22 de dic.', st: 'VALIDATED', n: 4, text: 'La llave del segundo lavamanos no cierra y gotea.', action: '<div class="btn sm off" style="margin-top:4px">Esto también me afecta · espera 12:00</div>' })}`);
 
-// C · vacío vs no se pudo leer
-S.sinReportes = () => screen('Reportar un daño', `
+S.unirse404 = () => screenR(0, `
   ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
-  ${center(I.list, 'No hay reportes abiertos aquí', 'Leímos la lista y está vacía. Si algo está dañado, sé la primera persona en decirlo.', btn('Reportar un daño'))}`);
-S.noSeLee = () => screen('Reportar un daño', `
+  ${banner('err', '<b>Este reporte ya no está disponible.</b> Lo quitaron mientras mirabas. Volvimos a leer la lista de este lugar.')}
+  ${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2 · Baños', day: '23 de dic.', st: 'REPORTED', n: 2, text: null, action: alsoMe })}`);
+S.sinLugar = () => screenR(0, `
+  <div class="m">Elige primero dónde está el daño. Hasta que haya un edificio no leemos ni afirmamos nada.</div>
+  ${field('Edificio', 'Elige un edificio', true)}
+  ${field('Piso (opcional)', 'Todo el edificio', true)}
+  ${field('Espacio (opcional)', 'Todo el piso', true)}
+  <div class="m">Edificios, pisos y espacios salen del mapa.</div>
+  ${fixedBtn('Ver reportes abiertos', 'off')}`);
+
+// C · vacío vs no se pudo leer
+S.sinReportes = () => screenR(0, `
+  ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
+  ${center(I.list, 'No hay reportes abiertos en Baños, Piso 2 del Edificio Central', 'Leímos la lista de ese lugar y está vacía. Los reportes de otros lugares del piso no se cuentan aquí.', btn('Reportar un daño') + '<div class="link">Ver todo el piso</div>')}`);
+S.noSeLee = () => screenR(0, `
   ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
   ${center(I.off, 'No pudimos ver los reportes de aquí', 'No sabemos si ya lo reportaron. Si lo envías sin mirar, puedes repetir uno que ya existe.', btn('Volver a mirar', 'sm') + '<div class="link" style="color:var(--soft)">Reportar de todos modos</div>')}`);
-S.noSeLeeAviso = () => screen('Reportar un daño', `
-  ${placeRow('Edificio Central', 'Piso 2', 'Baños')}
-  ${banner('warn', '<b>Ojo: no pudimos mirar si ya lo reportaron.</b> Puede que ya exista un reporte de este lugar. Envía uno nuevo solo si estás segura o seguro de que es otro daño.')}
-  <div class="m">Tu texto y tu lugar se conservan.</div>
-  ${fixedBtn('Entiendo, seguir con el formulario')}`);
-S.cargando = () => screen('Reportar un daño', `${placeRow('Edificio Central', 'Piso 2', 'Baños')}${[0, 1].map(() => '<div class="skelcard"><div class="grow"><div class="skel" style="width:60%"></div><div class="skel" style="width:90%;margin-top:8px"></div></div></div>').join('')}`);
+S.formFranja = () => screen('Reportar un daño', formBody('', { top: '<div class="banner warn" style="padding:8px 12px;font-size:13px;line-height:18px">'+I.warn+'<div>No pudimos mirar si ya lo reportaron. Envía este solo si es otro daño.</div></div>' }) + fixedBtn('Enviar reporte'));
+S.cargando = () => screenR(0, `${placeRow('Edificio Central', 'Piso 2', 'Baños')}${[0, 1].map(() => '<div class="skelcard"><div class="grow"><div class="skel" style="width:60%"></div><div class="skel" style="width:90%;margin-top:8px"></div></div></div>').join('')}`);
 S.sinPermiso = () => screen('Reportar un daño', center(I.lock, 'Tu cuenta no puede reportar daños', 'Si crees que es un error, escribe a TI.', btn('Volver', 'alt sm')));
 
 // D · formulario y rechazos
@@ -218,12 +228,12 @@ const formBody = (extra = '', over = {}) => `
   ${extra}`;
 S.form = () => screen('Reportar un daño', formBody('', {}) + fixedBtn('Enviar reporte'));
 S.formCorto = () => screen('Reportar un daño', formBody('', { text: 'Gotea', count: '5', bad: 'Escribe al menos 10 caracteres.' }) + fixedBtn('Enviar reporte', 'off'));
-S.form409a = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>Ya reportaste esto.</b> Tienes un reporte abierto de «Agua o baños» en este lugar. Míralo en «Mis reportes»; no hace falta repetirlo.') }) + fixedBtn('Ver mis reportes'));
-S.form409b = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>Ya tienes 10 reportes abiertos.</b> Cuando se cierre alguno podrás enviar más. Míralos en «Mis reportes»; puedes retirar los que no hayan sumado a nadie.') }) + fixedBtn('Ver mis reportes'));
-S.form429 = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>Has enviado muchos reportes hoy.</b> El límite son 5 cada 24 horas. Podrás enviar otro en <b>1 h 5 min</b>. Tu texto se conserva.') }) + fixedBtn('Enviar reporte · espera 1:05:00', 'off'));
+S.form409a = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>No pudimos enviar tu reporte.</b><br>Ya tienes un reporte abierto de «Agua o baños» en este lugar. Mira cómo va en Mis reportes.<br><span class="m">(mensaje del servidor, tal como llega)</span>') }) + fixedBtn('Ver mis reportes'));
+S.form409b = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>No pudimos enviar tu reporte.</b><br>Ya tienes 10 reportes abiertos. Cuando se cierre alguno podrás enviar más.<br><span class="m">(mensaje del servidor, tal como llega)</span>') }) + fixedBtn('Ver mis reportes'));
+S.form429 = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>Has enviado muchos reportes hoy.</b> El límite son 5 cada 24 horas. Podrás enviar otro en <b>1 h 5 min</b>. Tu texto se conserva.') }) + fixedBtn('Enviar reporte · espera 1 h 5 min', 'off'));
 S.form503 = () => screen('Reportar un daño', formBody('', { top: banner('err', '<b>No pudimos comprobar el lugar.</b> No se envió nada. Vuelve a intentarlo en un momento: tu texto se conserva.') }) + fixedBtn('Enviar reporte'));
 S.enviando = () => screen('Reportar un daño', formBody('', {}) + fixedBtn('Enviando…', 'off'));
-S.enviado = () => screen('Reportar un daño', center(I.check, 'Reporte enviado', 'Mantenimiento lo revisará. Hasta entonces solo tú y mantenimiento leen tu texto. Te avisamos cuando cambie.', btn('Ver mis reportes') + '<div class="link">Cerrar</div>'));
+S.enviado = () => screen('Reportar un daño', center(I.check, 'Reporte enviado', 'Mantenimiento lo revisará. Hasta entonces solo tú y mantenimiento leen tu texto. Mira cómo va en Mis reportes.', btn('Ver mis reportes') + '<div class="link">Cerrar</div>'));
 
 // E · respuesta perdida
 S.comprobando = () => screen('Reportar un daño', center(I.clock, 'No supimos si se envió', 'Se cortó la conexión antes de la respuesta. Estamos mirando «Mis reportes» para saber qué pasó. No lo envíes otra vez todavía.', '<div class="s" style="padding:14px">Comprobando…</div>'));
@@ -232,34 +242,35 @@ S.noSeVe = () => screen('Reportar un daño', center(I.warn.replace('width="20" h
 S.noPudoComprobar = () => screen('Reportar un daño', center(I.warn.replace('width="20" height="20"', 'width="34" height="34"'), 'No pudimos comprobarlo', 'Tampoco logramos leer «Mis reportes». No sabemos si se envió, así que no te ofrecemos repetirlo.', btn('Comprobar de nuevo', 'sm')));
 
 // F · Mis reportes
-S.misReportes = () => screen('Mis reportes', `
+S.misReportes = () => screenR(1, `
   ${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2', day: '23 de dic.', st: 'REPORTED', n: 1, text: 'Dos lámparas del pasillo llevan una semana apagadas.', mine: true, action: '<div class="link" style="height:44px;color:var(--soft)">Retirar reporte</div>' })}
   ${rep({ cat: 'Agua o baños', place: 'Edificio Central · Piso 2 · Baños', day: '22 de dic.', st: 'VALIDATED', n: 4, text: 'La llave del segundo lavamanos no cierra y gotea.', mine: true })}
   ${rep({ cat: 'Ascensor', place: 'Edificio Central · Piso 1', day: '19 de dic.', st: 'IN_PROGRESS', n: 7, text: 'El ascensor grande se detiene entre pisos.', mine: true })}`);
-S.misReportes2 = () => screen('Mis reportes', `
+S.misReportes2 = () => screenR(1, `
   ${rep({ cat: 'Mobiliario', place: 'CPC 1 · Piso 1 · Cafetería', day: '10 de dic.', st: 'DISMISSED', n: 1, text: 'Una silla de la cafetería está coja.', mine: true, reason: 'El texto nombraba a una persona. Vuelve a enviarlo describiendo solo la silla.' })}
   ${rep({ cat: 'Proyector o equipo', place: 'Edificio Central · Piso 4 · Salón 401', day: '3 de dic.', st: 'RESOLVED', n: 3, text: 'El proyector no enciende.', mine: true })}
   ${rep({ cat: 'Aseo', place: 'CPC 1 · Piso 2', day: '1 de dic.', st: 'WITHDRAWN', n: 1, text: 'Falta aseo en el pasillo.', mine: true })}
-  <div class="m">«Descartado» siempre muestra el motivo que escribió mantenimiento. Un estado que la app no conoce se muestra con las palabras que llegan, no se oculta.</div>`);
-S.retirar = () => phone(band('Mis reportes') + `<div class="body dim">${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2', day: '23 de dic.', st: 'REPORTED', n: 1, text: 'Dos lámparas del pasillo llevan una semana apagadas.', mine: true })}</div>
+  ${rep({ cat: 'Nombre que llega de la API', place: 'CPC 1 · Piso 2', day: '28 de dic.', st: 'UNKNOWN', n: 1, text: 'Un estado nuevo que esta versión no conoce.', mine: true })}
+  <div class="m">«Descartado» siempre muestra el motivo que escribió mantenimiento. Un estado que la app no conoce dice «Estado sin leer»; una categoría desconocida muestra el nombre que llega.</div>`);
+S.retirar = () => phone(band('Reportes de daños') + `<div class="body dim">${seg(1)}${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2', day: '23 de dic.', st: 'REPORTED', n: 1, text: 'Dos lámparas del pasillo llevan una semana apagadas.', mine: true })}</div>
   <div style="position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 28px;box-shadow:0 -10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:8px">
     <div style="width:36px;height:4px;border-radius:2px;background:var(--border);align-self:center"></div>
     <div class="h" style="font-size:17px">¿Retirar este reporte?</div>
     <div class="s">Dejará de aparecer para los demás. Mantenimiento conserva el texto en su historial. Solo puedes retirarlo mientras nadie más se haya sumado.</div>
     ${btn('Retirar reporte', 'sm')}<div class="link">Conservarlo</div></div>`);
-S.retirar409 = () => screen('Mis reportes', `
-  ${banner('err', '<b>Ya no puedes retirarlo.</b> Otra persona se sumó o mantenimiento ya lo validó, así que no es solo tuyo. Si el texto es un problema, pídele a mantenimiento que lo descarte.')}
+S.retirar409 = () => screenR(1, `
+  ${banner('err', '<b>No pudimos retirar el reporte.</b><br>Solo puedes retirarlo mientras nadie más se haya sumado y no esté validado.<br><span class="m">(mensaje del servidor, tal como llega)</span>')}
   ${rep({ cat: 'Iluminación', place: 'Edificio Central · Piso 2', day: '23 de dic.', st: 'REPORTED', n: 2, text: 'Dos lámparas del pasillo llevan una semana apagadas.', mine: true })}`);
-S.misVacio = () => screen('Mis reportes', center(I.list, 'Aún no has reportado nada', 'Leímos tu lista y está vacía. Los reportes que envíes aparecerán aquí con su estado.', btn('Reportar un daño')));
-S.misNoSeLee = () => screen('Mis reportes', center(I.off, 'No pudimos leer tus reportes', 'No sabemos si tienes alguno. No es lo mismo que no tener ninguno.', btn('Volver a intentar', 'sm')));
+S.misVacio = () => screenR(1, center(I.list, 'Aún no has reportado nada', 'Leímos tu lista y está vacía. Los reportes que envíes aparecerán aquí con su estado.', btn('Reportar un daño')));
+S.misNoSeLee = () => screenR(1, center(I.off, 'No pudimos leer tus reportes', 'No sabemos si tienes alguno. No es lo mismo que no tener ninguno.', btn('Volver a intentar', 'sm')));
 
 // ---------- láminas ----------
 const sheets = [
   { id: 'a', title: 'A · Dónde se entra: Inicio y el espacio del Mapa, sin pestaña nueva', note: 'Una fila «Reportar un daño» en «Más» de Inicio, bajo «Objetos perdidos», y un botón en la hoja de un espacio del Mapa que llega con el lugar ya elegido (edificio, piso y espacio, tal como los da la API del mapa). La barra sigue con cinco destinos: reportar es una tarea ocasional. Solo estudiante, profesor y personal ven la entrada; un visitante y una cuenta sin rol, no.', cells: [['inicio', 'Inicio: la fila nueva.'], ['mapaEspacio', 'Hoja de un espacio en Mapa: abre el flujo con el lugar puesto.'], ['inicioSinEntrada', 'Sin rol o visitante: no hay entrada.']] },
-  { id: 'b', title: 'B · Mirar primero, y sumarte', note: 'Se elige el lugar (siempre de la API del mapa; sin nombres escritos en la app) y se leen los reportes abiertos de ese lugar y de lo que está debajo: con un piso, también los de sus espacios. «Esto también me afecta» suma una sola vez por persona y se puede quitar. <b>El texto de otra persona es <code>null</code> hasta que mantenimiento lo valida:</b> la app dice «En revisión por mantenimiento», nunca un hueco. Tu propio reporte no ofrece sumarte (ya cuentas). Solo después de mirar se ofrece enviar uno nuevo.', cells: [['mirar', 'Uno validado (con texto) y uno sin validar (en revisión).'], ['mirarYo', 'Ya cuentas en uno; el otro es tuyo.'], ['cargando', 'Leyendo.']] },
-  { id: 'c', title: 'C · Sumarte puede fallar', note: '<b>409</b> si el reporte ya está cerrado (su cuenta queda congelada). <b>429</b> con <code>Retry-After</code> tras 60 cambios por hora; repetir lo mismo no gasta. En ambos, el conteo y la marca se quedan como estaban.', cells: [['unirse409', 'Reporte cerrado mientras mirabas.'], ['unirse429', 'Demasiados cambios: el botón espera.']] },
-  { id: 'd', title: 'D · Sin reportes no es lo mismo que no se pudo leer', note: 'Una lista vacía solo sale de un 200 con <code>items: []</code>. Si no se pudo leer, la app no sabe si ya existe uno: lo dice <b>antes</b> de dejar enviar uno nuevo, no ofrece «no hay reportes», y deja seguir solo después de que la persona lo entienda.', cells: [['sinReportes', 'Se leyó y está vacío.'], ['noSeLee', 'No se pudo leer.'], ['noSeLeeAviso', 'Aviso previo si decide seguir al formulario.']] },
-  { id: 'e', title: 'E · El formulario y sus rechazos', note: 'Categoría (de <code>/categories</code>), lugar (del mapa) y texto de 10 a 500 caracteres contados sin espacios de los extremos. Un 400 de campo se dice junto al campo. <b>409</b>: ya reportaste ese daño aquí, o ya tienes 10 abiertos (dos mensajes distintos). <b>429</b>: 5 por 24 horas, con espera. <b>503</b>: el mapa no confirmó el lugar y no se guardó nada. En todos, el texto se conserva y el botón no se repite mientras trabaja.', cells: [['form', 'Listo para enviar.'], ['formCorto', 'Texto corto (400).'], ['form409a', '409: ya lo reportaste.'], ['form409b', '409: diez abiertos.'], ['form429', '429: espera.'], ['form503', '503: lugar sin comprobar.'], ['enviando', 'Enviando.'], ['enviado', 'Enviado (201).']] },
+  { id: 'b', title: 'B · Mirar primero, y sumarte', note: 'Se elige el lugar (siempre de la API del mapa; sin nombres escritos en la app) y se leen los reportes abiertos de ese lugar y de lo que está debajo: con un piso, también los de sus espacios. «Esto también me afecta» suma una sola vez por persona y se puede quitar. <b>El texto de otra persona es <code>null</code> hasta que mantenimiento lo valida:</b> la app dice «En revisión por mantenimiento», nunca un hueco. Tu propio reporte no ofrece sumarte (ya cuentas). Solo después de mirar se ofrece enviar uno nuevo. <b>El lugar trae lo que está en él o debajo, no lo de arriba:</b> quien elige «Baños» no ve un reporte hecho al Piso 2; con un espacio elegido hay «Ver todo el piso». «Ya cuentas» es un estado en texto y «Quitarme» una acción aparte. Arriba, «Reportar / Mis reportes» da el camino a lo ya enviado.', cells: [['sinLugar', 'Entrando desde Inicio, sin lugar: primero edificio; piso y espacio son opcionales.'], ['mirar', 'Uno validado (con texto) y uno sin validar (su texto está en revisión).'], ['mirarYo', 'Ya cuentas en uno; el otro es tuyo.'], ['cargando', 'Leyendo.']] },
+  { id: 'c', title: 'C · Sumarte puede fallar', note: '<b>409</b> si el reporte ya está cerrado (su cuenta queda congelada). <b>404</b> si se descartó o se retiró mientras mirabas. <b>429</b> con <code>Retry-After</code> tras 60 cambios por hora; repetir lo mismo no gasta. En ambos, el conteo y la marca se quedan como estaban.', cells: [['unirse409', 'Reporte cerrado mientras mirabas.'], ['unirse404', '404: ya no está; se relee la lista.'], ['unirse429', 'Demasiados cambios: el botón espera.']] },
+  { id: 'd', title: 'D · Sin reportes no es lo mismo que no se pudo leer', note: 'Una lista vacía solo sale de un 200 con <code>items: []</code>. Si no se pudo leer, la app no sabe si ya existe uno: lo dice <b>antes</b> de dejar enviar uno nuevo y no ofrece «no hay reportes». Si la persona sigue, el aviso queda como una franja dentro del formulario (no se repite en una pantalla aparte). El vacío nombra el lugar que se leyó.', cells: [['sinReportes', 'Se leyó y está vacío.'], ['noSeLee', 'No se pudo leer.'], ['formFranja', 'Si sigue: el aviso queda como franja en el formulario.']] },
+  { id: 'e', title: 'E · El formulario y sus rechazos', note: 'Categoría (de <code>/categories</code>), lugar (del mapa) y texto de 10 a 500 caracteres contados sin espacios de los extremos. Un 400 de campo se dice junto al campo. <b>409</b>: ya reportaste ese daño aquí, o ya tienes 10 abiertos (dos mensajes distintos). <b>429</b>: 5 por 24 horas, con espera. <b>503</b>: el mapa no confirmó el lugar y no se guardó nada. En todos, el texto se conserva y el botón no se repite mientras trabaja.', cells: [['form', 'Listo para enviar.'], ['formCorto', 'Texto corto (400).'], ['form409a', '409: mismo daño. Título común y mensaje del servidor; nunca se decide comparando el texto.'], ['form409b', '409: diez abiertos (mismo código, otro mensaje).'], ['form429', '429: espera.'], ['form503', '503: lugar sin comprobar.'], ['enviando', 'Enviando.'], ['enviado', 'Enviado (201).']] },
   { id: 'f', title: 'F · Si se pierde la respuesta del envío', note: 'No se da por hecho que se envió ni que falló. Antes de enviar se leen tus reportes; después de perder la respuesta se vuelven a leer: «sí se envió» solo si aparece un reporte que no estaba. Con «no sabemos», <b>no se ofrece reenviar</b>, solo comprobar.', cells: [['comprobando', 'Comprobando.'], ['siSeEnvio', 'Apareció uno nuevo.'], ['noSeVe', 'No aparece: se puede reenviar.'], ['noPudoComprobar', 'No se pudo leer: no se reenvía.']] },
   { id: 'g', title: 'G · Mis reportes', note: 'Dónde está cada reporte, con un estado siempre en texto (Enviado, Validado, En trabajo, Resuelto, Descartado, Retirado). «Descartado» lleva el motivo de mantenimiento, que solo ve su autor. Retirar solo existe mientras está «Enviado» y nadie más se sumó; si no, 409 con su propio mensaje. Retirar no borra: mantenimiento conserva el historial.', cells: [['misReportes', 'Abiertos.'], ['misReportes2', 'Descartado (con motivo), resuelto y retirado.'], ['retirar', 'Confirmar el retiro.'], ['retirar409', '409 al retirar.']] },
   { id: 'h', title: 'H · Estados al leer', note: 'La app dice solo lo que sabe. Vacío, sin permiso y no disponible son pantallas distintas.', cells: [['misVacio', 'Mis reportes vacío.'], ['misNoSeLee', 'Mis reportes sin poder leer.'], ['sinPermiso', '403: la cuenta no puede.']] },
