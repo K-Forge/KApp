@@ -23,9 +23,12 @@ public final class KappTokens {
 
     private KappTokens() {}
 
-    /** Refuses a token whose issuer is not {@code issuer}, and one with no issuer at all. */
+    /**
+     * Refuses a token whose issuer is not {@code issuer}, and one with no issuer at all. A blank {@code issuer} is
+     * the same as none given, as it is for auth-service: both then use {@link #DEFAULT_ISSUER}.
+     */
     public static OAuth2TokenValidator<Jwt> issuer(String issuer) {
-        return new JwtIssuerValidator(issuer);
+        return new JwtIssuerValidator(orDefault(issuer, DEFAULT_ISSUER));
     }
 
     /**
@@ -33,13 +36,18 @@ public final class KappTokens {
      * tokens issued before audiences were: requiring one waits until they have expired.
      */
     public static OAuth2TokenValidator<Jwt> audience(String audience) {
+        String expected = orDefault(audience, DEFAULT_AUDIENCE);
         return jwt -> {
             List<String> named = jwt.getAudience();
-            if (named == null || named.isEmpty() || named.contains(audience)) {
+            if (named == null || named.isEmpty() || named.contains(expected)) {
                 return OAuth2TokenValidatorResult.success();
             }
             return OAuth2TokenValidatorResult.failure(
                     new OAuth2Error("invalid_token", "The token is meant for another audience", null));
         };
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 }

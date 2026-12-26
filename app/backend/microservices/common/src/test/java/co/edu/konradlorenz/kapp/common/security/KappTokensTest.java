@@ -43,4 +43,13 @@ class KappTokensTest {
         assertThat(accepts(validator, Map.of("aud", List.of("other")))).isFalse();
         assertThat(accepts(validator, Map.of())).isTrue();
     }
+
+    @Test
+    @DisplayName("a blank issuer or audience is the same as none: the defaults apply")
+    void blankMeansTheDefault() {
+        assertThat(accepts(KappTokens.issuer(""), Map.of("iss", KappTokens.DEFAULT_ISSUER))).isTrue();
+        assertThat(accepts(KappTokens.issuer("  "), Map.of("iss", "https://other.example"))).isFalse();
+        assertThat(accepts(KappTokens.audience(""), Map.of("aud", List.of(KappTokens.DEFAULT_AUDIENCE)))).isTrue();
+        assertThat(accepts(KappTokens.audience(null), Map.of("aud", List.of("other")))).isFalse();
+    }
 }
