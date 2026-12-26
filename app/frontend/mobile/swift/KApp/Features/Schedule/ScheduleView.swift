@@ -229,6 +229,7 @@ struct DayColumn: View {
         }
         .padding(.top, 10)
         .task(id: classes.map(\.id)) { await model.walks.ensure(day: classes) }
+        .task(id: RoomNames.askKey(classes)) { await model.rooms.ensure(day: classes) }
     }
 
     /// "Es probable que llegues tarde": the gap before a class is shorter than the walk to its building.
@@ -243,6 +244,7 @@ private struct ClassRow: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
     let compact: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button { model.open(occurrence) } label: {
@@ -263,7 +265,9 @@ private struct ClassRow: View {
                         .font(KType.label)
                         .italic(occurrence.room == nil)
                         .foregroundStyle(KColor.textSoft)
-                        .lineLimit(1)
+                        // At accessibility sizes the place goes to another line instead of being cut.
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -277,8 +281,7 @@ private struct ClassRow: View {
     }
 
     private var roomLine: String {
-        guard let room = occurrence.room else { return "Sin salón asignado" }
-        return compact ? "Salón \(room)" : "Salón \(room) · \(model.place(of: occurrence))"
+        model.roomLine(of: occurrence, compact: compact)
     }
 }
 
