@@ -34,6 +34,7 @@ final class DemoSmokeTests: XCTestCase {
             // Let the screen settle on what it shows before it is judged or photographed.
             let deadline = Date().addingTimeInterval(20)
             while app.activityIndicators.count > 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+            XCTAssertEqual(app.activityIndicators.count, 0, "\(title) is still loading after 20 s")
             Thread.sleep(forTimeInterval: 1)
             save(app, "\(profile)-\(title)")
             XCTAssertFalse(app.staticTexts["El servidor tuvo un problema. Inténtalo en un momento."].exists, "\(title) fails")
@@ -54,6 +55,12 @@ final class DemoSmokeTests: XCTestCase {
         let app = launch(profile: "student")
         signIn(app)
         visit(app, ["Inicio", "Horario", "Mapa", "Semáforo", "Perfil"], profile: "student")
+        // The demo lives on a Monday with classes: Inicio is not empty.
+        app.buttons["Inicio"].tap()
+        let next = NSPredicate(format: "label CONTAINS[c] %@", "Desarrollo de aplicaciones")
+        XCTAssertTrue(app.staticTexts.matching(next).firstMatch.waitForExistence(timeout: 20), "the next class is on Inicio")
+        let leave = NSPredicate(format: "label CONTAINS[c] %@", "Sal antes de")
+        XCTAssertTrue(app.staticTexts.matching(leave).firstMatch.waitForExistence(timeout: 20), "Inicio says when to leave")
     }
 
     func testAProfessorSeesTheirTabs() {

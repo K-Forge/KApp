@@ -29,7 +29,7 @@ struct HomeView: View {
                 TimelineView(.everyMinute) { context in
                     DayView(
                         model: workspace.home,
-                        now: context.date,
+                        now: AppClock.at(context.date),
                         onOpenClass: { workspace.schedule.open($0) },
                         onOpenDay: { date in
                             Task {

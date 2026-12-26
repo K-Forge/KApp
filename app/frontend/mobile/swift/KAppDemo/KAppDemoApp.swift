@@ -4,10 +4,16 @@ import SwiftUI
 /// not part of this target, so there is no switch to forget in the normal build.
 @main
 struct KAppDemoApp: App {
-    @State private var app = AppModel.live(
-        environment: .demo,
-        urlSession: DemoURLProtocol.session(backend: DemoBackend(files: BundleDemoFiles()))
-    )
+    @State private var app: AppModel
+
+    init() {
+        // Before anything reads the time: the screens that load first already live in the demo's day.
+        DemoClock.install()
+        _app = State(initialValue: AppModel.live(
+            environment: .demo,
+            urlSession: DemoURLProtocol.session(backend: DemoBackend(files: BundleDemoFiles()))
+        ))
+    }
 
     var body: some Scene {
         WindowGroup {
