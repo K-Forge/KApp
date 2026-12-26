@@ -50,7 +50,7 @@ public class V006_NoFakeSignInAccounts {
                 continue;
             }
             if (!madeByTheFakeSignIn(account)) {
-                log.warn("{} has a Microsoft id the fake sign-in does not give: kept", email);
+                log.warn("Account {} has a Microsoft id the fake sign-in does not give: kept", account.getString("userId"));
                 continue;
             }
             String userId = account.getString("userId");

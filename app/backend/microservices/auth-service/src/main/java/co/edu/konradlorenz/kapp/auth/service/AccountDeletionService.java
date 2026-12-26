@@ -50,7 +50,7 @@ public class AccountDeletionService {
         }
         credential.ifPresent(found -> {
             credentials.delete(found);
-            log.info("Account {} deleted by {}", found.email(), requestedBy);
+            log.info("Account {} deleted by {}", found.userId(), requestedBy);
         });
         // Also when the credential was already gone: a deletion sent again finishes the job.
         sessions.deleteAll(userId);

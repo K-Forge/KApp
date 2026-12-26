@@ -57,8 +57,8 @@ public class VerificationMailer {
         if (!hasRelay()) {
             log.info("""
                     No SMTP relay configured (spring.mail.host is blank), so the verification \
-                    e-mail for {} was not sent. Use this link to confirm the address: {}""",
-                    email, link);
+                    e-mail was not sent. Use this link to confirm the address: {}""",
+                    link);
             return;
         }
 
@@ -78,11 +78,12 @@ public class VerificationMailer {
 
                     K-Forge - Fundacion Universitaria Konrad Lorenz""".formatted(link));
             mailSender.getObject().send(message);
-            log.info("Verification e-mail sent to {}", email);
+            log.info("Verification e-mail sent");
         } catch (Exception e) {
             // Never fails the registration that triggered it. The account exists and
             // /auth/verify/resend is the way back.
-            log.error("Could not send the verification e-mail to {}", email, e);
+            // Only the kind of failure: a mail exception's message can carry the recipient.
+            log.error("Could not send the verification e-mail: {}", e.getClass().getSimpleName());
         }
     }
 
