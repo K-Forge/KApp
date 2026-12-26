@@ -166,6 +166,8 @@ final class Workspace {
     let semaphore: SemaphoreModel
     /// Mapa's state: the buildings read and the floors kept, born with the workspace.
     let map: MapModel
+    /// Lost objects, born with the workspace; nil where the build has no such service or the role may not use it.
+    let lostFound: LostFoundModel?
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -184,6 +186,7 @@ final class Workspace {
         home = HomeModel(service: services.schedule, walks: walks)
         semaphore = SemaphoreModel(service: services.semaphore)
         map = MapModel(service: services.map)
+        lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
