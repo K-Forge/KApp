@@ -11,6 +11,9 @@ import co.edu.konradlorenz.kapp.e2e.Api.Session;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -208,13 +211,44 @@ class StudentJourneyTest {
     @Test
     @Order(7)
     void opensTheRoomOfAClassOnTheMap() {
-        Answer week = Api.get("/api/schedule/me/week", student.accessToken());
-        Api.expect(week, 200, "reading the timetable of the week");
+        // The current week is read for what it must always be: a week of seven days, empty in a recess.
+        Answer current = Api.get("/api/schedule/me/week", student.accessToken());
+        Api.expect(current, 200, "reading the timetable of the current week");
+        assertEquals(7, current.json().path("days").size(), "The current week must name its seven days");
+
+        // The week with classes comes from the timetable's own dates, never from a date written here, so the
+        // test passes on any day of the year: it asks for a day inside one of the meetings' ranges.
+        Answer schedule = Api.get("/api/schedule/me", student.accessToken());
+        Api.expect(schedule, 200, "reading the schedule of the current period");
+        LocalDate day = null;
+        for (JsonNode section : schedule.json().path("sections")) {
+            for (JsonNode meeting : section.path("meetings")) {
+                DayOfWeek weekday = DayOfWeek.valueOf(meeting.path("dayOfWeek").asText());
+                for (JsonNode range : meeting.path("periods")) {
+                    LocalDate from = LocalDate.parse(range.path("from").asText());
+                    LocalDate to = LocalDate.parse(range.path("to").asText());
+                    LocalDate candidate = from.with(TemporalAdjusters.nextOrSame(weekday));
+                    if (day == null && !candidate.isAfter(to)) {
+                        day = candidate;
+                    }
+                }
+            }
+        }
+        if (day == null) {
+            fail("The schedule of period '" + schedule.json().path("period").asText() + "' has no meeting with dates, so no week has classes");
+        }
+        Answer week = Api.get("/api/schedule/me/week?date=" + day, student.accessToken());
+        Api.expect(week, 200, "reading the timetable of a week with classes");
+        LocalDate weekStart = LocalDate.parse(week.json().path("weekStart").asText());
+        LocalDate weekEnd = LocalDate.parse(week.json().path("weekEnd").asText());
+        assertEquals(DayOfWeek.MONDAY, weekStart.getDayOfWeek(), "The week must start on a Monday");
+        assertEquals(weekStart.plusDays(6), weekEnd, "The week must end six days after it starts");
+        assertTrue(!day.isBefore(weekStart) && !day.isAfter(weekEnd), "The week asked for must contain the date asked for");
         JsonNode days = week.json().path("days");
         JsonNode chosen = null;
         int classes = 0;
-        for (JsonNode day : days) {
-            for (JsonNode occurrence : day) {
+        for (JsonNode oneDay : days) {
+            for (JsonNode occurrence : oneDay) {
                 classes++;
                 if (chosen == null && !occurrence.path("room").isNull() && !occurrence.path("room").asText("").isBlank()
                         && !occurrence.path("buildingCode").asText("").isBlank()) {
@@ -223,7 +257,7 @@ class StudentJourneyTest {
             }
         }
         if (classes == 0) {
-            fail("The timetable of the current week has no classes; the test SINU's period or the week's rule changed");
+            fail("The week of " + weekStart + ", inside the period's own dates, has no classes");
         }
         if (chosen == null) {
             fail("None of the " + classes + " classes of the week names a room and a building, so there is no room to open");
