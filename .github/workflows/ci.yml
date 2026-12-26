@@ -38,6 +38,7 @@ jobs:
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
       portal: ${{ steps.paths.outputs.portal }}
+      e2e: ${{ steps.paths.outputs.e2e }}
 
     steps:
       # Full history but no file contents: enough for git diff --name-only, in seconds.
@@ -79,6 +80,8 @@ jobs:
           # client decodes are watched too: a change there is the one a client has to notice.
           # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
           out ios       'app/frontend/mobile/swift/|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
+          # The journeys read the services, the contracts, the compose file and the scripts that generate the run's secrets.
+          out e2e       'app/backend/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
@@ -120,6 +123,111 @@ jobs:
           path: app/backend/microservices/**/target/surefire-reports/**
           retention-days: 7
           if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------------
+  # End-to-end journeys (#57): the real stack (local MongoDB, the test OIDC server, the test SINU) built from this
+  # commit and walked through the gateway, one profile at a time. Nothing of Atlas, no repository secret and no
+  # server of the team: the keys and passwords are generated here, written to files and never printed.
+  #
+  # Not required yet. It becomes a required check after about ten green runs on develop.
+  # ---------------------------------------------------------------------------------
+  e2e:
+    name: End-to-end journeys (gateway, test sign-in, test SINU)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAPP_STACK: e2e
+      KAPP_PROJECT: kapp-e2e
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: app/backend/e2e/pom.xml
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Generated for this run and for nothing else. Written to a file, never to the log; each value is also
+      # masked, so that if a step ever echoed one the log would show asterisks.
+      - name: Generate this run's secrets
+        run: |
+          bash scripts/generate-dev-secrets.sh --local-db e2e > app/backend/microservices/.env 2> /dev/null
+          bash scripts/generate-jwt-keys.sh > /dev/null
+          # The image build reads the compose file from the repo root, where it looks for .env too.
+          cp app/backend/microservices/.env .env
+          while IFS= read -r line; do
+            case "$line" in
+              MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
+                value=${line#*=}; value=${value#\'}; value=${value%\'}
+                [ -n "$value" ] && echo "::add-mask::$value"
+                ;;
+            esac
+          done < app/backend/microservices/.env
+
+      # Builds the six images from this commit. It READS the layers dev-images wrote (the same scopes) and never
+      # writes them: a run of this job must not push out the cache the development server's images are built from.
+      # A run only sees the cache of its own branch, the pull request's base and the default branch, so the first
+      # run of a branch builds cold.
+      - name: Build the images
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: app/backend/microservices/docker-compose.yml
+          targets: api-gateway,auth-service,user-service,semaphore-service,schedule-service,map-service
+          load: true
+          set: |
+            api-gateway.cache-from=type=gha,scope=api-gateway-amd64
+            auth-service.cache-from=type=gha,scope=auth-service-amd64
+            user-service.cache-from=type=gha,scope=user-service-amd64
+            semaphore-service.cache-from=type=gha,scope=semaphore-service-amd64
+            schedule-service.cache-from=type=gha,scope=schedule-service-amd64
+            map-service.cache-from=type=gha,scope=map-service-amd64
+
+      - name: Start the stack
+        working-directory: app/backend/microservices
+        run: docker compose --profile local-db --profile academic --profile map up -d --no-build --wait --wait-timeout 300
+
+      - name: Walk the journeys
+        run: app/backend/microservices/mvnw -B -ntp -f app/backend/e2e/pom.xml verify
+
+      # Always: the logs are checked even when the journeys pass. The step fails when a log holds a token, an
+      # address or a generated secret, and says which service and which kind, never the line.
+      - name: Check the services' logs
+        if: ${{ always() }}
+        run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs"
+
+      - name: Upload the redacted logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs
+          path: ${{ runner.temp }}/e2e-logs/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload the journeys' reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-reports
+          path: app/backend/e2e/target/surefire-reports/**
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Always, and with the volumes: the stack's own, never another's.
+      - name: Take the stack down
+        if: ${{ always() }}
+        working-directory: app/backend/microservices
+        run: docker compose --profile local-db --profile academic --profile map down -v --remove-orphans
 
   openapi:
     name: Lint OpenAPI contracts
