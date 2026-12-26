@@ -9,17 +9,34 @@ struct MapView: View {
     var damageReports: DamageReportsModel?
     /// A visitor's pass says when it ends; nil for everyone else.
     var passEnd: VisitorPassEnd?
+    /// A visitor's way out: Mapa is all they have, so "Salir" sits on its band. Nil for everyone else.
+    var onLeavePass: (() -> Void)?
     @State private var reporting = false
+    @State private var confirmingLeave = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var detent: PresentationDetent = .fraction(0.4)
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    /// The code worked once: leaving is for good, and the sentence says so before it is done.
+    static let leaveWarning = "Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de Recepción."
 
     private var bottomInset: CGFloat { KMetrics.tabBarHeight + KMetrics.tabBarBottom }
 
     var body: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                BrandBand(title: "Mapa", topInset: proxy.safeAreaInsets.top)
+                BrandBand(title: "Mapa", topInset: proxy.safeAreaInsets.top) {
+                    if onLeavePass != nil {
+                        Button { confirmingLeave = true } label: {
+                            Text("Salir").font(KType.link).foregroundStyle(.white)
+                                .frame(minWidth: 44, minHeight: 44)
+                                // The band is chrome: a word that grew with the text would push the title out.
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        }
+                        .accessibilityLabel("Salir del mapa")
+                        .accessibilityHint("Pide confirmación")
+                    }
+                }
                 content
             }
             // The band runs under the status bar; the plano gets its real height.
@@ -27,6 +44,12 @@ struct MapView: View {
             .ignoresSafeArea(edges: .top)
         }
         .background(KColor.background)
+        .confirmationDialog("¿Salir del mapa?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button("Salir", role: .destructive) { onLeavePass?() }
+            Button("Seguir en el mapa", role: .cancel) {}
+        } message: {
+            Text(MapView.leaveWarning)
+        }
         .task { await model.appeared() }
     }
 
