@@ -75,6 +75,7 @@ final class MyReportsModelTests: XCTestCase {
         XCTAssertNil(a.note)
         guard case .loaded(let after, _, _, _) = a.listing else { return XCTFail() }
         XCTAssertEqual(after[0].state, .withdrawn)
+        XCTAssertEqual(a.withdrawals, 1, "seen withdrawn after a lost answer counts as applied, so the place's list is read again")
 
         // It was not: the list still shows it, and the note says so.
         let missed = Service()
@@ -83,6 +84,7 @@ final class MyReportsModelTests: XCTestCase {
         await b.load()
         await b.withdraw(items[0])
         XCTAssertEqual(b.note?.kind, .notWithdrawn)
+        XCTAssertEqual(b.withdrawals, 0)
 
         // The list cannot be read: nothing is affirmed.
         let unread = Service()
