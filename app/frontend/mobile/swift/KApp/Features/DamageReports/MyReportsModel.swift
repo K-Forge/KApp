@@ -34,6 +34,10 @@ final class MyReportsModel {
     private let service: DamageReportService
     private var generation = 0
     private var reading: Task<Void, Never>?
+    private var readingFirst = false
+    private var keepNote = false
+    /// How many withdrawals were applied: the place's list, read before, is old once this grows.
+    private(set) var withdrawals = 0
 
     init(service: DamageReportService) { self.service = service }
 
@@ -41,11 +45,16 @@ final class MyReportsModel {
     static func canWithdraw(_ report: DamageReport) -> Bool { report.mine && report.state == .reported && report.affectedCount <= 1 }
 
     /// Reads the first page again. What is shown stays until the answer arrives, unless nothing is.
-    func load() async {
+    func load() async { await load(keepingNote: false) }
+
+    /// `keepingNote` is for the model's own reading after a refusal: only a reading the person asked for that ends well clears the note.
+    private func load(keepingNote: Bool) async {
+        keepNote = keepingNote
         generation += 1
         let mine = generation
         reading?.cancel()
         if case .loaded = listing {} else { listing = .loading }
+        readingFirst = true
         let task = Task { await self.readFirst(mine) }
         reading = task
         await task.value
@@ -55,9 +64,12 @@ final class MyReportsModel {
         do {
             let page = try await service.myReports(cursor: nil, limit: RemoteDamageReportService.pageSize)
             guard !Task.isCancelled, mine == generation else { return }
+            readingFirst = false
             apply(page)
+            if !keepNote { note = nil }
         } catch {
             guard !Task.isCancelled, mine == generation else { return }
+            readingFirst = false
             let problem = error as? DamageReportProblem ?? .failed
             if case .loaded(let items, let cursor, _, _) = listing, !items.isEmpty, problem != .forbidden, problem != .signedOut {
                 listing = .loaded(items: items, nextCursor: cursor, loadingMore: false, moreProblem: nil)
@@ -71,6 +83,20 @@ final class MyReportsModel {
     private func apply(_ page: DamageReportPage) {
         listing = .loaded(items: page.items, nextCursor: page.nextCursor, loadingMore: false, moreProblem: nil)
         staleProblem = nil
+    }
+
+    /// Drops any answer still on its way (a first page or a next one) so it cannot undo what is now known; a "Ver más" that was
+    /// waiting goes back to being offered. Returns whether a first-page read was in flight.
+    @discardableResult
+    private func dropReadsInFlight() -> Bool {
+        let was = readingFirst
+        generation += 1
+        reading?.cancel()
+        readingFirst = false
+        if case .loaded(let items, let cursor, true, let problem) = listing {
+            listing = .loaded(items: items, nextCursor: cursor, loadingMore: false, moreProblem: problem)
+        }
+        return was
     }
 
     func loadMore() async {
@@ -97,23 +123,26 @@ final class MyReportsModel {
         defer { withdrawing.remove(report.id) }
         do {
             let updated = try await service.withdraw(reportId: report.id)
+            withdrawals += 1
+            let wasReading = dropReadsInFlight()
             if case .loaded(let items, let cursor, let more, let problem) = listing {
                 listing = .loaded(items: items.map { $0.id == updated.id ? updated : $0 }, nextCursor: cursor, loadingMore: more, moreProblem: problem)
             }
+            // The read that was on its way was asked before the withdrawal: ask again.
+            if wasReading { await load(keepingNote: true) }
         } catch {
             let problem = error as? DamageReportProblem ?? .failed
             if problem.outcomeUnknown {
                 await confirm(report)
             } else {
                 note = Note(reportId: report.id, categoryName: report.categoryName, kind: .refused(problem))
-                if problem == .notFound || { if case .conflict = problem { true } else { false } }() { await load() }
+                if problem == .notFound || { if case .conflict = problem { true } else { false } }() { await load(keepingNote: true) }
             }
         }
     }
 
     private func confirm(_ report: DamageReport) async {
-        generation += 1
-        reading?.cancel()
+        dropReadsInFlight()
         let page = try? await service.myReports(cursor: nil, limit: RemoteDamageReportService.pageSize)
         guard let page, let seen = page.items.first(where: { $0.id == report.id }) else {
             // Not read, or not on the first page: nothing is affirmed.

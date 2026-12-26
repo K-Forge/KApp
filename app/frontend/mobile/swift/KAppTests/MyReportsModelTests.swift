@@ -8,11 +8,19 @@ final class MyReportsModelTests: XCTestCase {
         var withdrawAnswer: Result<DamageReport, DamageReportProblem> = .failure(.offline)
         private(set) var withdrawCalls = 0
         private var reads = 0
+        var gate: [CheckedContinuation<Void, Never>] = []
+        var holdNextRead = false
+        /// The first page says there is more.
+        var hasMore = false
         func myReports(cursor: String?, limit: Int) async throws -> DamageReportPage {
             let index = reads
             reads += 1
-            return DamageReportPage(items: try lists[min(index, lists.count - 1)].get(), nextCursor: nil)
+            let hold = holdNextRead
+            holdNextRead = false
+            if hold { await withCheckedContinuation { gate.append($0) } }
+            return DamageReportPage(items: try lists[min(index, lists.count - 1)].get(), nextCursor: hasMore && cursor == nil ? "c" : nil)
         }
+        func release() { gate.forEach { $0.resume() }; gate = [] }
         func withdraw(reportId: String) async throws -> DamageReport { withdrawCalls += 1; return try withdrawAnswer.get() }
     }
 
@@ -98,5 +106,63 @@ final class MyReportsModelTests: XCTestCase {
         guard case .loaded(let after, _, _, _) = m.listing else { return XCTFail() }
         XCTAssertEqual(after[0].affectedCount, 2)
         XCTAssertFalse(MyReportsModel.canWithdraw(after[0]))
+    }
+
+    func testARefreshThatWasOnItsWayWhenTheWithdrawalLandedNeverBringsBackTheOldState() async {
+        let service = Service()
+        service.lists = [.success([report("a")]), .success([report("a")]), .success([report("a", status: "WITHDRAWN")])]
+        service.withdrawAnswer = .success(report("a", status: "WITHDRAWN"))
+        let m = MyReportsModel(service: service)
+        await m.load()
+        service.holdNextRead = true
+        let refresh = Task { await m.load() }
+        while service.gate.isEmpty { await Task.yield() }
+        guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail() }
+        await m.withdraw(items[0])
+        service.release()
+        await refresh.value
+        guard case .loaded(let after, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(after.map(\.state), [.withdrawn])
+    }
+
+    func testARefreshTheUserAskedForThatEndsWellRemovesTheNoteButTheOwnReadAfterARefusalKeepsIt() async {
+        let service = Service()
+        service.lists = [.success([report("a")]), .failure(.offline), .success([report("a", status: "WITHDRAWN")])]
+        let m = MyReportsModel(service: service)
+        await m.load()
+        guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail() }
+        await m.withdraw(items[0])
+        XCTAssertEqual(m.note?.kind, .unknown)
+        await m.load()
+        guard case .loaded(let after, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(after.map(\.state), [.withdrawn])
+        XCTAssertNil(m.note, "the person asked for it and it ended well")
+
+        let refused = Service()
+        refused.lists = [.success([report("a")]), .success([report("a", count: 2)])]
+        refused.withdrawAnswer = .failure(.conflict(message: "Alguien se sumó."))
+        let n = MyReportsModel(service: refused)
+        await n.load()
+        guard case .loaded(let again, _, _, _) = n.listing else { return XCTFail() }
+        await n.withdraw(again[0])
+        XCTAssertEqual(n.note?.kind, .refused(.conflict(message: "Alguien se sumó.")), "the model's own read keeps it")
+    }
+
+    func testAMoreReadThatWasWaitingWhenTheConfirmationCouldNotBeReadIsNotLeftLoadingForever() async {
+        let service = Service()
+        service.hasMore = true
+        service.lists = [.success([report("a")]), .success([report("b")]), .failure(.offline)]
+        let m = MyReportsModel(service: service)
+        await m.load()
+        guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail() }
+        service.holdNextRead = true
+        let more = Task { await m.loadMore() }
+        while service.gate.isEmpty { await Task.yield() }
+        await m.withdraw(items[0])
+        XCTAssertEqual(m.note?.kind, .unknown)
+        service.release()
+        await more.value
+        guard case .loaded(_, _, let loading, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertFalse(loading)
     }
 }
