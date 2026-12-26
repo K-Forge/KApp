@@ -18,7 +18,8 @@ enum DemoAnswer: Equatable {
 ///   the login decides who signs in; a `PATCH` answers the same profile;
 /// - `GET /api/map/spaces/{room}` is per building, from the `buildingCode` query;
 /// - a placement in a plan has ids in its path, and any ids answer with the example plan;
-/// - lost and found has no screens on iOS yet, so its routes answer `404` until it does.
+/// - lost and found is read only for now: the list of objects is filtered and paged in `DemoLostFound`, and what
+///   changes something (claiming, the delivery code, cancelling) answers `404` until iOS has those screens.
 enum DemoRoutes {
 
     static func answer(method: String, path: String, buildingCode: String?, prefer: String?) -> DemoAnswer {
@@ -34,7 +35,8 @@ enum DemoRoutes {
             break
         }
         if route.hasPrefix("api/lost-and-found") {
-            return .notFound
+            // The files of the examples: categories, my claims and what I handed in. The list has its own rule.
+            return verb == "get" ? .file("get/\(route).json") : .notFound
         }
         if route.hasPrefix("api/map/spaces/") {
             return .file("get/api/map/spaces/\(buildingCode ?? "")-\(route.split(separator: "/").last ?? "").json")

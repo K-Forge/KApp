@@ -63,6 +63,37 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(leave).firstMatch.waitForExistence(timeout: 20), "Inicio says when to leave")
     }
 
+    /// Inicio, Más, Objetos perdidos: the list shows objects, "Ver más" brings the third, and Volver returns.
+    /// The demo cuts the list in pages of two, so the third is only there after the tap.
+    func testAStudentReadsTheLostAndFoundList() {
+        let app = launch(profile: "student")
+        signIn(app)
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
+        XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
+        for _ in 0..<6 where !entry.exists { app.swipeUp() }
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Más offers Objetos perdidos")
+        entry.tap()
+
+        let found = NSPredicate(format: "label BEGINSWITH %@", "Encontrado el")
+        let rows = app.staticTexts.matching(found)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), "the list shows objects")
+        XCTAssertEqual(rows.count, 2, "the first page has two objects")
+        XCTAssertEqual(app.activityIndicators.count, 0)
+        save(app, "student-ObjetosPerdidos")
+
+        let more = app.buttons["Ver más"]
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        more.tap()
+        let deadline = Date().addingTimeInterval(20)
+        while rows.count < 3, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertEqual(rows.count, 3, "Ver más brings the third object")
+        XCTAssertFalse(more.exists, "the last page has no Ver más")
+        save(app, "student-ObjetosPerdidos-todos")
+
+        app.buttons["Volver"].tap()
+        XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20), "Volver returns to the tabs")
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)

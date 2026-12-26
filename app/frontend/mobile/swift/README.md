@@ -70,7 +70,8 @@ target includes, and `KAppTests/NormalBuildHasNoDemoTests` fails if the normal a
   17:46 and moves, so Inicio opens with "En 30 minutos" and "Sal antes de las 18:11" for a class in another building.
   The normal app always uses the device's clock (`AppClock`).
 - **A route the demo has no file for answers `404`** and is logged (`Logger`, category `demo`); it never invents an
-  answer. Lost and found has no screens on iOS yet, so its routes answer `404`.
+  answer. Lost and found is read only: the categories and the list of objects, filtered and paged like Android's
+  (`DemoLostFound`); claiming, the delivery code and cancelling answer `404` until iOS has those screens.
 - **Every screen says it is an example**: a strip at the top, "Versión de demostración · datos de ejemplo". The login
   has the picker "Perfil de ejemplo": Estudiante, Profesor, Administrativo or Sin rol.
 

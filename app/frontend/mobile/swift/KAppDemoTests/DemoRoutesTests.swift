@@ -35,9 +35,12 @@ final class DemoRoutesTests: XCTestCase {
         XCTAssertEqual(answer("POST", "auth/logout"), .noContent)
     }
 
-    func testLostAndFoundHasNoAnswerYet() {
-        XCTAssertEqual(answer("GET", "api/lost-and-found/items"), .notFound)
+    func testLostAndFoundIsReadOnlyForNow() {
+        XCTAssertEqual(answer("GET", "api/lost-and-found/categories"), .file("get/api/lost-and-found/categories.json"))
+        XCTAssertEqual(answer("GET", "api/lost-and-found/me/claims"), .file("get/api/lost-and-found/me/claims.json"))
+        XCTAssertEqual(answer("POST", "api/lost-and-found/items/x/claims"), .notFound)
         XCTAssertEqual(answer("POST", "api/lost-and-found/me/claims/x/delivery-code"), .notFound)
+        XCTAssertEqual(answer("POST", "api/lost-and-found/me/claims/x/cancel"), .notFound)
     }
 
     func testDirectionsFollowTheStairsAndTheStartingBuilding() {
