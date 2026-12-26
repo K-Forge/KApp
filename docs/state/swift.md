@@ -45,9 +45,10 @@ fixed day and re-dated weeks (#435), the install guide (#437), lost and found re
 while the app runs (#443: create, move with the contract's rules, delete; they start again on sign-out). The
 lost-and-found desk in memory (#451: claim, withdraw, delivery code only for a confirmed claim with a `Date` from
 `AppClock`, hand in with the fixed example Reception code `K7QM2XRP`). Damage reports in memory (#461: look by place,
-join and leave, send, Mis reportes, withdraw; examples without names, in places of the map). In review: the visitor's day
-pass (single use `KL-V-7K2M-QX9P`, `KL-V-USED-PASS` and `KL-V-LATE-PASS` for the two `409`; it starts over with `auth/logout`,
-with `POST auth/microsoft` and when the app opens again, since leaving a visit is not heard).
+join and leave, send, Mis reportes, withdraw; examples without names, in places of the map). The visitor's day
+pass (#471, single use `KL-V-7K2M-QX9P`, `KL-V-USED-PASS` and `KL-V-LATE-PASS` for the two `409`; it starts over with `auth/logout`,
+with `POST auth/microsoft` and when the app opens again, since leaving a visit is not heard). The demo is complete for #424: reads, plans,
+lost and found, damage reports and the visitor's pass all answer from memory.
 
 ---
 
