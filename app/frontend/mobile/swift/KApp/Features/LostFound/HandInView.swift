@@ -317,7 +317,7 @@ struct HandInSheet: View {
 
 /// A choice from a list read from the API or the map: a menu with the value, or the question it answers. With
 /// `clearTitle`, a first entry takes the choice back.
-private struct PickerField: View {
+struct PickerField: View {
     let placeholder: String
     let value: String?
     let options: [(code: String, name: String)]
