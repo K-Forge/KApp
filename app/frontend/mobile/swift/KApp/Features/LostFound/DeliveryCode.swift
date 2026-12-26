@@ -48,9 +48,14 @@ enum LostFoundDates {
     }
 }
 
-/// A monotonic clock that keeps counting while the phone sleeps (`CLOCK_MONOTONIC` on Apple platforms),
-/// in nanoseconds. A clock that stops in sleep would make a code look alive longer than it is.
-func monotonicNanos() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC) }
+/// A monotonic clock that keeps counting while the phone sleeps and that no change of the date or time
+/// moves, in nanoseconds. `man clock_gettime`: `CLOCK_MONOTONIC_RAW` is a "clock that increments
+/// monotonically, tracking the time since an arbitrary point like CLOCK_MONOTONIC. However, this clock is
+/// unaffected by frequency or time adjustments"; `CLOCK_UPTIME_RAW` is the one that "does not increment
+/// while the system is asleep", and it is described as incrementing "in the same manner as
+/// CLOCK_MONOTONIC_RAW" except for that, and `CLOCK_MONOTONIC` "will continue to increment while the
+/// system is asleep". A clock that stopped in sleep would make a code look alive longer than it is.
+func monotonicNanos() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
 
 /// The delivery code of one claim, shown only after a `201` and only for as long as it lasts. The time is
 /// counted with a monotonic clock from the moment the answer arrived, starting from the time the server

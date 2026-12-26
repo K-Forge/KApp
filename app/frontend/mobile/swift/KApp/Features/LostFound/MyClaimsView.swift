@@ -63,11 +63,11 @@ struct MyClaimsSection: View {
             content
         }
         .task { await model.load() }
-        .sheet(item: $delivering) { open in
+        // Read again once, whichever way the sheet closed (the X, a button or the swipe): after collecting the
+        // object the card would still say "Confirmado".
+        .sheet(item: $delivering, onDismiss: { Task { await model.load() } }) { open in
             DeliverySheet(claim: open.claim, model: open.model) { _ in // already on Mis reclamos: "Ver mis reclamos" only closes
                 delivering = nil
-                // The claim may have changed while the code was asked for: read them again either way.
-                Task { await model.load() }
             }
         }
         .confirmationDialog(
@@ -144,6 +144,7 @@ private struct ClaimRow: View {
     let retiring: Bool
     let onAtDesk: () -> Void
     let onRetire: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -160,7 +161,7 @@ private struct ClaimRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([MyClaimsText.rowLabel(claim), MyClaimsText.note(claim.state)].compactMap { $0 }.joined(separator: " "))
             if claim.state == .confirmed {
-                PrimaryButton(title: "Estoy en el mostrador", action: onAtDesk)
+                PrimaryButton(title: "Estoy en el mostrador", height: typeSize.isAccessibilitySize ? 104 : KMetrics.buttonHeight, action: onAtDesk)
             }
             if claim.state.isOpen {
                 Button(action: onRetire) {

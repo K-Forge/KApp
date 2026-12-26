@@ -159,15 +159,35 @@ struct DeliverySheet: View {
         )
     }
 
+    /// Eight characters. At accessibility sizes, two lines of four and larger: whoever uses that text size is who needs it most.
+    @ViewBuilder
+    private func codeText(_ code: String) -> some View {
+        if typeSize.isAccessibilitySize, code.count == 8 {
+            VStack(spacing: 4) {
+                Text(String(code.prefix(4)))
+                Text(String(code.suffix(4)))
+            }
+            .font(.system(size: 76, weight: .bold, design: .monospaced))
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
+        } else {
+            Text(DeliveryText.grouped(code))
+                .font(.system(size: 40, weight: .bold, design: .monospaced))
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+        }
+    }
+
     private func codeCard(_ issued: IssuedCode) -> some View {
         VStack(spacing: 12) {
             VStack(spacing: 10) {
-                Text(DeliveryText.grouped(issued.code))
-                    .font(.system(size: 40, weight: .bold, design: .monospaced))
+                codeText(issued.code)
                     .foregroundStyle(KColor.text)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
                     .privacySensitive()
+                    // Never selectable, copyable or draggable, and no Handoff activity or pasteboard anywhere
+                    // in the app: said here so a container's `.textSelection(.enabled)` cannot turn it on.
+                    .textSelection(.disabled)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Código de entrega: \(DeliveryText.spoken(issued.code))")
                 Text("Vence en \(DeliveryText.clock(model.seconds))")
                     .font(KType.rowTitle)
