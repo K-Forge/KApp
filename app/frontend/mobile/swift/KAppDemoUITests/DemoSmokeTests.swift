@@ -461,7 +461,7 @@ final class DemoSmokeTests: XCTestCase {
 
     /// The entry to the visitor's form on the login. The only place its wording is written.
     private func visitorEntry(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Visito la universidad")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tengo un código de visitante")).firstMatch
     }
 
     /// From the login, fills the visitor's form with the example code and a document, and sends it.

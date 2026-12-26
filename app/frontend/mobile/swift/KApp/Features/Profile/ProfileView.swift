@@ -11,11 +11,24 @@ struct ProfileView: View {
     @State private var confirmingSignOut = false
     @State private var editingPhoto = false
 
+    /// Where what the card says comes from, and where a mistake is fixed: the same as Android's.
+    static func whereFrom(hasAcademic: Bool) -> String {
+        hasAcademic
+            ? "Tu nombre y tu correo vienen de tu cuenta de Microsoft, y tus datos académicos de SINU. Si algo no está bien, se corrige allá."
+            : "Tu nombre y tu correo vienen de tu cuenta de Microsoft. Si algo no está bien, se corrige allá."
+    }
+
     var body: some View {
         BandScreen(title: "Perfil", onRefresh: workspace.reloadProfile) {
             switch workspace.profile {
             case .loaded(let profile):
                 ProfileCard(profile: profile, role: workspace.session.profileRole, photo: workspace.photo) { editingPhoto = true }
+                Text(Self.whereFrom(hasAcademic: profile.academic != nil))
+                    .font(KType.meta)
+                    .foregroundStyle(KColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 12)
             case .failed(let error):
                 FailureCard(error: error) {
                     Task { await workspace.reloadProfile() }

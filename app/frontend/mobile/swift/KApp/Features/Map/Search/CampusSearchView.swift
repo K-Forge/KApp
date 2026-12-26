@@ -84,13 +84,16 @@ struct CampusSearchResults: View {
                         Button("No pudimos traer más. Reintentar") { search.loadMore() }.frame(minHeight: 44)
                     }
                 } header: {
-                    Text(total == 1 ? "1 resultado" : "\(total) resultados").font(KType.meta)
+                    Text(Self.count(shown: items.count, of: total)).font(KType.meta)
                 }
                 Color.clear.frame(height: bottomInset).listRowBackground(Color.clear).accessibilityHidden(true)
             }
             .listStyle(.insetGrouped)
         }
     }
+
+    /// "Mostrando 20 de 143": how many of the matches are on the list, as Android says it.
+    static func count(shown: Int, of total: Int) -> String { "Mostrando \(shown) de \(total)" }
 
     private func message(_ text: String) -> some View {
         scroll { Text(text).font(KType.body).foregroundStyle(KColor.textSoft).frame(maxWidth: .infinity, alignment: .leading) }

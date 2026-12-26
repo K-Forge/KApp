@@ -95,11 +95,18 @@ struct LoginView: View {
                 .disabled(model.signingIn)
 
                 if app.offersVisitorPass {
-                    Button { visitorForm = app.visitorPassModel() } label: {
-                        Text("Visito la universidad: entrar con un código").font(KType.link).frame(maxWidth: .infinity, minHeight: 44)
+                    // Two steps, as on Android: the question, then the way in.
+                    VStack(spacing: 0) {
+                        Text(LoginText.visitorQuestion)
+                            .font(KType.body)
+                            .foregroundStyle(KColor.textSoft)
+                        Button { visitorForm = app.visitorPassModel() } label: {
+                            Text(LoginText.visitorAction).font(KType.link.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .tint(KColor.action)
+                        .disabled(model.signingIn)
                     }
-                    .tint(KColor.action)
-                    .disabled(model.signingIn)
+                    .multilineTextAlignment(.center)
                 }
 
                 if model.offersMockProfiles {
@@ -150,4 +157,10 @@ struct LoginView: View {
             .pickerStyle(.segmented)
         }
     }
+}
+
+/// The visitor's way in on the login, the same words as Android.
+enum LoginText {
+    static let visitorQuestion = "¿Vienes de visita?"
+    static let visitorAction = "Tengo un código de visitante"
 }

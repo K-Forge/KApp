@@ -252,3 +252,5 @@ One purpose at a time, in this order:
 Done since the stack: CI for iOS (#294, #320), Inicio with the whole day and Horario on a time axis (#315, #328,
 #334), type that follows Dynamic Type, dark mode (#329, #341). Two classes never overlap, so no sample or capture
 draws them.
+
+**Words like Android's (#468, rows 11, 14, 17 and 19).** Perfil says under the card where the data comes from (Microsoft for name and e-mail, SINU for the academic data when there is any) and that a mistake is fixed there. Horario's class sheet uses "Docente", "Hora", "Dónde es", "Sin escaleras", "Solo por escaleras" and "17070 · grupo 51" (it agrees now with the directions' own "Sin escaleras"). The Mapa search says "Mostrando N de M". The login's visitor entry is two steps, the question "¿Vienes de visita?" and then "Tengo un código de visitante"; the demo smoke test finds the entry by the second. (The earlier "Visito la universidad: entrar con un código" in the paragraphs above is the old wording.)

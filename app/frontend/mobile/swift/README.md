@@ -79,7 +79,7 @@ target includes, and `KAppTests/NormalBuildHasNoDemoTests` fails if the normal a
   me afecta", sending a report, "Mis reportes" and withdrawing one. There is no maintenance: the examples are already
   reported, validated, in progress, resolved or dismissed, a new report stays "Enviado" and can be withdrawn while nobody
   else has joined it. Everything starts again on sign-out.
-- **Visitor pass** (`DemoVisitorPass`, "Visito la universidad: entrar con un código"). **If the app says the pass was already
+- **Visitor pass** (`DemoVisitorPass`, "¿Vienes de visita?" and then "Tengo un código de visitante"). **If the app says the pass was already
   used, close the app and open it again.** The code `KL-V-7K2M-QX9P` works once and opens the map alone for 24 hours,
   with any document and name (nothing of them is kept). It works again after signing out or in as a person, and every
   time the app starts; leaving the visit does not bring it back, because the demo cannot hear that the visit ended.
