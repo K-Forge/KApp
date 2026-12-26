@@ -80,9 +80,10 @@ final class APIClient {
         _ method: Method,
         _ path: String,
         query: [URLQueryItem] = [],
-        body: (any Encodable)? = nil
+        body: (any Encodable)? = nil,
+        authenticated: Bool = true
     ) async throws -> RawResponse {
-        let (data, http) = try await send(method, path, query: query, headers: [:], body: body, authenticated: true, passStatus: true)
+        let (data, http) = try await send(method, path, query: query, headers: [:], body: body, authenticated: authenticated, passStatus: true)
         return RawResponse(status: http.statusCode, data: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"), date: http.value(forHTTPHeaderField: "Date"))
     }
 

@@ -11,6 +11,8 @@ struct Services {
     var lostFound: LostFoundService?
     /// Damage reports (#417). Nil where a build has no such service.
     var damageReports: DamageReportService?
+    /// The visitor's day pass (#456), asked before there is a session. Nil where a build has none (the demo until it is wired).
+    var visitorPasses: VisitorPassService?
 }
 
 protocol AuthService {
