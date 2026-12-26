@@ -13,13 +13,15 @@ struct KAppDemoApp: App {
         WindowGroup {
             RootView(app: app)
                 .tint(KColor.action)
+                // A strip above the screen, not over it: no control is ever covered.
+                .safeAreaInset(edge: .top, spacing: 0) { DemoBanner() }
         }
     }
 }
 
 extension APIEnvironment {
-    /// The mocks' environment in every way but where it is: the examples pick the profile with
+    /// The mocks' environment (`isMock` holds) in every way but where it is: the examples pick the profile with
     /// `Prefer`, and the sign-in is the stand-in. Nothing is ever sent to the address; the
     /// `.invalid` top-level domain cannot resolve.
-    static let demo = APIEnvironment(name: mock.name, baseURL: URL(string: "https://demo.invalid")!)
+    static let demo = APIEnvironment(name: "demo", baseURL: URL(string: "https://demo.invalid")!)
 }
