@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, type TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiConfigService } from '../../core/config/api-config.service';
 import { MaintenanceQueueComponent } from './maintenance-queue.component';
 
@@ -182,7 +182,6 @@ describe('MaintenanceQueueComponent', () => {
       expect(JSON.stringify(Object.entries(store))).not.toContain('lámparas');
     }
     expect(window.location.href).not.toContain(REPORT.id);
-    el.querySelector<HTMLButtonElement>('#detail-title ~ .btn, .row-between .btn')?.click();
   });
 
   it('says a report that could not be opened could not be read, without closing the list', () => {
@@ -198,5 +197,167 @@ describe('MaintenanceQueueComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('That report no longer exists.');
     expect(el.querySelectorAll('.report').length).toBe(1);
+  });
+  it('never puts the spaces of another building on the floor with the same code', () => {
+    const { fixture, http, base, el, queue, choose } = open();
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-building', 'EC');
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-floor', 'P1');
+    const slow = http.expectOne(`${base}/api/map/buildings/EC/floors/P1`);
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-building', 'CPC1');
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-floor', 'P1');
+    const fast = http.expectOne(`${base}/api/map/buildings/CPC1/floors/P1`);
+    queue().flush({ items: [], nextCursor: null });
+    fast.flush({ spaces: [{ code: 'CPC1-P1-A', name: 'Sala CPC' }] });
+    slow.flush({ spaces: [{ code: 'EC-P1-A', name: 'Salón del Central' }] });
+    fixture.detectChanges();
+    const options = Array.from(el.querySelectorAll('#q-space option')).map((o) => o.textContent?.trim());
+    expect(options).toContain('Sala CPC');
+    expect(options).not.toContain('Salón del Central');
+  });
+
+  it('tells apart a floor not chosen, spaces being read, spaces not read and a floor without spaces', () => {
+    const { fixture, http, base, el, queue, choose } = open();
+    queue().flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('#q-space-hint')?.textContent).toContain('Choose a floor first.');
+
+    choose('#q-building', 'EC');
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-floor', 'P2');
+    queue().flush({ items: [], nextCursor: null });
+    expect(el.querySelector('#q-space-hint')?.textContent).toContain('Loading the spaces');
+    expect(el.querySelector('#q-space-hint')?.textContent).not.toContain('Choose a floor first.');
+
+    http.expectOne(`${base}/api/map/buildings/EC/floors/P2`).flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const hint = el.querySelector('#q-space-hint')!;
+    expect(hint.textContent).toContain('We could not read the spaces of this floor.');
+    expect(hint.textContent).not.toContain('Choose a floor first.');
+    hint.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne(`${base}/api/map/buildings/EC/floors/P2`).flush({ spaces: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('#q-space-hint')?.textContent).toContain('This floor has no spaces.');
+  });
+
+  it('does not ask to choose a building when the map is what failed, and lets the person read the map again', () => {
+    const { fixture, el, queue } = open();
+    queue().flush({ items: [], nextCursor: null });
+    fixture.componentRef.setInput('buildings', []);
+    fixture.componentRef.setInput('placesProblem', true);
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Choose a building first.');
+    expect(el.textContent).not.toContain('Choose a floor first.');
+    let asked = 0;
+    fixture.componentInstance.retryPlaces.subscribe(() => asked++);
+    el.querySelector<HTMLButtonElement>('.places-problem button')!.click();
+    expect(asked).toBe(1);
+  });
+
+  it('writes the door code, and the code when a name still repeats, so the options can be told apart', () => {
+    const { fixture, http, base, el, queue, choose } = open();
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-building', 'EC');
+    queue().flush({ items: [], nextCursor: null });
+    choose('#q-floor', 'P2');
+    queue().flush({ items: [], nextCursor: null });
+    http.expectOne(`${base}/api/map/buildings/EC/floors/P2`).flush({
+      spaces: [
+        { code: 'a1', name: 'Sin identificar' },
+        { code: 'a2', name: 'Sin identificar' },
+        { code: 'b1', name: 'Salón 204', doorCode: '204' },
+        { code: 'c1', name: 'Laboratorio', doorCode: '301' },
+      ],
+    });
+    fixture.detectChanges();
+    const options = Array.from(el.querySelectorAll('#q-space option')).map((o) => o.textContent?.trim());
+    expect(options).toEqual(['Any space', 'Sin identificar (a1)', 'Sin identificar (a2)', 'Salón 204', 'Laboratorio (301)']);
+  });
+
+  it('opens the report inside its own row, one at a time, and the same button closes it', () => {
+    const { fixture, http, base, el, queue } = open();
+    queue().flush({ items: [REPORT, { ...REPORT, id: 'second-id' }], nextCursor: null });
+    fixture.detectChanges();
+    const rows = () => Array.from(el.querySelectorAll<HTMLElement>('.report'));
+    const button = (i: number) => rows()[i].querySelector<HTMLButtonElement>('button[data-open]')!;
+    expect(button(0).getAttribute('aria-expanded')).toBe('false');
+
+    button(0).click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    expect(rows()[0].querySelector('app-report-detail')).not.toBeNull();
+    expect(rows()[1].querySelector('app-report-detail')).toBeNull();
+    expect(button(0).getAttribute('aria-expanded')).toBe('true');
+    expect(button(0).getAttribute('aria-controls')).toBe(rows()[0].querySelector('.inline-detail')!.id);
+
+    button(1).click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/second-id`).flush({ ...REPORT, id: 'second-id' });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('app-report-detail').length).toBe(1);
+    expect(rows()[0].querySelector('app-report-detail')).toBeNull();
+
+    button(1).click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-report-detail')).toBeNull();
+    expect(button(1).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the detail when a filter changes or a refresh no longer has that report', () => {
+    const { fixture, http, base, el, queue, choose } = open();
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button[data-open]')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    fixture.detectChanges();
+    // A refresh that no longer lists it.
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    queue().flush({ items: [], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('app-report-detail')).toBeNull();
+
+    // And a filter change.
+    choose('#q-category', 'ELEVATOR');
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button[data-open]')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+    choose('#q-category', 'LIGHTING');
+    queue().flush({ items: [REPORT], nextCursor: null });
+    fixture.detectChanges();
+    expect(el.querySelector('app-report-detail')).toBeNull();
+  });
+
+  it('puts the focus on the title of the detail when it opens, and back on the row button when it closes', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, http, base, el, queue } = open();
+      document.body.appendChild(el);
+      queue().flush({ items: [REPORT], nextCursor: null });
+      fixture.detectChanges();
+      const opener = el.querySelector<HTMLButtonElement>('button[data-open]')!;
+      opener.focus();
+      opener.click();
+      fixture.detectChanges();
+      http.expectOne(`${base}/api/damage-reports/maintenance/reports/${REPORT.id}`).flush(REPORT);
+      fixture.detectChanges();
+      await vi.runAllTimersAsync();
+      expect(document.activeElement?.id).toBe('detail-title');
+
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.inline-detail button')).find((b) => b.textContent?.includes('Close the report'))!.click();
+      fixture.detectChanges();
+      await vi.runAllTimersAsync();
+      expect(el.querySelector('app-report-detail')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('button[data-open]'));
+      el.remove();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
