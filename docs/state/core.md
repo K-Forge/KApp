@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-26, `develop` at `4f56a9d`.
+> Owner: Core. As of 2026-12-26, `develop` at `83e0977`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and opens and archives the worker sessions. Decisions are recorded in issues, pull requests or ADRs.
@@ -37,15 +37,15 @@ Lines on the canvas: one kind only, solid, for the prerequisites printed in the 
 ## The queue
 
 **iOS goes first** (Brian, 2026-12-25). He will connect an iPhone and two Android phones to try the app by hand, so iOS
-has to catch up with Android. Kotlin is paused and Swift has two sessions, one purpose each.
+has to catch up with Android. Kotlin is paused; Swift and Backend are the two active sessions, one purpose each.
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | #468 the differences with Android, screen by screen. Done: the visitor's "Salir" (#470), the map's name for a room (#472), a course's detail (#473) and the shared words (#475). Now: a compact "Tu semestre" in Inicio | Rows 2, 3 and 15 of #468 |
+| Swift | #468 the differences with Android, screen by screen. Done: the visitor's "Salir" (#470), the map's name for a room (#472), a course's detail (#473), the shared words (#475), "Tu semestre" in Inicio (#478), and the building's address and the wing (#480). Now: row 15, Horario with large text | #310 and what a real iPhone shows (#477) |
 | Swift, second session | Finished: #424 the iOS demo answers everything with no server, the visitor pass included (#471, #476) | Closed; Backend takes its slot |
-| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, and so are validate and start (#427), off on the dev server. Now: maintenance's own reads | #57 the end-to-end journeys in CI, which unblocks #46. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
+| Backend | #397 damage reports: sending (#411), the lists (#420), "also affects me" (#422) and the closing moves (#426) are in, and so are validate and start (#427) and maintenance's own reads (#479): the service answers all of contract 1.0.0, off on the dev server, and only its notices are left. Now: the portal's desk (#415), below | #57 the end-to-end journeys in CI, which unblocks #46. #256 (floor outlines) is paused until Brian downloads the photos of the plans |
 | Kotlin | Paused. #379 lost objects: only the hand-in is left, noted in [kotlin.md](kotlin.md) | The hand-in, #396 floor drag limit, #393 notices inbox, #416 damage reports, and what iOS does better: #462, #465, #469 |
-| Portal (area Backend) | No session. #381 Reception's desk is complete (#385, #388, #390, #391) | #415 maintenance's desk for damage reports, once its routes are in `develop` |
+| Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
 "also affects me" and no shared engine for votes and comments yet (#397). Photos wait for the file storage.
@@ -91,7 +91,7 @@ absorbed by #311.
 On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #408, #410 to #414, #418 to #423, and #425 to #448. Issues closed: #44, #45,
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
-On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467 and #470 to #476. Issues closed: #47, #137, #417, #424, #456
+On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476 and #478 to #481. Issues closed: #47, #137, #417, #424, #456
 and #459.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
