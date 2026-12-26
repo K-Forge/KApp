@@ -9,12 +9,26 @@ struct ProfileView: View {
     let onSignOut: () -> Void
 
     @State private var confirmingSignOut = false
+    @State private var editingPhoto = false
+
+    /// Where what the card says comes from, and where a mistake is fixed: the same as Android's.
+    static func whereFrom(hasAcademic: Bool) -> String {
+        hasAcademic
+            ? "Tu nombre y tu correo vienen de tu cuenta de Microsoft, y tus datos académicos de SINU. Si algo no está bien, se corrige allá."
+            : "Tu nombre y tu correo vienen de tu cuenta de Microsoft. Si algo no está bien, se corrige allá."
+    }
 
     var body: some View {
         BandScreen(title: "Perfil", onRefresh: workspace.reloadProfile) {
             switch workspace.profile {
             case .loaded(let profile):
-                ProfileCard(profile: profile, role: workspace.session.profileRole)
+                ProfileCard(profile: profile, role: workspace.session.profileRole, photo: workspace.photo) { editingPhoto = true }
+                Text(Self.whereFrom(hasAcademic: profile.academic != nil))
+                    .font(KType.meta)
+                    .foregroundStyle(KColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 12)
             case .failed(let error):
                 FailureCard(error: error) {
                     Task { await workspace.reloadProfile() }
@@ -33,6 +47,11 @@ struct ProfileView: View {
             }
             .padding(.top, 16)
         }
+        .sheet(isPresented: $editingPhoto, onDismiss: { workspace.photo?.closed() }) {
+            if let photo = workspace.photo, case .loaded(let profile) = workspace.profile {
+                ProfilePhotoSheet(model: photo, initials: Greeting(profile).initials) { editingPhoto = false }
+            }
+        }
         .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive, action: onSignOut)
             Button("Cancelar", role: .cancel) {}
@@ -45,9 +64,29 @@ struct ProfileView: View {
 private struct ProfileCard: View {
     let profile: UserProfile
     let role: ProfileRole?
+    /// Nil for a visitor and where the build has no store: no photo, and no way to add one.
+    let photo: ProfilePhotoModel?
+    let onEditPhoto: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let photo {
+                Button(action: onEditPhoto) {
+                    ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: 72)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 12, weight: .bold)).foregroundStyle(KColor.onAction)
+                                .frame(width: 26, height: 26).background(Circle().fill(KColor.actionFill))
+                                .overlay(Circle().stroke(KColor.surface, lineWidth: 2))
+                        }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
+                .accessibilityIdentifier("profile-photo-button")
+                .padding(.bottom, 6)
+            }
             Text(profile.fullName)
                 .font(KType.subject)
                 .foregroundStyle(KColor.text)

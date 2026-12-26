@@ -14,6 +14,8 @@ escribir la vista mirándolas, no para navegar. La del **Semáforo** es un proto
 | `EstadosLogin.dc.html` | Enviando, 401, 403, sin conexión |
 | `EstadosHome.dc.html` | Cargando, hoy sin clases, sin horario (404) |
 | `Semaforo-lienzo.html` | Semáforo como lienzo (#311), interactivo: se arrastra, se amplía y se planea. Al final, bocetos de Inicio (#312) y Horario (#313). El pensum es el 1015 real; el estudiante es inventado |
+| `ObjetosPerdidos.html` | Objetos perdidos (#379): buscar, reclamar, código de entrega, entregar |
+| `ReportesDanos.html` | Reportes de daños (#417), para iOS y Android: entrada, mirar primero, sumarse, enviar, respuesta perdida, Mis reportes y retirar. Datos inventados, sin nombres de personas |
 | `Tokens.dc.html` | Paleta, semántica, tipografía, contraste |
 | `canvas.json` | Posición de cada lámina y las notas al margen |
 

@@ -56,6 +56,84 @@ classes. A class with no room, or whose sede is not mapped, never asks the map a
 
 The targets use file-system synchronized groups: adding a file never touches `project.pbxproj`.
 
+## The demo build
+
+The `KApp Demo` scheme builds a second app, `KApp Demo` (bundle `co.edu.konradlorenz.kapp.demo`), that answers
+every request from files inside it and never opens a connection, so it runs on a simulator or a phone with no Docker
+and no server (#424). It is a separate target, `KAppDemo`: the demo's own code is in `KAppDemo/`, which no other
+target includes, and `KAppTests/NormalBuildHasNoDemoTests` fails if the normal app carries any of it or any of its data.
+
+- **The data is Android's.** The target reads `../kotlin/app/src/demo/assets/demo` in place, as a folder reference:
+  there is one copy, so both demos show the same student, the same plans and the same map floors.
+  `kotlin/scripts/capture-demo-data.sh` regenerates it from the contracts' examples; a change there runs the iOS job.
+- **The same day as Android's**, Monday 21 September 2026, the week the timetable example describes. The time starts at
+  17:46 and moves, so Inicio opens with "En 30 minutos" and "Sal antes de las 18:11" for a class in another building.
+  The normal app always uses the device's clock (`AppClock`).
+- **A route the demo has no file for answers `404`** and is logged (`Logger`, category `demo`); it never invents an
+  answer. Lost and found: the categories and the list of objects, filtered and paged like Android's
+  (`DemoLostFound`), and the desk in memory (`DemoLostFoundDesk`): claim an object, withdraw a claim, hand an object in.
+  A claim stays "En revisión" (there is no Reception to confirm or reject it), so the delivery code only comes for the
+  claim already "Confirmado" in the example data. **To hand an object in, type the Reception code `K7QM2XRP`**: the demo
+  accepts it every time (it is the contract's example, not a real code). The desk starts again on sign-out.
+  Damage reports (`DemoDamageReports`): the categories, the open reports by place with filters and pages, "Esto también
+  me afecta", sending a report, "Mis reportes" and withdrawing one. There is no maintenance: the examples are already
+  reported, validated, in progress, resolved or dismissed, a new report stays "Enviado" and can be withdrawn while nobody
+  else has joined it. Everything starts again on sign-out.
+- **Visitor pass** (`DemoVisitorPass`, "¿Vienes de visita?" and then "Tengo un código de visitante"). **If the app says the pass was already
+  used, close the app and open it again.** The code `KL-V-7K2M-QX9P` works once and opens the map alone for 24 hours,
+  with any document and name (nothing of them is kept). It works again after signing out or in as a person, and every
+  time the app starts; leaving the visit does not bring it back, because the demo cannot hear that the visit ended.
+  `KL-V-USED-PASS` always answers "ya se usó" and `KL-V-LATE-PASS` always answers "venció"; any other code, "no existe".
+- **Every screen says it is an example**: a strip at the top, "Versión de demostración · datos de ejemplo". The login
+  has the picker "Perfil de ejemplo": Estudiante, Profesor, Administrativo or Sin rol.
+
+`KAppDemoTests` holds the unit tests and `KAppDemoUITests` a smoke test that signs in as each profile and opens every
+tab it has. To run both:
+
+```bash
+xcodebuild test -project KApp.xcodeproj -scheme "KApp Demo" -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+### On an iPhone, with a free Apple account
+
+Needs an iPhone with iOS 17 or later. No team, certificate or identifier of anyone is in the repository: the team is
+chosen on the Mac that installs.
+
+1. **Sign in to Xcode with your Apple ID**: *Xcode > Settings > Accounts > +*. A free account gives a
+   "Personal Team".
+2. **Read your Team ID.** Xcode does not always show it, and developer.apple.com > Membership is for paid accounts only.
+   With a free account: in *Settings > Accounts*, select your Personal Team, *Manage Certificates... > + > Apple
+   Development*, and then, in a terminal:
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+   ```
+   The Team ID is the ten characters after `OU=`. (The code in parentheses after the name is a different one, the
+   user's, and does not work.)
+3. **Tell the project your team without touching it.** From `app/frontend/mobile/swift/`:
+   ```bash
+   cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig
+   ```
+   and put your Team ID in `DEVELOPMENT_TEAM`. The file is ignored by git, and the Xcode project stays unchanged, so
+   there is nothing to undo before a commit. If Xcode says the bundle identifier is not available (a free account
+   cannot use one another team holds), also set `PRODUCT_BUNDLE_IDENTIFIER` in that file to anything of yours.
+4. **Turn on Developer Mode on the phone**: *Settings > Privacy & Security > Developer Mode*. The phone restarts and
+   asks once more. If the switch is not there, plug the phone into the Mac with the cable and open Xcode first: the
+   switch appears once a Mac has tried to use it.
+5. **Plug the phone in** and tap *Trust this computer* on it.
+6. **Open `KApp.xcodeproj`, choose the `KApp Demo` scheme and your phone as the destination, and press Run.**
+   Xcode creates the signing profile by itself (the target signs automatically). The first time may take a minute
+   while it prepares the phone.
+7. **Trust yourself on the phone**, the first time only: *Settings > General > VPN & Device Management > your Apple ID >
+   Trust*. Then open "KApp Demo".
+
+A free account's app **expires after 7 days**: it stops opening, and running it again from Xcode (step 6) renews it
+for another 7. It also allows few apps per phone at a time, and a few new identifiers a week. With a paid account
+(Apple Developer Program) the limit is a year and TestFlight can distribute it, which is not needed to try it.
+
+None of these steps was tried on a phone when this was written: they follow Apple's documentation.
+
+The demo has no connection to anything: it works in airplane mode.
+
 ## Running it
 
 Start the Prism mocks of every contract from the repository root (Docker is the only requirement):

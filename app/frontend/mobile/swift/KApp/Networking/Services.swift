@@ -7,6 +7,14 @@ struct Services {
     let schedule: ScheduleService
     let map: MapService
     let semaphore: SemaphoreService
+    /// Lost and found (#380). Nil where a build has no such service (the demo until it is wired).
+    var lostFound: LostFoundService?
+    /// Damage reports (#417). Nil where a build has no such service.
+    var damageReports: DamageReportService?
+    /// The visitor's day pass (#456), asked before there is a session. Nil where a build has none (the demo until it is wired).
+    var visitorPasses: VisitorPassService?
+    /// The profile photo kept on this phone (#459). `AppModel.live` gives the app and the demo the same store (`LocalAvatar.standard()`); a test gives it a temporary folder, and without one there is no photo option.
+    var avatar: LocalAvatar?
 }
 
 protocol AuthService {
@@ -46,6 +54,13 @@ protocol MapService {
     func spaceTypes() async throws -> [SpaceType]
     /// `GET /api/map/directions` from the destination building's entrance. `404` is a space or building the map does not have.
     func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions
+    /// The same route from another building (`fromBuilding`): only its `walk` is read, building to building.
+    /// Nil when the map gives none (a building without a footprint).
+    func walk(from building: String, to room: String, building target: String) async throws -> Walk?
+}
+
+extension MapService {
+    func walk(from building: String, to room: String, building target: String) async throws -> Walk? { nil }
 }
 
 protocol SemaphoreService {
@@ -163,6 +178,17 @@ extension RemoteMapService {
                 URLQueryItem(name: "stepFree", value: stepFree ? "true" : "false"),
             ]
         )
+    }
+
+    func walk(from building: String, to room: String, building target: String) async throws -> Walk? {
+        let route: Directions = try await client.request(
+            .get, "api/map/directions",
+            query: [
+                URLQueryItem(name: "to", value: room), URLQueryItem(name: "toBuilding", value: target),
+                URLQueryItem(name: "fromBuilding", value: building),
+            ]
+        )
+        return route.walk
     }
 
     func buildings() async throws -> [Building] {

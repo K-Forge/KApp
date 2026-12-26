@@ -9,6 +9,7 @@ struct LoginView: View {
     @Bindable var app: AppModel
     let model: LoginViewModel
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @State private var visitorForm: VisitorPassModel?
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,6 +30,9 @@ struct LoginView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(KColor.surface)
+        }
+        .sheet(item: $visitorForm) { form in
+            VisitorPassView(model: form) { visitorForm = nil }
         }
     }
 
@@ -90,6 +94,21 @@ struct LoginView: View {
                 }
                 .disabled(model.signingIn)
 
+                if app.offersVisitorPass {
+                    // Two steps, as on Android: the question, then the way in.
+                    VStack(spacing: 0) {
+                        Text(LoginText.visitorQuestion)
+                            .font(KType.body)
+                            .foregroundStyle(KColor.textSoft)
+                        Button { visitorForm = app.visitorPassModel() } label: {
+                            Text(LoginText.visitorAction).font(KType.link.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .tint(KColor.action)
+                        .disabled(model.signingIn)
+                    }
+                    .multilineTextAlignment(.center)
+                }
+
                 if model.offersMockProfiles {
                     mockProfilePicker
                 }
@@ -120,13 +139,17 @@ struct LoginView: View {
         }
     }
 
+    private var pickerTitle: String {
+        app.environment.isDemo ? "Perfil de ejemplo" : "Perfil de prueba en los mocks"
+    }
+
     /// Which example the mocks answer `GET /api/users/me` with, and so which tabs open.
     private var mockProfilePicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Perfil de prueba en los mocks")
+            Text(pickerTitle)
                 .font(KType.fieldLabel)
                 .foregroundStyle(KColor.textSoft)
-            Picker("Perfil de prueba en los mocks", selection: $app.mockProfile) {
+            Picker(pickerTitle, selection: $app.mockProfile) {
                 ForEach(MockProfile.allCases) { profile in
                     Text(profile.label).tag(profile)
                 }
@@ -134,4 +157,10 @@ struct LoginView: View {
             .pickerStyle(.segmented)
         }
     }
+}
+
+/// The visitor's way in on the login, the same words as Android.
+enum LoginText {
+    static let visitorQuestion = "¿Vienes de visita?"
+    static let visitorAction = "Tengo un código de visitante"
 }

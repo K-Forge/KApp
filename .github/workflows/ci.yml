@@ -77,7 +77,8 @@ jobs:
           out android   'app/frontend/mobile/kotlin/'
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
           # client decodes are watched too: a change there is the one a client has to notice.
-          out ios       'app/frontend/mobile/swift/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
+          # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
+          out ios       'app/frontend/mobile/swift/|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
@@ -215,7 +216,9 @@ jobs:
     # xcode-27 is the runner image with Xcode 27.x and the iOS 27 simulators. A macOS minute costs ten times a
     # Linux one and is free only while the repository is public, which is why this job is behind the path filter.
     runs-on: xcode-27
-    timeout-minutes: 30
+    # Two suites, one after the other: the app's takes about 18 minutes on this runner and the demo's, which
+    # drives the screens, was still running at 13 when the old limit of 30 cut it.
+    timeout-minutes: 60
 
     # Nothing built the iOS client until this job existed: its pull requests were green because every job was
     # skipped. No signing and no secrets: the tests run on the simulator, which needs neither.
@@ -249,12 +252,24 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/KApp.xcresult" \
             CODE_SIGNING_ALLOWED=NO
 
+      # The demo build (#424) answers from files with no server: its own scheme, its own tests.
+      - name: Build and test the demo
+        working-directory: app/frontend/mobile/swift
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project KApp.xcodeproj \
+            -scheme 'KApp Demo' \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -resultBundlePath "$RUNNER_TEMP/KAppDemo.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Upload the result bundle
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: ios-xcresult
-          path: ${{ runner.temp }}/KApp.xcresult
+          path: ${{ runner.temp }}/KApp*.xcresult
           retention-days: 7
           if-no-files-found: ignore
 

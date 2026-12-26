@@ -40,8 +40,11 @@ final class AppModel {
         mockProfile = defaults.string(forKey: Self.mockProfileKey).flatMap(MockProfile.init(rawValue:)) ?? .student
 
         sessions.onEnded = { [weak self] expired in
-            self?.close(notice: expired ? APIError.unauthorized.userMessage : nil)
+            guard let self else { return }
+            let visitor = self.workspace?.session.isVisitor ?? false
+            self.close(notice: expired ? (visitor ? Self.passOverNotice : APIError.unauthorized.userMessage) : nil)
         }
+        if sessions.passEndedWhileClosed { signedOutNotice = Self.passOverNotice }
         // A session kept from an earlier launch opens straight into its tabs; the profile is read
         // again behind them, now, not when Perfil happens to open. A read already under way is
         // shared, so opening Perfil meanwhile does not ask twice.
@@ -54,10 +57,13 @@ final class AppModel {
         }
     }
 
-    /// The app as it runs on a phone.
-    static func live() -> AppModel {
-        let environment = APIEnvironment.fromLaunchConfiguration()
-        let client = APIClient(environment: environment)
+    /// The app as it runs on a phone. The demo build passes its own environment and a session that
+    /// answers from files: this is the one place the two differ.
+    static func live(
+        environment: APIEnvironment = .fromLaunchConfiguration(),
+        urlSession: URLSession = .shared
+    ) -> AppModel {
+        let client = APIClient(environment: environment, urlSession: urlSession)
         // Filled in below: the profile service asks the model which example to request.
         weak var model: AppModel?
         let services = Services(
@@ -68,7 +74,11 @@ final class AppModel {
             }),
             schedule: RemoteScheduleService(client: client),
             map: RemoteMapService(client: client),
-            semaphore: RemoteSemaphoreService(client: client)
+            semaphore: RemoteSemaphoreService(client: client),
+            lostFound: RemoteLostFoundService(client: client),
+            damageReports: RemoteDamageReportService(client: client),
+            visitorPasses: RemoteVisitorPassService(client: client),
+            avatar: LocalAvatar.standard()
         )
         let store = KeychainSessionStore()
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
@@ -86,6 +96,20 @@ final class AppModel {
         model = app
         return app
     }
+
+    var offersVisitorPass: Bool { services.visitorPasses != nil }
+
+    /// The form for a visitor's pass, or nil where this build has no such service. A new one each time it opens, so nothing
+    /// of a form closed before is still in memory.
+    func visitorPassModel() -> VisitorPassModel? {
+        services.visitorPasses.map { service in VisitorPassModel(service: service) { [weak self] token in await self?.start(token) } }
+    }
+
+    /// What the login says when a visitor's pass ran out: it is not renewed, so nothing is retried.
+    static let passOverNotice = "Tu pase de visitante terminó. Si necesitas volver a entrar, pide otro código en Recepción."
+
+    /// What a visitor's pass makes the app open on: the map alone, and a way to ask when it ends.
+    func checkVisitorPass() { sessions.endPassIfOver() }
 
     /// Opens the app for `token`.
     ///
@@ -113,6 +137,13 @@ final class AppModel {
     func signOut() async {
         await sessions.signOut()
         close(notice: nil)
+    }
+
+    /// "Salir" on a visitor's Mapa: the pass is forgotten at once, from the Keychain and from memory, with no call to the server.
+    /// Only for a visitor: anyone else signs out through `signOut()`, which revokes the session.
+    func leaveAsVisitor() {
+        guard workspace?.session.isVisitor == true else { return }
+        sessions.leavePass()
     }
 
     func clearSignedOutNotice() {
@@ -162,6 +193,17 @@ final class Workspace {
     let semaphore: SemaphoreModel
     /// Mapa's state: the buildings read and the floors kept, born with the workspace.
     let map: MapModel
+    /// Lost objects, born with the workspace; nil where the build has no such service or the role may not use it.
+    let lostFound: LostFoundModel?
+    /// Damage reports, born with the workspace; nil where the build has no such service or the role may not use it.
+    let damageReports: DamageReportsModel?
+    /// The profile photo kept on this phone, born with the workspace; nil for a visitor, who has no profile, and where the build has no store.
+    let photo: ProfilePhotoModel?
+
+    /// When a visitor's pass ends, as Mapa says it; nil for a session that renews.
+    func passEnd(now: Date = Date()) -> VisitorPassEnd? {
+        session.isVisitor ? VisitorPassEnd(endsAt: session.accessExpiresAt, now: now) : nil
+    }
 
     private let services: Services
     private let onProfileRoles: ([String]) -> Void
@@ -175,10 +217,16 @@ final class Workspace {
         self.session = session
         self.services = services
         self.profile = profile
-        schedule = ScheduleModel(service: services.schedule, map: services.map)
-        home = HomeModel(service: services.schedule)
+        let walks = Walks(map: services.map)
+        let rooms = RoomNames(map: services.map)
+        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms)
+        home = HomeModel(service: services.schedule, walks: walks, rooms: rooms)
         semaphore = SemaphoreModel(service: services.semaphore)
         map = MapModel(service: services.map)
+        lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
+        damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
+        photo = session.isVisitor ? nil : services.avatar.map { ProfilePhotoModel(store: $0) }
+        if case .loaded(let loaded) = profile { photo?.useAccount(loaded.id) }
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
@@ -220,6 +268,7 @@ final class Workspace {
         do {
             let loaded = try await services.profile.myProfile()
             profile = .loaded(loaded)
+            photo?.useAccount(loaded.id)
             session.profileRoles = loaded.roles
             onProfileRoles(loaded.roles)
             if !destinations.contains(selectedTab) { selectedTab = destinations.first ?? .map }

@@ -137,7 +137,7 @@ private struct Views: View {
                         .foregroundStyle(KColor.text)
                         .padding(.top, 18)
                         .accessibilityAddTraits(.isHeader)
-                    DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                    DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model, weekday: day)
                 }
                 // The empty days in one line, not seven headings that say nothing.
                 let empty = (0..<7).filter { !withClasses.contains($0) }
@@ -210,9 +210,14 @@ struct DayColumn: View {
     let classes: [ClassOccurrence]
     let compact: Bool
     let model: ScheduleModel
+    /// The weekday of this column (0 is Monday), to know whether it is today.
+    var weekday: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            ForEach(warnings, id: \.target.id) { warning in
+                InlineMessage(kind: .info, text: warning.text)
+            }
             if classes.isEmpty {
                 Text("Sin clases")
                     .font(KType.body)
@@ -223,6 +228,13 @@ struct DayColumn: View {
             }
         }
         .padding(.top, 10)
+        .task(id: classes.map(\.id)) { await model.walks.ensure(day: classes) }
+        .task(id: RoomNames.askKey(classes)) { await model.rooms.ensure(day: classes) }
+    }
+
+    /// "Es probable que llegues tarde": the gap before a class is shorter than the walk to its building.
+    private var warnings: [Leave.Warning] {
+        Leave.warnings(classes, walks: model.walks.minutes, nowMinute: weekday.flatMap { model.nowMinute(onWeekday: $0) })
     }
 }
 
@@ -232,6 +244,7 @@ private struct ClassRow: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
     let compact: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button { model.open(occurrence) } label: {
@@ -252,7 +265,9 @@ private struct ClassRow: View {
                         .font(KType.label)
                         .italic(occurrence.room == nil)
                         .foregroundStyle(KColor.textSoft)
-                        .lineLimit(1)
+                        // At accessibility sizes the place goes to another line instead of being cut.
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -266,9 +281,14 @@ private struct ClassRow: View {
     }
 
     private var roomLine: String {
-        guard let room = occurrence.room else { return "Sin salón asignado" }
-        return compact ? "Salón \(room)" : "Salón \(room) · \(model.place(of: occurrence))"
+        model.roomLine(of: occurrence, compact: compact)
     }
+}
+
+/// The words of a class's sheet that are built, not literal: the same as Android's.
+enum ClassSheetText {
+    /// "17070 · grupo 51".
+    static func codeAndGroup(code: String, group: String) -> String { "\(code) · grupo \(group)" }
 }
 
 /// The Mes view: the month in rows of seven, a dot under each day with classes, one per class up
@@ -339,17 +359,17 @@ struct ClassSheet: View {
                 Text(occurrence.courseName)
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)
-                Text("Código \(occurrence.sinuCode) · Grupo \(occurrence.group)")
+                Text(ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))
                     .font(KType.body)
                     .foregroundStyle(KColor.textSoft)
                     .padding(.bottom, 12)
-                detail("Horario", "\(occurrence.startTime) – \(occurrence.endTime)")
+                detail("Hora", "\(occurrence.startTime) – \(occurrence.endTime)")
                 detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
-                detail("Profesor", occurrence.professor)
+                detail("Docente", occurrence.professor)
                 // The map's building name once it answers; the sede as SINU writes it until then.
                 detail("Sede", model.place(of: occurrence))
 
-                Text("Dónde queda")
+                Text("Dónde es")
                     .font(KType.rowTitle)
                     .foregroundStyle(KColor.text)
                     .padding(.top, 16)
@@ -387,8 +407,8 @@ struct ClassSheet: View {
             if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
             // UNKNOWN must not be shown as either answer: most rooms are not checked yet.
             switch space.effectiveAccessibility {
-            case "STEP_FREE": detail("Acceso", "Sin escalones")
-            case "STAIRS_ONLY": detail("Acceso", "Solo por escalera")
+            case "STEP_FREE": detail("Acceso", "Sin escaleras")
+            case "STAIRS_ONLY": detail("Acceso", "Solo por escaleras")
             default: EmptyView()
             }
             if let text = space.note { note(text) }

@@ -42,7 +42,8 @@ struct PrimaryButton: View {
                 } else if let systemImage {
                     Image(systemName: systemImage)
                 }
-                Text(title).font(KType.rowTitle)
+                // Two lines at most, centred: at accessibility sizes a label is wrapped, not cut with an ellipsis.
+                Text(title).font(KType.rowTitle).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(KColor.onAction)
             .padding(.horizontal, 18)

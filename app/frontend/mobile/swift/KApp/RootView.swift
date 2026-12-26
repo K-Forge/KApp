@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if let workspace = app.workspace {
-                SignedInView(workspace: workspace, onSignOut: { Task { await app.signOut() } })
+                SignedInView(workspace: workspace, onSignOut: { Task { await app.signOut() } }, onLeavePass: { app.leaveAsVisitor() }, onCheckPass: { app.checkVisitorPass() })
             } else {
                 LoginView(app: app, model: login)
             }
@@ -27,13 +27,20 @@ struct RootView: View {
 private struct SignedInView: View {
     @Bindable var workspace: Workspace
     let onSignOut: () -> Void
+    /// A visitor's "Salir".
+    let onLeavePass: () -> Void
+    /// A visitor's pass may have run out while the app waited.
+    let onCheckPass: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         content
             // "Today" is the calendar's, not the day the app was opened.
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await workspace.schedule.refreshToday() } }
+                if phase == .active {
+                    Task { await workspace.schedule.refreshToday() }
+                    onCheckPass()
+                }
             }
     }
 
@@ -44,7 +51,7 @@ private struct SignedInView: View {
             case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
             case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
             case .semaphore: SemaphoreView(model: workspace.semaphore)
-            case .map: MapView(model: workspace.map)
+            case .map: MapView(model: workspace.map, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
             }
         }
     }

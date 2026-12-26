@@ -20,7 +20,10 @@ struct APIEnvironment: Equatable {
 
     /// Whether the answers are the contracts' examples. Only the mocks let a client pick one with
     /// a `Prefer` header, which is how a debug build shows another profile's screens.
-    var isMock: Bool { name == Self.mock.name }
+    var isMock: Bool { name == Self.mock.name || isDemo }
+
+    /// The demo build (#424): the mocks' examples, served from inside the app.
+    var isDemo: Bool { name == "demo" }
 
     /// Chosen at launch, so switching needs no rebuild.
     ///

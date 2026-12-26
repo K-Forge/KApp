@@ -53,14 +53,21 @@ final class HomeModel {
     let calendar: ScheduleCalendar
     private let service: ScheduleService
 
-    init(service: ScheduleService, calendar: ScheduleCalendar = ScheduleCalendar()) {
+    /// The walks between buildings, for "Sal antes de las…".
+    let walks: Walks?
+    /// The map's names for rooms SINU gives as codes.
+    let rooms: RoomNames?
+
+    init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
         self.service = service
+        self.walks = walks
+        self.rooms = rooms
         self.calendar = calendar
     }
 
     /// Reads today's week, and the next one when nothing is left in this one after today. Called on
     /// the first appearance, on a pull to refresh and when the day changes.
-    func load(now: Date = Date()) async {
+    func load(now: Date = AppClock.now()) async {
         let today = calendar.calendar.startOfDay(for: now)
         do {
             let current = try await service.week(containing: calendar.text(today))

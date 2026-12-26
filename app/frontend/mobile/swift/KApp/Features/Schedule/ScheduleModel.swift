@@ -71,6 +71,11 @@ final class ScheduleModel {
     let calendar: ScheduleCalendar
     private let service: ScheduleService
     private let map: MapService
+    /// The walks between buildings, for Horario's warning.
+    let walks: Walks
+    /// The map's names for rooms SINU gives as codes.
+    let rooms: RoomNames
+    private let clock: () -> Date
     private let defaults: UserDefaults
     static let viewKey = "schedule.view"
     private var weeks: [String: WeekAgenda] = [:]
@@ -79,12 +84,18 @@ final class ScheduleModel {
     init(
         service: ScheduleService,
         map: MapService,
-        today: Date = Date(),
+        walks: Walks? = nil,
+        rooms: RoomNames? = nil,
+        today: Date = AppClock.now(),
         calendar: ScheduleCalendar = ScheduleCalendar(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        clock: @escaping () -> Date = { AppClock.now() }
     ) {
+        self.clock = clock
         self.service = service
         self.map = map
+        self.walks = walks ?? Walks(map: map)
+        self.rooms = rooms ?? RoomNames(map: map)
         self.defaults = defaults
         view = defaults.string(forKey: Self.viewKey).flatMap(ScheduleViewKind.init(rawValue:)) ?? .day
         self.calendar = calendar
@@ -126,7 +137,7 @@ final class ScheduleModel {
     /// one marked as today, the mark moves. What the person is looking at moves with it only when
     /// they had not gone anywhere else: on today's week with today selected, they follow today;
     /// on a week or a day they chose, they stay, and only the mark changes.
-    func refreshToday(_ now: Date = Date()) async {
+    func refreshToday(_ now: Date = AppClock.now()) async {
         let new = calendar.calendar.startOfDay(for: now)
         let old = today
         guard new != old else { return }
@@ -245,6 +256,15 @@ final class ScheduleModel {
         }
     }
 
+    /// The minute of the day when `index` is today, else nil: a class that already started has nothing to warn about.
+    /// Today is the day of the same clock that gives the minute, not `today`, which only moves when the app returns.
+    func nowMinute(onWeekday index: Int) -> Int? {
+        let now = clock()
+        guard calendar.isSameDay(calendar.adding(days: index, to: weekStart), now) else { return nil }
+        let parts = calendar.calendar.dateComponents([.hour, .minute], from: now)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
     /// The classes of the weekday at `index` of the week on screen.
     func classes(onWeekday index: Int) -> [ClassOccurrence] {
         guard case .loaded(let agenda) = week else { return [] }
@@ -301,5 +321,10 @@ final class ScheduleModel {
     /// writes it until then.
     func place(of occurrence: ClassOccurrence) -> String {
         occurrence.buildingCode.flatMap { buildingNames[$0] } ?? occurrence.sede
+    }
+
+    /// The room line of a class: the map's name when it has one, SINU's code until then.
+    func roomLine(of occurrence: ClassOccurrence, compact: Bool) -> String {
+        RoomText.text(room: occurrence.room, name: rooms.name(for: occurrence), place: compact ? nil : place(of: occurrence))
     }
 }

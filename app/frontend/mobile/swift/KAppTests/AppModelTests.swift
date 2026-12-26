@@ -199,4 +199,44 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(login.error)
         XCTAssertNil(app.workspace)
     }
+
+    // MARK: Profile photo (#459)
+
+    private func appWithPhoto(profile: StubProfile, folder: URL) -> AppModel {
+        let auth = StubAuth()
+        return AppModel(
+            environment: .mock,
+            services: Services(auth: auth, profile: profile, schedule: StubSchedule(), map: StubMap(), semaphore: StubSemaphore(),
+                               avatar: LocalAvatar(folder: folder)),
+            microsoft: MockMicrosoftSignIn(),
+            sessions: SessionManager(auth: auth, store: MemorySessionStore()),
+            defaults: UserDefaults(suiteName: "AppModelTests.\(UUID().uuidString)")!
+        )
+    }
+
+    func testTheSignedInAccountGetsItsPhotoAndAVisitorGetsNoOption() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ws-photo-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = appWithPhoto(profile: StubProfile(.success(Self.profile(["ROLE_STUDENT"]))), folder: folder)
+        await app.start(Self.token(["ROLE_STUDENT"]))
+        let model = try XCTUnwrap(app.workspace?.photo)
+        XCTAssertEqual(model.account, "3f8a1c2e", "the account is the profile's, read once it is loaded")
+
+        let visitors = appWithPhoto(profile: StubProfile(.failure(.offline)), folder: folder)
+        await visitors.start(Self.token(["ROLE_GUEST"]))
+        XCTAssertNil(visitors.workspace?.photo, "a visitor has no profile and no photo to keep")
+    }
+
+    func testABuildWithoutAStoreHasNoPhotoOption() async {
+        let app = app(profile: StubProfile(.success(Self.profile(["ROLE_STUDENT"]))))
+        await app.start(Self.token(["ROLE_STUDENT"]))
+        XCTAssertNil(app.workspace?.photo)
+    }
+
+    func testASignedInMemberCannotLeaveAsAVisitor() async {
+        let app = app(profile: StubProfile(.success(Self.profile(["ROLE_STUDENT"]))))
+        await app.start(Self.token(["ROLE_STUDENT"]))
+        app.leaveAsVisitor()
+        XCTAssertNotNil(app.workspace, "a member's way out is Cerrar sesión, which revokes the session")
+    }
 }

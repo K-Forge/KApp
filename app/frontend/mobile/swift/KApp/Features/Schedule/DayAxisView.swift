@@ -27,12 +27,15 @@ struct DayArea: View {
                                 .foregroundStyle(KColor.text)
                                 .padding(.top, 12)
                         }
-                        DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                        DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model, weekday: day)
                     }
                 }
             } else if let axis = model.axis {
-                TimelineView(.everyMinute) { context in
-                    AxisDays(model: model, axis: axis, days: days, now: context.date)
+                VStack(alignment: .leading, spacing: 8) {
+                    WalkWarnings(model: model, days: days)
+                    TimelineView(.everyMinute) { context in
+                        AxisDays(model: model, axis: axis, days: days, now: AppClock.at(context.date))
+                    }
                 }
             } else {
                 Text("Sin clases esta semana.")
@@ -57,6 +60,30 @@ struct DayArea: View {
 
     private func dayNumber(_ day: Int) -> Int {
         model.calendar.dayOfMonth(model.calendar.adding(days: day, to: model.weekStart))
+    }
+}
+
+/// "Es probable que llegues tarde", above the axis and fixed: the axis opens at the current hour, so a
+/// header inside it would scroll out of sight. One box per class of the days shown whose gap is shorter
+/// than the walk between buildings.
+private struct WalkWarnings: View {
+    let model: ScheduleModel
+    let days: [Int]
+
+    var body: some View {
+        let shown = days.flatMap { day in
+            Leave.warnings(model.classes(onWeekday: day), walks: model.walks.minutes, nowMinute: model.nowMinute(onWeekday: day))
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(shown, id: \.target.id) { InlineMessage(kind: .info, text: $0.text) }
+        }
+        .padding(.top, shown.isEmpty ? 0 : 12)
+        .task(id: days.flatMap { model.classes(onWeekday: $0).map(\.id) }) {
+            for day in days { await model.walks.ensure(day: model.classes(onWeekday: day)) }
+        }
+        .task(id: RoomNames.askKey(days.flatMap { model.classes(onWeekday: $0) })) {
+            await model.rooms.ensure(day: days.flatMap { model.classes(onWeekday: $0) })
+        }
     }
 }
 
@@ -207,7 +234,7 @@ private struct LessonBlock: View {
                         .foregroundStyle(KColor.text)
                         .lineLimit(narrow ? 3 : 2)
                         .multilineTextAlignment(.leading)
-                    Text(occurrence.room.map { "Salón \($0)" } ?? "Sin salón asignado")
+                    Text(model.roomLine(of: occurrence, compact: true))
                         .font(KType.label)
                         .italic(occurrence.room == nil)
                         .foregroundStyle(KColor.textSoft)
@@ -223,7 +250,7 @@ private struct LessonBlock: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(occurrence.room.map { "salón \($0)" } ?? "sin salón asignado")")
+        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(model.roomLine(of: occurrence, compact: true))")
         .accessibilityAddTraits(.isButton)
     }
 }

@@ -72,6 +72,21 @@ final class APIClient {
         _ = try await send(method, path, query: [], headers: [:], body: body, authenticated: authenticated)
     }
 
+    /// A request whose status the caller reads itself, for a service whose refusals depend on headers
+    /// (`Retry-After`) or whose statuses mean more than `APIError` keeps apart (lost and found, #380).
+    /// Only a request that never got an answer throws (`offline`); a refused token is renewed once,
+    /// as in every other call.
+    func rawRequest(
+        _ method: Method,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil,
+        authenticated: Bool = true
+    ) async throws -> RawResponse {
+        let (data, http) = try await send(method, path, query: query, headers: [:], body: body, authenticated: authenticated, passStatus: true)
+        return RawResponse(status: http.statusCode, data: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"), date: http.value(forHTTPHeaderField: "Date"))
+    }
+
     private func send(
         _ method: Method,
         _ path: String,
@@ -79,7 +94,8 @@ final class APIClient {
         headers: [String: String],
         body: (any Encodable)?,
         authenticated: Bool,
-        acceptNotModified: Bool = false
+        acceptNotModified: Bool = false,
+        passStatus: Bool = false
     ) async throws -> (Data, HTTPURLResponse) {
         var components = URLComponents(
             url: environment.baseURL.appendingPathComponent(path),
@@ -100,19 +116,25 @@ final class APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         guard authenticated, let token = await tokens?.accessToken() else {
-            return try await exchange(request, acceptNotModified: acceptNotModified)
+            return try await exchange(request, acceptNotModified: acceptNotModified, passStatus: passStatus)
         }
+        let answer: (Data, HTTPURLResponse)
         do {
-            return try await exchange(request, token: token, acceptNotModified: acceptNotModified)
+            answer = try await exchange(request, token: token, acceptNotModified: acceptNotModified, passStatus: passStatus)
         } catch APIError.unauthorized {
             // Refused although it looked good: renewed once, and the request sent once more.
             guard let renewed = await tokens?.renewAfterRejection(token) else { throw APIError.unauthorized }
-            return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified)
+            return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified, passStatus: passStatus)
         }
+        guard passStatus, answer.1.statusCode == 401 else { return answer }
+        // A caller that reads the status itself still gets the renewal; with none, the answer it already has,
+        // not a second send (a write must never go twice).
+        guard let renewed = await tokens?.renewAfterRejection(token) else { return answer }
+        return try await exchange(request, token: renewed, acceptNotModified: acceptNotModified, passStatus: true)
     }
 
     private func exchange(
-        _ request: URLRequest, token: String? = nil, acceptNotModified: Bool = false
+        _ request: URLRequest, token: String? = nil, acceptNotModified: Bool = false, passStatus: Bool = false
     ) async throws -> (Data, HTTPURLResponse) {
         var request = request
         if let token {
@@ -131,11 +153,21 @@ final class APIClient {
             throw APIError.unreadableResponse
         }
         let status = http.statusCode
-        guard (200..<300).contains(status) || (acceptNotModified && status == 304) else {
+        guard passStatus || (200..<300).contains(status) || (acceptNotModified && status == 304) else {
             throw APIError.from(status: status, body: data)
         }
         return (data, http)
     }
+}
+
+/// An answer whose status the caller reads: what `rawRequest` gives back.
+struct RawResponse {
+    let status: Int
+    let data: Data
+    /// The `Retry-After` header as sent, or nil.
+    let retryAfter: String?
+    /// The `Date` header as sent: the server's clock, which a time limit is measured against.
+    let date: String?
 }
 
 /// The answer to a read asked with `If-None-Match`.
