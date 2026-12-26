@@ -19,9 +19,17 @@ describe('the sidebar by permission', () => {
     expect(sectionRoles('/lost-and-found')).toEqual(['ROLE_RECEPTION']);
   });
 
+  it('shows the damage reports to maintenance alone: an administrator is not maintenance', () => {
+    expect(paths(['ROLE_STAFF', 'ROLE_MAINTENANCE'])).toContain('/maintenance');
+    expect(paths(['ROLE_ADMIN'])).not.toContain('/maintenance');
+    expect(paths(['ROLE_STAFF', 'ROLE_ADMIN', 'ROLE_RECEPTION'])).not.toContain('/maintenance');
+    expect(sectionRoles('/maintenance')).toEqual(['ROLE_MAINTENANCE']);
+  });
+
   it('drops a group with nothing left in it', () => {
     const titles = navFor(['ROLE_STAFF', 'ROLE_MAINTENANCE']).map((group) => group.title);
-    expect(titles).toEqual(['Inspect']);
+    expect(titles).toEqual(['People and access', 'Inspect']);
+    expect(paths(['ROLE_STAFF', 'ROLE_WELLBEING'])).not.toContain('/maintenance');
   });
 
   it('keeps a page with no sidebar entry to administrators, and a sub-page to its section', () => {
