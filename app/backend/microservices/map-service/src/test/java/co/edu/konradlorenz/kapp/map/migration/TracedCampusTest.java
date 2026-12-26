@@ -124,6 +124,13 @@ class TracedCampusTest {
     }
 
     @Test
+    @DisplayName("the Edificio Central keeps the sede V015 gave it after the later loads of its floors")
+    void theCentralBuildingKeepsItsSede() {
+        BuildingDocument central = mongo.findOne(query(where("code").is("EC")), BuildingDocument.class);
+        assertThat(central.sinuSedes()).containsExactly("Sede Principal");
+    }
+
+    @Test
     @DisplayName("the placeholder campus is gone: no placeholder building, no placeholder space")
     void placeholdersAreGone() {
         assertThat(mongo.count(query(where("placeholder").is(true)), BuildingDocument.class)).isZero();

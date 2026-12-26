@@ -18,12 +18,41 @@ struct APIEnvironment: Equatable {
     static let mock = APIEnvironment(name: "mock", baseURL: URL(string: "http://localhost:4000")!)
     static let local = APIEnvironment(name: "local", baseURL: URL(string: "http://localhost:8080")!)
 
+    /// The server a build was configured for (`BuildConfiguration`): the real one, not the mocks.
+    static func server(_ baseURL: URL) -> APIEnvironment { APIEnvironment(name: "server", baseURL: baseURL) }
+
     /// Whether the answers are the contracts' examples. Only the mocks let a client pick one with
     /// a `Prefer` header, which is how a debug build shows another profile's screens.
     var isMock: Bool { name == Self.mock.name || isDemo }
 
     /// The demo build (#424): the mocks' examples, served from inside the app.
     var isDemo: Bool { name == "demo" }
+
+    /// The environment of this launch: the one the build was configured for, or, when the build has none, the one
+    /// the launch arguments choose.
+    ///
+    /// In a debug build the launch arguments (`-KAppAPI`, `-KAppBaseURL`) still win over the configured server, so
+    /// Xcode's scheme can point it elsewhere. A release build ignores them: nobody can redirect it without a
+    /// rebuild. Throws `BuildConfiguration.Problem` for a configuration that is half there or malformed.
+    static func resolve(
+        info: [String: Any]? = Bundle.main.infoDictionary,
+        defaults: UserDefaults = .standard,
+        debug: Bool = isDebugBuild
+    ) throws -> APIEnvironment {
+        guard let configuration = try BuildConfiguration.read(from: info, allowsCleartext: debug) else {
+            return fromLaunchConfiguration(defaults: defaults)
+        }
+        if debug && (defaults.string(forKey: "KAppAPI") != nil || defaults.string(forKey: "KAppBaseURL") != nil) {
+            return fromLaunchConfiguration(defaults: defaults)
+        }
+        return .server(configuration.apiBaseURL)
+    }
+
+    #if DEBUG
+    static let isDebugBuild = true
+    #else
+    static let isDebugBuild = false
+    #endif
 
     /// Chosen at launch, so switching needs no rebuild.
     ///
