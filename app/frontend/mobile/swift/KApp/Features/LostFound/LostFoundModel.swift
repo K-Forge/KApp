@@ -28,6 +28,8 @@ final class LostFoundModel {
 
     /// "Mis reclamos", beside "Buscar": one screen, two lists.
     let claims: MyClaimsModel
+    /// "Entregados": what I handed in.
+    let handedIn: HandedInModel
 
     private let service: LostFoundService
     private let map: MapService
@@ -39,6 +41,17 @@ final class LostFoundModel {
         self.service = service
         self.map = map
         claims = MyClaimsModel(service: service)
+        handedIn = HandedInModel(service: service)
+    }
+
+    /// A hand-in form, with its own state: closing it and opening it again starts clean.
+    func handInModel() -> HandInModel { HandInModel(service: service) }
+
+    /// The spaces of one floor as the map draws them, for the hand-in's place. Nil when the map could not be read:
+    /// the space is optional, so the form still goes on without it.
+    func spaces(building: String, floor: String) async -> [FloorSpace]? {
+        guard case .fresh(let plan, _)? = try? await map.floor(building: building, floor: floor, etag: nil) else { return nil }
+        return plan.spaces
     }
 
     /// A claim form for one object, with its own state: closing it and opening it again starts clean.
@@ -149,6 +162,10 @@ final class LostFoundModel {
         if case .loaded(let all) = buildings, let found = all.first(where: { $0.code == code }) { return found.name }
         return code
     }
+
+    /// The options as plain lists, for a form: empty until they are read.
+    var categoryOptions: [LostCategory] { if case .loaded(let all) = categories { all } else { [] } }
+    var buildingOptions: [Building] { if case .loaded(let all) = buildings { all } else { [] } }
 
     /// What an empty answer says, by what was asked: four wordings, as Android's.
     var emptyTitle: String {

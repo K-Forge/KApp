@@ -8,7 +8,7 @@ struct LostFoundView: View {
     let onClose: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    enum Tab: String, CaseIterable { case search = "Buscar", claims = "Mis reclamos" }
+    enum Tab: String, CaseIterable { case search = "Buscar", claims = "Mis reclamos", handedIn = "Entregados" }
     @State private var tab: Tab
     /// The object being claimed, while its form is open.
     @State private var claiming: ClaimingItem?
@@ -17,6 +17,14 @@ struct LostFoundView: View {
         self.model = model
         self.onClose = onClose
         _tab = State(initialValue: tab)
+    }
+
+    /// The hand-in form while it is open, with the model that owns its state.
+    @State private var handingIn: HandingIn?
+
+    private struct HandingIn: Identifiable {
+        let model: HandInModel
+        let id = UUID()
     }
 
     private struct ClaimingItem: Identifiable {
@@ -28,24 +36,29 @@ struct LostFoundView: View {
     var body: some View {
         BandScreen(title: "Objetos perdidos", onRefresh: { await refresh() }, trailing: { closeButton }) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("Ver", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.top, 44)
+                tabPicker.padding(.top, 44)
                 switch tab {
                 case .search:
                     Text("Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.")
                         .font(KType.body)
                         .foregroundStyle(KColor.textSoft)
+                    handInEntry
                     filters
                     content
                 case .claims:
                     MyClaimsSection(model: model.claims)
+                case .handedIn:
+                    HandedInSection(model: model.handedIn)
                 }
             }
         }
         .task { await model.start() }
+        .sheet(item: $handingIn, onDismiss: { Task { await model.handedIn.load() } }) { open in
+            HandInSheet(lost: model, model: open.model) { seeHandedIn in
+                handingIn = nil
+                if seeHandedIn { tab = .handedIn }
+            }
+        }
         .sheet(item: $claiming) { open in
             ClaimSheet(item: open.item, model: open.model) { seeMine in
                 claiming = nil
@@ -56,11 +69,47 @@ struct LostFoundView: View {
         }
     }
 
+    /// Three segments do not fit at accessibility sizes: a menu there.
+    @ViewBuilder
+    private var tabPicker: some View {
+        let picker = Picker("Ver", selection: $tab) {
+            ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+        if typeSize.isAccessibilitySize {
+            picker.pickerStyle(.menu).frame(minHeight: 44)
+        } else {
+            picker.pickerStyle(.segmented)
+        }
+    }
+
     private func refresh() async {
         switch tab {
         case .search: await model.load()
         case .claims: await model.claims.load()
+        case .handedIn: await model.handedIn.load()
         }
+    }
+
+    /// "…o entrega lo que encontraste": the other way into lost and found, next to looking for what was lost.
+    private var handInEntry: some View {
+        Button { handingIn = HandingIn(model: model.handInModel()) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "hand.raised").font(.system(size: 18)).foregroundStyle(KColor.brandText)
+                    .frame(width: 40, height: 40).background(KColor.brandText.opacity(0.12), in: Circle()).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("¿Encontraste algo?").font(KType.rowTitle).foregroundStyle(KColor.text)
+                    Text("Entrégalo a Recepción y regístralo aquí").font(KType.body).foregroundStyle(KColor.textSoft)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .kCard(elevated: false)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var closeButton: some View {

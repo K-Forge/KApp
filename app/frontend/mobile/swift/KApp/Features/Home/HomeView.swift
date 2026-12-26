@@ -74,7 +74,7 @@ struct HomeView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Objetos perdidos").font(KType.rowTitle).foregroundStyle(KColor.text)
-                        Text("Busca lo que perdiste").font(KType.body).foregroundStyle(KColor.textSoft)
+                        Text("Busca lo que perdiste o entrega lo que encontraste").font(KType.body).foregroundStyle(KColor.textSoft)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
