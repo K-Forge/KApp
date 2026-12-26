@@ -463,7 +463,7 @@ final class DemoSmokeTests: XCTestCase {
     func testAVisitorEntersWithTheExampleCodeAndSeesOnlyTheMap() {
         let app = launch(profile: "student")
         XCTAssertTrue(app.staticTexts["demo-banner"].waitForExistence(timeout: 20))
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Visito la universidad")).firstMatch
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tengo un código de visitante")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 20))
         entry.tap()
         let code = app.textFields["KL-V-XXXX-XXXX"]
