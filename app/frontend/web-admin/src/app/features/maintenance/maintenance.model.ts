@@ -72,3 +72,20 @@ export interface QueueFilter {
   floorCode?: string;
   spaceCode?: string;
 }
+
+/** One thing that happened to a report. The contract gives the account's id and no name, and so does the screen. */
+export interface HistoryEvent {
+  id: string;
+  /** Open on purpose: a type the screen does not know is shown as it arrives. */
+  type: string;
+  at: string;
+  actorId: string;
+  fromStatus: string | null;
+  toStatus: string;
+  reason: string | null;
+}
+
+export interface ReportHistory {
+  reportId: string;
+  events: HistoryEvent[];
+}

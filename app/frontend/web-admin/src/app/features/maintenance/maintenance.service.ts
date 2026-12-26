@@ -3,7 +3,7 @@ import type { Observable } from 'rxjs';
 import { map } from 'rxjs';
 import { ApiClientService } from '../../core/http/api-client.service';
 import { tidyReason } from './maintenance-format';
-import type { DamageCategory, MaintenanceReport, MapBuilding, MapSpace, Page, QueueFilter } from './maintenance.model';
+import type { DamageCategory, ReportHistory, MaintenanceReport, MapBuilding, MapSpace, Page, QueueFilter } from './maintenance.model';
 
 const BASE = '/api/damage-reports';
 
@@ -38,6 +38,11 @@ export class MaintenanceService {
     return this.api
       .get<{ spaces: MapSpace[] }>(`/api/map/buildings/${encodeURIComponent(buildingCode)}/floors/${encodeURIComponent(floorCode)}`)
       .pipe(map((floor) => floor.spaces));
+  }
+
+  /** Oldest first, as it arrives. Maintenance only. */
+  history(id: string): Observable<ReportHistory> {
+    return this.api.get(`${BASE}/maintenance/reports/${encodeURIComponent(id)}/history`);
   }
 
   /** `REPORTED` to `VALIDATED`: the text becomes visible to every member. */
