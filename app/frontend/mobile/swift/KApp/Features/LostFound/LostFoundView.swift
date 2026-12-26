@@ -8,18 +8,53 @@ struct LostFoundView: View {
     let onClose: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    enum Tab: String, CaseIterable { case search = "Buscar", claims = "Mis reclamos" }
+    @State var tab: Tab = .search
+    /// The object being claimed, while its form is open.
+    @State private var claiming: ClaimingItem?
+
+    private struct ClaimingItem: Identifiable {
+        let item: PublicItem
+        let model: ClaimModel
+        var id: String { item.id }
+    }
+
     var body: some View {
-        BandScreen(title: "Objetos perdidos", onRefresh: { await model.load() }, trailing: { closeButton }) {
+        BandScreen(title: "Objetos perdidos", onRefresh: { await refresh() }, trailing: { closeButton }) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.")
-                    .font(KType.body)
-                    .foregroundStyle(KColor.textSoft)
-                    .padding(.top, 44)
-                filters
-                content
+                Picker("Ver", selection: $tab) {
+                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.top, 44)
+                switch tab {
+                case .search:
+                    Text("Aquí ves qué es, dónde y qué día. Lo demás solo lo ve Recepción: al reclamar, descríbelo con tus palabras.")
+                        .font(KType.body)
+                        .foregroundStyle(KColor.textSoft)
+                    filters
+                    content
+                case .claims:
+                    MyClaimsSection(model: model.claims)
+                }
             }
         }
         .task { await model.start() }
+        .sheet(item: $claiming) { open in
+            ClaimSheet(item: open.item, model: open.model) { seeMine in
+                claiming = nil
+                // A claim may have been sent, or may have arrived with a lost answer: read them again either way.
+                Task { await model.claims.load() }
+                if seeMine { tab = .claims }
+            }
+        }
+    }
+
+    private func refresh() async {
+        switch tab {
+        case .search: await model.load()
+        case .claims: await model.claims.load()
+        }
     }
 
     private var closeButton: some View {
@@ -78,7 +113,7 @@ struct LostFoundView: View {
                     if model.staleProblem != nil {
                         InlineMessage(kind: .info, text: "No pudimos actualizar la lista. Esto es lo último que se leyó.")
                     }
-                    ForEach(items) { ItemRow(item: $0) }
+                    ForEach(items) { item in ItemRow(item: item) { claiming = ClaimingItem(item: item, model: model.claimModel(for: item)) } }
                     if moreProblem != nil {
                         InlineMessage(kind: .error, text: "No pudimos leer más objetos. Lo que ves sigue ahí.")
                     }
@@ -166,8 +201,24 @@ private struct FilterMenu: View {
 /// One object: what it is, where, and the day. One generic icon until the API sends per-category ones.
 private struct ItemRow: View {
     let item: PublicItem
+    let onClaim: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            info
+            Button(action: onClaim) {
+                Text("Reclamar").font(KType.rowTitle).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .tint(KColor.action)
+            .accessibilityLabel("Reclamar. \(item.categoryName), \(item.place.text)")
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .kCard(elevated: false)
+    }
+
+    private var info: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "shippingbox")
                 .font(.system(size: 18))
@@ -182,9 +233,6 @@ private struct ItemRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .kCard(elevated: false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(item.categoryName). \(item.place.text). Encontrado el \(LostFoundText.foundOn(item.foundOn)).")
     }
