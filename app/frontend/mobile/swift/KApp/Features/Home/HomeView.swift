@@ -14,16 +14,23 @@ struct HomeView: View {
         return .unknown
     }
 
+    /// The semáforo's summary, for a student only: nobody else has one to read.
+    private func loadSemester() async {
+        if workspace.destinations.contains(.semaphore) { await workspace.semester.load() }
+    }
+
     var body: some View {
         BandScreen(
             title: greeting.title,
             onRefresh: {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
-                _ = await (profile, day)
+                async let semester: Void = loadSemester()
+                _ = await (profile, day, semester)
             },
             trailing: { avatar }
         ) {
+
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
@@ -40,6 +47,10 @@ struct HomeView: View {
                         }
                     )
                 }
+                // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
+                if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
+                    SemesterCard(figures: figures) { workspace.open(.semaphore) }
+                }
                 if workspace.lostFound != nil || workspace.damageReports != nil { moreSection }
             } else {
                 NoticeCard(
@@ -49,6 +60,7 @@ struct HomeView: View {
                 )
             }
         }
+        .task { await loadSemester() }
         .fullScreenCover(isPresented: $showingLostFound) {
             if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
         }
