@@ -62,10 +62,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -290,7 +290,35 @@ private val surfaceModifier: @Composable (androidx.compose.ui.graphics.Shape) ->
         .border(1.dp, tones.borderSoft, shape)
 }
 
-/** Five icons; only the active one says its name, and only when its name fits whole. */
+/** What a tab gives up so the active name is always drawn: how wide an inactive tab is, and how big the name is. */
+internal data class TabSizing(val slot: Dp, val factor: Float)
+
+private val ActiveTabExtra = 24.dp + 4.dp + 16.dp // the icon, the gap before the name, the pill's padding on both sides
+
+/**
+ * The active tab's name is never hidden (#496). The inactive tabs give way first, from [TabSlot] down to
+ * 44 dp; only then does the name shrink, by [factor] of its size, to the point where it still fits whole.
+ * [nameWidth] is the width of the name at a factor of its size.
+ */
+internal fun tabSizing(width: Dp, tabs: Int, nameWidth: (Float) -> Dp): TabSizing {
+    fun room(slot: Dp) = width - 8.dp - slot * (tabs - 1)
+    var slot = TabSlot
+    while (slot >= MinTabSlot) {
+        if (nameWidth(1f) + ActiveTabExtra <= room(slot)) return TabSizing(slot, 1f)
+        slot -= 1.dp
+    }
+    var factor = 1f
+    while (factor > MinNameFactor) {
+        factor -= 0.05f
+        if (nameWidth(factor) + ActiveTabExtra <= room(MinTabSlot)) return TabSizing(MinTabSlot, factor)
+    }
+    return TabSizing(MinTabSlot, MinNameFactor)
+}
+
+private val MinTabSlot = 44.dp
+private const val MinNameFactor = 0.7f
+
+/** Five icons; the active one always says its name, and the inactive ones give way for it. */
 @Composable
 private fun OpenBar(
     current: KAppDestination,
@@ -299,43 +327,33 @@ private fun OpenBar(
     width: androidx.compose.ui.unit.Dp,
 ) {
     val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-    // The active tab takes what the inactive ones leave. If its name does not fit in that, it stays an icon.
-    val room = width - 8.dp - TabSlot * (destinations.size - 1)
+    val activeName = stringResource(current.label)
+    val sizing = remember(width, destinations.size, activeName, labelStyle, density) {
+        tabSizing(width, destinations.size) { factor ->
+            val style = labelStyle.copy(fontSize = labelStyle.fontSize * factor)
+            with(density) { measurer.measure(activeName, style, maxLines = 1, softWrap = false).size.width.toDp() }
+        }
+    }
+    val shownStyle = labelStyle.copy(fontSize = labelStyle.fontSize * sizing.factor)
     Row(
         modifier = Modifier.width(width).padding(4.dp).heightIn(min = BarHeight - 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         destinations.forEach { destination ->
             val active = destination == current
-            val name = stringResource(destination.label)
-            val fits = active && labelFits(measurer, name, labelStyle, room)
             Tab(
                 destination = destination,
-                name = name,
+                name = stringResource(destination.label),
                 active = active,
-                showName = fits,
-                labelStyle = labelStyle,
-                modifier = if (active) Modifier.weight(1f) else Modifier.width(TabSlot),
+                showName = active,
+                labelStyle = shownStyle,
+                modifier = if (active) Modifier.weight(1f) else Modifier.width(sizing.slot),
                 onClick = { onSelect(destination) },
             )
         }
     }
-}
-
-@Composable
-private fun labelFits(
-    measurer: TextMeasurer,
-    name: String,
-    style: androidx.compose.ui.text.TextStyle,
-    room: androidx.compose.ui.unit.Dp,
-): Boolean {
-    val density = LocalDensity.current
-    val width = remember(name, style, density) {
-        with(density) { measurer.measure(name, style, maxLines = 1, softWrap = false).size.width.toDp() }
-    }
-    // The icon (24), the gap before the name (6) and the pill's padding on both sides (12 + 12).
-    return width + 24.dp + 6.dp + 24.dp <= room
 }
 
 @Composable
@@ -370,9 +388,9 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(
                 .clip(TabShape)
                 .background(if (active) colour.copy(alpha = 0.14f) else Color.Transparent)
                 .height(40.dp)
-                .padding(horizontal = if (showName) 12.dp else if (active) 12.dp else 0.dp),
+                .padding(horizontal = if (showName || active) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 painter = painterResource(destination.icon),
