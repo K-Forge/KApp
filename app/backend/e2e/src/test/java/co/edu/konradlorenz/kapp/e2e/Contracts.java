@@ -12,7 +12,7 @@ import org.yaml.snakeyaml.Yaml;
 final class Contracts {
 
     /** One operation. `roles` is its `x-roles`; `open` is `security: []`. */
-    record Operation(String method, String path, List<String> roles, boolean open) {
+    record Operation(String method, String path, List<String> roles, boolean open, boolean multipart) {
         String key() {
             return method + " " + path;
         }
@@ -21,6 +21,15 @@ final class Contracts {
     private static final List<String> METHODS = List.of("get", "post", "put", "patch", "delete");
 
     private Contracts() {}
+
+    @SuppressWarnings("unchecked")
+    private static boolean takesAnUpload(Map<String, Object> operation) {
+        Object body = operation.get("requestBody");
+        if (!(body instanceof Map<?, ?> map) || !(map.get("content") instanceof Map<?, ?> content)) {
+            return false;
+        }
+        return content.containsKey("multipart/form-data");
+    }
 
     @SuppressWarnings("unchecked")
     static List<Operation> all() {
@@ -45,7 +54,8 @@ final class Contracts {
                         Object security = operation.get("security");
                         operations.add(new Operation(method.toUpperCase(), path.getKey(),
                                 roles == null ? List.of() : List.copyOf((List<String>) roles),
-                                security instanceof List<?> list && list.isEmpty()));
+                                security instanceof List<?> list && list.isEmpty(),
+                                takesAnUpload(operation)));
                     }
                 }
             } catch (java.io.IOException e) {

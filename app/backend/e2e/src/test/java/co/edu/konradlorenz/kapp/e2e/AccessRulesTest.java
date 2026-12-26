@@ -16,7 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -41,6 +44,20 @@ class AccessRulesTest {
     private List<Operation> operations;
     private Map<String, JsonNode> rules;
     private People people;
+
+    private long startedAt;
+
+    @BeforeEach
+    void start() {
+        startedAt = System.nanoTime();
+    }
+
+    /** Seconds and waits only: the log says where the time went, and nothing about what was sent or answered. */
+    @AfterEach
+    void timing(TestInfo info) {
+        System.out.println("AccessRulesTest " + info.getTestMethod().map(m -> m.getName()).orElse("?") + ": "
+                + (System.nanoTime() - startedAt) / 1_000_000_000 + " s, " + Api.WAITS.get() + " waits so far");
+    }
 
     @BeforeAll
     void setUp() throws Exception {
@@ -226,6 +243,10 @@ class AccessRulesTest {
     private static Answer call(Operation operation, String token) {
         String path = operation.path().replaceAll("\\{[^}]+}", ANY_ID);
         boolean hasBody = !operation.method().equals("GET") && !operation.method().equals("DELETE");
+        if (hasBody && operation.multipart()) {
+            // An upload with nothing in it: what matters here is who is let in, not what they send.
+            return Api.send(operation.method(), path, token, "--x--\r\n", "multipart/form-data; boundary=x");
+        }
         return Api.send(operation.method(), path, token, hasBody ? "{}" : null);
     }
 }
