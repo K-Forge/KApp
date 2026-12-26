@@ -7,6 +7,10 @@ enum SignInError: Equatable {
     case rejected
     /// `403`: the account exists and is deactivated.
     case deactivated
+    /// The phone has no connection.
+    case noNetwork
+    /// Microsoft answered and refused the account: another organisation's, or one it blocks.
+    case microsoftRefused
     /// Nothing answered.
     case offline
     /// Anything else.
@@ -14,7 +18,12 @@ enum SignInError: Equatable {
 
     init(_ error: Error) {
         if let signIn = error as? MicrosoftSignInError {
-            self = signIn == .unreachable ? .offline : .failed
+            switch signIn {
+            case .noNetwork: self = .noNetwork
+            case .refused: self = .microsoftRefused
+            case .unreachable: self = .offline
+            case .cancelled, .failed: self = .failed
+            }
             return
         }
         switch error as? APIError {
@@ -29,6 +38,8 @@ enum SignInError: Equatable {
         switch self {
         case .rejected: "Microsoft no pudo confirmar tu cuenta. Inténtalo de nuevo."
         case .deactivated: "Tu cuenta de KApp está desactivada."
+        case .noNetwork: "Sin conexión a internet. Conéctate e inténtalo otra vez."
+        case .microsoftRefused: "Microsoft no aceptó esta cuenta. Ingresa con tu cuenta de la Konrad Lorenz."
         case .offline: "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo otra vez."
         case .failed: "No pudimos completar el ingreso. Inténtalo otra vez."
         }
