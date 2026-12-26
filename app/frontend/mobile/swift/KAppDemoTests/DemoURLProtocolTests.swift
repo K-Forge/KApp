@@ -28,6 +28,7 @@ final class DemoURLProtocolTests: XCTestCase {
         task.cancel()
         do {
             _ = try await task.value
+            XCTFail("a cancelled request must not be answered")
         } catch {
             XCTAssertEqual((error as? URLError)?.code, .cancelled)
         }

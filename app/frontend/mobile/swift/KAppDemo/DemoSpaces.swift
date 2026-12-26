@@ -35,7 +35,7 @@ struct DemoSpaces: Sendable {
         var all: [Entry] = []
         for building in files.list("get/api/map/buildings").sorted() {
             let folder = "get/api/map/buildings/\(building)/floors"
-            let floors: [(Floor, [JSON])] = files.list(folder).filter { $0.hasSuffix(".json") }.compactMap { file in
+            let floors: [(Floor, [JSON])] = files.list(folder).sorted().filter { $0.hasSuffix(".json") }.compactMap { file in
                 guard let data = files.read("\(folder)/\(file)"),
                       let json = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return nil }
                 let floor = Floor(
