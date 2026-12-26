@@ -250,7 +250,7 @@ final class MapModel {
         guard let buildingCode, let floorCode else { return nil }
         let target = SpaceTarget(buildingCode: buildingCode, floorCode: floorCode, code: space.code)
         if let held = directionsModel, held.target == target { return held.model }
-        let model = DirectionsModel(map: service, target: target)
+        let model = DirectionsModel(map: service, target: target, wings: building?.wings ?? [])
         if directionsOpen { model.show() }
         directionsModel = (target, model)
         return model

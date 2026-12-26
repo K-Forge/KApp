@@ -49,6 +49,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/data/visitor-passes', label: /* i18n */ 'Visitor passes', icon: 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 11h18M7 15h4', roles: ['ROLE_ADMIN', 'ROLE_RECEPTION'] },
       // Reception alone: ROLE_ADMIN administers accounts and does not read other people's objects.
       { path: '/lost-and-found', label: /* i18n */ 'Lost and found', icon: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5M8 11h6', roles: ['ROLE_RECEPTION'] },
+      // Maintenance alone: ROLE_ADMIN administers accounts and does not read other people's reports.
+      { path: '/maintenance', label: /* i18n */ 'Damage reports', icon: 'M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z', roles: ['ROLE_MAINTENANCE'] },
     ],
   },
   {

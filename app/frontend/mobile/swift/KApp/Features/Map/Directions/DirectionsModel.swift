@@ -24,11 +24,22 @@ final class DirectionsModel {
 
     private let map: MapService
     private let target: SpaceTarget
+    /// The wings the destination's building declares, to say a wing by its name.
+    private let wings: [BuildingWing]
     private var job: Task<Void, Never>?
 
-    init(map: MapService, target: SpaceTarget) {
+    init(map: MapService, target: SpaceTarget, wings: [BuildingWing] = []) {
         self.map = map
         self.target = target
+        self.wings = wings
+    }
+
+    /// The destination's wing as the building calls it ("Ala central"), nil when the building does
+    /// not name it: then only the code is known and is said as it is.
+    func wingName(of directions: Directions) -> String? {
+        guard let code = directions.destination.wing else { return nil }
+        let name = wings.first { $0.code == code }?.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name?.isEmpty == false ? name : nil
     }
 
     /// Unfolds the section and asks, once: a second call while it is open changes nothing.

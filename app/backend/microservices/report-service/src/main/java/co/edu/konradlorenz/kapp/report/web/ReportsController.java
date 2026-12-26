@@ -34,12 +34,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class ReportsController {
 
-    // The shape of each filter. The filters go into the cursor's fingerprint and the query, so nothing else gets in.
-    private static final String STATE = "^[A-Z_]*$";
-    private static final String CATEGORY = "^[A-Z_]*$";
-    private static final String CODE = "^$|^[A-Za-z0-9][A-Za-z0-9-]*$";
-    private static final String CURSOR = "^[A-Za-z0-9_-]*$";
-
     private final ReportService reports;
     private final ReportListService lists;
     private final AffectedService affected;
@@ -54,13 +48,13 @@ public class ReportsController {
     }
 
     @GetMapping("/reports")
-    public PageDto<ReportDto> list(@RequestParam(required = false) @Size(max = 20) @Pattern(regexp = STATE) String status,
-                                   @RequestParam(required = false) @Size(max = 30) @Pattern(regexp = CATEGORY) String categoryCode,
-                                   @RequestParam(required = false) @Size(max = 20) @Pattern(regexp = CODE) String buildingCode,
-                                   @RequestParam(required = false) @Size(max = 20) @Pattern(regexp = CODE) String floorCode,
-                                   @RequestParam(required = false) @Size(max = 40) @Pattern(regexp = CODE) String spaceCode,
+    public PageDto<ReportDto> list(@RequestParam(required = false) @Size(max = 20) @Pattern(regexp = FilterShapes.STATE) String status,
+                                   @RequestParam(required = false) @Size(max = 30) @Pattern(regexp = FilterShapes.CATEGORY) String categoryCode,
+                                   @RequestParam(required = false) @Size(max = 20) @Pattern(regexp = FilterShapes.CODE) String buildingCode,
+                                   @RequestParam(required = false) @Size(max = 20) @Pattern(regexp = FilterShapes.CODE) String floorCode,
+                                   @RequestParam(required = false) @Size(max = 40) @Pattern(regexp = FilterShapes.CODE) String spaceCode,
                                    @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
-                                   @RequestParam(required = false) @Size(max = 200) @Pattern(regexp = CURSOR) String cursor) {
+                                   @RequestParam(required = false) @Size(max = 200) @Pattern(regexp = FilterShapes.CURSOR) String cursor) {
         return lists.publicList(CurrentUser.id(), status, categoryCode, buildingCode, floorCode, spaceCode, limit,
                 cursor);
     }
@@ -71,9 +65,9 @@ public class ReportsController {
     }
 
     @GetMapping("/me/reports")
-    public PageDto<ReportDto> mine(@RequestParam(required = false) @Size(max = 20) @Pattern(regexp = STATE) String status,
+    public PageDto<ReportDto> mine(@RequestParam(required = false) @Size(max = 20) @Pattern(regexp = FilterShapes.STATE) String status,
                                    @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
-                                   @RequestParam(required = false) @Size(max = 200) @Pattern(regexp = CURSOR) String cursor) {
+                                   @RequestParam(required = false) @Size(max = 200) @Pattern(regexp = FilterShapes.CURSOR) String cursor) {
         return lists.mine(CurrentUser.id(), status, limit, cursor);
     }
 

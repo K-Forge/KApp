@@ -87,6 +87,10 @@ export const routes: Routes = [
         path: 'lost-and-found',
         loadComponent: () => import('./features/lost-and-found/lost-and-found.page').then((m) => m.LostAndFoundPage),
       },
+      {
+        path: 'maintenance',
+        loadComponent: () => import('./features/maintenance/maintenance.page').then((m) => m.MaintenancePage),
+      },
       { path: 'identity', redirectTo: 'my-token' },
       { path: 'roles', redirectTo: 'who-can-do-what' },
       { path: 'console', redirectTo: 'api-console' },
