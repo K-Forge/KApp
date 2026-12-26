@@ -20,8 +20,12 @@ protocol MicrosoftSignIn {
 enum MicrosoftSignInError: Error, Equatable {
     /// The person backed out. Not a failure: nothing is shown.
     case cancelled
-    /// The identity provider could not be reached.
+    /// The phone has no connection.
+    case noNetwork
+    /// The identity provider could not be reached, or did not answer.
     case unreachable
+    /// The identity provider answered and refused this account.
+    case refused
     /// It answered something other than an ID token.
     case failed
 }
@@ -30,7 +34,7 @@ enum MicrosoftSignInError: Error, Equatable {
 ///
 /// Against the mocks, a stand-in. Against the local stack, the fake OIDC server its compose file
 /// starts (`app/backend/microservices/fake-oidc/README.md`), at `-KAppOIDCIssuer` or its default.
-/// Microsoft itself, through MSAL, arrives once the iOS app is registered in the test tenant.
+/// Microsoft itself, through MSAL (`MSALSignIn.swift`), is what a build configured with a tenant and a client id uses (`KAppApp`).
 enum MicrosoftSignInChoice {
     static let defaultIssuer = URL(string: "http://localhost:8090/kapp")!
 

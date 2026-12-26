@@ -61,6 +61,7 @@ final class AppModel {
     /// answers from files: this is the one place the two differ.
     static func live(
         environment: APIEnvironment = .fromLaunchConfiguration(),
+        microsoft: MicrosoftSignIn? = nil,
         urlSession: URLSession = .shared
     ) -> AppModel {
         let client = APIClient(environment: environment, urlSession: urlSession)
@@ -90,7 +91,7 @@ final class AppModel {
         let app = AppModel(
             environment: environment,
             services: services,
-            microsoft: MicrosoftSignInChoice.forLaunch(environment),
+            microsoft: microsoft ?? MicrosoftSignInChoice.forLaunch(environment),
             sessions: sessions
         )
         model = app

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1A0000000000000000000062 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000061 /* MSAL */; };
 		1A0000000000000000000023 /* demo in Resources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000022 /* demo */; };
 /* End PBXBuildFile section */
 
@@ -50,6 +51,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				KAppApp.swift,
+				SignIn/MSALSignIn.swift,
 			);
 			target = 1A000000000000000000002D /* KAppDemo */;
 		};
@@ -91,6 +93,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1A0000000000000000000062 /* MSAL in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -172,6 +175,7 @@
 			);
 			name = KApp;
 			packageProductDependencies = (
+				1A0000000000000000000061 /* MSAL */,
 			);
 			productName = KApp;
 			productReference = 1A0000000000000000000005 /* KApp.app */;
@@ -307,6 +311,9 @@
 				Base,
 			);
 			mainGroup = 1A0000000000000000000002;
+			packageReferences = (
+				1A0000000000000000000060 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1A0000000000000000000004 /* Products */;
@@ -775,6 +782,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		1A0000000000000000000060 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AzureAD/microsoft-authentication-library-for-objc";
+			requirement = {
+				kind = exactVersion;
+				version = 2.19.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1A0000000000000000000061 /* MSAL */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1A0000000000000000000060 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */;
+			productName = MSAL;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1A0000000000000000000001 /* Project object */;
 }
