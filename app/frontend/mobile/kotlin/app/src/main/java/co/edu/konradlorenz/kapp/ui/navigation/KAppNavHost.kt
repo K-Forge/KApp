@@ -86,7 +86,7 @@ fun KAppNavHost(container: AppContainer) {
         }
     }
     LaunchedEffect(signedIn) { if (!signedIn) container.barDay.value = null }
-    val barContext = barContext(barDay, barNow, hasMap = KAppDestination.Map in destinations)
+    val barContext = barContext(barDay, container.today(), barNow, hasMap = KAppDestination.Map in destinations)
 
     NavHost(navController = navController, startDestination = start) {
         composable(LOGIN) {

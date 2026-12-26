@@ -6,6 +6,7 @@ import co.edu.konradlorenz.kapp.data.schedule.dayPlan
 import co.edu.konradlorenz.kapp.data.schedule.DayFocus
 import co.edu.konradlorenz.kapp.data.schedule.ref
 import co.edu.konradlorenz.kapp.ui.home.DayState
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -31,12 +32,17 @@ sealed interface BarContext {
     data object FindRoom : BarContext
 }
 
+/** The day Inicio read, with the date it was read for: a day kept across midnight is not today's. */
+data class BarDay(val date: LocalDate, val state: DayState)
+
 /**
- * The context for [day] at [now], or `null` when the role has no map ([hasMap] false): the capsule
- * leads to the map or to a way there, so without one there is nothing to offer.
+ * The context for [barDay] at [today] and [now], or `null` when the role has no map ([hasMap] false):
+ * the capsule leads to the map or to a way there, so without one there is nothing to offer.
+ * A day read for another date offers a room, never yesterday's classes as if they were today's.
  */
-fun barContext(day: DayState?, now: LocalTime, hasMap: Boolean): BarContext? {
+fun barContext(barDay: BarDay?, today: LocalDate, now: LocalTime, hasMap: Boolean): BarContext? {
     if (!hasMap) return null
+    val day = barDay?.takeIf { it.date == today }?.state
     if (day !is DayState.Classes) return BarContext.FindRoom
     // The minutes are worked out again at [now]: the plan was made when the day was read.
     val lessons = day.plan.items.filterIsInstance<DayItem.Lesson>().map { it.occurrence }

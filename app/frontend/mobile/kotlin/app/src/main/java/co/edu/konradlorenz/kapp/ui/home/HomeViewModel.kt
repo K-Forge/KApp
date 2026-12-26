@@ -52,7 +52,7 @@ class HomeViewModel(
     private val localAvatar: LocalAvatar? = null,
     walk: suspend (ClassOccurrence, ClassOccurrence) -> Int? = { _, _ -> null },
     /** Tells the bottom bar which day was read, for its context capsule. */
-    private val publishDay: (DayState) -> Unit = {},
+    private val publishDay: (DayState, LocalDate) -> Unit = { _, _ -> },
 ) : ViewModel() {
 
     var uiState by mutableStateOf(
@@ -70,7 +70,7 @@ class HomeViewModel(
 
     private val home: HomeDay = HomeDay(schedule, today, now, viewModelScope, walk) {
         uiState = uiState.copy(day = home.day, upcoming = home.upcoming)
-        publishDay(home.day)
+        publishDay(home.day, today())
         offline("day", home.offlineSince)
     }
 
@@ -131,7 +131,7 @@ class HomeViewModel(
                     container.now,
                     container.localAvatar,
                     { previous, target -> walkMinutes(container.directions, previous, target) },
-                    { container.barDay.value = it },
+                    { day, date -> container.barDay.value = co.edu.konradlorenz.kapp.ui.navigation.BarDay(date, day) },
                 )
             }
         }

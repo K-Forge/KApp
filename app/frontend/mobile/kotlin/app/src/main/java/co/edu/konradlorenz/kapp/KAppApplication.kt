@@ -120,7 +120,7 @@ class AppContainer(context: Context) {
      * The day Inicio last read, for the capsule beside the folded bar: only what was read, `null` until then.
      * Inicio publishes it and the bar reads it; nothing here is fetched for the bar.
      */
-    val barDay = kotlinx.coroutines.flow.MutableStateFlow<co.edu.konradlorenz.kapp.ui.home.DayState?>(null)
+    val barDay = kotlinx.coroutines.flow.MutableStateFlow<co.edu.konradlorenz.kapp.ui.navigation.BarDay?>(null)
 
     /** The steps to a room, from what the map knows (#301). */
     val directions = DirectionsLoader(api.directions)

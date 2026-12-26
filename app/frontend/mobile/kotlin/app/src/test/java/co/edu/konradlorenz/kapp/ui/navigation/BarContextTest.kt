@@ -3,6 +3,8 @@ package co.edu.konradlorenz.kapp.ui.navigation
 import co.edu.konradlorenz.kapp.data.schedule.ClassOccurrence
 import co.edu.konradlorenz.kapp.data.schedule.dayPlan
 import co.edu.konradlorenz.kapp.ui.home.DayState
+import co.edu.konradlorenz.kapp.data.schedule.durationWords
+import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -10,6 +12,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BarContextTest {
+
+    private val today = LocalDate.of(2026, 12, 21)
+
+    /** The day as Inicio read it for [date], at the time it is [now]. */
+    private fun barContext(day: DayState?, now: LocalTime, hasMap: Boolean, date: LocalDate = today) =
+        barContext(day?.let { BarDay(date, it) }, today, now, hasMap)
 
     private fun occurrence(name: String, start: String, end: String, room: String? = "405") = ClassOccurrence(
         sectionCode = name,
@@ -75,5 +83,19 @@ class BarContextTest {
         val context = barContext(day(occurrence("Redes", "10:00", "11:45", room = null)), LocalTime.parse("09:00"), hasMap = true)
         assertTrue(context is BarContext.Lesson)
         assertNull((context as BarContext.Lesson).room)
+    }
+
+    @Test
+    fun `a day read yesterday is not offered as today's`() {
+        val yesterday = day(occurrence("Redes", "10:00", "11:45"))
+        val context = barContext(yesterday, LocalTime.parse("09:00"), hasMap = true, date = today.minusDays(1))
+        assertEquals(BarContext.FindRoom, context)
+    }
+
+    @Test
+    fun `the wait is said in whole hours and minutes, never rounded down`() {
+        assertEquals("1 hora", durationWords(60))
+        assertEquals("1 hora y 1 minuto", durationWords(61))
+        assertEquals("1 hora y 59 minutos", durationWords(119))
     }
 }

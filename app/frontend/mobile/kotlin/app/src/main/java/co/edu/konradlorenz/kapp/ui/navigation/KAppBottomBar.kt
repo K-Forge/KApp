@@ -3,12 +3,11 @@ package co.edu.konradlorenz.kapp.ui.navigation
 import android.content.Context
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +23,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import co.edu.konradlorenz.kapp.data.schedule.durationWords
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -53,7 +56,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -209,32 +211,72 @@ private fun KAppBottomBar(
             .navigationBarsPadding()
             .padding(start = 14.dp, end = 14.dp, bottom = BarBottomInset),
     ) {
-        AnimatedContent(
-            targetState = collapsed,
-            transitionSpec = {
-                if (reduced) {
-                    fadeIn(snap()) togetherWith fadeOut(snap())
-                } else {
-                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+        // One container: the capsule of tabs shrinks to the circle while the context comes in beside it, and stretches back.
+        // No animation when the system has them off.
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = BarHeight)) {
+            val full = maxWidth
+            val width by animateDpAsState(if (collapsed) BarHeight else full, barSpec(reduced), label = "barWidth")
+            val folded by animateFloatAsState(if (collapsed) 1f else 0f, barSpec(reduced), label = "barFolded")
+            if (context != null && folded > 0f) {
+                ContextCapsule(
+                    context = context,
+                    onClick = { onContext(context) },
+                    enabled = collapsed,
+                    modifier = Modifier
+                        .padding(start = BarHeight + 10.dp)
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = folded
+                            translationY = (1f - folded) * 14.dp.toPx()
+                        },
+                )
+            }
+            val open = stringResource(R.string.bar_open)
+            Box(
+                modifier = Modifier
+                    .width(width)
+                    .height(BarHeight)
+                    .then(surfaceModifier(BarShape)),
+            ) {
+                // The tabs keep their full width inside and are clipped by the shrinking capsule, so they do not reflow while it moves.
+                Box(
+                    modifier = Modifier
+                        .wrapContentWidth(Alignment.Start, unbounded = true)
+                        .requiredWidth(full)
+                        .graphicsLayer { alpha = 1f - folded },
+                ) { OpenBar(current, destinations, onSelect, full) }
+                Icon(
+                    painter = painterResource(current.icon),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(24.dp)
+                        .graphicsLayer { alpha = folded },
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                if (collapsed) {
+                    // Over the tabs, so a tap on the circle opens the bar instead of landing on the tab under it.
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
+                            .semantics { contentDescription = open },
+                    )
                 }
-            },
-            label = "bar",
-        ) { folded ->
-            if (folded) {
-                FoldedBar(current, context, onOpen, onContext)
-            } else {
-                OpenBar(current, destinations, onSelect)
             }
         }
     }
 }
 
+private fun <T> barSpec(reduced: Boolean): androidx.compose.animation.core.AnimationSpec<T> =
+    if (reduced) snap() else tween(300, easing = LinearOutSlowInEasing)
+
 private val surfaceModifier: @Composable (androidx.compose.ui.graphics.Shape) -> Modifier = { shape ->
     Modifier
         .shadow(10.dp, shape, ambientColor = Brand, spotColor = Brand)
         .clip(shape)
-        // Almost solid: nothing to read through it.
-        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+        // Solid: nothing to read through it.
+        .background(MaterialTheme.colorScheme.surface)
         .border(1.dp, tones.borderSoft, shape)
 }
 
@@ -244,36 +286,29 @@ private fun OpenBar(
     current: KAppDestination,
     destinations: List<KAppDestination>,
     onSelect: (KAppDestination) -> Unit,
+    width: androidx.compose.ui.unit.Dp,
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(surfaceModifier(BarShape))
-            .padding(4.dp),
+    // The active tab takes what the inactive ones leave. If its name does not fit in that, it stays an icon.
+    val room = width - 8.dp - TabSlot * (destinations.size - 1)
+    Row(
+        modifier = Modifier.width(width).padding(4.dp).heightIn(min = BarHeight - 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The active tab takes what the inactive ones leave. If its name does not fit in that, it stays an icon.
-        val inactive = destinations.size - 1
-        val room = maxWidth - TabSlot * inactive
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = BarHeight - 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            destinations.forEach { destination ->
-                val active = destination == current
-                val name = stringResource(destination.label)
-                val fits = active && labelFits(measurer, name, labelStyle, room)
-                Tab(
-                    destination = destination,
-                    name = name,
-                    active = active,
-                    showName = fits,
-                    labelStyle = labelStyle,
-                    modifier = if (active) Modifier.weight(1f) else Modifier.width(TabSlot),
-                    onClick = { onSelect(destination) },
-                )
-            }
+        destinations.forEach { destination ->
+            val active = destination == current
+            val name = stringResource(destination.label)
+            val fits = active && labelFits(measurer, name, labelStyle, room)
+            Tab(
+                destination = destination,
+                name = name,
+                active = active,
+                showName = fits,
+                labelStyle = labelStyle,
+                modifier = if (active) Modifier.weight(1f) else Modifier.width(TabSlot),
+                onClick = { onSelect(destination) },
+            )
         }
     }
 }
@@ -342,44 +377,9 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(
     }
 }
 
-/** The circle with the active icon, which opens the bar, and the capsule beside it. */
-@Composable
-private fun FoldedBar(
-    current: KAppDestination,
-    context: BarContext?,
-    onOpen: () -> Unit,
-    onContext: (BarContext) -> Unit,
-) {
-    val open = stringResource(R.string.bar_open)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(BarHeight)
-                .then(surfaceModifier(CircleShape))
-                .clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = open },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(current.icon),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        if (context != null) {
-            ContextCapsule(context, onClick = { onContext(context) }, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
 /** What the folded bar offers next to its circle: the class next or under way with "Cómo llegar", or a room to look for. */
 @Composable
-private fun ContextCapsule(context: BarContext, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ContextCapsule(context: BarContext, onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(28.dp)
     val label = when (context) {
         is BarContext.Lesson -> stringResource(R.string.home_directions)
@@ -389,7 +389,7 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, modifier: M
         modifier = modifier
             .heightIn(min = BarHeight)
             .then(surfaceModifier(shape))
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
             .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -416,7 +416,14 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, modifier: M
                 Box(
                     modifier = Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
-                ) { Text(text = "›", fontSize = 26.sp, color = MaterialTheme.colorScheme.onPrimary) }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pin),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
             BarContext.FindRoom -> Text(
                 text = label,
@@ -431,13 +438,9 @@ private fun ContextCapsule(context: BarContext, onClick: () -> Unit, modifier: M
 
 @Composable
 private fun lessonLine(lesson: BarContext.Lesson): String {
-    val when_ = lesson.startsInMinutes?.let { minutes ->
-        if (minutes >= 60) {
-            pluralStringResource(R.plurals.bar_in_hours, minutes / 60, minutes / 60)
-        } else {
-            pluralStringResource(R.plurals.bar_in_minutes, maxOf(minutes, 1), maxOf(minutes, 1))
-        }
-    } ?: stringResource(R.string.bar_now)
+    // Whole hours and minutes, as the rest of the app says them: 1 h 59 min is not "en 1 hora".
+    val when_ = lesson.startsInMinutes?.let { stringResource(R.string.bar_in, durationWords(maxOf(it, 1))) }
+        ?: stringResource(R.string.bar_now)
     val where = lesson.room?.let { co.edu.konradlorenz.kapp.ui.common.roomText(it, lesson.roomName, null) }
     return where?.let { "$when_ · $it" } ?: when_
 }

@@ -329,14 +329,7 @@
     <string name="bar_open">Abrir la barra de navegación</string>
     <string name="bar_find_room">Buscar un salón</string>
     <string name="bar_now">Ahora</string>
-    <plurals name="bar_in_minutes">
-        <item quantity="one">En %d minuto</item>
-        <item quantity="other">En %d minutos</item>
-    </plurals>
-    <plurals name="bar_in_hours">
-        <item quantity="one">En %d hora</item>
-        <item quantity="other">En %d horas</item>
-    </plurals>
+    <string name="bar_in">En %1$s</string>
     <string name="band_go_home">Ir a Inicio</string>
     <string name="home_no_role">Tu cuenta aún no tiene un rol asignado. Comunícate con TI.</string>
     <string name="home_staff_title">Tu cuenta no tiene horario de clases</string>
