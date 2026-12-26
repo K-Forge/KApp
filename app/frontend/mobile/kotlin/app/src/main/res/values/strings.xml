@@ -109,6 +109,9 @@
     <string name="semaphore_failed_repeat_at">Se repite en el semestre %1$d, el siguiente periodo. Ese semestre no se puede cambiar.</string>
     <string name="semaphore_status_postponed">Aplazada</string>
     <string name="semaphore_status_other">Otro estado</string>
+    <string name="test_notice_title">Datos de prueba</string>
+    <string name="test_notice_opened">Abierto</string>
+    <string name="test_notice_closed">Cerrado, toca para leer el aviso</string>
     <string name="semaphore_test_notice">Datos de prueba: la universidad todavía no ha conectado SINU, así que nada de esto es tu historia académica real.</string>
     <string name="semaphore_view_canvas">Lienzo</string>
     <string name="semaphore_view_list">Lista</string>
