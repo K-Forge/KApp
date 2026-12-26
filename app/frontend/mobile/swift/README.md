@@ -75,6 +75,10 @@ target includes, and `KAppTests/NormalBuildHasNoDemoTests` fails if the normal a
   A claim stays "En revisión" (there is no Reception to confirm or reject it), so the delivery code only comes for the
   claim already "Confirmado" in the example data. **To hand an object in, type the Reception code `K7QM2XRP`**: the demo
   accepts it every time (it is the contract's example, not a real code). The desk starts again on sign-out.
+  Damage reports (`DemoDamageReports`): the categories, the open reports by place with filters and pages, "Esto también
+  me afecta", sending a report, "Mis reportes" and withdrawing one. There is no maintenance: the examples are already
+  reported, validated, in progress, resolved or dismissed, a new report stays "Enviado" and can be withdrawn while nobody
+  else has joined it. Everything starts again on sign-out.
 - **Every screen says it is an example**: a strip at the top, "Versión de demostración · datos de ejemplo". The login
   has the picker "Perfil de ejemplo": Estudiante, Profesor, Administrativo or Sin rol.
 
