@@ -83,31 +83,41 @@ xcodebuild test -project KApp.xcodeproj -scheme "KApp Demo" -destination 'platfo
 
 ### On an iPhone, with a free Apple account
 
-No team, certificate or identifier of anyone is in the repository: the team is chosen on the Mac that installs.
+Needs an iPhone with iOS 17 or later. No team, certificate or identifier of anyone is in the repository: the team is
+chosen on the Mac that installs.
 
 1. **Sign in to Xcode with your Apple ID**: *Xcode > Settings > Accounts > +*. A free account gives a
-   "Personal Team". Find its ten-character Team ID in the same window (or at developer.apple.com, *Membership
-   details*).
-2. **Tell the project your team without touching it.** From `app/frontend/mobile/swift/`:
+   "Personal Team".
+2. **Read your Team ID.** Xcode does not always show it, and developer.apple.com > Membership is for paid accounts only.
+   With a free account: in *Settings > Accounts*, select your Personal Team, *Manage Certificates... > + > Apple
+   Development*, and then, in a terminal:
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+   ```
+   The Team ID is the ten characters after `OU=`. (The code in parentheses after the name is a different one, the
+   user's, and does not work.)
+3. **Tell the project your team without touching it.** From `app/frontend/mobile/swift/`:
    ```bash
    cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig
    ```
    and put your Team ID in `DEVELOPMENT_TEAM`. The file is ignored by git, and the Xcode project stays unchanged, so
    there is nothing to undo before a commit. If Xcode says the bundle identifier is not available (a free account
    cannot use one another team holds), also set `PRODUCT_BUNDLE_IDENTIFIER` in that file to anything of yours.
-3. **Turn on Developer Mode on the phone**: *Settings > Privacy & Security > Developer Mode*. The phone restarts and
+4. **Turn on Developer Mode on the phone**: *Settings > Privacy & Security > Developer Mode*. The phone restarts and
    asks once more. If the switch is not there, plug the phone into the Mac with the cable and open Xcode first: the
    switch appears once a Mac has tried to use it.
-4. **Plug the phone in** and tap *Trust this computer* on it.
-5. **Open `KApp.xcodeproj`, choose the `KApp Demo` scheme and your phone as the destination, and press Run.**
+5. **Plug the phone in** and tap *Trust this computer* on it.
+6. **Open `KApp.xcodeproj`, choose the `KApp Demo` scheme and your phone as the destination, and press Run.**
    Xcode creates the signing profile by itself (the target signs automatically). The first time may take a minute
    while it prepares the phone.
-6. **Trust yourself on the phone**, the first time only: *Settings > General > VPN & Device Management > your Apple ID >
+7. **Trust yourself on the phone**, the first time only: *Settings > General > VPN & Device Management > your Apple ID >
    Trust*. Then open "KApp Demo".
 
-A free account's app **expires after 7 days**: it stops opening, and running it again from Xcode (step 5) renews it
+A free account's app **expires after 7 days**: it stops opening, and running it again from Xcode (step 6) renews it
 for another 7. It also allows few apps per phone at a time, and a few new identifiers a week. With a paid account
 (Apple Developer Program) the limit is a year and TestFlight can distribute it, which is not needed to try it.
+
+None of these steps was tried on a phone when this was written: they follow Apple's documentation.
 
 The demo has no connection to anything: it works in airplane mode.
 

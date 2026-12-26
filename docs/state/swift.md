@@ -35,41 +35,14 @@ Both need Docker, which Brian starts. Agents never open Docker Desktop.
 
 ---
 
-## The demo for Brian's iPhone (#424)
+## The iOS demo (#424)
 
-The `KApp Demo` target (README, "The demo build") runs with no server on the data Android's demo carries. Merged or in
-review: the target and routes (#428), search and rooms (#431), the strip, "Sin rol" and the smoke test (#434), the fixed
-day (#435). Still to come: plans that change while the app runs, and the lost and found routes with #380.
-
-To install it on a phone:
-
-No team, certificate or identifier of anyone is in the repository: the team is chosen on the Mac that installs.
-
-1. **Sign in to Xcode with your Apple ID**: *Xcode > Settings > Accounts > +*. A free account gives a
-   "Personal Team". Find its ten-character Team ID in the same window (or at developer.apple.com, *Membership
-   details*).
-2. **Tell the project your team without touching it.** From `app/frontend/mobile/swift/`:
-   ```bash
-   cp Config/Signing.local.xcconfig.example Config/Signing.local.xcconfig
-   ```
-   and put your Team ID in `DEVELOPMENT_TEAM`. The file is ignored by git, and the Xcode project stays unchanged, so
-   there is nothing to undo before a commit. If Xcode says the bundle identifier is not available (a free account
-   cannot use one another team holds), also set `PRODUCT_BUNDLE_IDENTIFIER` in that file to anything of yours.
-3. **Turn on Developer Mode on the phone**: *Settings > Privacy & Security > Developer Mode*. The phone restarts and
-   asks once more. If the switch is not there, plug the phone into the Mac with the cable and open Xcode first: the
-   switch appears once a Mac has tried to use it.
-4. **Plug the phone in** and tap *Trust this computer* on it.
-5. **Open `KApp.xcodeproj`, choose the `KApp Demo` scheme and your phone as the destination, and press Run.**
-   Xcode creates the signing profile by itself (the target signs automatically). The first time may take a minute
-   while it prepares the phone.
-6. **Trust yourself on the phone**, the first time only: *Settings > General > VPN & Device Management > your Apple ID >
-   Trust*. Then open "KApp Demo".
-
-A free account's app **expires after 7 days**: it stops opening, and running it again from Xcode (step 5) renews it
-for another 7. It also allows few apps per phone at a time, and a few new identifiers a week. With a paid account
-(Apple Developer Program) the limit is a year and TestFlight can distribute it, which is not needed to try it.
-
-The demo has no connection to anything: it works in airplane mode.
+The `KApp Demo` target runs with no server on the data Android's demo carries; how it works and how to install it on an
+iPhone with a free Apple account (iOS 17 or later) is in
+[`app/frontend/mobile/swift/README.md`](../../app/frontend/mobile/swift/README.md), "The demo build". Merged or in
+review: the target and routes (#428), search and rooms (#431), the strip, "Sin rol" and the smoke test (#434), the
+fixed day and re-dated weeks (#435), the install guide (#437), lost and found reads. Still to come: plans that change
+while the app runs, and claiming, the delivery code and cancelling with their screens.
 
 ---
 

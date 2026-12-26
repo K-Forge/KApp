@@ -1,7 +1,9 @@
 // Copy to Signing.local.xcconfig, which git ignores, and fill in what is yours.
 
-// The ten-character Team ID of your Apple account: developer.apple.com > Membership details, or Xcode >
-// Settings > Accounts > your team. A free Apple ID has one ("Nombre (Personal Team)").
+// The ten-character Team ID of your Apple account. With a free Apple ID, create an "Apple Development"
+// certificate (Xcode > Settings > Accounts > Manage Certificates > +) and read it from its OU:
+//   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+// The code in parentheses after the name is not it. README.md, "The demo build", has every step.
 DEVELOPMENT_TEAM = XXXXXXXXXX
 
 // Only if Xcode says the bundle identifier is not available: a free account cannot use one another
