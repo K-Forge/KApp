@@ -49,8 +49,7 @@ final class DemoBackendTests: XCTestCase {
             ("GET", "api/semaphore/me/summary", [:]),
             ("GET", "api/semaphore/me/eligible", [:]),
             ("GET", "api/semaphore/me/plans", [:]),
-            ("POST", "api/semaphore/me/plans", [:]),
-            ("PUT", "api/semaphore/me/plans/p/placements/MAT101", [:]),
+            // Creating a plan and moving a course are answered by `DemoPlans`, with the contract's rules (DemoPlansTests).
             ("GET", "api/catalog/pensums/1015", [:]),
             ("GET", "api/catalog/pensums/1015/electives", [:]),
             ("GET", "api/map/directions", ["toBuilding": "EC", "to": "405"]),

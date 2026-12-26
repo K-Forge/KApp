@@ -127,4 +127,22 @@ final class DemoPlansTests: XCTestCase {
         all = try XCTUnwrap(JSONSerialization.jsonObject(with: read.body) as? [JSON])
         XCTAssertEqual(all.count, 1)
     }
+
+    /// What the app sends and reads: its own request types in, its own decoder out.
+    func testTheAppsOwnTypesRoundTrip() throws {
+        let made = plans.handle(method: "POST", route: "api/semaphore/me/plans",
+                                body: try JSONEncoder().encode(AcademicPlanRequest(name: "Con electiva", pensumCode: "1015")))
+        let plan = try JSONDecoder().decode(AcademicPlan.self, from: try XCTUnwrap(made).body)
+        XCTAssertEqual(plan.name, "Con electiva")
+        let body = try JSONEncoder().encode(PlacementRequest(plannedLevel: 9, electiveSinuCode: "59214"))
+        let moved = try XCTUnwrap(plans.handle(method: "PUT", route: "api/semaphore/me/plans/\(plan.id)/placements/59085", body: body))
+        XCTAssertEqual(moved.status, 200)
+        let after = try JSONDecoder().decode(AcademicPlan.self, from: moved.body)
+        XCTAssertEqual(after.placements, [Placement(pensumItemCode: "59085", plannedLevel: 9, electiveSinuCode: "59214", electiveOffered: true)])
+        // An explicit null is "no course chosen": the slot stays at its level, with nothing in it.
+        let clear = try JSONEncoder().encode(PlacementRequest(plannedLevel: 9, electiveSinuCode: nil))
+        let cleared = try XCTUnwrap(plans.handle(method: "PUT", route: "api/semaphore/me/plans/\(plan.id)/placements/59085", body: clear))
+        XCTAssertEqual(try JSONDecoder().decode(AcademicPlan.self, from: cleared.body).placements,
+                       [Placement(pensumItemCode: "59085", plannedLevel: 9, electiveSinuCode: nil, electiveOffered: nil)])
+    }
 }
