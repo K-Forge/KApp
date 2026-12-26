@@ -21,9 +21,9 @@ final class DemoLostFoundDeskTests: XCTestCase {
         }
     }
 
-    private func call(_ method: String, _ route: String, _ body: JSON? = nil) throws -> (status: Int, json: JSON?, headers: [String: String]) {
+    private func call(_ method: String, _ route: String, _ body: JSON? = nil, at clock: Date? = nil) throws -> (status: Int, json: JSON?, headers: [String: String]) {
         let data = try body.map { try JSONSerialization.data(withJSONObject: $0) } ?? Data()
-        let answer = try XCTUnwrap(desk.handle(method: method, route: route, body: data, now: now, days: 0, publicItems: desk.addedItems + items))
+        let answer = try XCTUnwrap(desk.handle(method: method, route: route, body: data, now: clock ?? now, days: 0, publicItems: desk.addedItems + items))
         return (answer.status, (try? JSONSerialization.jsonObject(with: answer.body)) as? JSON, answer.headers)
     }
 
@@ -36,12 +36,12 @@ final class DemoLostFoundDeskTests: XCTestCase {
     }
 
     private func handIn(code: String = DemoLostFoundDesk.handInCode, at: Date? = nil, place: JSON = ["buildingCode": "EC", "floorCode": "P2"], category: String = "KEYS") throws -> (status: Int, json: JSON?, headers: [String: String]) {
-        // The phone's own time: the demo's clock plus what separates it from the device's.
-        let moment = at ?? Date()
+        // In a test the app's clock is the device's (`AppClock.offset` is zero), so the demo's clock is the device's too.
+        let device = Date()
         return try call("POST", "api/lost-and-found/items", [
             "handInCode": code, "categoryCode": category, "description": "Llavero azul con tres llaves.",
-            "place": place, "foundAt": ISO8601DateFormatter().string(from: moment),
-        ])
+            "place": place, "foundAt": ISO8601DateFormatter().string(from: at ?? device),
+        ], at: device)
     }
 
     // MARK: Claims
@@ -167,7 +167,6 @@ final class DemoLostFoundDeskTests: XCTestCase {
 
     func testWhenItWasFoundMayNotBeOlderThanThirtyDaysNorInTheFuture() throws {
         let device = Date()
-        // `AppClock.offset` is zero in a test, so the demo's clock here is the device's and `now` must follow it.
         XCTAssertEqual(try handIn(at: device.addingTimeInterval(-31 * 86_400)).status, 400)
         XCTAssertEqual(try handIn(at: device.addingTimeInterval(3_600)).status, 400)
     }

@@ -37,22 +37,27 @@ struct DemoLostFoundDesk {
         let parts = route.split(separator: "/").map(String.init)
         guard parts.starts(with: ["api", "lost-and-found"]) else { return nil }
         let stored = now.addingTimeInterval(-Double(days) * 86_400)
-        switch (method, Array(parts.dropFirst(2))) {
-        case ("GET", ["me", "claims"]):
+        let rest = Array(parts.dropFirst(2))
+        if method == "GET", rest == ["me", "claims"] {
             return json(200, ["items": claims, "nextCursor": NSNull()])
-        case ("GET", ["me", "handed-in"]):
-            return json(200, ["items": handedIn, "nextCursor": NSNull()])
-        case ("POST", ["items", _, "claims"]):
-            return claim(item: parts[3], body: body, route: route, stored: stored, publicItems: publicItems)
-        case ("POST", ["me", "claims", _, "cancel"]):
-            return cancel(claim: parts[4], route: route, stored: stored)
-        case ("POST", ["me", "claims", _, "delivery-code"]):
-            return deliveryCode(claim: parts[4], route: route, now: now, stored: stored)
-        case ("POST", ["items"]):
-            return handIn(body: body, route: route, now: now, days: days, stored: stored)
-        default:
-            return nil
         }
+        if method == "GET", rest == ["me", "handed-in"] {
+            return json(200, ["items": handedIn, "nextCursor": NSNull()])
+        }
+        guard method == "POST" else { return nil }
+        if rest.count == 3, rest[0] == "items", rest[2] == "claims" {
+            return claim(item: rest[1], body: body, route: route, stored: stored, publicItems: publicItems)
+        }
+        if rest.count == 4, rest[0] == "me", rest[1] == "claims", rest[3] == "cancel" {
+            return cancel(claim: rest[2], route: route, stored: stored)
+        }
+        if rest.count == 4, rest[0] == "me", rest[1] == "claims", rest[3] == "delivery-code" {
+            return deliveryCode(claim: rest[2], route: route, now: now, stored: stored)
+        }
+        if rest == ["items"] {
+            return handIn(body: body, route: route, now: now, days: days, stored: stored)
+        }
+        return nil
     }
 
     // MARK: Claims

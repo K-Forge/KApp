@@ -41,9 +41,10 @@ The `KApp Demo` target runs with no server on the data Android's demo carries; h
 iPhone with a free Apple account (iOS 17 or later) is in
 [`app/frontend/mobile/swift/README.md`](../../app/frontend/mobile/swift/README.md), "The demo build". Merged or in
 review: the target and routes (#428), search and rooms (#431), the strip, "Sin rol" and the smoke test (#434), the
-fixed day and re-dated weeks (#435), the install guide (#437), lost and found reads (#438). In review: plans that change
-while the app runs (create, move with the contract's rules, delete; they start again on sign-out). Still to come:
-claiming and cancelling in memory.
+fixed day and re-dated weeks (#435), the install guide (#437), lost and found reads (#438). Plans that change
+while the app runs (#443: create, move with the contract's rules, delete; they start again on sign-out). In review:
+the lost-and-found desk in memory (claim, withdraw, delivery code only for a confirmed claim with a `Date` from
+`AppClock`, hand in with the fixed example Reception code `K7QM2XRP`). Nothing else planned.
 
 ---
 

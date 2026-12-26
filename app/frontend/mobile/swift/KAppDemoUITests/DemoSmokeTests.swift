@@ -269,6 +269,62 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertFalse(taller(app, in: "X").exists)
     }
 
+    private func openLostAndFound(_ app: XCUIApplication) {
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
+        XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
+        for _ in 0..<6 where !entry.exists { app.swipeUp() }
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Más offers Objetos perdidos")
+        entry.tap()
+    }
+
+    private func text(_ app: XCUIApplication, _ part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// Claim an object, see it in Mis reclamos "En revisión", and withdraw it ("Retirado").
+    func testAStudentClaimsAnObjectAndWithdrawsTheClaim() {
+        let app = launch(profile: "student")
+        signIn(app)
+        openLostAndFound(app)
+        let claim = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reclamar. Termo")).firstMatch
+        XCTAssertTrue(claim.waitForExistence(timeout: 20), "the list offers to claim the thermos")
+        claim.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        editor.typeText("Es un termo negro con una abolladura en la base")
+        app.buttons["Enviar reclamo"].tap()
+        XCTAssertTrue(text(app, "Reclamo enviado").waitForExistence(timeout: 20), "the claim was sent")
+        save(app, "student-ObjetosPerdidos-reclamo-enviado")
+        app.buttons["Ver mis reclamos"].tap()
+
+        XCTAssertTrue(text(app, "En revisión").waitForExistence(timeout: 20), "the new claim is in Mis reclamos, waiting for Reception")
+        save(app, "student-MisReclamos-en-revision")
+        let withdraw = app.buttons["Retirar reclamo"].firstMatch
+        XCTAssertTrue(withdraw.waitForExistence(timeout: 10))
+        withdraw.tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Retirar reclamo")).element(boundBy: app.buttons.matching(NSPredicate(format: "label == %@", "Retirar reclamo")).count - 1).tap()
+        XCTAssertTrue(text(app, "Retirado").waitForExistence(timeout: 20), "the withdrawn claim says so")
+        XCTAssertFalse(text(app, "En revisión").exists)
+        save(app, "student-MisReclamos-retirado")
+    }
+
+    /// The confirmed example claim gives a code to collect the object, with its countdown.
+    func testAStudentGetsTheCodeToCollectAnObject() {
+        let app = launch(profile: "student")
+        signIn(app)
+        openLostAndFound(app)
+        app.buttons["Mis reclamos"].tap()
+        XCTAssertTrue(text(app, "Confirmado").waitForExistence(timeout: 20), "the example has a confirmed claim")
+        app.buttons["Estoy en el mostrador"].firstMatch.tap()
+        XCTAssertTrue(text(app, "Tu código").waitForExistence(timeout: 20), "the sheet of the code opens")
+        app.buttons["Pedir mi código"].tap()
+        XCTAssertTrue(text(app, "Vence en").waitForExistence(timeout: 20), "the code comes with what is left of its ten minutes")
+        Thread.sleep(forTimeInterval: 1)
+        save(app, "student-MisReclamos-codigo")
+        XCTAssertFalse(text(app, "venció").exists, "it is not expired: the phone counts from the Date of the answer")
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)
