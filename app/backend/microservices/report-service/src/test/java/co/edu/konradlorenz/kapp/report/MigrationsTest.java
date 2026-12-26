@@ -18,7 +18,8 @@ class MigrationsTest extends AbstractReportTest {
     void theIndexesOfEveryStepAreThere() {
         var names = new java.util.ArrayList<String>();
         mongoTemplate.getCollection("reports").listIndexes().forEach(i -> names.add(i.getString("name")));
-        assertThat(names).contains("ux_reports_open_key", "ix_reports_by_author", "ix_reports_by_status");
+        assertThat(names).contains("ux_reports_open_key", "ix_reports_by_author", "ix_reports_by_status",
+                "ix_reports_by_time");
         var changes = new java.util.ArrayList<String>();
         mongoTemplate.getCollection("reportAffectedChanges").listIndexes().forEach(i -> changes.add(i.getString("name")));
         assertThat(changes).contains("ix_affected_changes_by_user", "ttl_affected_changes");
