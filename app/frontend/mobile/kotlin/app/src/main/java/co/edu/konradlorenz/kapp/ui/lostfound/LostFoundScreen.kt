@@ -87,6 +87,21 @@ fun LostFoundScreen(
         DeliveryScreen(delivering, delivery, onClose = viewModel::closeDelivery)
         return
     }
+    val handingIn = viewModel.handingIn
+    if (handingIn != null) {
+        HandInScreen(
+            controller = handingIn,
+            categories = viewModel.search.categories,
+            buildings = viewModel.search.buildings,
+            onRetryOptions = {
+                viewModel.search.retryCategories()
+                viewModel.search.retryBuildings()
+            },
+            loadSpaces = viewModel::spaces,
+            onClose = viewModel::closeHandIn,
+        )
+        return
+    }
     val search = viewModel.search
     val back = stringResource(R.string.lostfound_back)
     Column(
@@ -113,6 +128,7 @@ fun LostFoundScreen(
             },
         )
         if (viewModel.tab == 0) {
+            HandInEntry(onClick = viewModel::openHandIn)
             Filters(search)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (val list = search.list) {
@@ -135,6 +151,27 @@ fun LostFoundScreen(
     val form = viewModel.claimForm
     if (item != null && form != null) {
         ClaimSheet(item, form, onClose = { seeClaims -> viewModel.closeClaim(seeClaims) })
+    }
+}
+
+/** "Encontré un objeto": the way to hand one in, always above the list, a target of at least 48 dp. */
+@Composable
+private fun HandInEntry(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(R.string.lostfound_handin_entry_hint),
+            modifier = Modifier.weight(1f),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.lostfound_handin_entry), fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -236,7 +273,7 @@ private fun FilterButton(label: String, value: String, selected: Boolean, modifi
 
 /** What one filter offers, as the API gave it, with "all" first. */
 @Composable
-private fun <T> Choices(
+internal fun <T> Choices(
     title: String,
     all: String,
     options: Options<T>,
