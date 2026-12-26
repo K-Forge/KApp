@@ -161,8 +161,8 @@ fun SemaphoreCanvas(
     val density = LocalDensity.current
     val slop = LocalViewConfiguration.current.touchSlop
     var size by remember { mutableStateOf(IntSize.Zero) }
-    // What the controls (and, planning, the palette) take above the bar: the canvas can always be moved
-    // until its last row is clear of them, whatever size they are.
+    // What the controls (and, planning, the palette) take above the bar. The canvas can be moved until its
+    // last row is clear of them (CanvasViewport.clamped), also on a short view.
     var controlsHeight by remember { mutableStateOf(0) }
     val navigationBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
     val frame = remember(size, contentWidth, contentHeight, density, bottomInset, controlsHeight, navigationBottom) {
