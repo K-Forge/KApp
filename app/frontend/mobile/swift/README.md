@@ -34,6 +34,28 @@ The tabs follow the profile role in `GET /api/users/me`, as on Android:
 
 Permissions such as `ROLE_ADMIN` change nothing in the app.
 
+## The bar
+
+The floating bar (`KApp/App/MainShell.swift`) mirrors `KAppBottomBar.kt`: a capsule that floats over the screen, with a
+solid background and a short fade under it so nothing legible shows below or beside it.
+
+- **The active tab always says its name.** The inactive ones give way first, from 48 points down to 44, and only then does
+  the name shrink (down to 70 %): `TabSizing`, the same arithmetic as Android's `tabSizing`.
+- **It folds into a circle** with the active tab's icon when a screen is scrolled down (`BarShrink`: 16 points to fold,
+  8 back to open, a change of direction starts again, a tap on the circle or a change of tab opens it). Beside the circle
+  a capsule offers the next class or the one under way with "Cómo llegar", or "Buscar un salón" when there is none
+  (`BarContext`, from what Inicio read; a timetable not read never names a class). Mapa and Semáforo are canvases you pan,
+  not scroll, so they never fold the bar.
+- **It never folds with VoiceOver or Switch Control**, and it does not animate with "Reducir movimiento".
+- **The tabs are a list** (`KAppDestination.visible(to:)`), not five fixed ones; a visitor, with one tab, has no bar.
+- **The semáforo icon is a traffic light** drawn for the app (`SemaforoTab`, an idle and a filled form), since SF Symbols
+  has none.
+- **The app never turns**: `Info.plist` declares portrait and the iPhone family only, and `PortraitOnlyTests` (in both apps)
+  checks it and that no screen asks for another orientation. Sheets the system presents, Microsoft's sign-in, the camera
+  and the photos, take their orientations from the app, so none can leave it turned.
+
+Captures: `docs/screenshots/barra/`.
+
 ## Horario
 
 Read-only, from `GET /api/schedule/me/week` (one week at a time, kept while paging) and

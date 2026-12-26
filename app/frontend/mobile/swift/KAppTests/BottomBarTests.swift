@@ -51,6 +51,27 @@ final class BottomBarTests: XCTestCase {
         XCTAssertFalse(shrink.collapsed, "the 40 of before do not count")
     }
 
+    // MARK: - Sizing
+
+    func testTheInactiveTabsGiveWayBeforeTheNameDoes() {
+        // A name of 60 points on a narrow screen with five tabs: the slots shrink, the name keeps its size.
+        let narrow = TabSizing.fit(width: 300, tabs: 5) { 60 * $0 }
+        XCTAssertEqual(narrow.factor, 1)
+        XCTAssertLessThan(narrow.slot, 48)
+        XCTAssertGreaterThanOrEqual(narrow.slot, 44)
+    }
+
+    func testOnlyWhenTheSlotsAreAtTheirLeastDoesTheNameShrink() {
+        let tight = TabSizing.fit(width: 250, tabs: 5) { 60 * $0 }
+        XCTAssertEqual(tight.slot, 44)
+        XCTAssertLessThan(tight.factor, 1)
+        XCTAssertGreaterThanOrEqual(tight.factor, 0.7)
+    }
+
+    func testRoomToSpareKeepsEverythingAtItsFullSize() {
+        XCTAssertEqual(TabSizing.fit(width: 361, tabs: 5) { 60 * $0 }, TabSizing(slot: 48, factor: 1))
+    }
+
     // MARK: - The capsule
 
     private let calendar = ScheduleCalendar()

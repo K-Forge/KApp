@@ -126,66 +126,115 @@ struct KTabBar: View {
 
     private func surface(full: CGFloat) -> some View {
         let width = collapsed ? height : full
-        return ZStack {
+        return tabs
             // The tabs keep their full width inside and are clipped by the shrinking capsule, so they do not reflow.
-            tabs
-                .frame(width: full)
-                .opacity(collapsed ? 0 : 1)
-                .allowsHitTesting(!collapsed)
-                .accessibilityHidden(collapsed)
-            selection.icon(active: true)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(KColor.action)
-                .opacity(collapsed ? 1 : 0)
-                .accessibilityHidden(true)
-            if collapsed {
-                // Over the tabs, so a tap opens the bar instead of landing on the tab under it.
-                Button(action: onOpen) { Color.clear }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Abrir la barra")
+            .frame(width: full)
+            .opacity(collapsed ? 0 : 1)
+            .allowsHitTesting(!collapsed)
+            .accessibilityHidden(collapsed)
+            .frame(width: width, height: height, alignment: .leading)
+            .overlay {
+                selection.icon(active: true)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(KColor.action)
+                    .opacity(collapsed ? 1 : 0)
+                    .accessibilityHidden(true)
             }
-        }
-        .frame(width: width, height: height, alignment: .leading)
+            .overlay {
+                if collapsed {
+                    // Over the tabs, so a tap opens the bar instead of landing on the tab under it.
+                    Button(action: onOpen) { Color.clear }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Abrir la barra")
+                }
+            }
         .background(KColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: height / 2, style: .continuous).stroke(KColor.borderSoft, lineWidth: 1))
         .shadow(color: KColor.brand.opacity(scheme == .dark ? 0 : 0.20), radius: 13, x: 0, y: 8)
     }
 
-    private var tabs: some View {
-        HStack(spacing: 0) {
-            ForEach(destinations) { tab in
-                let active = tab == selection
-                Button { onSelect(tab) } label: {
-                    HStack(spacing: 6) {
-                        tab.icon(active: active)
-                            .font(.system(size: 21, weight: active ? .semibold : .regular))
-                            .frame(width: 24, height: 24)
-                        if active {
-                            Text(tab.title)
-                                .font(.system(.footnote, weight: .semibold))
-                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .foregroundStyle(active ? KColor.action : KColor.iconIdle)
-                    .padding(.horizontal, active ? 12 : 0)
-                    .frame(height: 44)
-                    .background(active ? KColor.action.opacity(0.14) : .clear, in: Capsule())
-                    // The active tab always says its name: the inactive ones give way first, from 48 down to 44 points,
-                    // and only then does the name shrink (to 70 %), as on Android (`tabSizing`).
-                    .frame(minWidth: active ? nil : 44, maxWidth: active ? .infinity : 48, minHeight: KMetrics.buttonHeight)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .layoutPriority(active ? 0 : 1)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(active ? [.isSelected] : [])
-            }
+    /// The name's size: 13 points, growing with the person's text size up to the point where it stays one line in a bar
+    /// that is 62 high.
+    @ScaledMetric(relativeTo: .footnote) private var scaledLabelSize: CGFloat = 13
+    private var labelSize: CGFloat { min(scaledLabelSize, 20) }
+
+    private func sizing(for width: CGFloat) -> TabSizing {
+        let title = selection.title as NSString
+        return TabSizing.fit(width: width, tabs: destinations.count) { factor in
+            title.size(withAttributes: [.font: UIFont.systemFont(ofSize: labelSize * factor, weight: .semibold)]).width
         }
-        .padding(.horizontal, 6)
+    }
+
+    private var tabs: some View {
+        GeometryReader { proxy in
+            let sizing = sizing(for: proxy.size.width)
+            HStack(spacing: 0) {
+                ForEach(destinations) { tab in
+                    tabButton(tab, sizing: sizing)
+                }
+            }
+            .padding(.horizontal, 4)
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    private func tabButton(_ tab: KAppDestination, sizing: TabSizing) -> some View {
+        let active = tab == selection
+        return Button { onSelect(tab) } label: {
+            HStack(spacing: 6) {
+                tab.icon(active: active)
+                    .font(.system(size: 21, weight: active ? .semibold : .regular))
+                    .frame(width: 24, height: 24)
+                if active {
+                    Text(tab.title)
+                        .font(.system(size: labelSize * sizing.factor, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(active ? KColor.action : KColor.iconIdle)
+            .padding(.horizontal, active ? 12 : 0)
+            .frame(height: 44)
+            .background(active ? KColor.action.opacity(0.14) : .clear, in: Capsule())
+            // The active tab takes what the inactive ones leave; they give way first (`TabSizing`).
+            .frame(width: active ? nil : sizing.slot, height: KMetrics.buttonHeight)
+            .frame(maxWidth: active ? .infinity : nil)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(active ? [.isSelected] : [])
+    }
+}
+
+/// How the open bar shares its width: the active tab's name is never hidden, so the inactive tabs give way first, from
+/// 48 points down to 44, and only then does the name shrink, by `factor` of its size, until it fits whole. Mirrors
+/// `tabSizing` in `KAppBottomBar.kt`.
+struct TabSizing: Equatable {
+    var slot: CGFloat
+    var factor: CGFloat
+
+    static let slot = CGFloat(48)
+    static let minSlot = CGFloat(44)
+    static let minFactor = CGFloat(0.7)
+    /// The icon (24), the gap before the name (6) and the pill's padding on both sides (12 + 12).
+    static let activeExtra = CGFloat(24 + 6 + 24)
+
+    /// `nameWidth(factor)` is the width of the active tab's name at that fraction of its size.
+    static func fit(width: CGFloat, tabs: Int, nameWidth: (CGFloat) -> CGFloat) -> TabSizing {
+        func room(_ slot: CGFloat) -> CGFloat { width - 8 - slot * CGFloat(tabs - 1) }
+        var slot = Self.slot
+        while slot >= minSlot {
+            if nameWidth(1) + activeExtra <= room(slot) { return TabSizing(slot: slot, factor: 1) }
+            slot -= 1
+        }
+        var factor: CGFloat = 1
+        while factor > minFactor {
+            factor -= 0.05
+            if nameWidth(factor) + activeExtra <= room(minSlot) { return TabSizing(slot: minSlot, factor: factor) }
+        }
+        return TabSizing(slot: minSlot, factor: minFactor)
     }
 }
 

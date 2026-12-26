@@ -15,22 +15,22 @@ final class BottomBarScreenshots: XCTestCase {
             KColor.background
             // What is under the bar: a card that scrolls under it, which must not be legible below it.
             VStack(spacing: 10) {
-                ForEach(0..<8) { row in
+                ForEach(0..<14) { row in
                     Text("Contenido que pasa por debajo de la barra \(row)")
                         .font(KType.body).padding().frame(maxWidth: .infinity, alignment: .leading).kCard()
                 }
-            }.padding(16).frame(maxHeight: .infinity, alignment: .bottom).clipped()
+            }.padding(16).fixedSize(horizontal: false, vertical: true).frame(width: width, height: 852, alignment: .bottom).clipped()
             KTabBar(destinations: KAppDestination.visible(to: .student), selection: selection, collapsed: collapsed,
                     context: context) { _ in }
         }
-        .frame(width: width, height: 360)
-        .ignoresSafeArea()
+        .frame(width: width, height: 852)
         .transformEnvironment(\.dynamicTypeSize) { if let typeSize { $0 = typeSize } }
         let host = UIHostingController(rootView: view)
+        host.safeAreaRegions = []
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: width, height: 360)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 852)
         window.rootViewController = host
         window.makeKeyAndVisible()
         host.view.frame = window.bounds
