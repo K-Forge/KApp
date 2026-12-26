@@ -129,3 +129,68 @@ final class LostFoundDataTests: XCTestCase {
         XCTAssertFalse(canUseLostAndFound(nil))
     }
 }
+
+/// The writes of #380 PR 2: the requests they send and what each status of the contract becomes.
+@MainActor
+final class LostFoundWriteTests: XCTestCase {
+    private func service(status: Int, body: String = "{}", headers: [String: String]? = nil) -> RemoteLostFoundService {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RecordingURLProtocol.self]
+        RecordingURLProtocol.requests = []
+        RecordingURLProtocol.status = status
+        RecordingURLProtocol.body = Data(body.utf8)
+        RecordingURLProtocol.headers = headers
+        return RemoteLostFoundService(client: APIClient(environment: .mock, urlSession: URLSession(configuration: configuration)))
+    }
+
+    override func tearDown() { RecordingURLProtocol.headers = nil }
+
+    private let created = """
+    {"id":"b3e8","status":"PENDING","item":{"id":"4c7e","categoryCode":"KEYS","categoryName":"Llaves","place":{"buildingCode":"EC","buildingName":"Edificio Central"},"foundOn":"2026-12-22"},"createdAt":"2026-12-23T13:02:44Z","updatedAt":"2026-12-23T13:02:44Z"}
+    """
+
+    func testAClaimIsAPostOfItsDescriptionToTheObjectsPath() async throws {
+        let claim = try await service(status: 201, body: created).claim(itemId: "4c7e", description: "Es mío, un llavero azul")
+        XCTAssertEqual(claim.state, .pending)
+        let request = try XCTUnwrap(RecordingURLProtocol.requests.first)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/lost-and-found/items/4c7e/claims")
+    }
+
+    func testAnIdWithASlashNeverReachesThePath() async throws {
+        _ = try? await service(status: 404).claim(itemId: "../users", description: "Es mío, un llavero azul")
+        XCTAssertEqual(RecordingURLProtocol.requests.first?.url?.path, "/api/lost-and-found/items/%2E%2E%2Fusers/claims")
+    }
+
+    func testACancelIsAPostToTheClaimsPath() async throws {
+        _ = try await service(status: 200, body: created.replacingOccurrences(of: "PENDING", with: "CANCELLED")).cancel(claimId: "b3e8")
+        XCTAssertEqual(RecordingURLProtocol.requests.first?.url?.path, "/api/lost-and-found/me/claims/b3e8/cancel")
+    }
+
+    func testEveryRefusalOfAClaimIsItsOwnProblem() async {
+        for (status, expected) in [(409, LostFoundProblem.conflict), (404, .notFound), (403, .forbidden), (429, .throttled(retryAfterSeconds: 30))] {
+            do {
+                _ = try await service(status: status, headers: status == 429 ? ["Retry-After": "30"] : nil).claim(itemId: "4c7e", description: "Es mío, un llavero azul")
+                XCTFail("\(status) is a refusal")
+            } catch { XCTAssertEqual(error as? LostFoundProblem, expected, "\(status)") }
+        }
+    }
+
+    func testA400NamesItsFieldAndAnUnreadable201IsNotAnAssumption() async {
+        do {
+            _ = try await service(status: 400, body: #"{"message":"Describe un poco más","details":[{"field":"description","issue":"size"}]}"#).claim(itemId: "4c7e", description: "x")
+            XCTFail("a 400")
+        } catch { XCTAssertEqual(error as? LostFoundProblem, .invalid(field: "description", message: "Describe un poco más")) }
+        do {
+            _ = try await service(status: 201, body: "not json").claim(itemId: "4c7e", description: "Es mío, un llavero azul")
+            XCTFail("unreadable")
+        } catch { XCTAssertEqual(error as? LostFoundProblem, .failed, "unknown outcome: the screen reads the list") }
+    }
+
+    func testARejectedClaimShowsItsStatusAndNothingElse() async throws {
+        let page = try await service(status: 200, body: #"{"items":[\#(created.replacingOccurrences(of: "PENDING", with: "REJECTED").replacingOccurrences(of: "}\n    ", with: "}"))],"nextCursor":null}"#).myClaims(cursor: nil, limit: 20)
+        XCTAssertEqual(page.items.first?.state, .rejected)
+        let names = Mirror(reflecting: try XCTUnwrap(page.items.first)).children.compactMap(\.label)
+        XCTAssertEqual(Set(names), ["id", "status", "item", "createdAt", "updatedAt"], "no reason, no detail: there is no field for it")
+    }
+}

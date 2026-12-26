@@ -48,3 +48,39 @@ struct ItemFilter: Equatable {
     var categoryCode: String?
     var buildingCode: String?
 }
+
+/// Where a claim stands. `completed` is the object collected. A status this build does not know is `unknown`.
+enum ClaimState: Equatable {
+    case pending, confirmed, rejected, cancelled, completed, unknown
+
+    init(_ text: String) {
+        switch text {
+        case "PENDING": self = .pending
+        case "CONFIRMED": self = .confirmed
+        case "REJECTED": self = .rejected
+        case "CANCELLED": self = .cancelled
+        case "COMPLETED": self = .completed
+        default: self = .unknown
+        }
+    }
+
+    /// Whether the claim still counts: the contract allows three of these at once.
+    var isOpen: Bool { self == .pending || self == .confirmed }
+}
+
+/// A claim as its owner sees it. A rejected one carries no reason: there is no field for it.
+struct MyClaim: Decodable, Equatable, Identifiable {
+    let id: String
+    let status: String
+    let item: PublicItem
+    let createdAt: String
+    let updatedAt: String
+    var state: ClaimState { ClaimState(status) }
+}
+
+struct MyClaimPage: Decodable, Equatable {
+    let items: [MyClaim]
+    let nextCursor: String?
+}
+
+struct ClaimRequest: Encodable { let description: String }
