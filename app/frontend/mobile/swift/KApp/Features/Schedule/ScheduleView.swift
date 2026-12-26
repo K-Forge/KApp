@@ -244,6 +244,7 @@ private struct ClassRow: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
     let compact: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button { model.open(occurrence) } label: {
@@ -264,7 +265,9 @@ private struct ClassRow: View {
                         .font(KType.label)
                         .italic(occurrence.room == nil)
                         .foregroundStyle(KColor.textSoft)
-                        .lineLimit(1)
+                        // At accessibility sizes the place goes to another line instead of being cut.
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)

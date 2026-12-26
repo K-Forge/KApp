@@ -98,16 +98,24 @@ final class RoomNamesTests: XCTestCase {
 
     // MARK: one question, whoever asks
 
-    /// A map that holds its answer until it is released, and counts what it was asked.
-    private final class Held: MapService, @unchecked Sendable {
+    /// A map that holds its answer until it is released, and counts what it was asked. Everything
+    /// is on the main actor, so the count and the gate are never touched from two threads; once
+    /// released, the gate stays open for whoever arrives later.
+    @MainActor
+    private final class Held: MapService {
         private(set) var asked = 0
+        private var open = false
         private var waiting: [CheckedContinuation<Void, Never>] = []
         let detail: SpaceDetail
         init(_ detail: SpaceDetail) { self.detail = detail }
-        func release() { waiting.forEach { $0.resume() }; waiting = [] }
+        func release() {
+            open = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
         func space(room: String, buildingCode: String) async throws -> SpaceDetail {
             asked += 1
-            await withCheckedContinuation { waiting.append($0) }
+            if !open { await withCheckedContinuation { waiting.append($0) } }
             return detail
         }
         func buildings() async throws -> [Building] { [] }
@@ -117,16 +125,20 @@ final class RoomNamesTests: XCTestCase {
         func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.notFound }
     }
 
-    private func settle() async { for _ in 0..<20 { await Task.yield() } }
+    /// Waits until the map has been asked `count` times, not a number of yields.
+    private func waitUntilAsked(_ map: Held, _ count: Int) async {
+        for _ in 0..<2000 where map.asked < count { try? await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(map.asked, count)
+    }
 
     func testTwoAsksAtOnceMakeOneRequestAndBothSeeTheName() async {
         let map = Held(space("Sala de música"))
         let rooms = RoomNames(map: map)
         let day = [lesson(room: "P2-A")]
         let first = Task { await rooms.ensure(day: day) }
-        await settle()
+        await waitUntilAsked(map, 1)
         let second = Task { await rooms.ensure(day: day) }
-        await settle()
+        await Task.yield()
         map.release()
         await first.value
         await second.value
@@ -139,9 +151,9 @@ final class RoomNamesTests: XCTestCase {
         let rooms = RoomNames(map: map)
         let day = [lesson(room: "P2-A")]
         let first = Task { await rooms.ensure(day: day) }
-        await settle()
+        await waitUntilAsked(map, 1)
         let second = Task { await rooms.ensure(day: day) }
-        await settle()
+        await Task.yield()
         first.cancel()
         map.release()
         await first.value
