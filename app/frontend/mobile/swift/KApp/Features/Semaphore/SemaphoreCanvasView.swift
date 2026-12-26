@@ -57,8 +57,10 @@ struct SemaphoreCanvasView: View {
                     .gesture(drag(frame).simultaneously(with: magnify(frame)))
                     // A finger that only rests on the canvas stops a fling too, without moving 4 points.
                     .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in stopFling() })
-                    // A double tap zooms, so a single tap waits to be sure it is not the first of two.
-                    .gesture(
+                    // A double tap zooms, so a single tap waits to be sure it is not the first of two. These are
+                    // simultaneous: next to the zero-distance drag above, a plain `.gesture` never saw a tap (the
+                    // drag takes the touch), so no course could be selected or painted.
+                    .simultaneousGesture(
                         SpatialTapGesture(count: 2).onEnded { tap in
                             stopFling()
                             viewport = viewport.doubleTapped(frame, x: tap.location.x, y: tap.location.y)

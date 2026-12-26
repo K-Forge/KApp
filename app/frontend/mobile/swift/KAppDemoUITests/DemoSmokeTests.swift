@@ -133,6 +133,142 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertEqual(app.activityIndicators.count, 0)
     }
 
+    private func taller(_ app: XCUIApplication, in semester: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "Taller de emprendimiento", "semestre \(semester)")).firstMatch
+    }
+
+    /// Starts Planear on the canvas with semester X as the brush. The course "Taller de emprendimiento" (pending,
+    /// semester VIII) is in plain sight when the canvas opens, so it is painted with a tap on the canvas itself.
+    private func startPaintingOnTheCanvas(_ app: XCUIApplication) {
+        app.buttons["Semáforo"].tap()
+        XCTAssertTrue(app.buttons["Planear"].waitForExistence(timeout: 20), "Semáforo offers Planear")
+        app.buttons["Planear"].tap()
+        let ten = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Semestre X,")).firstMatch
+        XCTAssertTrue(ten.waitForExistence(timeout: 20), "the palette offers semester X")
+        ten.tap()
+        XCTAssertTrue(taller(app, in: "VIII").waitForExistence(timeout: 20), "the course starts in semester VIII")
+    }
+
+    private func leaveSemaphoreAndComeBack(_ app: XCUIApplication) {
+        app.buttons["Listo"].tap()
+        app.buttons["Perfil"].tap()
+        XCTAssertTrue(app.buttons["Semáforo"].waitForExistence(timeout: 20))
+        app.buttons["Semáforo"].tap()
+    }
+
+    /// A tap on the canvas paints a course, and the move is still there after leaving and coming back.
+    func testATapOnTheCanvasMovesACourse() {
+        let app = launch(profile: "student")
+        signIn(app)
+        startPaintingOnTheCanvas(app)
+        taller(app, in: "VIII").tap()
+        XCTAssertTrue(taller(app, in: "X").waitForExistence(timeout: 20), "the tap on the canvas moved the course to semester X")
+        save(app, "student-Planear-lienzo")
+        leaveSemaphoreAndComeBack(app)
+        XCTAssertTrue(taller(app, in: "X").waitForExistence(timeout: 20), "the move is still there after coming back")
+    }
+
+    /// Deshacer takes the last move back, and the course stays where it was after leaving and coming back.
+    func testDeshacerTakesTheMoveBack() {
+        let app = launch(profile: "student")
+        signIn(app)
+        startPaintingOnTheCanvas(app)
+        taller(app, in: "VIII").tap()
+        XCTAssertTrue(taller(app, in: "X").waitForExistence(timeout: 20), "the course moved to semester X")
+        app.buttons["Deshacer"].tap()
+        XCTAssertTrue(taller(app, in: "VIII").waitForExistence(timeout: 20), "Deshacer returned it to semester VIII")
+        XCTAssertFalse(taller(app, in: "X").exists)
+        save(app, "student-Planear-deshacer")
+        leaveSemaphoreAndComeBack(app)
+        XCTAssertTrue(taller(app, in: "VIII").waitForExistence(timeout: 20), "it is still in VIII after coming back")
+        XCTAssertFalse(taller(app, in: "X").exists)
+    }
+
+    /// A tap on a course of the canvas, with Planear off, opens its card.
+    func testATapOnACourseOpensItsCard() {
+        let app = launch(profile: "student")
+        signIn(app)
+        app.buttons["Semáforo"].tap()
+        XCTAssertTrue(taller(app, in: "VIII").waitForExistence(timeout: 20))
+        taller(app, in: "VIII").tap()
+        XCTAssertTrue(app.staticTexts["No exige otra materia antes"].waitForExistence(timeout: 10), "the card of the course opens")
+        save(app, "student-Semaforo-tarjeta")
+    }
+
+    /// A tap on a space of the floor plan opens its card.
+    func testATapOnARoomOfTheMapOpensItsCard() {
+        let app = launch(profile: "student")
+        signIn(app)
+        app.buttons["Mapa"].tap()
+        XCTAssertTrue(app.buttons["Acercar"].waitForExistence(timeout: 20), "the plan is drawn")
+        Thread.sleep(forTimeInterval: 2)
+        // The stairs, the big yellow block at the top of the plan of Bienestar Institucional, Piso 1.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.648, dy: 0.458)).tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(app.buttons["Cómo llegar"].waitForExistence(timeout: 10), "the card of the space opens")
+        save(app, "student-Mapa-ficha")
+    }
+
+    private var cardOfTaller: String { "No exige otra materia antes" }
+
+    /// The pan, the pinch, the double tap, the zoom buttons and the open card keep their own jobs now that a tap
+    /// reaches the canvas: none of them selects or paints a course.
+    func testTheCanvasKeepsItsOtherGestures() {
+        let app = launch(profile: "student")
+        signIn(app)
+        app.buttons["Semáforo"].tap()
+        let box = taller(app, in: "VIII")
+        XCTAssertTrue(box.waitForExistence(timeout: 20))
+        let card = app.staticTexts[cardOfTaller]
+        func noCard(_ why: String) {
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertFalse(card.exists, why)
+        }
+
+        // A drag that starts on a course moves the canvas and selects nothing.
+        let from = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -60, dy: 0)))
+        noCard("a drag does not select")
+
+        // A pinch zooms and selects nothing.
+        let width = box.frame.width
+        app.windows.firstMatch.pinch(withScale: 1.6, velocity: 1)
+        noCard("a pinch does not select")
+        XCTAssertGreaterThan(box.frame.width, width, "the pinch zoomed in")
+
+        // A double tap zooms and selects nothing.
+        let zoomed = box.frame.width
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        noCard("a double tap does not select")
+        XCTAssertNotEqual(box.frame.width, zoomed, "the double tap zoomed")
+
+        // Back to the whole plan, a tap selects, and the card and the zoom buttons do not pass taps to the canvas below.
+        app.buttons["Ver todo el semáforo"].tap()
+        app.buttons["Ver todo el semáforo"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        box.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "a tap selects")
+        app.buttons["Acercar"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(card.exists, "the zoom button does not select what is under it")
+        card.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(card.exists, "a tap on the card does not select what is under it")
+        XCTAssertTrue(app.staticTexts["Taller de emprendimiento"].exists)
+    }
+
+    /// With Planear on, a drag over a course paints nothing.
+    func testADragDoesNotPaintACourse() {
+        let app = launch(profile: "student")
+        signIn(app)
+        startPaintingOnTheCanvas(app)
+        let from = taller(app, in: "VIII").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -60, dy: 0)))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(taller(app, in: "VIII").exists, "the drag left the course where it was")
+        XCTAssertFalse(taller(app, in: "X").exists)
+    }
+
     func testAProfessorSeesTheirTabs() {
         let app = launch(profile: "professor")
         signIn(app)
