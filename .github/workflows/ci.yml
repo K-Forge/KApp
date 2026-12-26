@@ -162,6 +162,8 @@ jobs:
         run: |
           bash scripts/generate-dev-secrets.sh --local-db e2e > app/backend/microservices/.env 2> /dev/null
           bash scripts/generate-jwt-keys.sh > /dev/null
+          # The image build reads the compose file from the repo root, where it looks for .env too.
+          cp app/backend/microservices/.env .env
           while IFS= read -r line; do
             case "$line" in
               MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
