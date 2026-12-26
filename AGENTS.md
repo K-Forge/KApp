@@ -279,6 +279,11 @@ Rules specific to KApp:
   `main` or `develop` (deletes and `--all` included), and `.claude/settings.json` has an agent hook and deny rules
   that refuse the same pushes. `--no-verify`, a clone without the hooks and the GitHub API get past them, so the
   rule stays yours to keep: never try. `scripts/test-push-guards.sh` tests both against a local bare remote.
+- **`scripts/verify.sh` runs CI's checks on this computer** for the paths the branch touches, and when all pass,
+  with a clean tree and HEAD already pushed, publishes the commit status `local/verify` on the head commit. It
+  never starts Docker Desktop or opens a window, and iOS goes through `lockf /tmp/kapp-simulator.lock`. The status
+  is the word of whoever ran it, not proof: nothing on GitHub checks that the jobs ran. Until CI stops running on
+  pull requests it is an extra, not a replacement; `scripts/test-verify.sh` tests it with stubs.
 - **`develop` only takes squash merges, through the merge queue.** The ruleset offers no other method, so the
   pull request title becomes the one commit on `develop`. Merge with "Merge when ready": the queue tests each
   pull request on top of the ones queued before it and merges them in order. CI runs only the jobs whose paths a
