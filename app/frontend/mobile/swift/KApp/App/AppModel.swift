@@ -178,8 +178,9 @@ final class Workspace {
         self.session = session
         self.services = services
         self.profile = profile
-        schedule = ScheduleModel(service: services.schedule, map: services.map)
-        home = HomeModel(service: services.schedule)
+        let walks = Walks(map: services.map)
+        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks)
+        home = HomeModel(service: services.schedule, walks: walks)
         semaphore = SemaphoreModel(service: services.semaphore)
         map = MapModel(service: services.map)
         self.onProfileRoles = onProfileRoles

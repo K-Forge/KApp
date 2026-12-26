@@ -137,7 +137,7 @@ private struct Views: View {
                         .foregroundStyle(KColor.text)
                         .padding(.top, 18)
                         .accessibilityAddTraits(.isHeader)
-                    DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model)
+                    DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model, weekday: day)
                 }
                 // The empty days in one line, not seven headings that say nothing.
                 let empty = (0..<7).filter { !withClasses.contains($0) }
@@ -210,9 +210,14 @@ struct DayColumn: View {
     let classes: [ClassOccurrence]
     let compact: Bool
     let model: ScheduleModel
+    /// The weekday of this column (0 is Monday), to know whether it is today.
+    var weekday: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            ForEach(warnings, id: \.target.id) { warning in
+                InlineMessage(kind: .info, text: warning.text)
+            }
             if classes.isEmpty {
                 Text("Sin clases")
                     .font(KType.body)
@@ -223,6 +228,12 @@ struct DayColumn: View {
             }
         }
         .padding(.top, 10)
+        .task(id: classes.map(\.id)) { await model.walks.ensure(day: classes) }
+    }
+
+    /// "Es probable que llegues tarde": the gap before a class is shorter than the walk to its building.
+    private var warnings: [Leave.Warning] {
+        Leave.warnings(classes, walks: model.walks.minutes, nowMinute: weekday.flatMap { model.nowMinute(onWeekday: $0) })
     }
 }
 

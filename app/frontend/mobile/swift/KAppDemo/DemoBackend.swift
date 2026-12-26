@@ -34,14 +34,32 @@ struct DemoResponse: Sendable, Equatable {
 /// logged, so a screen shows its "not found" state and the gap is visible to whoever runs it.
 actor DemoBackend {
     private let files: DemoFiles
+    /// The search, the catalogue of types and any room's detail, out of the same floors the demo draws.
+    private let spaces: DemoSpaces
     private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
 
     init(files: DemoFiles) {
         self.files = files
+        spaces = DemoSpaces(files: files)
     }
 
     func answer(_ request: DemoRequest) -> DemoResponse {
         let route = request.path.split(separator: "/").joined(separator: "/")
+        if request.method == "GET" {
+            switch route {
+            case "api/map/spaces/search":
+                return DemoResponse(status: 200, body: spaces.search(
+                    query: request.query["q"],
+                    type: request.query["type"],
+                    page: request.query["page"].flatMap(Int.init) ?? 0,
+                    size: request.query["size"].flatMap(Int.init) ?? 20
+                ))
+            case "api/map/space-types":
+                return DemoResponse(status: 200, body: spaces.types())
+            default:
+                break
+            }
+        }
         let file: DemoAnswer
         if request.method == "GET", route == "api/map/directions" {
             file = .file(DemoRoutes.directionsFile(
@@ -64,6 +82,11 @@ actor DemoBackend {
         case .file(let path):
             if let data = files.read(path) {
                 return DemoResponse(status: 200, body: data)
+            }
+            // A room the demo has no file for is still on a floor the demo draws.
+            if route.hasPrefix("api/map/spaces/"),
+               let room = spaces.detail(buildingCode: request.query["buildingCode"], code: String(route.split(separator: "/").last ?? "")) {
+                return DemoResponse(status: 200, body: room)
             }
         case .notFound:
             break

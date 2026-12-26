@@ -53,8 +53,12 @@ final class HomeModel {
     let calendar: ScheduleCalendar
     private let service: ScheduleService
 
-    init(service: ScheduleService, calendar: ScheduleCalendar = ScheduleCalendar()) {
+    /// The walks between buildings, for "Sal antes de las…".
+    let walks: Walks?
+
+    init(service: ScheduleService, walks: Walks? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
         self.service = service
+        self.walks = walks
         self.calendar = calendar
     }
 
