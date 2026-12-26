@@ -53,7 +53,7 @@ public class PasswordService {
         }
         Credential saved = credentials.save(
                 credential.withPassword(passwordEncoder.encode(newPassword), Instant.now()));
-        log.info("Password replaced for {}{}", saved.email(),
+        log.info("Password replaced for account {}{}", saved.userId(),
                 credential.mustChangePassword() ? ", which had a temporary one" : "");
         return jwtIssuer.issue(saved.userId(), saved.email(), saved.roles());
     }
@@ -70,7 +70,7 @@ public class PasswordService {
         Instant expiresAt = now.plus(TemporaryPasswords.LIFETIME);
         Credential saved = credentials.save(
                 credential.withTemporaryPassword(passwordEncoder.encode(password), expiresAt, now));
-        log.info("Temporary password issued for {}, until {}", saved.email(), expiresAt);
+        log.info("Temporary password issued for account {}, until {}", saved.userId(), expiresAt);
         return new Issued(saved, password, expiresAt);
     }
 

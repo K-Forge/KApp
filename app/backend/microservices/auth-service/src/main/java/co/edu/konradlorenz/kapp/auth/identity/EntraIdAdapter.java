@@ -95,7 +95,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
         Optional<Credential> existing = credentials.findByExternalId(person.objectId())
                 .or(() -> credentials.findByEmailIgnoreCase(person.email()));
         if (existing.isPresent() && existing.get().status() == Credential.Status.SUSPENDED) {
-            log.info("Sign-in with Microsoft refused for {}: the account is deactivated", person.email());
+            log.info("Sign-in with Microsoft refused for account {}: it is deactivated", existing.get().userId());
             throw new AccountDeactivatedException();
         }
 
@@ -105,7 +105,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
 
         if (token.client() == RefreshToken.Client.PORTAL
                 && account.roles().stream().noneMatch(KappRoles.PERMISSIONS::contains)) {
-            log.info("Portal sign-in refused for {}: the account holds no permission", account.email());
+            log.info("Portal sign-in refused for account {}: it holds no permission", account.userId());
             throw new PortalPermissionRequiredException();
         }
         return new AuthenticatedIdentity(account.userId(), account.email(), account.roles(), true);
@@ -124,7 +124,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
                 .orElseGet(HashSet::new);
         if (firstAdmins.contains(person.email()) && bootstrapsAdmin(existing)) {
             permissions.add(KappRoles.ADMIN);
-            log.info("{} is one of the first administrators: ROLE_ADMIN granted", person.email());
+            log.info("A first administrator signed in: ROLE_ADMIN granted");
         }
 
         List<String> roles = new ArrayList<>();
