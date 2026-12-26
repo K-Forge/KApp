@@ -94,6 +94,34 @@ class MaintenanceReadsTest extends AbstractReportTest {
         }
     }
 
+    /** Five reports in one instant: the cursor's second branch (same time, then the id) is the one that pages. */
+    @Test
+    void reportsThatShareAnInstantPageInAnExactOrderWithNoGapAndNoRepeat() throws Exception {
+        for (String id : List.of("t3", "t1", "t5", "t2", "t4")) {
+            put(id, ReportStatus.REPORTED, ANA, "LIGHTING", "P2", 0);
+            put("v" + id.substring(1), ReportStatus.VALIDATED, ANA, "LIGHTING", "P2", 0);
+        }
+        assertThat(walk(M + "?status=REPORTED", 2)).as("the queue, oldest first, ties by id ascending")
+                .containsExactly("t1", "t2", "t3", "t4", "t5");
+        assertThat(walk(M + "?status=VALIDATED", 2)).as("newest first, ties by id descending")
+                .containsExactly("v5", "v4", "v3", "v2", "v1");
+        assertThat(walk(M, 3)).as("no state").hasSize(10).doesNotHaveDuplicates();
+    }
+
+    private List<String> walk(String url, int limit) throws Exception {
+        List<String> seen = new ArrayList<>();
+        String cursor = null;
+        String join = url.contains("?") ? "&" : "?";
+        do {
+            MvcResult page = call(url + join + "limit=" + limit + (cursor == null ? "" : "&cursor=" + cursor));
+            assertThat(page.getResponse().getStatus()).isEqualTo(200);
+            seen.addAll(ids(page));
+            JsonNode next = read(page.getResponse().getContentAsString()).get("nextCursor");
+            cursor = next.isNull() ? null : next.asText();
+        } while (cursor != null);
+        return seen;
+    }
+
     @Test
     void theFiltersApplyAndACursorOfAnotherFilterOrAnotherListIsA400() throws Exception {
         put("a", ReportStatus.VALIDATED, ANA, "LIGHTING", "P2", 1);
