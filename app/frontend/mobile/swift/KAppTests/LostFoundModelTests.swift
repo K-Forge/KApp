@@ -126,6 +126,82 @@ final class LostFoundModelTests: XCTestCase {
         XCTAssertNotEqual(model.listing, .failed(.offline))
     }
 
+    // MARK: opening the screen again
+
+    func testReopeningAfterAFailureReadsAgainAndShowsLoadingMeanwhile() async throws {
+        let service = Scripted()
+        service.pages["-|-|-"] = .failure(.offline)
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.start()
+        XCTAssertEqual(model.listing, .failed(.offline))
+        service.pages["-|-|-"] = page(["a"])
+        service.delays["-|-|-"] = .milliseconds(150)
+        let reopening = Task { await model.start() }
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(model.listing, .loading, "the old failure is not shown while it reads again")
+        await reopening.value
+        XCTAssertEqual(items(model), ["a"])
+    }
+
+    func testReopeningKeepsTheListWhileTheNewOneArrives() async throws {
+        let service = Scripted()
+        service.pages["-|-|-"] = page(["old"])
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.start()
+        service.pages["-|-|-"] = page(["new"])
+        service.delays["-|-|-"] = .milliseconds(150)
+        let reopening = Task { await model.start() }
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(items(model), ["old"])
+        await reopening.value
+        XCTAssertEqual(items(model), ["new"])
+        XCTAssertEqual(service.asked.count, 2, "it read again")
+    }
+
+    // MARK: a new filter is a new list; a refresh that fails keeps the old
+
+    func testWhileTheNewFilterIsReadNothingOfTheOldOneIsShown() async throws {
+        let service = Scripted()
+        service.pages["-|-|-"] = page(["termo"])
+        service.pages["KEYS|-|-"] = page(["llaves"])
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.load()
+        service.delays["KEYS|-|-"] = .milliseconds(150)
+        let changing = Task { await model.choose(category: "KEYS", building: nil) }
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(model.listing, .loading)
+        await changing.value
+        XCTAssertEqual(items(model), ["llaves"])
+    }
+
+    func testARefreshThatFailsKeepsWhatWasReadAndSaysSo() async {
+        let service = Scripted()
+        service.pages["-|-|-"] = page(["a"])
+        let model = LostFoundModel(service: service, map: NoMap())
+        await model.load()
+        service.pages["-|-|-"] = .failure(.offline)
+        await model.load()
+        XCTAssertEqual(items(model), ["a"])
+        XCTAssertEqual(model.staleProblem, .offline)
+        service.pages["-|-|-"] = page(["b"])
+        await model.load()
+        XCTAssertNil(model.staleProblem)
+        XCTAssertEqual(items(model), ["b"])
+    }
+
+    func testARefusalOfTheAccountReplacesTheList() async {
+        for refusal in [LostFoundProblem.forbidden, .signedOut] {
+            let service = Scripted()
+            service.pages["-|-|-"] = page(["a"])
+            let model = LostFoundModel(service: service, map: NoMap())
+            await model.load()
+            service.pages["-|-|-"] = .failure(refusal)
+            await model.load()
+            XCTAssertEqual(model.listing, .failed(refusal))
+            XCTAssertNil(model.staleProblem)
+        }
+    }
+
     // MARK: words
 
     func testTheEmptyWordingFollowsWhatWasAsked() async {

@@ -75,6 +75,9 @@ struct LostFoundView: View {
                 empty
             } else {
                 VStack(spacing: 10) {
+                    if model.staleProblem != nil {
+                        InlineMessage(kind: .info, text: "No pudimos actualizar la lista. Esto es lo último que se leyó.")
+                    }
                     ForEach(items) { ItemRow(item: $0) }
                     if moreProblem != nil {
                         InlineMessage(kind: .error, text: "No pudimos leer más objetos. Lo que ves sigue ahí.")

@@ -23,6 +23,8 @@ final class LostFoundModel {
     private(set) var categories: Options<LostCategory> = .loading
     private(set) var buildings: Options<Building> = .loading
     private(set) var filter = ItemFilter()
+    /// A refresh of the same filter failed and what is drawn is an older reading. Says so, instead of passing it off as current.
+    private(set) var staleProblem: LostFoundProblem?
 
     private let service: LostFoundService
     private let map: MapService
@@ -35,10 +37,11 @@ final class LostFoundModel {
         self.map = map
     }
 
-    /// First read of the screen: the filters' options and the first page. A second call while it is shown changes nothing.
+    /// Every time the screen opens: the filters' options (kept once read) and the first page, read again.
+    /// A list already there stays while the new one arrives; a failure becomes loading again.
     func start() async {
         async let options: Void = loadOptions()
-        if case .loading = listing { await load() }
+        await load()
         await options
     }
 
@@ -65,6 +68,9 @@ final class LostFoundModel {
         let new = ItemFilter(categoryCode: category, buildingCode: building)
         guard new != filter else { return }
         filter = new
+        // Another filter is another list: nothing of the old one stays on screen while the new one is read.
+        listing = .loading
+        staleProblem = nil
         await load()
     }
 
@@ -88,9 +94,17 @@ final class LostFoundModel {
             // Cancelled or overtaken: the screen already asked for something else.
             guard !Task.isCancelled, mine == generation else { return }
             listing = .loaded(items: page.items, nextCursor: page.nextCursor, loadingMore: false, moreProblem: nil)
+            staleProblem = nil
         } catch {
             guard !Task.isCancelled, mine == generation else { return }
-            listing = .failed(error as? LostFoundProblem ?? .failed)
+            let problem = error as? LostFoundProblem ?? .failed
+            // The same filter refreshed and failed: what was read stays, with a notice. A refusal of the account does not.
+            if case .loaded = listing, problem != .forbidden, problem != .signedOut {
+                staleProblem = problem
+            } else {
+                listing = .failed(problem)
+                staleProblem = nil
+            }
         }
     }
 
