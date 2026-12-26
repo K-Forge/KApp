@@ -223,4 +223,30 @@ class MyClaimsControllerTest {
         assertTrue(c.list is ClaimListState.Loaded)
         wait { (c.list as ClaimListState.Loaded).claims.first().status == "CONFIRMED" }
     }
+
+    @Test
+    fun `a read that left before a retire cannot draw the claim pending again`() {
+        val late = CompletableDeferred<Unit>()
+        var reads = 0
+        pages = {
+            reads++
+            if (reads == 1) {
+                LostFoundResult.Ok(Page(listOf(claim("a")), null))
+            } else {
+                // The second read left before the retire and is answered after it, with the old state.
+                late.await()
+                LostFoundResult.Ok(Page(listOf(claim("a", "PENDING")), null))
+            }
+        }
+        val c = controller()
+        c.start()
+        wait { c.list is ClaimListState.Loaded }
+        c.start()
+        wait { reads == 2 }
+        c.retire("a")
+        wait { (c.list as? ClaimListState.Loaded)?.claims?.first()?.status == "CANCELLED" }
+        late.complete(Unit)
+        runBlocking { delay(150) }
+        assertEquals("CANCELLED", (c.list as ClaimListState.Loaded).claims.first().status)
+    }
 }
