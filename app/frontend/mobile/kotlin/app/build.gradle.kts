@@ -77,14 +77,6 @@ android {
                 "proguard-rules.pro",
             )
         }
-        // The class delivery's build (issue #159): a debug build whose every API call is answered
-        // from the contracts' examples in src/demo/assets, so it runs with no Docker, no backend
-        // and no Microsoft account. The default on a fresh clone, so opening the project and
-        // pressing Run is enough; pick debug in Build Variants to work against the mocks.
-        //
-        // Its own application id, so it sits next to a debug build rather than replacing it, and
-        // none of the sign-in properties: whatever ~/.gradle/gradle.properties says, the demo signs
-        // in with the made-up token and the profile picker.
         // The build for a phone (#494): what debug is, but not debuggable and minified with R8, so it starts
         // and runs the way a release does. The same application id and signature as debug, so it installs over
         // it, and the same properties to point it at a computer (`kapp.api.baseUrl`, plain HTTP only to
@@ -101,6 +93,14 @@ android {
                 "proguard-rules.pro",
             )
         }
+        // The class delivery's build (issue #159): a debug build whose every API call is answered
+        // from the contracts' examples in src/demo/assets, so it runs with no Docker, no backend
+        // and no Microsoft account. The default on a fresh clone, so opening the project and
+        // pressing Run is enough; pick debug in Build Variants to work against the mocks.
+        //
+        // Its own application id, so it sits next to a debug build rather than replacing it, and
+        // none of the sign-in properties: whatever ~/.gradle/gradle.properties says, the demo signs
+        // in with the made-up token and the profile picker.
         create("demo") {
             initWith(getByName("debug"))
             isDefault = true
