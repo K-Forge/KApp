@@ -140,6 +140,8 @@ jobs:
     env:
       KAPP_STACK: e2e
       KAPP_PROJECT: kapp-e2e
+      # What a server runs: the password routes are closed, and answer 404. The journeys sign in with Microsoft only.
+      KAPP_LOCAL_SIGN_IN: "false"
 
     steps:
       - name: Checkout
