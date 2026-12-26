@@ -240,10 +240,14 @@ final class DemoSmokeTests: XCTestCase {
         app.buttons["Mapa"].tap()
         XCTAssertTrue(app.buttons["Acercar"].waitForExistence(timeout: 20), "the plan is drawn")
         Thread.sleep(forTimeInterval: 2)
-        // The stairs, the big yellow block at the top of the plan of Bienestar Institucional, Piso 1.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.648, dy: 0.458)).tap()
+        // The stairs, the big block at the top right of the plan of Bienestar Institucional, Piso 1. The tap is
+        // relative to the plan, not to the screen, so the menus above it can grow without moving the target.
+        let plan = app.otherElements["Plano de Piso 1"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "the plan of Piso 1 is on screen")
+        plan.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.11)).tap()
         Thread.sleep(forTimeInterval: 2)
         XCTAssertTrue(app.buttons["Cómo llegar"].waitForExistence(timeout: 10), "the card of the space opens")
+        XCTAssertTrue(app.staticTexts["Escalera"].firstMatch.exists, "it is the card of the stairs and not of another space")
         save(app, "student-Mapa-ficha")
     }
 
