@@ -125,7 +125,7 @@ public class RegistrationService {
             }
             Credential credential = credentials.save(account);
 
-            log.info("Registered {} as {} with status {}", email, role, credential.status());
+            log.info("Registered account {} as {} with status {}", credential.userId(), role, credential.status());
             return credential;
         } catch (DuplicateKeyException e) {
             // The unique index did its job: another request won the race between the

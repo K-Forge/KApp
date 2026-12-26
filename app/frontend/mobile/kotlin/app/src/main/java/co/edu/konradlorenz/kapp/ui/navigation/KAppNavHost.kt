@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavHostController
@@ -76,6 +77,17 @@ fun KAppNavHost(container: AppContainer) {
         }
     }
 
+    // The capsule of the folded bar: the day Inicio read, at the time it is now (worked out again each minute).
+    val barDay by container.barDay.collectAsState()
+    val barNow by produceState(container.now()) {
+        while (true) {
+            value = container.now()
+            delay(30_000)
+        }
+    }
+    LaunchedEffect(signedIn) { if (!signedIn) container.barDay.value = null }
+    val barContext = barContext(barDay, container.today(), barNow, hasMap = KAppDestination.Map in destinations)
+
     NavHost(navController = navController, startDestination = start) {
         composable(LOGIN) {
             LoginScreen(
@@ -125,6 +137,13 @@ fun KAppNavHost(container: AppContainer) {
                     current = destination,
                     destinations = destinations,
                     onSelect = { navController.openTab(it) },
+                    context = barContext,
+                    onContext = { context ->
+                        when (context) {
+                            is BarContext.Lesson -> navController.navigate(context.ref)
+                            BarContext.FindRoom -> navController.openTab(KAppDestination.Map)
+                        }
+                    },
                 ) {
                     when (destination) {
                         KAppDestination.Home -> HomeScreen(

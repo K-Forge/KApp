@@ -95,7 +95,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
         Optional<Credential> existing = credentials.findByExternalId(person.objectId())
                 .or(() -> credentials.findByEmailIgnoreCase(person.email()));
         if (existing.isPresent() && existing.get().status() == Credential.Status.SUSPENDED) {
-            log.info("Sign-in with Microsoft refused for {}: the account is deactivated", person.email());
+            log.info("Sign-in with Microsoft refused for account {}: it is deactivated", existing.get().userId());
             throw new AccountDeactivatedException();
         }
 
@@ -105,7 +105,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
 
         if (token.client() == RefreshToken.Client.PORTAL
                 && account.roles().stream().noneMatch(KappRoles.PERMISSIONS::contains)) {
-            log.info("Portal sign-in refused for {}: the account holds no permission", account.email());
+            log.info("Portal sign-in refused for account {}: it holds no permission", account.userId());
             throw new PortalPermissionRequiredException();
         }
         return new AuthenticatedIdentity(account.userId(), account.email(), account.roles(), true);
@@ -124,7 +124,7 @@ public class EntraIdAdapter implements IdentityProviderPort {
                 .orElseGet(HashSet::new);
         if (firstAdmins.contains(person.email()) && bootstrapsAdmin(existing)) {
             permissions.add(KappRoles.ADMIN);
-            log.info("{} is one of the first administrators: ROLE_ADMIN granted", person.email());
+            log.info("A first administrator signed in: ROLE_ADMIN granted");
         }
 
         List<String> roles = new ArrayList<>();
@@ -157,16 +157,20 @@ public class EntraIdAdapter implements IdentityProviderPort {
             return;
         }
         try {
+            // Numbered, never named: an e-mail address is a person's, and a log is read by more people than
+            // the list is.
+            int position = 0;
             for (String email : firstAdmins.stream().sorted().toList()) {
+                position++;
                 Optional<Credential> account = credentials.findByEmailIgnoreCase(email);
                 if (account.isEmpty()) {
-                    log.info("First administrator {} has no account yet: ROLE_ADMIN at its first sign-in", email);
+                    log.info("First administrator {} of the list has no account yet: ROLE_ADMIN at its first sign-in", position);
                 } else if (bootstrapsAdmin(account)) {
-                    log.info("First administrator {} has an account with no permission: ROLE_ADMIN at its next sign-in",
-                            email);
+                    log.info("First administrator {} of the list has an account with no permission: ROLE_ADMIN at its next sign-in",
+                            position);
                 } else {
-                    log.info("First administrator {} already has an account managed in the portal: the list no longer changes it",
-                            email);
+                    log.info("First administrator {} of the list already has an account managed in the portal: the list no longer changes it",
+                            position);
                 }
             }
         } catch (RuntimeException e) {
