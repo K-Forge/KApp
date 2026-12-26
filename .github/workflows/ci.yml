@@ -179,8 +179,7 @@ jobs:
         uses: docker/bake-action@v7
         with:
           source: .
-          workdir: app/backend/microservices
-          files: docker-compose.yml
+          files: app/backend/microservices/docker-compose.yml
           targets: api-gateway,auth-service,user-service,semaphore-service,schedule-service,map-service
           load: true
           set: |
