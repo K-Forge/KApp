@@ -15,10 +15,14 @@ import UniformTypeIdentifiers
 /// Not tied to the main thread: reading, encoding and writing a picture take time, and the screens call it from a background task.
 final class LocalAvatar: @unchecked Sendable {
     /// Moves on every save and removal.
-    var changes: Int { lock.withLock { count } }
+    var changes: Int { countLock.withLock { count } }
     private var count = 0
-    private let lock = NSLock()
-    private func changed() { lock.withLock { count += 1 } }
+    private let countLock = NSLock()
+    private func changed() { countLock.withLock { count += 1 } }
+
+    /// Every operation on the files (a save, a removal, a read) goes through this one at a time: a read never sees half a pair, and two
+    /// saves, or a removal during a save, never mix one picture's photo with another's original.
+    private let filesLock = NSLock()
 
     static let photoSide = 512
     private static let quality = 0.9
@@ -38,15 +42,19 @@ final class LocalAvatar: @unchecked Sendable {
         return LocalAvatar(folder: base.appendingPathComponent("avatars", isDirectory: true))
     }
 
-    func photo(userId: String) -> CGImage? { read(file(userId, "photo")) }
+    func photo(userId: String) -> CGImage? { filesLock.withLock { read(file(userId, "photo")) } }
 
-    func original(userId: String) -> CGImage? { read(file(userId, "original")) }
+    func original(userId: String) -> CGImage? { filesLock.withLock { read(file(userId, "original")) } }
 
     /// Keeps `photo` and `original` for the account: **both change or neither does** (Ajustar must open the picture the photo came
     /// from). Both are written first to temporary files of the same folder; only when both are on the disk are they put in place,
     /// and if the second cannot be, the first goes back as it was. `false` when the phone could not (nothing of the old pair is lost).
     @discardableResult
     func save(userId: String, photo: CGImage, original: CGImage) -> Bool {
+        filesLock.withLock { write(userId: userId, photo: photo, original: original) }
+    }
+
+    private func write(userId: String, photo: CGImage, original: CGImage) -> Bool {
         let manager = FileManager.default
         var directory = folder
         var staged: [URL] = []
@@ -84,6 +92,10 @@ final class LocalAvatar: @unchecked Sendable {
     /// could not delete one: it is a personal photo, so the person is told.
     @discardableResult
     func remove(userId: String) -> Bool {
+        filesLock.withLock { delete(userId: userId) }
+    }
+
+    private func delete(userId: String) -> Bool {
         let manager = FileManager.default
         for kind in ["photo", "original"] {
             let url = file(userId, kind)
