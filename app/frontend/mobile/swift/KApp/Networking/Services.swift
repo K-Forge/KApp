@@ -13,7 +13,7 @@ struct Services {
     var damageReports: DamageReportService?
     /// The visitor's day pass (#456), asked before there is a session. Nil where a build has none (the demo until it is wired).
     var visitorPasses: VisitorPassService?
-    /// The profile photo kept on this phone (#459). Nil where a build has none (the demo until it is wired); tests give it a temporary folder.
+    /// The profile photo kept on this phone (#459). `AppModel.live` gives the app and the demo the same store (`LocalAvatar.standard()`); a test gives it a temporary folder, and without one there is no photo option.
     var avatar: LocalAvatar?
 }
 

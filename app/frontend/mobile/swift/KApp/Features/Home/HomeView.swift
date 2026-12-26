@@ -111,6 +111,7 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Abrir tu perfil")
+        .accessibilityValue(workspace.photo?.hasPhoto == true ? "con tu foto" : "")
     }
 }
 
