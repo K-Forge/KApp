@@ -228,7 +228,10 @@ struct DayColumn: View {
             }
         }
         .padding(.top, 10)
-        .task(id: classes.map(\.id)) { await model.walks.ensure(day: classes) }
+        .task(id: classes.map(\.id)) {
+            await model.walks.ensure(day: classes)
+            await model.rooms.ensure(day: classes)
+        }
     }
 
     /// "Es probable que llegues tarde": the gap before a class is shorter than the walk to its building.
@@ -277,8 +280,7 @@ private struct ClassRow: View {
     }
 
     private var roomLine: String {
-        guard let room = occurrence.room else { return "Sin salón asignado" }
-        return compact ? "Salón \(room)" : "Salón \(room) · \(model.place(of: occurrence))"
+        model.roomLine(of: occurrence, compact: compact)
     }
 }
 

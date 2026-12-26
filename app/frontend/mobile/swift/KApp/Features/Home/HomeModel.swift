@@ -55,10 +55,13 @@ final class HomeModel {
 
     /// The walks between buildings, for "Sal antes de las…".
     let walks: Walks?
+    /// The map's names for rooms SINU gives as codes.
+    let rooms: RoomNames?
 
-    init(service: ScheduleService, walks: Walks? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
+    init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
         self.service = service
         self.walks = walks
+        self.rooms = rooms
         self.calendar = calendar
     }
 

@@ -218,8 +218,9 @@ final class Workspace {
         self.services = services
         self.profile = profile
         let walks = Walks(map: services.map)
-        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks)
-        home = HomeModel(service: services.schedule, walks: walks)
+        let rooms = RoomNames(map: services.map)
+        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms)
+        home = HomeModel(service: services.schedule, walks: walks, rooms: rooms)
         semaphore = SemaphoreModel(service: services.semaphore)
         map = MapModel(service: services.map)
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }

@@ -79,7 +79,10 @@ private struct WalkWarnings: View {
         }
         .padding(.top, shown.isEmpty ? 0 : 12)
         .task(id: days.flatMap { model.classes(onWeekday: $0).map(\.id) }) {
-            for day in days { await model.walks.ensure(day: model.classes(onWeekday: day)) }
+            for day in days {
+                await model.walks.ensure(day: model.classes(onWeekday: day))
+                await model.rooms.ensure(day: model.classes(onWeekday: day))
+            }
         }
     }
 }
@@ -231,7 +234,7 @@ private struct LessonBlock: View {
                         .foregroundStyle(KColor.text)
                         .lineLimit(narrow ? 3 : 2)
                         .multilineTextAlignment(.leading)
-                    Text(occurrence.room.map { "Salón \($0)" } ?? "Sin salón asignado")
+                    Text(model.roomLine(of: occurrence, compact: true))
                         .font(KType.label)
                         .italic(occurrence.room == nil)
                         .foregroundStyle(KColor.textSoft)
@@ -247,7 +250,7 @@ private struct LessonBlock: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(occurrence.room.map { "salón \($0)" } ?? "sin salón asignado")")
+        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(model.roomLine(of: occurrence, compact: true))")
         .accessibilityAddTraits(.isButton)
     }
 }
