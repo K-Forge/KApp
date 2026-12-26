@@ -67,7 +67,7 @@ interface MicrosoftSignIn {
                 tenantId = BuildConfig.MSAL_TENANT_ID,
                 signatureHash = BuildConfig.MSAL_SIGNATURE_HASH,
             )
-            else -> DevOidc.signIn(context) ?: if (BuildConfig.DEBUG) FakeSignIn else NotConfigured
+            else -> DevOidc.signIn(context) ?: if (BuildConfig.DEV_TOOLS) FakeSignIn else NotConfigured
         }
     }
 }

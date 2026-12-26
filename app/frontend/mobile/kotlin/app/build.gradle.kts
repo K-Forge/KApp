@@ -40,6 +40,11 @@ android {
 
         // The demo build type turns it on; see below.
         buildConfigField("Boolean", "DEMO", "false")
+
+        // The tools for working against the mocks: the fake ID token and the visitor code field. On in debug and
+        // in the builds that start from it (preview, demo); never in release. Not BuildConfig.DEBUG, because the
+        // preview build is not debuggable and still has to sign in against the mocks (#494).
+        buildConfigField("Boolean", "DEV_TOOLS", "false")
     }
 
     buildTypes {
@@ -59,6 +64,7 @@ android {
         //   kapp.dev.oidcIssuer=http://10.0.2.2:8090/kapp
         // See "Running against the local backend" in the module README.
         debug {
+            buildConfigField("Boolean", "DEV_TOOLS", "true")
             val property = { name: String, default: String -> providers.gradleProperty(name).getOrElse(default) }
             buildConfigField("String", "API_BASE_URL", "\"${property("kapp.api.baseUrl", "http://10.0.2.2:4000/")}\"")
             buildConfigField("String", "DEV_OIDC_ISSUER", "\"${property("kapp.dev.oidcIssuer", "")}\"")
@@ -66,6 +72,22 @@ android {
         release {
             buildConfigField("String", "API_BASE_URL", "\"https://kapp.konradlorenz.edu.co/\"")
             isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+        // The build for a phone (#494): what debug is, but not debuggable and minified with R8, so it starts
+        // and runs the way a release does. The same application id and signature as debug, so it installs over
+        // it, and the same properties to point it at a computer (`kapp.api.baseUrl`, plain HTTP only to
+        // localhost and the emulator's 10.0.2.2, as debug). It shares debug's sources (src/preview points at them).
+        create("preview") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "debug"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -90,6 +112,14 @@ android {
             buildConfigField("String", "DEV_OIDC_ISSUER", "\"\"")
             buildConfigField("String", "MSAL_CLIENT_ID", "\"\"")
         }
+    }
+
+    // preview is debug without the debugger: it uses debug's own sources and resources.
+    sourceSets.getByName("preview") {
+        manifest.srcFile("src/debug/AndroidManifest.xml")
+        java.directories.add("src/debug/java")
+        kotlin.directories.add("src/debug/java")
+        res.directories.add("src/debug/res")
     }
 
     compileOptions {
