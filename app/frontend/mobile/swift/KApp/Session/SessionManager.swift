@@ -104,6 +104,14 @@ final class SessionManager: AccessTokenProvider {
         end(expired: false)
     }
 
+    /// A visitor's own way out: forgets the pass, and says nothing to the server. A pass has no refresh token, so there is nothing to
+    /// revoke, and nothing here waits for the network, so a bad connection cannot keep anybody in. It is not the pass running out
+    /// (`end(expired: true)`): the person chose to leave, and the login does not tell them otherwise.
+    func leavePass() {
+        guard session?.refreshToken == nil else { return }
+        end(expired: false)
+    }
+
     private func renew(_ session: Session) async -> Renewal {
         if let renewal { return await renewal.value }
         let task = Task { await self.performRenewal(of: session) }

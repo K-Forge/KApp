@@ -139,6 +139,13 @@ final class AppModel {
         close(notice: nil)
     }
 
+    /// "Salir" on a visitor's Mapa: the pass is forgotten at once, from the Keychain and from memory, with no call to the server.
+    /// Only for a visitor: anyone else signs out through `signOut()`, which revokes the session.
+    func leaveAsVisitor() {
+        guard workspace?.session.isVisitor == true else { return }
+        sessions.leavePass()
+    }
+
     func clearSignedOutNotice() {
         signedOutNotice = nil
     }
