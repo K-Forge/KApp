@@ -75,6 +75,7 @@ struct DamageReportsView: View {
             }
         }
         .task { await model.start() }
+        .onChange(of: tab) { _, now in if now == .report { Task { await model.returnToReport() } } }
         .sheet(item: $sending, onDismiss: { Task { await model.load(); await model.mine.load() } }) { open in
             ReportSheet(reports: model, model: open.model, unchecked: open.unchecked) { seeMine in
                 sending = nil

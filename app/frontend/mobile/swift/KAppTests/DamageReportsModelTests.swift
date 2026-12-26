@@ -22,6 +22,10 @@ final class DamageReportsModelTests: XCTestCase {
         func addMyself(reportId: String) async throws -> Affected { joins += 1; return try join.get() }
         func removeMyself(reportId: String) async throws -> Affected { try leave.get() }
         func release() { gate.forEach { $0.resume() }; gate = [] }
+        var mineList: [DamageReport] = []
+        var withdrawn: DamageReport?
+        func myReports(cursor: String?, limit: Int) async throws -> DamageReportPage { DamageReportPage(items: mineList, nextCursor: nil) }
+        func withdraw(reportId: String) async throws -> DamageReport { try XCTUnwrap(withdrawn) }
     }
 
     private struct Map: MapService {
@@ -230,5 +234,25 @@ final class DamageReportsModelTests: XCTestCase {
         await m.toggle(items[0])
         XCTAssertEqual(m.notice?.categoryName, "Iluminación")
         XCTAssertEqual(m.listing, .loaded(items: [], nextCursor: nil, loadingMore: false, moreProblem: nil))
+    }
+
+    func testComingBackToReportReadsThePlaceAgainOnlyAfterAWithdrawalWasApplied() async {
+        let service = Service()
+        let mineReport = report("a", count: 1, mine: true, status: "REPORTED")
+        service.lists = [.success([mineReport]), .success([])]
+        service.mineList = [mineReport]
+        service.withdrawn = report("a", count: 1, mine: true, status: "WITHDRAWN")
+        let m = model(service)
+        await m.choose(building: "EC")
+        await m.returnToReport()
+        XCTAssertEqual(service.asked.count, 1, "nothing changed meanwhile")
+        await m.mine.load()
+        await m.mine.withdraw(mineReport)
+        await m.returnToReport()
+        XCTAssertEqual(service.asked.count, 2, "the place's list was read before the withdrawal")
+        guard case .loaded(let items, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertTrue(items.isEmpty)
+        await m.returnToReport()
+        XCTAssertEqual(service.asked.count, 2, "once is enough")
     }
 }
