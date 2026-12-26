@@ -79,6 +79,24 @@ final class LeaveTests: XCTestCase {
         XCTAssertTrue(Leave.warnings(day, walks: [key: 5]).isEmpty)
     }
 
+    func testTheWarningNamesTheClassItIsAbout() {
+        let previous = lesson("08:00", "10:00", building: "MU")
+        let target = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "10:10", end: "12:00", course: "REDES")
+        let warning = Leave.warnings([previous, target], walks: [Leave.key(previous, target)!: 15])[0]
+        XCTAssertEqual(warning.text, "Antes de REDES: Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: es probable que llegues tarde.")
+    }
+
+    func testHorarioKnowsTodayByItsClockAcrossMidnight() async {
+        let calendar = ScheduleCalendar(timeZone: TimeZone(identifier: "America/Bogota")!)
+        var now = calendar.date("2026-09-21")!.addingTimeInterval(23 * 3600 + 50 * 60)
+        let model = ScheduleModel(service: StubSchedule(), map: StubMap(), today: now, calendar: calendar, clock: { now })
+        XCTAssertEqual(model.nowMinute(onWeekday: 0), 23 * 60 + 50, "Monday is today")
+        XCTAssertNil(model.nowMinute(onWeekday: 1))
+        now = now.addingTimeInterval(20 * 60)   // past midnight; `today` was not renewed
+        XCTAssertNil(model.nowMinute(onWeekday: 0), "Monday is no longer today")
+        XCTAssertEqual(model.nowMinute(onWeekday: 1), 10, "Tuesday is, at 00:10")
+    }
+
     func testTodayAClassThatAlreadyStartedGetsNoWarning() {
         let previous = lesson("08:00", "10:00", building: "MU")
         let target = lesson("10:10", "12:00")

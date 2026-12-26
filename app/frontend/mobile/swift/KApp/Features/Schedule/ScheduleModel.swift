@@ -252,15 +252,16 @@ final class ScheduleModel {
         }
     }
 
-    /// The classes of the weekday at `index` of the week on screen.
     /// The minute of the day when `index` is today, else nil: a class that already started has nothing to warn about.
+    /// Today is the day of the same clock that gives the minute, not `today`, which only moves when the app returns.
     func nowMinute(onWeekday index: Int) -> Int? {
         let now = clock()
-        guard calendar.isSameDay(calendar.adding(days: index, to: weekStart), today) else { return nil }
+        guard calendar.isSameDay(calendar.adding(days: index, to: weekStart), now) else { return nil }
         let parts = calendar.calendar.dateComponents([.hour, .minute], from: now)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
+    /// The classes of the weekday at `index` of the week on screen.
     func classes(onWeekday index: Int) -> [ClassOccurrence] {
         guard case .loaded(let agenda) = week else { return [] }
         return agenda.classes(onWeekday: index)

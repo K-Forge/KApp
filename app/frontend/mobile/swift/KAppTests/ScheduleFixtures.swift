@@ -43,11 +43,12 @@ final class StubMap: MapService {
 
 enum ScheduleFixtures {
     static func occurrence(
-        room: String? = "612", building: String? = "EC", start: String = "18:15", end: String = "20:30"
+        room: String? = "612", building: String? = "EC", start: String = "18:15", end: String = "20:30",
+        course: String = "DESARROLLO DE APLICACIONES MÓVILES"
     ) -> ClassOccurrence {
         ClassOccurrence(
             sectionCode: "4127", sinuCode: "59035", pensumItemCode: "59035",
-            courseName: "DESARROLLO DE APLICACIONES MÓVILES", group: "51",
+            courseName: course, group: "51",
             professor: "GÓMEZ RESTREPO LAURA MARCELA", startTime: start, endTime: end, blocks: 3,
             sede: "Sede Principal", buildingCode: building, room: room, color: "#539392"
         )
