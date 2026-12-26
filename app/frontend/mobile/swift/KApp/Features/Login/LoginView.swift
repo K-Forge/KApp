@@ -9,6 +9,7 @@ struct LoginView: View {
     @Bindable var app: AppModel
     let model: LoginViewModel
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @State private var visitorForm: VisitorPassModel?
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,6 +30,9 @@ struct LoginView: View {
             }
             .ignoresSafeArea(edges: .top)
             .background(KColor.surface)
+        }
+        .sheet(item: $visitorForm) { form in
+            VisitorPassView(model: form) { visitorForm = nil }
         }
     }
 
@@ -89,6 +93,14 @@ struct LoginView: View {
                     Task { await model.signIn(authenticate: authenticate) }
                 }
                 .disabled(model.signingIn)
+
+                if app.offersVisitorPass {
+                    Button { visitorForm = app.visitorPassModel() } label: {
+                        Text("Visito la universidad: entrar con un código").font(KType.link).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .tint(KColor.action)
+                    .disabled(model.signingIn)
+                }
 
                 if model.offersMockProfiles {
                     mockProfilePicker

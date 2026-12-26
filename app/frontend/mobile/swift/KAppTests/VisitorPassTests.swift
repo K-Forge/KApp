@@ -5,9 +5,12 @@ import XCTest
 final class VisitorPassTests: XCTestCase {
     private final class Service: VisitorPassService, @unchecked Sendable {
         var answers: [Result<TokenResponse, VisitorPassProblem>] = []
+        var gate: [CheckedContinuation<Void, Never>] = []
+        var hold = false
         private(set) var calls: [(code: String, request: VisitorPassRedemptionRequest)] = []
         func redeem(code: String, request: VisitorPassRedemptionRequest) async throws -> TokenResponse {
             calls.append((code, request))
+            if hold { await withCheckedContinuation { gate.append($0) } }
             return try answers[min(calls.count - 1, answers.count - 1)].get()
         }
     }
@@ -178,6 +181,46 @@ final class VisitorPassTests: XCTestCase {
         XCTAssertEqual(model.notice, .problem(.notFound))
         model.edit { $0.visitorName = "Pepita P" }
         XCTAssertNil(model.notice)
+    }
+
+    func testAFailedAnswerThatArrivesAfterTheFormWasEmptiedWritesNothingButATokenIsAlwaysHandedOver() async {
+        let failing = Service()
+        failing.answers = [.failure(.outcomeUnknown(offline: true)), .failure(.alreadyRedeemed)]
+        failing.hold = true
+        let model = VisitorPassModel(service: failing) { _ in XCTFail("no token") }
+        filled(model)
+        let sending = Task { await model.submit() }
+        while failing.gate.isEmpty { await Task.yield() }
+        model.wipe()
+        failing.gate.forEach { $0.resume() }; failing.gate = []
+        await sending.value
+        XCTAssertNil(model.notice, "nothing came back into an empty form")
+        XCTAssertEqual(model.form, VisitorPassForm())
+        failing.hold = false
+        filled(model)
+        await model.submit()
+        XCTAssertEqual(model.notice, .problem(.alreadyRedeemed), "and the lost answer was not remembered")
+
+        let spent = Service()
+        spent.answers = [.success(Self.token)]
+        spent.hold = true
+        var handed: TokenResponse?
+        let other = VisitorPassModel(service: spent) { handed = $0 }
+        filled(other)
+        let second = Task { await other.submit() }
+        while spent.gate.isEmpty { await Task.yield() }
+        other.wipe()
+        spent.gate.forEach { $0.resume() }; spent.gate = []
+        await second.value
+        XCTAssertEqual(handed, Self.token, "the pass was spent: the token is delivered")
+    }
+
+    func testTheNameIsCountedInUTF16UnitsAsTheServiceCountsIt() {
+        var form = VisitorPassForm(code: "KL-V-7K2M-QX9P", documentType: .cc, documentNumber: "1032456789")
+        form.visitorName = String(repeating: "😀", count: 60)
+        XCTAssertNil(form.problem(.visitorName), "60 emoji are 120 units")
+        form.visitorName = String(repeating: "😀", count: 61)
+        XCTAssertEqual(form.problem(.visitorName), .nameTooLong, "61 emoji are 122 units, though only 61 characters")
     }
 
     // MARK: The end of the pass
