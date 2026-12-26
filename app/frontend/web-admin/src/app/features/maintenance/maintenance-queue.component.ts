@@ -17,6 +17,7 @@ import {
 } from './maintenance.model';
 import { MaintenanceService } from './maintenance.service';
 import { ReportDetailComponent } from './report-detail.component';
+import { ReportMovesService } from './report-moves.service';
 
 /**
  * The reports, by state, category and place. It opens on the queue to validate (`REPORTED`, oldest first)
@@ -114,6 +115,12 @@ import { ReportDetailComponent } from './report-detail.component';
           <button type="button" class="btn btn-sm" (click)="retryPlaces.emit()">{{ 'Try again' | t }}</button>
         </p>
       }
+      @for (notice of notices(); track notice.id) {
+        <div class="notice" [class.warn]="notice.warn" role="status">
+          <p><strong>{{ notice.name }}</strong>: {{ notice.text }}</p>
+          <button type="button" class="btn btn-sm" (click)="moves.acknowledge(notice.id)">{{ 'Understood' | t }}</button>
+        </div>
+      }
       <p class="text-muted order" id="q-order">{{ order() }}</p>
 
       @if (problem(); as p) {
@@ -150,7 +157,7 @@ import { ReportDetailComponent } from './report-detail.component';
               </button>
               @if (openId() === report.id) {
                 <div class="inline-detail" [id]="'detail-' + report.id">
-                  <app-report-detail [reportId]="report.id" (closed)="close()" (reportChanged)="changed($event)" />
+                  <app-report-detail [reportId]="report.id" (closed)="close()" />
                 </div>
               }
             </li>
@@ -212,6 +219,20 @@ import { ReportDetailComponent } from './report-detail.component';
     .meta {
       font-size: 0.875rem;
     }
+    .notice {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      align-items: center;
+    }
+    .notice.warn {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger-strong);
+    }
     .problem {
       padding: 0.5rem 0.75rem;
       border: 1px solid var(--danger);
@@ -229,6 +250,7 @@ export class MaintenanceQueueComponent {
   private readonly service = inject(MaintenanceService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly moves = inject(ReportMovesService);
 
   readonly categories = input<DamageCategory[]>([]);
   readonly buildings = input<MapBuilding[]>([]);
@@ -245,6 +267,8 @@ export class MaintenanceQueueComponent {
   /** A later page or a refresh failed: what was read stays, and the problem sits under it. */
   readonly inlineProblem = signal<DeskProblem | null>(null);
   readonly openId = signal<string | null>(null);
+  /** What a move left unsaid for a report whose detail is not open: the move went on without the detail. */
+  readonly notices = computed(() => this.moves.notices().filter((n) => n.id !== this.openId()));
   readonly floors = signal<{ code: string; name: string }[]>([]);
   readonly spaces = signal<MapSpace[]>([]);
   readonly spaceChoices = computed(() => spaceOptions(this.spaces()));
@@ -265,6 +289,10 @@ export class MaintenanceQueueComponent {
   private opener: string | null = null;
 
   constructor() {
+    this.moves.forgetNotices();
+    // A move was made (or the report was read again after one): its row says the new state, even when it no
+    // longer fits the filter, until the list is refreshed. So the person sees what they did.
+    this.moves.changes.pipe(takeUntilDestroyed()).subscribe((report) => this.reports.update((all) => all.map((r) => (r.id === report.id ? report : r))));
     this.reload();
   }
 
@@ -390,14 +418,6 @@ export class MaintenanceQueueComponent {
     }
     this.opener = report.id;
     this.openId.set(report.id);
-  }
-
-  /**
-   * A move was made (or the report was read again): its row says the new state, even when it no longer fits
-   * the filter, until the list is refreshed. So the person sees what they did.
-   */
-  changed(report: MaintenanceReport): void {
-    this.reports.update((all) => all.map((r) => (r.id === report.id ? report : r)));
   }
 
   /** Closed from inside the detail: the focus goes back to the row's button. */

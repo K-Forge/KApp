@@ -1,13 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AppHttpError } from '../../core/http/api-http-error';
 import { t } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { type DeskProblem, deskProblem } from './maintenance-problem';
-import { type Move, REASON_MAX, REASON_MIN, offeredMoves, reasonProblem, statusLabel, tidyReason } from './maintenance-format';
+import { type Move, REASON_MAX, REASON_MIN, offeredMoves, reasonProblem, tidyReason } from './maintenance-format';
 import type { MaintenanceReport } from './maintenance.model';
-import { MaintenanceService } from './maintenance.service';
-import { waitText } from '../lost-and-found/desk-problem';
+import { type MoveOutcome, ReportMovesService } from './report-moves.service';
 
 /**
  * The moves a report can make, and only the ones its state allows: validate, start, resolve and dismiss.
@@ -126,8 +123,8 @@ import { waitText } from '../lost-and-found/desk-problem';
     }
   `,
 })
-export class ReportMovesComponent {
-  private readonly service = inject(MaintenanceService);
+export class ReportMovesComponent implements OnInit {
+  private readonly moves$ = inject(ReportMovesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly resultBox = viewChild<ElementRef<HTMLElement>>('resultBox');
@@ -137,15 +134,14 @@ export class ReportMovesComponent {
   readonly report = input.required<MaintenanceReport>();
   /** Whether the report is the signed-in account's own. */
   readonly own = input(false);
-  /** The report as it is now: after a move, or after reading it again. */
-  readonly changed = output<MaintenanceReport>();
 
   readonly max = REASON_MAX;
   readonly moves = computed(() => offeredMoves(this.report().status, this.own()));
   /** There is a move this account would have if the report were somebody else's. */
   readonly ownBlocked = computed(() => offeredMoves(this.report().status, false).length > this.moves().length);
   readonly step = signal<Move | null>(null);
-  readonly busy = signal(false);
+  /** Taken from the service, so a detail closed and opened again still knows the report is moving. */
+  readonly busy = computed(() => this.moves$.isBusy(this.report().id));
   readonly reason = signal('');
   readonly touched = signal(false);
   readonly failure = signal<string | null>(null);
@@ -157,6 +153,15 @@ export class ReportMovesComponent {
     if (problem === 'short') return t('Write at least {n} characters.', { n: REASON_MIN });
     return problem === 'long' ? t('Write at most {n} characters.', { n: REASON_MAX }) : null;
   });
+
+  ngOnInit(): void {
+    // What a move left unread while this detail was closed.
+    const left = this.moves$.notice(this.report().id);
+    if (left) {
+      this.moves$.acknowledge(left.id);
+      this.say(left.text, left.warn);
+    }
+  }
 
   moveLabel(move: Move): string {
     switch (move) {
@@ -220,128 +225,27 @@ export class ReportMovesComponent {
     this.run('dismiss');
   }
 
-  /** One request at a time: a second click while one is out sends nothing. */
+  /** One request at a time per report: a second click while one is out sends nothing, and the service does not start it. */
   run(move: Move): void {
     if (this.busy()) return;
-    const before = this.report();
-    const id = before.id;
-    this.busy.set(true);
     this.failure.set(null);
-    const call =
-      move === 'validate'
-        ? this.service.validate(id)
-        : move === 'start'
-          ? this.service.start(id)
-          : move === 'resolve'
-            ? this.service.resolve(id)
-            : this.service.dismiss(id, this.reason());
-    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (report) => {
-        this.busy.set(false);
-        this.step.set(null);
-        this.reason.set('');
-        this.touched.set(false);
-        this.changed.emit(report);
-        this.say(this.doneText(move, report), false);
-      },
-      error: (err: unknown) => this.failed(move, before, deskProblem(err instanceof AppHttpError ? err.apiError : null)),
-    });
+    this.moves$.run(this.report(), move, this.own(), this.reason()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((outcome) => this.show(outcome));
   }
 
-  private doneText(move: Move, report: MaintenanceReport): string {
-    const state = statusLabel(report.status);
-    switch (move) {
-      case 'validate':
-        return t('Validated. The text is now visible to the community. The state is: {state}.', { state });
-      case 'start':
-        return t('The work started. The state is: {state}.', { state });
-      case 'resolve':
-        return t('Resolved. The state is: {state}.', { state });
-      case 'dismiss':
-        return t('Dismissed. The person who sent it will read the reason. The state is: {state}.', { state });
+  /**
+   * What the move came to. While the same move can still be made the form stays open with what was typed and
+   * the message inside it; otherwise it closes and the message goes to the result.
+   */
+  private show(outcome: MoveOutcome): void {
+    this.moves$.acknowledge(outcome.id);
+    if (outcome.keepForm && this.step() !== null) {
+      this.failure.set(outcome.text);
+      return;
     }
-  }
-
-  private failed(move: Move, before: MaintenanceReport, problem: DeskProblem): void {
-    switch (problem.kind) {
-      case 'conflict':
-        // Not where this page had it (or its own report): read again, and repeat nothing.
-        this.readAgain(before, (fresh) =>
-          fresh
-            ? t('That could not be done: the report is no longer as this page had it, or it is your own. It is now: {state}. Nothing was repeated.', { state: statusLabel(fresh.status) })
-            : t('That could not be done: the report is no longer as this page had it, or it is your own. We could not read it again: refresh the list.'),
-        );
-        return;
-      case 'unavailable':
-      case 'failed':
-      case 'offline':
-        // No answer: nothing says it was not done.
-        this.readAgain(before, (fresh) => this.unknownText(before, fresh));
-        return;
-      case 'busy':
-        this.stay(
-          problem.seconds === null
-            ? t('The service was busy and nothing was done. Try again in a moment.')
-            : t('The service was busy and nothing was done. Try again in {time}.', { time: waitText(problem.seconds) }),
-        );
-        return;
-      case 'forbidden':
-        this.stay(t('This account may not move the reports of maintenance. Nothing was done.'));
-        return;
-      case 'notFound':
-        this.stay(t('That report no longer exists. Nothing was done.'));
-        return;
-      case 'signedOut':
-        this.stay(t('Your session ended. Sign in again. Nothing was done.'));
-        return;
-      case 'throttled':
-        this.stay(t('Too many requests. Nothing was done. Wait a moment before trying again.'));
-        return;
-      case 'invalid':
-        this.stay(`${problem.message} ${t('Nothing was done.')}`);
-        return;
-      case 'other':
-        this.stay(`${problem.error.message} ${t('Nothing was done.')}`);
-        return;
-    }
-  }
-
-  private unknownText(before: MaintenanceReport, fresh: MaintenanceReport | null): string {
-    if (!fresh) {
-      return t('We did not get an answer and could not read the report again, so we do not know if it was done. Refresh the list and check before trying again.');
-    }
-    const state = statusLabel(fresh.status);
-    if (fresh.status === before.status) {
-      return t('We did not get an answer. We read the report again: it is still {state}, so it was not done. You can try again.', { state });
-    }
-    return t('We did not get an answer. We read the report again: it is now {state}. Check that it is what you wanted before doing anything else.', { state });
-  }
-
-  /** Reads the report again for the screen and says what that showed; the form is closed, since the move is not repeated. */
-  private readAgain(before: MaintenanceReport, text: (fresh: MaintenanceReport | null) => string): void {
-    this.service
-      .report(before.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (fresh) => this.settle(fresh, text(fresh)),
-        error: () => this.settle(null, text(null)),
-      });
-  }
-
-  private settle(fresh: MaintenanceReport | null, text: string): void {
-    this.busy.set(false);
     this.step.set(null);
     this.reason.set('');
     this.touched.set(false);
-    if (fresh) this.changed.emit(fresh);
-    this.say(text, true);
-  }
-
-  /** A refusal with nothing done: the form stays open with what was typed, and the reason is not lost. */
-  private stay(text: string): void {
-    this.busy.set(false);
-    if (this.step() === null) this.say(text, true);
-    else this.failure.set(text);
+    this.say(outcome.text, outcome.warn);
   }
 
   private say(text: string, warn: boolean): void {

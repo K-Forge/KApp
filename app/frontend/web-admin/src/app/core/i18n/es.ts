@@ -1511,6 +1511,8 @@ export const ES: Record<string, string> = {
   'Write at most {n} characters.': 'Escriba como máximo {n} caracteres.',
   'Validate': 'Validar',
   'Dismiss this report': 'Descartar este reporte',
+  'Understood': 'Entendido',
+  'Report of {category} in {place}': 'Reporte de {category} en {place}',
   'Start the work': 'Empezar el trabajo',
   'Mark as resolved': 'Marcar como resuelto',
   'Validate this report? It cannot be undone.': '¿Validar este reporte? No se puede deshacer.',

@@ -6,6 +6,7 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { type DeskProblem, deskProblem, maintenanceMessage } from './maintenance-problem';
 import { ReportMovesComponent } from './report-moves.component';
+import { ReportMovesService } from './report-moves.service';
 import type { MaintenanceReport } from './maintenance.model';
 import { MaintenanceService } from './maintenance.service';
 
@@ -53,7 +54,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; report: MaintenanceReport
                 <dd class="text">{{ r.dismissalReason }}</dd>
               }
             </dl>
-            <app-report-moves [report]="r" [own]="r.reportedById === ownId()" (changed)="moved($event)" />
+            <app-report-moves [report]="r" [own]="r.reportedById === ownId()" />
           }
         }
       }
@@ -107,24 +108,23 @@ export class ReportDetailComponent {
   /** The account in session: its own report cannot be validated or dismissed by it. */
   private readonly tokens = inject(TokenStore);
   readonly ownId = computed(() => this.tokens.decoded()?.claims.sub ?? null);
-  /** The report after a move or after reading it again, for the row of the list to say its new state. */
-  readonly reportChanged = output<MaintenanceReport>();
 
   /** An answer for a report that was closed or replaced by another meanwhile is dropped. */
   private generation = 0;
 
   constructor() {
+    // A move (or a second read after one) of this report, made from here or while this was closed.
+    inject(ReportMovesService)
+      .changes.pipe(takeUntilDestroyed())
+      .subscribe((report) => {
+        if (report.id === this.reportId() && this.loaded().state === 'ready') this.loaded.set({ state: 'ready', report });
+      });
     effect(() => {
       this.reportId();
       this.load();
       // The person asked for this report: they land on it.
       queueMicrotask(() => setTimeout(() => this.heading()?.nativeElement.focus()));
     });
-  }
-
-  moved(report: MaintenanceReport): void {
-    this.loaded.set({ state: 'ready', report });
-    this.reportChanged.emit(report);
   }
 
   report(): MaintenanceReport | null {
