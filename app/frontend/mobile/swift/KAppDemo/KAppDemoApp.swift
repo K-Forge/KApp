@@ -21,6 +21,8 @@ struct KAppDemoApp: App {
                 .tint(KColor.action)
                 // A strip above the screen, not over it: no control is ever covered.
                 .safeAreaInset(edge: .top, spacing: 0) { DemoBanner() }
+                // A full-screen cover does not inherit the strip above: it asks for its own.
+                .environment(\.fullScreenStrip, AnyView(DemoBanner()))
         }
     }
 }

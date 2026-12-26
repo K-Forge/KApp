@@ -49,7 +49,7 @@ struct HomeView: View {
             }
         }
         .fullScreenCover(isPresented: $showingLostFound) {
-            if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false } }
+            if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
         }
         .sheet(item: Binding(
             get: { workspace.schedule.openClass },
