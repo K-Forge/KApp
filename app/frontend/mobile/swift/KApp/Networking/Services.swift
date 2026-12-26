@@ -7,6 +7,8 @@ struct Services {
     let schedule: ScheduleService
     let map: MapService
     let semaphore: SemaphoreService
+    /// Lost and found (#380). Nil where a build has no such service (the demo until it is wired).
+    var lostFound: LostFoundService?
 }
 
 protocol AuthService {

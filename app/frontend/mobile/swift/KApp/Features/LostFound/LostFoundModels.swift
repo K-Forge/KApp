@@ -1,0 +1,50 @@
+import Foundation
+
+// docs/api/lost-and-found.openapi.yaml (1.0.3), as far as a member reads it. Only what a member sees:
+// nothing here carries the description of somebody else's object, a reason, an e-mail or an account,
+// because the API never sends one to a member. Codes are kept as the text the API sent: a category
+// this build does not know must not stop a list from drawing.
+
+struct LostCategory: Decodable, Equatable, Identifiable {
+    let code: String
+    let name: String
+    let photoAllowed: Bool
+    var id: String { code }
+}
+
+struct LostCategoryList: Decodable { let items: [LostCategory] }
+
+/// A place as the map's own codes, with their names for the screen. Only the building is certain.
+struct LostPlace: Decodable, Equatable {
+    let buildingCode: String
+    let buildingName: String
+    let floorCode: String?
+    let floorName: String?
+    let spaceCode: String?
+    let spaceName: String?
+
+    /// "Edificio · Piso · Espacio", from what the map named, never from codes.
+    var text: String { [buildingName, floorName, spaceName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+}
+
+/// An object as the list shows it: what it is, where and the day, and nothing else.
+struct PublicItem: Decodable, Equatable, Identifiable {
+    let id: String
+    let categoryCode: String
+    let categoryName: String
+    let place: LostPlace
+    /// `YYYY-MM-DD`, in the campus's time zone.
+    let foundOn: String
+}
+
+/// One page of the list, newest first. `nextCursor` is opaque: it goes back exactly as it came.
+struct PublicItemPage: Decodable, Equatable {
+    let items: [PublicItem]
+    let nextCursor: String?
+}
+
+/// What the list of objects is filtered by. A cursor belongs to one filter: a new one starts again.
+struct ItemFilter: Equatable {
+    var categoryCode: String?
+    var buildingCode: String?
+}
