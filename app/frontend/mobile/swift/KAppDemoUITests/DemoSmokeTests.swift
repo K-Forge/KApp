@@ -459,11 +459,14 @@ final class DemoSmokeTests: XCTestCase {
         save(app, "student-MisReportes-retirado")
     }
 
-    /// Enter as a visitor with the example code: the map alone, no tab bar, and the same code is used up.
-    func testAVisitorEntersWithTheExampleCodeAndSeesOnlyTheMap() {
-        let app = launch(profile: "student")
-        XCTAssertTrue(app.staticTexts["demo-banner"].waitForExistence(timeout: 20))
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tengo un código de visitante")).firstMatch
+    /// The entry to the visitor's form on the login. The only place its wording is written.
+    private func visitorEntry(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tengo un código de visitante")).firstMatch
+    }
+
+    /// From the login, fills the visitor's form with the example code and a document, and sends it.
+    private func enterAsVisitor(_ app: XCUIApplication, shot: String? = nil) {
+        let entry = visitorEntry(app)
         XCTAssertTrue(entry.waitForExistence(timeout: 20))
         entry.tap()
         let code = app.textFields["KL-V-XXXX-XXXX"]
@@ -479,8 +482,15 @@ final class DemoSmokeTests: XCTestCase {
         name.tap()
         name.typeText("Pepita Perez")
         app.staticTexts["Entrar como visitante"].tap()
-        save(app, "visitor-formulario")
+        if let shot { save(app, shot) }
         app.buttons["Entrar"].tap()
+    }
+
+    /// Enter as a visitor with the example code, see only the map, leave, and find the same code used.
+    func testAVisitorEntersWithTheExampleCodeSeesOnlyTheMapAndLeaves() {
+        let app = launch(profile: "student")
+        XCTAssertTrue(app.staticTexts["demo-banner"].waitForExistence(timeout: 20))
+        enterAsVisitor(app, shot: "visitor-formulario")
 
         XCTAssertTrue(text(app, "Mapa").waitForExistence(timeout: 20), "the visitor opens on the map")
         XCTAssertFalse(app.buttons["Inicio"].exists, "a visitor has no tab bar")
@@ -488,6 +498,17 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertFalse(app.buttons["Semáforo"].exists)
         XCTAssertTrue(text(app, "Tu pase de visitante termina").exists, "the map says when the pass ends")
         save(app, "visitor-Mapa")
+
+        // Salir: touch, confirm, back at the login.
+        app.buttons["Salir del mapa"].tap()
+        app.sheets.buttons["Salir"].tap()
+        XCTAssertTrue(app.buttons["Ingresar con Microsoft"].waitForExistence(timeout: 20), "leaving the visit goes back to the login")
+        XCTAssertFalse(text(app, "Tu pase de visitante termina").exists)
+
+        // The visit ended but the demo does not hear it: the same code answers that it was used.
+        enterAsVisitor(app)
+        XCTAssertTrue(text(app, "ya se usó").waitForExistence(timeout: 20), "the same code is already used")
+        save(app, "visitor-pase-usado")
     }
 
     func testAProfessorSeesTheirTabs() {
