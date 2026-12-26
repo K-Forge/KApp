@@ -162,8 +162,6 @@ jobs:
         run: |
           bash scripts/generate-dev-secrets.sh --local-db e2e > app/backend/microservices/.env 2> /dev/null
           bash scripts/generate-jwt-keys.sh > /dev/null
-          # The image build reads the compose file from the repo root, where it looks for .env too.
-          cp app/backend/microservices/.env .env
           while IFS= read -r line; do
             case "$line" in
               MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
@@ -177,20 +175,59 @@ jobs:
       # writes them: a run of this job must not push out the cache the development server's images are built from.
       # A run only sees the cache of its own branch, the pull request's base and the default branch, so the first
       # run of a branch builds cold.
-      - name: Build the images
-        uses: docker/bake-action@v7
+      - name: Build api-gateway
+        uses: docker/build-push-action@v7
         with:
-          source: .
-          files: app/backend/microservices/docker-compose.yml
-          targets: api-gateway,auth-service,user-service,semaphore-service,schedule-service,map-service
+          context: app/backend/microservices
+          file: app/backend/microservices/api-gateway/Dockerfile
           load: true
-          set: |
-            api-gateway.cache-from=type=gha,scope=api-gateway-amd64
-            auth-service.cache-from=type=gha,scope=auth-service-amd64
-            user-service.cache-from=type=gha,scope=user-service-amd64
-            semaphore-service.cache-from=type=gha,scope=semaphore-service-amd64
-            schedule-service.cache-from=type=gha,scope=schedule-service-amd64
-            map-service.cache-from=type=gha,scope=map-service-amd64
+          tags: kapp/api-gateway:e2e
+          cache-from: type=gha,scope=api-gateway-amd64
+
+      - name: Build auth-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/auth-service/Dockerfile
+          load: true
+          tags: kapp/auth-service:e2e
+          cache-from: type=gha,scope=auth-service-amd64
+
+      - name: Build user-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/user-service/Dockerfile
+          load: true
+          tags: kapp/user-service:e2e
+          cache-from: type=gha,scope=user-service-amd64
+
+      - name: Build semaphore-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/semaphore-service/Dockerfile
+          load: true
+          tags: kapp/semaphore-service:e2e
+          cache-from: type=gha,scope=semaphore-service-amd64
+
+      - name: Build schedule-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/schedule-service/Dockerfile
+          load: true
+          tags: kapp/schedule-service:e2e
+          cache-from: type=gha,scope=schedule-service-amd64
+
+      - name: Build map-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/map-service/Dockerfile
+          load: true
+          tags: kapp/map-service:e2e
+          cache-from: type=gha,scope=map-service-amd64
 
       - name: Start the stack
         working-directory: app/backend/microservices
