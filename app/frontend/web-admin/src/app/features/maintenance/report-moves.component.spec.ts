@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiConfigService } from '../../core/config/api-config.service';
 import { ReportMovesComponent } from './report-moves.component';
+import { ReportMovesService } from './report-moves.service';
 import type { MaintenanceReport } from './maintenance.model';
 import { movesFor, offeredMoves, reasonProblem, tidyReason } from './maintenance-format';
 
@@ -32,7 +33,7 @@ function open(report: MaintenanceReport = REPORT, own = false) {
   fixture.componentRef.setInput('report', report);
   fixture.componentRef.setInput('own', own);
   const changes: MaintenanceReport[] = [];
-  fixture.componentInstance.changed.subscribe((r) => changes.push(r));
+  TestBed.inject(ReportMovesService).changes.subscribe((r) => changes.push(r));
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const url = (move: string) => `${base}/api/damage-reports/maintenance/reports/${report.id}/${move}`;
@@ -224,5 +225,75 @@ describe('ReportMovesComponent', () => {
     await vi.runAllTimersAsync();
     expect(document.activeElement?.id).toBe('move-result');
     el.remove();
+  });
+  describe('the reason of a dismissal when there was no answer', () => {
+    const write = (el: HTMLElement, text: string) => {
+      const box = el.querySelector<HTMLTextAreaElement>('#dismiss-reason')!;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+    };
+    const attempt = () => {
+      const view = open();
+      view.button('Dismiss this report').click();
+      view.fixture.detectChanges();
+      write(view.el, 'Un motivo largo que se debe conservar.');
+      view.button('Dismiss the report').click();
+      return view;
+    };
+
+    it('keeps the form and what was typed when the report is still as it was', () => {
+      const { el, http, url, get, fixture } = attempt();
+      http.expectOne(url('dismiss')).flush(...ERR(504));
+      http.expectOne(get()).flush(REPORT);
+      fixture.detectChanges();
+      expect(el.querySelector<HTMLTextAreaElement>('#dismiss-reason')?.value).toBe('Un motivo largo que se debe conservar.');
+      expect(el.querySelector('form')?.textContent).toContain('it was not done');
+    });
+
+    it('keeps it when the report could not be read again either', () => {
+      const { el, http, url, get, fixture } = attempt();
+      http.expectOne(url('dismiss')).flush(...ERR(502));
+      http.expectOne(get()).flush(...ERR(500));
+      fixture.detectChanges();
+      expect(el.querySelector<HTMLTextAreaElement>('#dismiss-reason')?.value).toBe('Un motivo largo que se debe conservar.');
+      expect(el.querySelector('form')?.textContent).toContain('we do not know if it was done');
+    });
+
+    it('closes it and forgets the reason when the report reached a final state', () => {
+      const { el, http, url, get, fixture } = attempt();
+      http.expectOne(url('dismiss')).flush(...ERR(0));
+      http.expectOne(get()).flush({ ...REPORT, status: 'DISMISSED' });
+      fixture.detectChanges();
+      expect(el.querySelector('#dismiss-reason')).toBeNull();
+      expect(el.querySelector('#move-result')?.textContent).toContain('it is now Dismissed');
+    });
+
+    it('on a 409 keeps it while dismissing is still possible, and closes it when it is not', () => {
+      const first = attempt();
+      first.http.expectOne(first.url('dismiss')).flush(...ERR(409));
+      first.http.expectOne(first.get()).flush({ ...REPORT, status: 'VALIDATED' });
+      first.fixture.detectChanges();
+      expect(first.el.querySelector<HTMLTextAreaElement>('#dismiss-reason')?.value).toBe('Un motivo largo que se debe conservar.');
+      TestBed.resetTestingModule();
+      const second = attempt();
+      second.http.expectOne(second.url('dismiss')).flush(...ERR(409));
+      second.http.expectOne(second.get()).flush({ ...REPORT, status: 'RESOLVED' });
+      second.fixture.detectChanges();
+      expect(second.el.querySelector('#dismiss-reason')).toBeNull();
+    });
+  });
+
+  it('knows a report is moving after its detail was closed and opened again, and starts no second move', () => {
+    const { http, url, button, fixture } = open({ ...REPORT, status: 'VALIDATED' });
+    button('Start the work').click();
+    http.expectOne(url('start'));
+    fixture.destroy();
+    const again = TestBed.createComponent(ReportMovesComponent);
+    again.componentRef.setInput('report', { ...REPORT, status: 'VALIDATED' });
+    again.detectChanges();
+    const start = Array.from((again.nativeElement as HTMLElement).querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Start the work')!;
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    start.click();
+    http.expectNone(url('start'));
   });
 });
