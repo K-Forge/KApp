@@ -1,0 +1,1304 @@
+{
+  "comment": "One rule per operation of docs/api/*.openapi.yaml, written by hand and reviewed: an operation without a rule fails AccessRulesTest, and so does a rule whose roles differ from the contract's x-roles. One expected status per case; never two.",
+  "operations": [
+    {
+      "op": "POST /auth/microsoft",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "sign-in with a Microsoft ID token: the token is signed by Microsoft, so there is nothing to guess; a generous limit per address, a campus shares one"
+    },
+    {
+      "op": "GET /auth/sign-in-options",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "public configuration, read only; a general limit per address"
+    },
+    {
+      "op": "POST /auth/refresh",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "a refresh token is a long random value, not guessable; a limit against abuse only"
+    },
+    {
+      "op": "POST /auth/logout",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "ends the caller's own session; a general limit per address"
+    },
+    {
+      "op": "GET /.well-known/jwks.json",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "the public keys, public by design; a general limit per address"
+    },
+    {
+      "op": "GET /auth/health",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "liveness, no data; a general limit per address"
+    },
+    {
+      "op": "PUT /auth/admin/accounts/{userId}/roles",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /auth/admin/accounts/{userId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /auth/visitor-passes/{code}/redeem",
+      "kind": "OPEN",
+      "roles": [
+
+      ],
+      "limit": "the one operation where a code is guessed: strict, per address, per code and in total per minute"
+    },
+    {
+      "op": "GET /auth/admin/visitor-passes",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN",
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /auth/admin/visitor-passes",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN",
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /auth/admin/visitor-passes/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN",
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /auth/login",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/password",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/register",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/verify",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/verify/resend",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/admin/accounts",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /auth/admin/accounts/{userId}/temporary-password",
+      "kind": "DEVELOPMENT_ONLY",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Closed with local sign-in off, the server setting: it answers 404 as a path that does not exist, to everyone, an administrator included."
+    },
+    {
+      "op": "POST /internal/credentials/{userId}/status",
+      "kind": "SERVICE_ONLY",
+      "roles": [
+        "SERVICE_ONLY"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Between services only: the gateway does not route /internal, so no token of anybody reaches it."
+    },
+    {
+      "op": "GET /api/damage-reports/categories",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/reports",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/reports",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/reports/{reportId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PUT /api/damage-reports/reports/{reportId}/affected",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/damage-reports/reports/{reportId}/affected",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/me/reports",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/reports/{reportId}/withdraw",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/maintenance/reports",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/maintenance/reports/{reportId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/damage-reports/maintenance/reports/{reportId}/history",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/maintenance/reports/{reportId}/validate",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/maintenance/reports/{reportId}/start",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/maintenance/reports/{reportId}/resolve",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/damage-reports/maintenance/reports/{reportId}/dismiss",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_MAINTENANCE"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/categories",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/items",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/items",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/me/handed-in",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/items/{itemId}/claims",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/me/claims",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/me/claims/{claimId}/cancel",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/me/claims/{claimId}/delivery-code",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/reception/handin-codes",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/reception/items",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/reception/items/{itemId}/history",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/lost-and-found/reception/claims",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/reception/claims/{claimId}/confirm",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/reception/claims/{claimId}/release",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/reception/claims/{claimId}/reject",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/lost-and-found/reception/deliveries",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_RECEPTION"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/buildings",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "POST /api/map/buildings",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/buildings/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "PUT /api/map/buildings/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/map/buildings/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/buildings/{code}/floors/{floorCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "GET /api/map/buildings/{code}/vertical-cores",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "GET /api/map/directions",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "PUT /api/map/buildings/{code}/floors/{floorCode}/layout",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/spaces/search",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "POST /api/map/spaces",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/spaces/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "PUT /api/map/spaces/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/map/spaces/{code}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/space-types",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "POST /api/map/space-types",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PUT /api/map/space-types/{typeCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/map/space-types/{typeCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/campuses",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "GET /api/map/campuses/{campus}/ground",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "GET /api/map/campuses/{campus}/structures",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "PUT /api/map/campuses/{campus}/structures",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/map/campuses/{campus}/survey",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_GUEST",
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": null,
+      "why": "Every account holds a profile role, and this operation lists them all (or the ones every permission holder has), so no account is outside it."
+    },
+    {
+      "op": "PUT /api/map/campuses/{campus}/survey",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/notifications/me",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/notifications/me/unread-count",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PUT /api/notifications/me/items/{notificationId}/read",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/notifications/me/read-all",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/notifications/me/preferences",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PUT /api/notifications/me/preferences/{topic}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/notifications/me/devices",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/notifications/me/devices/{deviceId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /internal/notifications",
+      "kind": "SERVICE_ONLY",
+      "roles": [
+        "SERVICE_ONLY"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Between services only: the gateway does not route /internal, so no token of anybody reaches it."
+    },
+    {
+      "op": "GET /api/schedule/me",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/schedule/me/periods",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/schedule/me/day",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/schedule/me/week",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/programs",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/programs/{programCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/pensums",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/pensums/{pensumCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/pensums/{pensumCode}/courses",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/catalog/pensums/{pensumCode}/electives",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/catalog/pensums/import",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/semaphore/me",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/semaphore/me/summary",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/semaphore/me/eligible",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/semaphore/me/plans",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /api/semaphore/me/plans",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/semaphore/me/plans/{planId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PATCH /api/semaphore/me/plans/{planId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/semaphore/me/plans/{planId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "DELETE /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/users/me",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PATCH /api/users/me",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_STUDENT",
+        "ROLE_PROFESSOR",
+        "ROLE_STAFF",
+        "ROLE_UNASSIGNED",
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/users",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "GET /api/users/{userId}",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "PATCH /api/users/{userId}/status",
+      "kind": "ROLES",
+      "roles": [
+        "ROLE_ADMIN"
+      ],
+      "withoutToken": 401,
+      "badToken": 401,
+      "wrongRole": 403
+    },
+    {
+      "op": "POST /internal/users",
+      "kind": "SERVICE_ONLY",
+      "roles": [
+        "SERVICE_ONLY"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Between services only: the gateway does not route /internal, so no token of anybody reaches it."
+    },
+    {
+      "op": "DELETE /internal/users/{id}",
+      "kind": "SERVICE_ONLY",
+      "roles": [
+        "SERVICE_ONLY"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Between services only: the gateway does not route /internal, so no token of anybody reaches it."
+    },
+    {
+      "op": "PUT /internal/users/{id}/roles",
+      "kind": "SERVICE_ONLY",
+      "roles": [
+        "SERVICE_ONLY"
+      ],
+      "withoutToken": 404,
+      "badToken": 404,
+      "wrongRole": 404,
+      "why": "Between services only: the gateway does not route /internal, so no token of anybody reaches it."
+    }
+  ]
+}
