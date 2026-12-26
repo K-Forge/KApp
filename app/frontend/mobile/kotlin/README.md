@@ -395,6 +395,16 @@ kind of failure that kept it from an answer. It never writes the query, headers 
 token or personal data reaches it. When a screen says "No pudimos cargar…", that line says whether
 the server refused (`401`), failed (`5xx`), was not there (`404`) or never answered.
 
+## Orientation
+
+The app never turns: every Activity of ours has `android:screenOrientation="portrait"`, and `ManifestOrientationTest`
+fails if one of the merged manifest does not. The system can still ignore it. From Android 16, an app targeting API 36
+or later is not held to `screenOrientation`, `resizeableActivity` or the aspect ratio on a display of 600 dp or more of
+smallest width (tablets, foldables open, desktop windows), apart from games. The opt-out (`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`)
+does not apply when targeting 37, and this app targets 37. So on those screens the app may be shown turned; a phone keeps it
+in portrait. Source: https://developer.android.com/about/versions/16/behavior-changes-16 ("Ignore orientation,
+resizability, and aspect ratio restrictions").
+
 ## Previews
 
 Every `@Preview` renders at 360x800, which is the size the mockups are drawn at, so the two can be
