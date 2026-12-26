@@ -13,7 +13,8 @@ import Observation
 @MainActor
 final class ProfilePhotoModel {
     /// The whole picture being adjusted, and the account that chose it.
-    struct Picture {
+    struct Picture: Identifiable {
+        let id = UUID()
         let image: CGImage
         let account: String
     }
@@ -160,6 +161,12 @@ final class ProfilePhotoModel {
             if !gone { problem = .couldNotRemove }
         }
         if !gone { await reload() }
+    }
+
+    /// The picker could not hand the picture over at all.
+    func pickFailed() {
+        busy = false
+        problem = .picture(.unreadable)
     }
 
     func dismissProblem() { problem = nil }
