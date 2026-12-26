@@ -38,19 +38,33 @@ actor DemoBackend {
     private let spaces: DemoSpaces
     /// The student's plans, which change while the app runs and start over when the session ends.
     private var plans: DemoPlans
+    /// Claims and hand-ins, which change while the app runs and start over when the session ends.
+    private var desk: DemoLostFoundDesk
     private let log = Logger(subsystem: "co.edu.konradlorenz.kapp", category: "demo")
 
     init(files: DemoFiles) {
         self.files = files
         spaces = DemoSpaces(files: files)
         plans = DemoPlans(files: files)
+        desk = DemoLostFoundDesk(files: files)
     }
 
     func answer(_ request: DemoRequest) -> DemoResponse {
         let route = request.path.split(separator: "/").joined(separator: "/")
         if let answer = plans.handle(method: request.method, route: route, body: request.body) { return answer }
         // Signing out ends the session: the demo is as it was the next time.
-        if route == "auth/logout" { plans = DemoPlans(files: files) }
+        if route == "auth/logout" {
+            plans = DemoPlans(files: files)
+            desk = DemoLostFoundDesk(files: files)
+        }
+        if let answer = desk.handle(
+            method: request.method, route: route, body: request.body,
+            now: AppClock.now(), days: lostFoundDays(), publicItems: publicItems()
+        ) {
+            var shifted = answer
+            shifted.body = onTheDemoDay(answer.body)
+            return shifted
+        }
         if request.method == "GET" {
             switch route {
             case "api/map/spaces/search":
@@ -66,7 +80,7 @@ actor DemoBackend {
                 if let first = files.read("get/api/lost-and-found/items.json"),
                    let last = files.read("get/api/lost-and-found/items.next.json") {
                     return DemoResponse(status: 200, body: onTheDemoDay(DemoLostFound.items(
-                        firstPage: first, lastPage: last,
+                        firstPage: first, lastPage: last, added: desk.addedItems,
                         categoryCode: request.query["categoryCode"],
                         buildingCode: request.query["buildingCode"],
                         cursor: request.query["cursor"]
@@ -118,8 +132,20 @@ actor DemoBackend {
 
     /// The lost-and-found examples with their dates moved to the demo's day (see `DemoDates`).
     private func onTheDemoDay(_ data: Data) -> Data {
+        DemoDates.shifted(data, byDays: lostFoundDays())
+    }
+
+    /// How many days the examples move to reach the demo's day.
+    private func lostFoundDays() -> Int {
         let examples = ["items", "items.next", "me/claims", "me/handed-in"].compactMap { files.read("get/api/lost-and-found/\($0).json") }
-        return DemoDates.shifted(data, byDays: DemoDates.days(newestIn: examples, now: AppClock.now()))
+        return DemoDates.days(newestIn: examples, now: AppClock.now())
+    }
+
+    /// Every object in the list as the examples carry it, with what was handed in first.
+    private func publicItems() -> [[String: Any]] {
+        desk.addedItems + ["items", "items.next"].flatMap { name in
+            files.read("get/api/lost-and-found/\(name).json").map(DemoLostFound.items(in:)) ?? []
+        }
     }
 
     private func notFound(_ request: DemoRequest) -> DemoResponse {
