@@ -107,6 +107,12 @@ final class MapModel {
     /// Where the reader asked to go before the buildings were known: opened the moment they are, and
     /// dropped if they choose a building or floor of their own first.
     private var pending: SpaceTarget?
+    /// The destination being opened came from a class: its card opens with the steps already asked.
+    private var wantsDirections = false
+    /// The card of the space on screen shows the steps unfolded (it came from a class, not from a tap).
+    private(set) var directionsOpen = false
+    /// One model per space opened: a floor read again or a redraw keeps the steps; another space starts over.
+    @ObservationIgnored private var directionsModel: (target: SpaceTarget, model: DirectionsModel)?
 
     /// Reads the buildings the first time; a screen that already has them keeps them. One reading at
     /// a time: a second caller waits for the first instead of starting its own.
@@ -170,7 +176,7 @@ final class MapModel {
     func choose(floor code: String?) async { await choose(floor: code, opening: nil) }
 
     private func choose(floor code: String?, opening result: SpaceTarget?) async {
-        if result == nil { pending = nil }
+        if result == nil { pending = nil; wantsDirections = false }
         floorCode = code
         selected = nil
         focus = nil
@@ -196,7 +202,9 @@ final class MapModel {
     /// One the plan does not draw opens in the Lista, whose card says so.
     func open(_ result: SearchResult) async { await open(result.target) }
 
-    func open(_ result: SpaceTarget) async {
+    /// `withDirections`: the reader already asked for the way (from a class), so the card opens unfolded.
+    func open(_ result: SpaceTarget, withDirections: Bool = false) async {
+        wantsDirections = withDirections
         if case .loaded = buildings { return await openKnown(result) }
         // The buildings are not known yet, or could not be read: the destination waits for them. A
         // failed reading is shown as a failure, never as a place that is gone, and Reintentar opens it.
@@ -227,6 +235,9 @@ final class MapModel {
             return
         }
         selected = space.code
+        directionsOpen = wantsDirections
+        directionsModel = nil
+        wantsDirections = false
         let drawn = space.shape.count >= 3
         focus = drawn ? space.code : nil
         openInList = !drawn
@@ -234,9 +245,25 @@ final class MapModel {
 
     static let gone = "Ese lugar ya no está en el mapa."
 
+    /// The steps to a space of the floor on screen, asked of the map by its own building and code.
+    func directions(for space: FloorSpace) -> DirectionsModel? {
+        guard let buildingCode, let floorCode else { return nil }
+        let target = SpaceTarget(buildingCode: buildingCode, floorCode: floorCode, code: space.code)
+        if let held = directionsModel, held.target == target { return held.model }
+        let model = DirectionsModel(map: service, target: target)
+        if directionsOpen { model.show() }
+        directionsModel = (target, model)
+        return model
+    }
+
     func retryFloor() async { await choose(floor: floorCode, opening: wanted) }
 
-    func select(_ space: FloorSpace?) { selected = space?.code }
+    func select(_ space: FloorSpace?) {
+        // Every new opening starts by where it came from: a stored model never carries over.
+        directionsOpen = false
+        directionsModel = nil
+        selected = space?.code
+    }
 
     private func read(building: String, floor code: String, keepingOnFailure: Bool) async {
         let result: Floor

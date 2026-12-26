@@ -20,6 +20,7 @@ final class CampusSearchTests: XCTestCase {
         }
 
         func spaceTypes() async throws -> [SpaceType] { try types ?? { throw APIError.notFound }() }
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
         func buildings() async throws -> [Building] {
             [Building(code: "A", name: "Edificio A", campus: "C", floors: [BuildingFloor(code: "P1", name: "Piso 1", level: 1)])]
         }

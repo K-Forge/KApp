@@ -238,12 +238,30 @@ Contract 1.0.0 is `docs/api/damage-reports.openapi.yaml` (#401); the Prism mock 
    or below the place and each needs the level above, newest first), `GET /me/reports` and `GET /reports/{id}`. What is
    public is decided in the query: a `DISMISSED` or `WITHDRAWN` report of another is never fetched (`400` by `status`,
    `404` by id). The cursor carries a fingerprint of the filters and of the list (public or own), and a cursor of
-   another filter or list is `400`. `affectedByMe` is only the author's own until "also affects me" lands, and
+   another filter or list is `400`. `affectedByMe` is read from the affected documents (the author's own is always true), and
    `dismissalReason` is `null` until maintenance can dismiss.
-3. "Also affects me": a unique index on (report, account) makes joining idempotent; the count is a count of those
-   documents, never a read-modify-write. Closed reports are frozen.
-4. Maintenance: the state machine in one class with a conditional update on `status`; nobody validates or
-   dismisses their own report; the history is append only, with an architecture test that fails on any delete.
+3. **"Also affects me" is done (PR 3):** `PUT` and `DELETE /reports/{id}/affected`. The affected document's id is
+   report and person together, written with an upsert, so joining twice counts once. The report's `affectedCount` is
+   moved by a conditional update on its own document (status open) in the same transaction, written before the
+   quota and the log so a collision wastes the least, with 20 attempts instead of 6, which is the revision
+   counter Core asked for: a resolve or withdraw writes that document too, so MongoDB aborts the second and it is run
+   again. The author is already counted (`409` for them); a final report is frozen (`409`); what is not visible is
+   `404`. 60 real changes an hour, counted in the same transaction after touching the account's `reportQuota`
+   document (`429` with `Retry-After`); a repeat that changes nothing is not a change. The lists now read
+   `affectedByMe` from the affected documents. Withdraw and resolve add their own race tests against joining when
+   they land.
+4. **Closing moves are done (PR 4):** `POST /reports/{id}/withdraw` (author alone, `REPORTED`, nobody else joined),
+   `POST /maintenance/reports/{id}/resolve` and `/dismiss` (reason 10 to 300, never the author). One class,
+   `ReportMoves`, does the five things a closing needs in one transaction: the conditional update on the state (two
+   moves at once, the second is `409`), `$unset` of `openKey`, the author's `reportQuota.open` down by one (once,
+   because only the winner gets there), the history event, and the report document written so a racing join aborts
+   and retries against the closed report. `dismissalReason` is read from the `DISMISSED` event, only for its author.
+   `AppendOnlyTest` fails on any delete in the service except taking a person off a report. **Validate and start are done (PR 5a):** the same
+   `ReportMoves.move` now separates *moving* from *closing*: only a closing removes `openKey` and frees the author's
+   place, so validating and starting keep both (`ValidateTest` shows it). The outbox, the affected people and the quota collections are made ahead by `V004_ReportCollections`, so two first writes at once do not collide creating them. Validating writes one `reportOutbox` document
+   (`REPORT_VALIDATED`, id = kind + report, author, report, 10 points, time) in the same transaction, with nothing a
+   person typed in it; no one delivers it yet and it needs no new variable. Nobody validates their own report (`409`).
+   Still to come: maintenance's own reads (list, one, history), as PR 5b.
 5. Limits (5 new in 24 h, 60 changes an hour, 10 open, one open per category and place) and the points event in the
    outbox. Notices wait for the notification topic.
 

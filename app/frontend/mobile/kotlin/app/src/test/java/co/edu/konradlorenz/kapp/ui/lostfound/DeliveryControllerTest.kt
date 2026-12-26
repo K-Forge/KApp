@@ -160,11 +160,13 @@ class DeliveryControllerTest {
     fun `an old answer that comes after a new request does not count, only the new one`() {
         val first = CompletableDeferred<IssuedCode>()
         val second = CompletableDeferred<IssuedCode>()
-        val queue = ArrayDeque(listOf(first, second))
-        answer = { LostFoundResult.Ok(queue.removeFirst().await()) }
+        // Each call takes the answer of its own number: the first call is the one that is cleared.
+        val answers = listOf(first, second)
+        answer = { LostFoundResult.Ok(answers[asked - 1].await()) }
         val c = controller()
         c.request("c1")
-        wait { c.state == DeliveryState.Requesting }
+        // The first call must have gone out before clearing, or it never takes its place in the queue.
+        wait { asked == 1 }
         c.clear()
         c.request("c1")
         wait { asked == 2 }
@@ -173,5 +175,19 @@ class DeliveryControllerTest {
         first.complete(IssuedCode("11111111", serverNow.plus(Duration.ofMinutes(10)), serverNow))
         runBlocking { delay(150) }
         assertEquals("22222222", (c.state as DeliveryState.Shown).issued.code)
+    }
+
+    @Test
+    fun `the seconds shown go down with each tick so the screen has something to recompose on`() {
+        val c = controller()
+        c.request("c1")
+        wait { c.state is DeliveryState.Shown }
+        assertEquals(600L, c.seconds)
+        now += TimeUnit.SECONDS.toNanos(1)
+        c.tick()
+        assertEquals(599L, c.seconds)
+        now += TimeUnit.SECONDS.toNanos(59)
+        c.tick()
+        assertEquals(540L, c.seconds)
     }
 }

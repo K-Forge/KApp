@@ -30,6 +30,11 @@ final class MapModelTests: XCTestCase {
         func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
         func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
         func spaceTypes() async throws -> [SpaceType] { throw APIError.notFound }
+        private(set) var directionsAsked = 0
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions {
+            directionsAsked += 1
+            throw APIError.notFound
+        }
     }
 
     private func plan(_ code: String, spaces: [FloorSpace] = []) -> FloorPlan {
@@ -201,6 +206,87 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(model.focus, "x")
         XCTAssertNil(model.chosenMode)
         XCTAssertNil(model.openNotice)
+    }
+
+    func testTheStepsOfASpaceSurviveTheFloorBeingReadAgain() async throws {
+        let map = twoBuildings()
+        let model = MapModel(service: map)
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P2"))
+        let space = try XCTUnwrap(model.space)
+        let first = try XCTUnwrap(model.directions(for: space))
+        first.show()
+        try await Task.sleep(for: .milliseconds(100))
+        await model.refresh()
+        let again = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertTrue(first === again, "the same model, not a new one asking again")
+        XCTAssertTrue(again.isOpen)
+        XCTAssertEqual(map.directionsAsked, 1)
+    }
+
+    func testAnotherSpaceGetsItsOwnStepsAndStartsFolded() async throws {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P2"))
+        let first = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        first.show()
+        let other = FloorSpace(code: "y", name: "y", typeCode: "OTHER", shape: [])
+        XCTAssertFalse(first === model.directions(for: other))
+        XCTAssertFalse(try XCTUnwrap(model.directions(for: other)).isOpen)
+    }
+
+    func testFromAClassTheCardOpensWithTheStepsAskedAndFromASearchItDoesNot() async throws {
+        let map = twoBuildings()
+        let model = MapModel(service: map)
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P2").target, withDirections: true)
+        let model1 = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertTrue(model1.isOpen)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(map.directionsAsked, 1)
+
+        let search = MapModel(service: twoBuildings())
+        await search.load()
+        await search.open(result("x", building: "B", floor: "P2"))
+        XCTAssertFalse(try XCTUnwrap(search.directions(for: try XCTUnwrap(search.space))).isOpen)
+        XCTAssertFalse(search.directionsOpen)
+    }
+
+    func testTapCloseThenFromAClassOpensUnfoldedAndAsksOnce() async throws {
+        let map = twoBuildings()
+        let model = MapModel(service: map)
+        await model.load()
+        let target = result("x", building: "B", floor: "P2").target
+        await model.open(target)
+        let tapped = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertFalse(tapped.isOpen)
+        model.select(nil)
+        await model.open(target, withDirections: true)
+        let fromClass = try XCTUnwrap(model.directions(for: try XCTUnwrap(model.space)))
+        XCTAssertTrue(fromClass.isOpen)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(map.directionsAsked, 1)
+    }
+
+    func testFromAClassCloseThenTapOpensFolded() async throws {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        let target = result("x", building: "B", floor: "P2").target
+        await model.open(target, withDirections: true)
+        let space = try XCTUnwrap(model.space)
+        XCTAssertTrue(try XCTUnwrap(model.directions(for: space)).isOpen)
+        model.select(nil)
+        model.select(space)
+        XCTAssertFalse(try XCTUnwrap(model.directions(for: space)).isOpen)
+    }
+
+    func testTappingAnotherSpaceFoldsTheSectionOpenedFromAClass() async throws {
+        let model = MapModel(service: twoBuildings())
+        await model.load()
+        await model.open(result("x", building: "B", floor: "P2").target, withDirections: true)
+        XCTAssertTrue(model.directionsOpen)
+        model.select(FloorSpace(code: "y", name: "y", typeCode: "OTHER", shape: []))
+        XCTAssertFalse(model.directionsOpen)
     }
 
     func testABuildingTheListDoesNotHaveSelectsNothingAndSaysSo() async {
