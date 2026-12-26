@@ -247,9 +247,17 @@ class StudentJourneyTest {
         JsonNode days = week.json().path("days");
         JsonNode chosen = null;
         int classes = 0;
+        int withRoom = 0;
+        int withBuilding = 0;
         for (JsonNode oneDay : days) {
             for (JsonNode occurrence : oneDay) {
                 classes++;
+                if (!occurrence.path("room").asText("").isBlank()) {
+                    withRoom++;
+                }
+                if (!occurrence.path("buildingCode").asText("").isBlank()) {
+                    withBuilding++;
+                }
                 if (chosen == null && !occurrence.path("room").isNull() && !occurrence.path("room").asText("").isBlank()
                         && !occurrence.path("buildingCode").asText("").isBlank()) {
                     chosen = occurrence;
@@ -260,7 +268,8 @@ class StudentJourneyTest {
             fail("The week of " + weekStart + ", inside the period's own dates, has no classes");
         }
         if (chosen == null) {
-            fail("None of the " + classes + " classes of the week names a room and a building, so there is no room to open");
+            fail("None of the " + classes + " classes of the week names a room and a building (" + withRoom + " name a room, "
+                    + withBuilding + " a building), so there is no room to open");
         }
         String building = chosen.path("buildingCode").asText();
         String room = chosen.path("room").asText();
