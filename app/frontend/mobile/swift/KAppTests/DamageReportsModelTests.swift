@@ -200,8 +200,20 @@ final class DamageReportsModelTests: XCTestCase {
         guard case .loaded(let before, _, _, _) = m.listing else { return XCTFail() }
         XCTAssertEqual(before.map(\.id), ["piso-2"])
         let change = Task { await m.choose(building: "EC", floor: "P3") }
-        while slow.gate.isEmpty { await Task.yield() }
-        // The plan of the new floor is still not here: the list is the new place's, never the old one's.
+        // The map and the list are read at the same time: reaching the map's gate says nothing about the list. Wait for both, with
+        // a limit so a real failure ends the test instead of hanging the suite, and look at the list on every turn: the old
+        // place's report must never be on screen, not even before the new one arrives.
+        let deadline = Date().addingTimeInterval(10)
+        var sawOldList = false
+        while Date() < deadline {
+            // Once the place is the new floor (set synchronously by `choose`), the old floor's list is wrong on screen.
+            if m.place.floorCode == "P3", case .loaded(let items, _, _, _) = m.listing, items.map(\.id) == ["piso-2"] { sawOldList = true }
+            if !slow.gate.isEmpty, m.listing != .loading { break }
+            await Task.yield()
+        }
+        XCTAssertFalse(sawOldList, "the old place's reports were on screen")
+        XCTAssertFalse(slow.gate.isEmpty, "the map's read never started")
+        // The plan of the new floor is still not here: the list is the new place's.
         XCTAssertEqual(m.spaces, .loading)
         guard case .loaded(let during, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
         XCTAssertEqual(during.map(\.id), ["piso-3"])
