@@ -79,12 +79,14 @@ class PerimeterTest {
                 continue;
             }
             cases++;
-            if (status(Stack.GATEWAY, "GET", op.path(), null, FORGED) != 401) {
-                problems.add("h" + i + "a");
+            int anonymous = status(Stack.GATEWAY, "GET", op.path(), null, FORGED);
+            if (anonymous != 401) {
+                problems.add("h" + i + "a:" + anonymous);
             }
-            if (status(Stack.GATEWAY, "GET", op.path(), student.accessToken(), FORGED)
-                    != status(Stack.GATEWAY, "GET", op.path(), student.accessToken(), Map.of())) {
-                problems.add("h" + i + "b");
+            int plain = status(Stack.GATEWAY, "GET", op.path(), student.accessToken(), Map.of());
+            int forged = status(Stack.GATEWAY, "GET", op.path(), student.accessToken(), FORGED);
+            if (plain != forged) {
+                problems.add("h" + i + "b:" + plain + ">" + forged);
             }
         }
         System.out.println("PerimeterTest headers: " + cases + " reads asked with forged identity headers");
@@ -106,21 +108,23 @@ class PerimeterTest {
         int cases = 0;
         for (int i = 0; i < operations.size(); i++) {
             Operation op = operations.get(i);
-            // The password routes are closed (404) before anything is read; open operations ask for nothing.
-            if (op.open() || op.path().startsWith("/internal/") || op.path().startsWith("/auth/login") || op.path().startsWith("/auth/register")
-                    || op.path().startsWith("/auth/password") || op.path().startsWith("/auth/verify")) {
+            if (op.open() || op.path().startsWith("/internal/")) {
                 continue;
             }
             String base = at.get(serviceOf(op.path()));
             String path = op.path().replaceAll("\\{[^}]+}", ANY_ID);
             cases++;
-            if (status(base, op.method(), path, null, FORGED) != 401) {
-                problems.add("d" + i + "a");
+            // A development-only route is closed here, as on a server: 404 to everybody, before any token is read.
+            int anonymous = status(base, op.method(), path, null, FORGED);
+            if (anonymous != (op.developmentOnly() ? 404 : 401)) {
+                problems.add("d" + i + "a:" + anonymous);
             }
             // An upload asked with a JSON body is refused for its type before its role; AccessRulesTest asks it properly.
-            if (!op.multipart() && !op.roles().isEmpty() && op.roles().stream().noneMatch(student::has)
-                    && status(base, op.method(), path, student.accessToken(), Map.of()) != 403) {
-                problems.add("d" + i + "b");
+            if (!op.multipart() && !op.roles().isEmpty() && op.roles().stream().noneMatch(student::has)) {
+                int outsider = status(base, op.method(), path, student.accessToken(), Map.of());
+                if (outsider != (op.developmentOnly() ? 404 : 403)) {
+                    problems.add("d" + i + "b:" + outsider);
+                }
             }
         }
         // Service-to-service routes: without the shared secret, or with a wrong one, nothing.
