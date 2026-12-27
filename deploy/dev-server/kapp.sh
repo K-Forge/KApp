@@ -77,7 +77,7 @@ extras_on() {
   echo -n "Starting (about a minute)"
   for _ in $(seq 1 60); do
     healthy=$(COMPOSE_PROFILES=$ALL_PROFILES docker compose ps --format '{{.Service}} {{.Health}}' "${EXTRAS[@]}" | grep -c ' healthy$' || true)
-    [[ "$healthy" == 2 ]] && { echo; echo "On: users, programs and pensums answer through the gateway."; return 0; }
+    [[ "$healthy" == "${#EXTRAS[@]}" ]] && { echo; echo "On: users, programs and pensums answer through the gateway."; return 0; }
     echo -n "."
     sleep 5
   done
