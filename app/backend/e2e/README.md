@@ -9,6 +9,13 @@ backend's `./mvnw verify` never starts it. It needs a stack up, which the backen
 | Journey | What it covers |
 |---|---|
 | `StudentJourneyTest` | sign in through the test OIDC (code + PKCE), renew and the old refresh token stops working, semáforo, a plan with an elective read back and deleted, another student cannot see it, the room of a class opened on the map |
+| `ProfessorJourneyTest` | own profile, only the sections they teach, the room of one of them, `403` on the semáforo and the administrator's desk |
+| `StaffJourneyTest` | the map (a building, a room found and opened), `403` on what belongs to students and administrators |
+| `VisitorJourneyTest` | a day pass: sign in, read the map, nothing else |
+| `LostAndFoundJourneyTest` | hand-in by code, claims, Reception's decisions and delivery; nobody reads another's description |
+| `DamageReportJourneyTest` | report, join, validate, start and resolve or dismiss; the desk is Maintenance's and nobody rules on their own |
+
+The other test classes check access rules per operation, other people's data, the gateway's perimeter and the edge.
 
 ## What it runs against
 
