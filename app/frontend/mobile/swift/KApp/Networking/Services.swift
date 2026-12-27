@@ -199,7 +199,9 @@ extension RemoteMapService {
     }
 
     func ground(campus: String) async throws -> CampusGround {
-        try await client.request(.get, "api/map/campuses/\(try segment(campus))/ground")
+        // One path segment, as the codes below: a "/" would start another.
+        guard !campus.isEmpty, !campus.contains("/") else { throw APIError.badRequest(nil) }
+        return try await client.request(.get, "api/map/campuses/\(campus)/ground")
     }
 
     func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {
