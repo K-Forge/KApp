@@ -24,21 +24,25 @@ esac
 exit 0
 S
 # tailscale: records, and keeps what `funnel status` says in a file: opening writes the 8443 line, closing removes it.
-# A test can make any step fail (.funnel-open-fails, .funnel-off-fails), hang (.funnel-open-hangs), leave the entry
-# open after a close that said nothing (.funnel-sticky) or make `funnel status` unreadable (.funnel-status-fails).
+# A test can make any step fail (.funnel-open-fails, .funnel-off-fails), hang (.funnel-open-hangs, .funnel-off-hangs,
+# .funnel-status-hangs), leave the entry open after a close that said nothing (.funnel-sticky), open something that is
+# not public (.funnel-private) or make `funnel status` unreadable (.funnel-status-fails).
 cat > "$work/bin/tailscale" <<'S'
 #!/usr/bin/env bash
 echo "tailscale $*" >> "$CALLS"
 case "$1 $2" in
   "serve status") cat "$KAPP_DIR/.serve-status" 2>/dev/null || true ;;
   "funnel status")
+    [[ -e "$KAPP_DIR/.funnel-status-hangs" ]] && exec sleep 20
     [[ -e "$KAPP_DIR/.funnel-status-fails" ]] && { echo "failed to connect" >&2; exit 1; }
     cat "$KAPP_DIR/.funnel-status" 2>/dev/null || true ;;
   "funnel --bg")
     [[ -e "$KAPP_DIR/.funnel-open-hangs" ]] && exec sleep 20
     [[ -e "$KAPP_DIR/.funnel-open-fails" ]] && { echo "Funnel is not enabled on this account: visit https://login.example/enable" >&2; exit 1; }
-    echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status" ;;
+    said="Funnel on"; [[ -e "$KAPP_DIR/.funnel-private" ]] && said="tailnet only"
+    echo "https://host.example:8443 ($said)" > "$KAPP_DIR/.funnel-status" ;;
   "funnel --https=8443")
+    [[ -e "$KAPP_DIR/.funnel-off-hangs" ]] && exec sleep 20
     [[ -e "$KAPP_DIR/.funnel-off-fails" ]] && { echo "could not reach tailscaled" >&2; exit 1; }
     [[ -e "$KAPP_DIR/.funnel-sticky" ]] || rm -f "$KAPP_DIR/.funnel-status" ;;
 esac
@@ -146,12 +150,41 @@ saw "rm -sf edge"
 reset; touch "$KAPP_DIR/.funnel-open-hangs"
 KAPP_FUNNEL_TIMEOUT=1 kapp edge on && fail "edge on went ahead when Funnel hung"
 [[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind after a hung open"
-reset; touch "$KAPP_DIR/.funnel-sticky"
-printf 'x' > "$KAPP_DIR/.funnel-never-listed"
-# opened, but 8443 is not in Funnel's status afterwards: the stand-in's `funnel status` is made to fail
-touch "$KAPP_DIR/.funnel-status-fails"
-kapp edge on && fail "edge on said On without seeing 8443 in Funnel's status"
+# opened without complaint, but what Funnel's status then says about 8443 is that it is private
+reset; touch "$KAPP_DIR/.funnel-private"
+kapp edge on && fail "edge on said On without seeing 8443 as public in Funnel's status"
+saw "tailscale funnel --bg"
 [[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind when the open could not be checked"
+reset; touch "$KAPP_DIR/.funnel-status-fails"
+kapp edge on && fail "edge on went ahead without knowing whether 8443 is free"
+never "tailscale funnel --bg"
+
+echo "a Tailscale that never answers does not hang kapp"
+export KAPP_FUNNEL_TIMEOUT=1
+# Funnel not allowed on the node: opening waits for ever, and so does the close that undoes it.
+reset; touch "$KAPP_DIR/.funnel-open-hangs" "$KAPP_DIR/.funnel-off-hangs"
+SECONDS=0
+kapp edge on && fail "edge on went ahead when Funnel hung"
+(( SECONDS < 15 )) || fail "edge on took $SECONDS s with a Funnel that hangs"
+[[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind"
+saw "rm -sf edge"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-off-hangs"
+kapp edge off || fail "edge off with nothing listed: the close hung, and the status says closed"
+grep -q "^Off: the public entry is closed" "$work/out.txt" || fail "it did not say closed"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-off-hangs"; echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status"
+kapp edge off && fail "edge off said closed with 8443 still public"
+grep -q "^NOT CLOSED" "$work/out.txt" || fail "it did not say NOT CLOSED"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-off-hangs"
+kapp stop || fail "stop with a close that hangs and nothing listed"
+saw "compose stop"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-status-hangs"
+kapp edge off && fail "edge off said closed with a status that never came"
+grep -q "^NOT CLOSED" "$work/out.txt" || fail "it did not say NOT CLOSED"
+unset KAPP_FUNNEL_TIMEOUT
+
+echo "a Serve of the tailnet's own on 8443 is not a Funnel"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-sticky"; echo "https://host.example:8443 (tailnet only)" > "$KAPP_DIR/.funnel-status"
+kapp edge off || fail "edge off took a private Serve for an open Funnel"
 
 echo "on: a container that does not come up leaves no .edge, so a later start opens nothing"
 reset; touch "$KAPP_DIR/.up-fails"
