@@ -157,6 +157,8 @@ private struct DayRow: View {
     let place: (ClassOccurrence) -> String
     let onOpen: (ClassOccurrence) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The column of the hours grows with the letter, so "16:00" never breaks in two.
+    @ScaledMetric(relativeTo: .headline) private var timeWidth: CGFloat = 50
 
     var body: some View {
         switch item {
@@ -166,7 +168,7 @@ private struct DayRow: View {
                 .italic()
                 .foregroundStyle(KColor.textSoft)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 62)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : timeWidth + 12)
         case .lesson(let occurrence, let status):
             // With large text the time does not fit beside the name: it goes above it instead of breaking in two.
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
@@ -174,7 +176,8 @@ private struct DayRow: View {
                 Text(occurrence.startTime)
                     .font(KType.rowTitle)
                     .foregroundStyle(status == .finished ? KColor.textSoft : KColor.text)
-                    .frame(width: typeSize.isAccessibilitySize ? nil : 50, alignment: .leading)
+                    .lineLimit(1)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : timeWidth, alignment: .leading)
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(CourseName.shown(occurrence.courseName))
