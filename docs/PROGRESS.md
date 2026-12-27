@@ -35,7 +35,7 @@ folder.
 | Visitor day pass | Merged | A one-day token that opens the map and nothing else. Identity documents deleted after 30 days by a TTL index |
 | Android (Kotlin) | **Works on the dev server** | Sign-in, Inicio, Semáforo with plans, Horario, Perfil, Invitación and the map (floors, type icons, selection), checked as the test student and professor (#230). Dark mode (#204). A demo build with no network for evaluators |
 | iOS (Swift) | In progress | In `develop` since 2026-12-24: sign-in with a renewing session, tabs by profile role, Inicio's greeting, Perfil and Horario (#269, #283, #287, #290). Tested on the simulator, not yet end to end. Semáforo and Mapa are placeholders |
-| Dev server | Running | the-hive follows `develop`, with per-branch images on GHCR, through Tailscale only. Opening its API to the public is in #242 |
+| Dev server | Running | LABB follows `develop`, with per-branch images on GHCR, through Tailscale only. Opening its API to the public is in #242 |
 | Running it anywhere | Merged | `scripts/run-locally.sh` (and `.ps1`): the whole stack with a local MongoDB and fake sign-in, for evaluators only (#244, ADR 0010) |
 | Kubernetes and production | To review | Backend phase 6 (#59), reviewed after the Tercera entrega (#242) |
 | Notifications and community | Planned | Backend phases 7 and 8 (#60, #61) |

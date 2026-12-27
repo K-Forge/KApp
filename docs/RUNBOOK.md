@@ -150,7 +150,7 @@ Then start each stack as usual. Nothing is lost: the data lives in Atlas, and th
 their tags. Before running it, `docker ps --filter label=com.docker.compose.project=kapp` shows
 what it will remove, which can be another worktree's stack too.
 
-the-hive is not affected: its compose file is `deploy/dev-server/compose.yaml`, project
+LABB is not affected: its compose file is `deploy/dev-server/compose.yaml`, project
 `kapp-dev`.
 
 ---
