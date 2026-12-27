@@ -51,6 +51,7 @@ cat > "$work/runner" <<'RUN'
 #!/usr/bin/env bash
 echo "$1" >> "$RUN_LOG"
 [ "$1" != "${FAIL_JOB:-}" ] || exit 1
+[ "$1" != "${NOTRUN_JOB:-}" ] || exit 99          # could not start (Docker down): neither a pass nor a failure
 [ "$1" != "${DIRTY_JOB:-}" ] || echo x > stray.txt
 [ "$1" != "${COMMIT_JOB:-}" ] || git commit -q --allow-empty -m "chore: made while the jobs ran"
 if [ "$1" = "${MOVE_BASE_JOB:-}" ]; then
@@ -72,6 +73,12 @@ check "  published success on HEAD"      "$(sent)" "api repos/owner/name/statuse
 
 check "a job fails: exit 1"              "$(FAIL_JOB=backend run scripts/verify.sh)" "1"
 check "  publishes failure on HEAD"      "$(sent)" "api repos/owner/name/statuses/$head -f state=failure -f context=local/verify"
+
+check "a job that could not run: exit 4" "$(NOTRUN_JOB=backend run scripts/verify.sh)" "4"
+check "  publishes nothing, not even a failure" "$(cat "$GH_LOG")" ""
+has   "  says what did not run"          "$(cat "$work/out.log")" "did not run: backend"
+check "  a real failure beside it: exit 1" "$(NOTRUN_JOB=backend FAIL_JOB=portal run scripts/verify.sh)" "1"
+check "  still publishes the failure"    "$(sent)" "api repos/owner/name/statuses/$head -f state=failure -f context=local/verify"
 
 check "dry run runs nothing"             "$(run scripts/verify.sh --dry-run)" "0"
 check "  and publishes nothing"          "$(cat "$RUN_LOG" "$GH_LOG")" ""
