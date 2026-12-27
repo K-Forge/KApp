@@ -53,6 +53,12 @@ final class DemoSmokeTests: XCTestCase {
     private func scrollClear(_ app: XCUIApplication, _ element: XCUIElement, behindBar: Bool = true, behindPalette: Bool = false,
                              file: StaticString = #filePath, line: UInt = #line) {
         func limit() -> CGFloat? {
+            // Scrolling folds the bar into a circle: open it again to find where its top edge is.
+            if behindBar, !app.buttons["Perfil"].exists, app.buttons["Abrir la barra"].exists {
+                Thread.sleep(forTimeInterval: 1)
+                app.buttons["Abrir la barra"].tap()
+                Thread.sleep(forTimeInterval: 0.6)
+            }
             var edges: [CGFloat] = []
             if behindBar {
                 let profile = app.buttons["Perfil"]

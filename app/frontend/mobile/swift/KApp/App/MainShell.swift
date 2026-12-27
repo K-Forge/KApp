@@ -18,7 +18,7 @@ struct MainShell<Screen: View>: View {
 
     @State private var shrink = BarShrink()
     @State private var assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-    @State private var lastDrag: CGFloat = 0
+    @State private var lastOffset: CGFloat?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -26,7 +26,7 @@ struct MainShell<Screen: View>: View {
 
             screen(selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .simultaneousGesture(selection.foldsBar ? foldingDrag : nil)
+                .environment(\.barScroll) { scroll in follow(scroll) }
 
             if destinations.count > 1 {
                 KTabBar(
@@ -40,7 +40,7 @@ struct MainShell<Screen: View>: View {
                 )
             }
         }
-        .onChange(of: selection) { shrink.open() }
+        .onChange(of: selection) { shrink.open(); lastOffset = nil }
         .onChange(of: assistive) { shrink.enabled = !assistive; if assistive { shrink.open() } }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in refreshAssistive() }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in refreshAssistive() }
@@ -51,17 +51,18 @@ struct MainShell<Screen: View>: View {
         assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
     }
 
-    /// The finger on the content, read alongside the scroll view's own gesture: up is "reading further down".
-    private var foldingDrag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                let step = value.translation.height - lastDrag
-                lastDrag = value.translation.height
-                // A sideways swipe (a page of days, a carousel) is not a scroll.
-                guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                shrink.scrolled(-step)
-            }
-            .onEnded { _ in lastDrag = 0 }
+    /// The scroll view's real position: moving down the content folds the bar, moving back up opens it, and the top of
+    /// the content, or a screen with nothing to scroll, always opens it.
+    private func follow(_ scroll: BarScroll) {
+        guard selection.foldsBar else { return }
+        // The bounce past either end is not the finger: it would open the bar the moment the bottom is reached.
+        let offset = min(max(scroll.offset, 0), max(scroll.content - scroll.viewport, 0))
+        defer { lastOffset = offset }
+        guard scroll.scrollable, let last = lastOffset else {
+            if !scroll.scrollable || scroll.atTop { shrink.open() }
+            return
+        }
+        shrink.scrolled(offset - last, atTop: scroll.atTop)
     }
 }
 
@@ -96,13 +97,11 @@ struct KTabBar: View {
         GeometryReader { proxy in
             let full = proxy.size.width
             ZStack(alignment: .leading) {
-                if let context {
-                    ContextCapsule(context: context, enabled: collapsed) { onContext(context) }
+                // Not drawn at all while the bar is open, so nothing of it is read or tapped behind the tabs.
+                if let context, collapsed {
+                    ContextCapsule(context: context, enabled: true) { onContext(context) }
                         .padding(.leading, height + 10)
-                        .opacity(collapsed ? 1 : 0)
-                        .offset(y: collapsed ? 0 : 14)
-                        .allowsHitTesting(collapsed)
-                        .accessibilityHidden(!collapsed)
+                        .transition(.opacity.combined(with: .offset(y: 14)))
                 }
                 surface(full: full)
             }
@@ -143,7 +142,7 @@ struct KTabBar: View {
             .overlay {
                 if collapsed {
                     // Over the tabs, so a tap opens the bar instead of landing on the tab under it.
-                    Button(action: onOpen) { Color.clear }
+                    Button(action: onOpen) { Color.clear.contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Abrir la barra")
                 }
@@ -245,6 +244,18 @@ private struct ContextCapsule: View {
     let enabled: Bool
     let onTap: () -> Void
 
+    @ViewBuilder private func capsuleLine(_ text: String, fixed: Bool = true) -> some View {
+        let label = Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(KColor.textSoft)
+            .lineLimit(1)
+        if fixed {
+            label.fixedSize(horizontal: true, vertical: false)
+        } else {
+            label.minimumScaleFactor(0.7)
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 10) {
@@ -255,11 +266,13 @@ private struct ContextCapsule: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(KColor.text)
                             .lineLimit(1)
-                        if let line = context.line {
-                            Text(line)
-                                .font(.system(size: 12))
-                                .foregroundStyle(KColor.textSoft)
-                                .lineLimit(1)
+                        // The full line when it fits; if not, the time is the part that gives way, never the room.
+                        if let line = context.line, let short = context.shortLine {
+                            ViewThatFits(in: .horizontal) {
+                                capsuleLine(line)
+                                capsuleLine(short)
+                                capsuleLine(short, fixed: false)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

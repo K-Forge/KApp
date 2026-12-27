@@ -91,6 +91,24 @@ final class BottomBarTests: XCTestCase {
         XCTAssertEqual(context?.line, "En 25 minutos · Salón 612")
     }
 
+    func testTheTimeGivesWayBeforeTheRoom() {
+        let next = ScheduleFixtures.occurrence(start: "18:15", end: "20:30")
+        let context = BarContext.make(weeks: weeks([next], on: at(17, 50)), calendar: calendar, now: at(17, 50), hasMap: true, rooms: nil)
+        XCTAssertEqual(context?.shortLine, "25 min · Salón 612")
+        XCTAssertEqual(BarContext.shortDuration(75), "1 h 15 min")
+        XCTAssertEqual(BarContext.shortDuration(120), "2 h")
+        // The room is whole in both forms, whatever its name.
+        let long = BarContext.lesson(next, startsIn: 25, place: "Auditorio Principal, bloque norte, piso 3")
+        XCTAssertTrue(long.shortLine?.hasSuffix("Auditorio Principal, bloque norte, piso 3") == true)
+    }
+
+    func testAScreenThatDoesNotScrollIsNeverScrollable() {
+        XCTAssertFalse(BarScroll(offset: 0, content: 800, viewport: 800).scrollable)
+        XCTAssertTrue(BarScroll(offset: 0, content: 1400, viewport: 800).scrollable)
+        XCTAssertTrue(BarScroll(offset: -30, content: 1400, viewport: 800).atTop, "pulled past the top is the top")
+        XCTAssertFalse(BarScroll(offset: 120, content: 1400, viewport: 800).atTop)
+    }
+
     func testAClassUnderWayIsAhora() {
         let current = ScheduleFixtures.occurrence(start: "18:15", end: "20:30")
         let context = BarContext.make(weeks: weeks([current], on: at(19, 0)), calendar: calendar, now: at(19, 0), hasMap: true, rooms: nil)
