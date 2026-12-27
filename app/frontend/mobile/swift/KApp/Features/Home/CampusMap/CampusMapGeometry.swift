@@ -29,6 +29,8 @@ struct CampusMapGeometry: Equatable {
 
     let blocks: [[CGPoint]]
     let buildings: [Shape]
+    /// Who the city's data comes from, to be shown with the map.
+    let credit: String
 
     /// The narrowest square shown, so one small building still has its block around it.
     static let minimumSide: CGFloat = 70
@@ -46,6 +48,7 @@ struct CampusMapGeometry: Equatable {
             ring.filter { $0.count == 2 }.map { CGPoint(x: ($0[0] - lon) * eastPerDegree, y: (lat - $0[1]) * 110_540) }
         }
         blocks = ground.blocks.map(plane)
+        credit = ground.source
         self.buildings = here.compactMap { building in
             let rings = building.footprint.map { plane($0.ring) }.filter { $0.count > 2 }
             return rings.isEmpty ? nil : Shape(code: building.code, name: building.name, rings: rings)

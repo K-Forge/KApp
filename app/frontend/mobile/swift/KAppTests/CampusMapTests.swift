@@ -82,3 +82,138 @@ final class CampusMapTests: XCTestCase {
         XCTAssertEqual(ground.blocks.count, 1)
     }
 }
+
+/// What the map is asked to show, and when there is none.
+@MainActor
+final class CampusMapFocusTests: XCTestCase {
+    private let before = ScheduleFixtures.occurrence(building: "JAAB", start: "08:00", end: "10:00", course: "A")
+    private let next = ScheduleFixtures.occurrence(building: "EC", start: "10:30", end: "12:00", course: "B")
+
+    func testInClassItIsItsBuildingAndBeforeLeavingAlsoTheOneTheyComeFrom() {
+        let inClass = CampusMapFocus.make(.inClass(next, minutesLeft: 10, progress: 0.5, event: nil, next: nil), today: [before, next])
+        XCTAssertEqual(inClass, CampusMapFocus(target: "EC", color: next.color))
+        let leaving = CampusMapFocus.make(
+            .startingSoon(next, startsIn: 20, leaveIn: 16, walkMinutes: 4, progress: 0.3, event: nil), today: [before, next]
+        )
+        XCTAssertEqual(leaving, CampusMapFocus(target: "EC", origin: "JAAB", color: next.color))
+    }
+
+    func testWithNothingToPointAtItIsTheWholeCampus() {
+        for state in [NowState.unknown, .free(next: next, freeMinutes: 200), .doneForToday(next: nil), .noClassesToday(next: nil)] {
+            XCTAssertEqual(CampusMapFocus.make(state, today: [before, next]), CampusMapFocus())
+        }
+    }
+
+    private var file: URL!
+    private var store: CampusMapStore { CampusMapStore(file: file) }
+
+    override func setUp() {
+        file = FileManager.default.temporaryDirectory.appendingPathComponent("campus-\(UUID().uuidString).json")
+    }
+
+    func testAMapThatDoesNotAnswerIsNoMapAndIsAskedAgain() async {
+        let service = CampusService()
+        service.buildingsAnswer = .failure(APIError.offline)
+        let model = CampusMapModel(service: service, store: store)
+        await model.load()
+        XCTAssertNil(model.geometry)
+        await model.load()
+        XCTAssertEqual(service.asked, 2)
+    }
+
+    /// The public entry answers `404` to the ground until Backend opens it: no map, and no error anywhere.
+    func testA404ForTheGroundIsNoMapAndIsNotKept() async {
+        let service = CampusService()
+        service.groundAnswer = .failure(APIError.notFound)
+        let model = CampusMapModel(service: service, store: store)
+        await model.load()
+        XCTAssertNil(model.geometry)
+        XCTAssertNil(store.read())
+    }
+
+    func testTheKeptGroundIsDrawnWhenTheServerCannotBeReachedForIt() async {
+        let service = CampusService()
+        await CampusMapModel(service: service, store: store).load()
+
+        service.groundAnswer = .failure(APIError.offline)
+        let later = CampusMapModel(service: service, store: store)
+        await later.load()
+
+        XCTAssertNotNil(later.geometry)
+        XCTAssertNotNil(store.read())
+    }
+
+    func testAnUnchangedGroundIsAskedAboutWithItsETagAndNotReplaced() async {
+        let service = CampusService()
+        await CampusMapModel(service: service, store: store).load()
+        let kept = store.read()
+
+        service.groundAnswer = .success(.notModified)
+        let later = CampusMapModel(service: service, store: store)
+        await later.load()
+        await later.load()
+
+        XCTAssertNotNil(later.geometry)
+        XCTAssertEqual(store.read(), kept)
+        XCTAssertEqual(service.etags, [nil, "v1"], "asked once a session, with the tag of the copy")
+    }
+
+    func testAChangedGroundReplacesTheKeptOne() async {
+        let service = CampusService()
+        await CampusMapModel(service: service, store: store).load()
+
+        service.groundAnswer = .success(.fresh(CampusGround(campus: "Sede", source: "otra", blocks: []), etag: "v2"))
+        let later = CampusMapModel(service: service, store: store)
+        await later.load()
+
+        XCTAssertEqual(later.geometry?.credit, "otra")
+        XCTAssertEqual(store.read()?.etag, "v2")
+    }
+
+    func testADamagedCopyIsDeletedAndAskedForAgain() async throws {
+        try Data("{".utf8).write(to: file)
+        XCTAssertNil(store.read())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        try Data("{".utf8).write(to: file)
+        let service = CampusService()
+        await CampusMapModel(service: service, store: store).load()
+        XCTAssertEqual(service.etags, [nil])
+        XCTAssertEqual(store.read()?.etag, "v1")
+    }
+
+    func testAtAccessibilitySizesThereIsNoMapAndWithLargeTextASmallerOne() {
+        XCTAssertNil(CampusBackdrop.extraHeight(.accessibility1))
+        XCTAssertEqual(CampusBackdrop.extraHeight(.xxLarge), 130)
+        XCTAssertEqual(CampusBackdrop.extraHeight(.large), 190)
+    }
+}
+
+/// A map service with one square building, whose answers each test sets.
+private final class CampusService: MapService {
+    static let one = [Building(code: "A", name: "A", campus: "Sede", footprint: [
+        FootprintPart(ring: [[-74.0, 4.6], [-74.001, 4.6], [-74.001, 4.601], [-74.0, 4.6]]),
+    ])]
+
+    var buildingsAnswer: Result<[Building], APIError> = .success(one)
+    var groundAnswer: Result<Conditional<CampusGround>, APIError> =
+        .success(.fresh(CampusGround(campus: "Sede", source: "prueba", blocks: []), etag: "v1"))
+    private(set) var asked = 0
+    private(set) var etags: [String?] = []
+
+    func buildings() async throws -> [Building] {
+        asked += 1
+        return try buildingsAnswer.get()
+    }
+
+    func ground(campus: String, etag: String?) async throws -> Conditional<CampusGround> {
+        etags.append(etag)
+        return try groundAnswer.get()
+    }
+
+    func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
+    func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.notFound }
+    func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
+    func spaceTypes() async throws -> [SpaceType] { [] }
+    func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
+}

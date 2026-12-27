@@ -44,8 +44,9 @@ protocol MapService {
     func space(room: String, buildingCode: String) async throws -> SpaceDetail
     /// `GET /api/map/buildings`: every building with its floors, ordered by code.
     func buildings() async throws -> [Building]
-    /// `GET /api/map/campuses/{campus}/ground`: the city around a campus. `404` is a campus with no ground yet.
-    func ground(campus: String) async throws -> CampusGround
+    /// `GET /api/map/campuses/{campus}/ground`: the city around a campus, with `If-None-Match` when `etag` is the one
+    /// of the copy held. `404` is a campus with no ground.
+    func ground(campus: String, etag: String?) async throws -> Conditional<CampusGround>
     /// `GET /api/map/buildings/{code}/floors/{floorCode}`, with `If-None-Match` when `etag` is the
     /// one of the copy held. `404` is a floor that does not exist, never a network failure.
     func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan>
@@ -63,7 +64,7 @@ protocol MapService {
 
 extension MapService {
     func walk(from building: String, to room: String, building target: String) async throws -> Walk? { nil }
-    func ground(campus: String) async throws -> CampusGround { throw APIError.notFound }
+    func ground(campus: String, etag: String?) async throws -> Conditional<CampusGround> { throw APIError.notFound }
 }
 
 protocol SemaphoreService {
@@ -198,10 +199,10 @@ extension RemoteMapService {
         try await client.request(.get, "api/map/buildings")
     }
 
-    func ground(campus: String) async throws -> CampusGround {
+    func ground(campus: String, etag: String?) async throws -> Conditional<CampusGround> {
         // One path segment, as the codes below: a "/" would start another.
         guard !campus.isEmpty, !campus.contains("/") else { throw APIError.badRequest(nil) }
-        return try await client.request(.get, "api/map/campuses/\(campus)/ground")
+        return try await client.conditionalRequest("api/map/campuses/\(campus)/ground", etag: etag)
     }
 
     func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> {

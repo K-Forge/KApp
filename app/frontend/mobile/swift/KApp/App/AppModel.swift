@@ -196,6 +196,8 @@ final class Workspace {
     let semester: SemesterModel
     /// Mapa's state: the buildings read and the floors kept, born with the workspace.
     let map: MapModel
+    /// The campus Inicio draws behind its band.
+    let campus: CampusMapModel
     /// Lost objects, born with the workspace; nil where the build has no such service or the role may not use it.
     let lostFound: LostFoundModel?
     /// Damage reports, born with the workspace; nil where the build has no such service or the role may not use it.
@@ -227,6 +229,7 @@ final class Workspace {
         semaphore = SemaphoreModel(service: services.semaphore)
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)
+        campus = CampusMapModel(service: services.map)
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
         photo = session.isVisitor ? nil : services.avatar.map { ProfilePhotoModel(store: $0) }
@@ -273,6 +276,17 @@ final class Workspace {
                     act(on: .findRoom)
                 }
             }
+        }
+    }
+
+    /// Inicio's map was tapped: Mapa, on that building when there is one.
+    func showBuilding(_ code: String?) {
+        guard destinations.contains(.map) else { return }
+        selectedTab = .map
+        guard let code else { return }
+        Task {
+            await map.load()
+            await map.choose(building: code)
         }
     }
 

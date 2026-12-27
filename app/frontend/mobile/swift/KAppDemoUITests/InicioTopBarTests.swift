@@ -44,6 +44,18 @@ final class InicioTopBarTests: XCTestCase {
         XCTAssertTrue(app.buttons["Cómo llegar"].waitForExistence(timeout: 10) || app.staticTexts["Hora"].waitForExistence(timeout: 10), "the class opens")
     }
 
+    func testTheMapBehindTheBandOpensMapaOnThatBuilding() {
+        let app = launch()
+        let campus = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus: Edificio Central")).firstMatch
+        XCTAssertTrue(campus.waitForExistence(timeout: 20))
+        save(app, "inicio-con-mapa")
+        campus.tap()
+        let mapa = app.buttons["Mapa"]
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: mapa)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed)
+        XCTAssertTrue(app.staticTexts["Edificio Central"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     func testTheBellSaysThereAreNoNoticesYet() {
         let app = launch()
         app.buttons["Avisos"].tap()

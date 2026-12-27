@@ -14,6 +14,7 @@ struct HomeView: View {
     /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// What a row of the top sheet asked for, done once the sheet is gone.
     @State private var afterTopSheet: (() -> Void)?
 
@@ -27,6 +28,26 @@ struct HomeView: View {
         if workspace.destinations.contains(.semaphore) { await workspace.semester.load() }
     }
 
+    private func loadCampus() async {
+        if workspace.destinations.contains(.map) { await workspace.campus.load() }
+    }
+
+    /// The campus behind the band, when the role has a map, the service drew one and the letter leaves room for it.
+    private func backdrop(at date: Date) -> BandBackdrop? {
+        guard workspace.destinations.contains(.map), let geometry = workspace.campus.geometry,
+              let extra = CampusBackdrop.extraHeight(typeSize) else { return nil }
+        let now = AppClock.at(date)
+        let today: [ClassOccurrence] = if case .loaded(let weeks) = workspace.home.weeks {
+            weeks.classes(on: now, calendar: workspace.home.calendar) ?? []
+        } else {
+            []
+        }
+        let focus = CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
+        return BandBackdrop(extra: extra) { header, _ in
+            AnyView(CampusBackdrop(geometry: geometry, focus: focus, header: header) { workspace.showBuilding(focus.target) })
+        }
+    }
+
     var body: some View {
         BandScreen(
             title: greeting.title,
@@ -34,10 +55,12 @@ struct HomeView: View {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
                 async let semester: Void = loadSemester()
-                _ = await (profile, day, semester)
+                async let campus: Void = loadCampus()
+                _ = await (profile, day, semester, campus)
             },
             leading: AnyView(livingK(at: tick)),
             subtitle: workspace.home.nowText(at: AppClock.at(tick)).short,
+            backdrop: backdrop(at: tick),
             trailing: {
                 HStack(spacing: 0) {
                     BellButton { topSheet = .alerts }
@@ -76,6 +99,8 @@ struct HomeView: View {
             if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
         }
         .task { await loadSemester() }
+        // Apart from everything else: Inicio never waits for the map.
+        .task { if workspace.destinations.contains(.map) { await workspace.campus.load() } }
         .task {
             while !Task.isCancelled {
                 tick = Date()
