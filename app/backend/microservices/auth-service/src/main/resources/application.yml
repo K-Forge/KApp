@@ -22,8 +22,7 @@ spring:
           # auth-service were already up - a boot-order deadlock under docker compose.
           jwk-set-uri: ${KAPP_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
 
-  # Blank host is the local-dev default: VerificationMailer switches to logging the
-  # link instead of sending it, which is what makes KAPP_REQUIRE_EMAIL_VERIFICATION=true
+  # Blank host is the local-dev default: VerificationMailer sends nothing, which is what makes KAPP_REQUIRE_EMAIL_VERIFICATION=true
   # safe to turn on before an SMTP relay exists.
   mail:
     host: ${SPRING_MAIL_HOST:}
@@ -119,8 +118,8 @@ kapp:
     user-service-url: ${KAPP_USER_SERVICE_URL:http://user-service:8082}
 
     # Password sign-in, registration, verification and temporary passwords.
-    # Off by default, and in production: members sign in with Microsoft. Development, CI and the
-    # dev server turn it on; with it off those paths answer 404. See LocalSignInConfig.
+    # Off by default, and in production: members sign in with Microsoft. A developer's local compose
+    # turns it on; with it off those paths answer 404. See LocalSignInConfig.
     local-sign-in:
       enabled: ${KAPP_LOCAL_SIGN_IN:false}
 
@@ -133,3 +132,5 @@ kapp:
     verification-link-base: ${KAPP_VERIFICATION_LINK_BASE:http://localhost:8080/auth/verify}
     verification-ttl: ${KAPP_VERIFICATION_TTL:24h}
     mail-from: ${KAPP_MAIL_FROM:no-reply@konradlorenz.edu.co}
+    # With no relay, write the link and its token to the log. For a developer's own machine only.
+    log-verification-link: ${KAPP_LOG_VERIFICATION_LINK:false}

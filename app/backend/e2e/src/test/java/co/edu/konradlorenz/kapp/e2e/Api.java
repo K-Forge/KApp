@@ -80,19 +80,33 @@ final class Api {
 
     /** `403` and `404` and the like are answers a journey asserts on, so this one does not throw on them. */
     static Answer send(String method, String path, String accessToken, String body) {
+        return send(method, path, accessToken, body, "application/json");
+    }
+
+    /** The same, with the body's media type given: a route that takes an upload does not answer a JSON body. */
+    /** How many times a call waited out the gateway's limit: shown at the end of a run, to see where the time went. */
+    static final java.util.concurrent.atomic.AtomicInteger WAITS = new java.util.concurrent.atomic.AtomicInteger();
+
+    static Answer send(String method, String path, String accessToken, String body, String contentType) {
+        return sendTo(Stack.GATEWAY, method, path, accessToken, body, contentType);
+    }
+
+    /** The same, to another address than the gateway's: the public edge, in front of it. */
+    static Answer sendTo(String base, String method, String path, String accessToken, String body, String contentType) {
         try {
             for (int attempt = 0; ; attempt++) {
-                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(Stack.GATEWAY + path)).timeout(Duration.ofSeconds(30));
+                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(30));
                 if (accessToken != null) {
                     request.header("Authorization", "Bearer " + accessToken);
                 }
                 if (body != null) {
-                    request.header("Content-Type", "application/json");
+                    request.header("Content-Type", contentType);
                 }
                 request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
                 HttpResponse<String> response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
                 // The gateway limits the credential endpoints per minute; a journey that signs in several times waits it out.
                 if (response.statusCode() == 429 && attempt < 3) {
+                    WAITS.incrementAndGet();
                     long wait = response.headers().firstValueAsLong("Retry-After").orElse(20);
                     Thread.sleep(Math.min(wait, 65) * 1000);
                     continue;

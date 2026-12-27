@@ -1,0 +1,36 @@
+name: Direct push
+
+# main and develop only change through a pull request, and a private repository on the Free plan has no ruleset to
+# say so. This goes red when a commit reaches either one with no pull request behind it. It only tells: it cannot
+# undo the push. The local brakes (.githooks/pre-push, .claude/hooks/) are what try to prevent one.
+
+on:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pull-request:
+    name: Came through a pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout the check
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/check-push-has-pr.sh
+          sparse-checkout-cone-mode: false
+
+      # Everything from the event goes through env, never through ${{ }} inside run.
+      - name: Look for the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+        run: bash scripts/check-push-has-pr.sh

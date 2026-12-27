@@ -3,6 +3,8 @@ package co.edu.konradlorenz.kapp.gateway.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsWebFilter;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
@@ -28,7 +30,9 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
+    /** Before the rate limit: a refusal from there has to reach the portal readable, and a preflight is not counted. */
     @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     public CorsWebFilter corsWebFilter(
             @Value("${kapp.cors.allowed-origins:http://localhost:4200,http://localhost:5173}")
             List<String> allowedOrigins) {

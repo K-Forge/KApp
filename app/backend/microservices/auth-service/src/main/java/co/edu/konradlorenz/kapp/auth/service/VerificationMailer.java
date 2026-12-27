@@ -13,14 +13,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Delivers the verification link, or writes it to the log when there is no relay.
+ * Delivers the verification link.
  *
- * <p>The university has not provisioned a mailbox yet, so {@code SPRING_MAIL_HOST} is
- * blank on every developer laptop. Rather than making registration depend on mail that
- * cannot be sent, a blank host switches this to log mode: the link is printed at INFO and
- * a tester copies it. That is what makes
- * {@code KAPP_REQUIRE_EMAIL_VERIFICATION=true} safe to turn on locally, and it is why the
- * flag and the relay are separate settings.
+ * <p>The university has not provisioned a mailbox yet, so {@code SPRING_MAIL_HOST} is blank on
+ * every developer laptop. With no relay nothing is sent, and the log says only that: the link holds
+ * a token, and a log is read by more people than a mailbox. A developer who needs the link turns on
+ * {@code kapp.auth.log-verification-link}, which works only while password sign-in is on too.
  *
  * <p>Sending is best effort by design. A relay that is down must not turn a successful
  * registration into a failed one - the account exists, and
@@ -34,13 +32,16 @@ public class VerificationMailer {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final RegistrationProperties properties;
     private final String mailHost;
+    private final boolean localSignIn;
 
     public VerificationMailer(ObjectProvider<JavaMailSender> mailSender,
                               RegistrationProperties properties,
-                              @Value("${spring.mail.host:}") String mailHost) {
+                              @Value("${spring.mail.host:}") String mailHost,
+                              @Value("${kapp.auth.local-sign-in.enabled:false}") boolean localSignIn) {
         this.mailSender = mailSender;
         this.properties = properties;
         this.mailHost = mailHost;
+        this.localSignIn = localSignIn;
     }
 
     /**
@@ -55,10 +56,14 @@ public class VerificationMailer {
                 + "token=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
 
         if (!hasRelay()) {
-            log.info("""
-                    No SMTP relay configured (spring.mail.host is blank), so the verification \
-                    e-mail was not sent. Use this link to confirm the address: {}""",
-                    link);
+            if (properties.logVerificationLink() && localSignIn) {
+                log.info("""
+                        No SMTP relay configured (spring.mail.host is blank), so the verification \
+                        e-mail was not sent. Use this link to confirm the address: {}""",
+                        link);
+            } else {
+                log.info("No SMTP relay configured (spring.mail.host is blank), so the verification e-mail was not sent");
+            }
             return;
         }
 

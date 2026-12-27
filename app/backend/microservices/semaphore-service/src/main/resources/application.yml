@@ -35,6 +35,9 @@ kapp:
     # Which SINU the students' records are read from. `fake` serves the invented student of
     # docs/api/sinu/ while the university has not opened SINU; there is no other adapter yet.
     adapter: ${KAPP_SINU_ADAPTER:fake}
+    fake:
+      # The test SINU's second invented student, by e-mail. Empty: everybody is the first one. Only the e2e stack sets it.
+      second-student-email: ${KAPP_FAKE_SINU_SECOND_STUDENT:}
   semaphore:
     # A student's record read from SINU is kept this long, and no longer: nothing academic is stored.
     record-cache: ${KAPP_RECORD_CACHE:5m}

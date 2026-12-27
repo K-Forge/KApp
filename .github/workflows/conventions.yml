@@ -76,6 +76,24 @@ jobs:
           esac
           exit "$status"
 
+      # The brakes against pushing to main or develop (.githooks/pre-push and .claude/hooks/) are a script
+      # and a hook nobody reads until they fail, so a change to either is tried here, against a local bare
+      # remote. It takes seconds and talks to nothing. Not on the merge queue, where nothing changes.
+      - name: Try the push brakes
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-push-guards.sh
+
+      # Same for scripts/verify.sh, which decides when the `local/verify` status may be published: its tests
+      # use a stub for `gh` and for every job, so nothing real runs.
+      - name: Try the local verification script
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-verify.sh
+
+      # And the check that direct-push.yml runs on every push to main or develop, with a stub for `gh`.
+      - name: Try the direct push check
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-check-push-has-pr.sh
+
   contributing:
     # Deliberately NOT required: a change to the organization's guide would otherwise block every open
     # pull request here until someone syncs. The red mark on the pull request is the reminder.

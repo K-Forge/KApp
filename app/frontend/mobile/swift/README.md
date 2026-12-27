@@ -206,8 +206,7 @@ replaces it once the iOS app is registered in the test tenant.
 
 A build with `Config/Server.local.xcconfig` signs in with Microsoft through [MSAL](https://github.com/AzureAD/microsoft-authentication-library-for-objc)
 (`KApp/SignIn/MSALSignIn.swift`, ADR 0003), the only dependency of the app, pinned to an exact version. The `KApp Demo`
-target does not link it. The sign-in is the authorization code with PKCE in the system's web authentication session
-(a private one), for the tenant of the university only, with the scope `User.Read`; its ID token goes to
+target does not link it. The sign-in is the authorization code with PKCE, for the tenant of the university only, with the scope `User.Read`; its ID token goes to
 `POST /auth/microsoft`.
 
 - **Redirect:** `msauth.<bundle identifier>://auth`, declared in `Config/KApp-Info.plist` together with
@@ -216,8 +215,15 @@ target does not link it. The sign-in is the authorization code with PKCE in the 
   uses its own bundle identifier as the group, which MSAL's header describes as "your private keychain group, which is
   available only to your application": no Keychain Sharing capability. MSAL does need the app to be signed with a team
   (an unsigned build says `-42008`), so it cannot run in CI; unit tests cover what does not need Microsoft.
-- **No Microsoft token is kept.** MSAL's cache is emptied as soon as the ID token is in hand, and before each sign-in.
-  Only KApp's own session is stored.
+- **Two ways in.** With Microsoft Authenticator installed, the sign-in goes through it (the broker): the person
+  picks the account there and comes back through the redirect. Without it, it is the system's web authentication session,
+  private, so no cookies are shared. Both were designed in MSAL's documentation; which one a phone takes was seen on an
+  iPhone (with the Authenticator, the broker).
+- **KApp keeps no Microsoft token.** MSAL's cache, in the app's own keychain group, is emptied as soon as the ID token
+  is in hand and before each sign-in; only KApp's own session is stored. What the Authenticator keeps for the account
+  is its own, outside the app, and MSAL's documentation does not say whether clearing the app's cache reaches it.
+- **The log** (`signin` category, kinds and numbers only) says whether a sign-in stopped at Microsoft or at KApp's own
+  server, which the person reads as the same text when neither answers.
 - **What the person reads:** closing the page says nothing; no connection, a server that does not answer, an account
   Microsoft refuses and an account KApp refuses each have their own message.
 - A debug launch argument (`-KAppAPI`, `-KAppBaseURL`) keeps the stand-ins that go with the mocks and the local stack.

@@ -43,6 +43,9 @@ const SERVICE_USERS = [
   { db: "kapp_user", user: "kapp_user_user", password: process.env.MONGO_USER_PASSWORD },
   { db: "kapp_semaphore", user: "kapp_semaphore_user", password: process.env.MONGO_SEMAPHORE_PASSWORD },
   { db: "kapp_map", user: "kapp_map_user", password: process.env.MONGO_MAP_PASSWORD },
+  { db: "kapp_notification", user: "kapp_notification_user", password: process.env.MONGO_NOTIFICATION_PASSWORD },
+  { db: "kapp_lost_and_found", user: "kapp_lost_and_found_user", password: process.env.MONGO_LOST_AND_FOUND_PASSWORD },
+  { db: "kapp_report", user: "kapp_report_user", password: process.env.MONGO_REPORT_PASSWORD },
 ];
 
 // ── 1. Replica set ──────────────────────────────────────────────────────────────────

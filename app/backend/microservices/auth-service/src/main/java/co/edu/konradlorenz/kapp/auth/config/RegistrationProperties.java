@@ -32,6 +32,10 @@ import java.util.List;
  *                                 appended as {@code ?token=...}
  * @param verificationTtl          how long a verification token stays valid
  * @param mailFrom                 the From address on verification e-mails
+ * @param logVerificationLink      with no SMTP relay, write the link, token included, to the log so
+ *                                 that a developer can follow it. Off by default: only the local
+ *                                 compose file turns it on, and it does nothing unless password
+ *                                 sign-in is on too
  */
 @ConfigurationProperties(prefix = "kapp.auth")
 public record RegistrationProperties(
@@ -39,7 +43,8 @@ public record RegistrationProperties(
         boolean requireEmailVerification,
         String verificationLinkBase,
         Duration verificationTtl,
-        String mailFrom
+        String mailFrom,
+        boolean logVerificationLink
 ) {
     public RegistrationProperties {
         allowedEmailDomains = allowedEmailDomains == null || allowedEmailDomains.isEmpty()

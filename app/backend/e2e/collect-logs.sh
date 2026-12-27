@@ -18,24 +18,43 @@ mkdir -p "$out"
 cd "$dir"
 
 compose() {
-  KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e docker compose --profile local-db --profile academic --profile map "$@"
+  KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report "$@"
 }
 
-# The values generated for this run, one per line, in the environment of the checker and nowhere else.
-secrets=""
-if [ -f .env ]; then
-  while IFS= read -r line; do
-    case "$line" in
-      MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
-        value=${line#*=}; value=${value#\'}; value=${value%\'}
-        [ -n "$value" ] && secrets+="$value"$'\n'
-        ;;
-    esac
-  done < .env
-fi
+# A check that read nothing must not say "clean": every way of reading nothing below is a failure of its own.
+fail() { echo "collect-logs: $1" >&2; exit 1; }
 
-for service in $(compose config --services 2>/dev/null); do
-  compose logs --no-color --no-log-prefix "$service" > "$out/$service.raw" 2>&1 || true
+# The values generated for this run, one per line, in the environment of the checker and nowhere else. The three kinds
+# must all be there: without them the check for a leaked secret would look for nothing.
+secrets=""
+found_kinds=0
+[ -f .env ] || fail "there is no .env with the values generated for this run, so a leaked value could not be found"
+for kind in 'MONGO_.*_PASSWORD' 'KAPP_INTERNAL_TOKEN' 'KAPP_JWT_PRIVATE_KEY'; do
+  seen=0
+  while IFS= read -r line; do
+    value=${line#*=}; value=${value#\'}; value=${value%\'}
+    if [ -n "$value" ]; then secrets+="$value"$'\n'; seen=1; fi
+  done < <(grep -E "^${kind}=" .env)
+  [ "$seen" = 1 ] && found_kinds=$((found_kinds + 1))
+done
+[ "$found_kinds" = 3 ] || fail "the .env does not hold all three kinds of generated value (database password, internal token, signing key)"
+
+services=$(compose config --services) || fail "docker compose could not list the stack's services"
+[ -n "$services" ] || fail "the stack lists no services"
+for needed in api-gateway auth-service user-service semaphore-service schedule-service map-service notification-service lost-and-found-service report-service; do
+  grep -qx "$needed" <<< "$services" || fail "the stack lists no service called $needed"
+done
+
+for service in $services; do
+  compose logs --no-color --no-log-prefix "$service" > "$out/$service.raw" 2>&1 \
+    || fail "docker compose could not read the log of $service"
+  case "$service" in
+    api-gateway|auth-service|user-service|semaphore-service|schedule-service|map-service|notification-service|lost-and-found-service|report-service)
+      [ -s "$out/$service.raw" ] || fail "the log of $service is empty, so there was nothing to check"
+      # A service that started says so; an error from compose instead of a log would not.
+      grep -q "Started " "$out/$service.raw" || fail "the log of $service does not show that it started, so it is not a log"
+      ;;
+  esac
 done
 
 KAPP_E2E_SECRETS="$secrets" python3 - "$out" <<'PY'

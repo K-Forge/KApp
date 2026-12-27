@@ -10,6 +10,7 @@ import co.edu.konradlorenz.kapp.semaphore.sinu.SinuStudent;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -38,15 +39,36 @@ public class FakeSinuRecordAdapter implements SinuRecordPort {
     static final String EXAMPLE = "sinu/example.json";
 
     private final Clock clock;
-    private final Example example;
+    /** The second invented student, kept apart from the example: only a stack that names their e-mail serves it. */
+    static final String SECOND = "sinu/example-second.json";
 
-    public FakeSinuRecordAdapter(Clock clock, ObjectMapper json) {
+    private final Example example;
+    private final Example second;
+    private final String secondEmail;
+
+    /**
+     * @param secondStudentEmail the e-mail of the second invented student, or empty, which is the default: then
+     *                           every student is the first one. Only a stack that tests two people apart sets it.
+     */
+    public FakeSinuRecordAdapter(Clock clock, ObjectMapper json,
+                                 @Value("${kapp.sinu.fake.second-student-email:}") String secondStudentEmail) {
         this.clock = clock;
-        try (InputStream in = new ClassPathResource(EXAMPLE).getInputStream()) {
-            this.example = json.readValue(in, Example.class);
+        this.example = read(json, EXAMPLE);
+        this.secondEmail = secondStudentEmail == null ? "" : secondStudentEmail.trim();
+        this.second = this.secondEmail.isEmpty() ? null : read(json, SECOND);
+    }
+
+    private static Example read(ObjectMapper json, String resource) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
+            return json.readValue(in, Example.class);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the test SINU's record " + EXAMPLE, e);
+            throw new UncheckedIOException("Could not read the test SINU's record " + resource, e);
         }
+    }
+
+    /** The second student's record for their e-mail, the first one's for everybody else. */
+    private Example of(SinuPerson person) {
+        return second != null && secondEmail.equalsIgnoreCase(person.email()) ? second : example;
     }
 
     @Override
@@ -62,14 +84,14 @@ public class FakeSinuRecordAdapter implements SinuRecordPort {
 
     @Override
     public Optional<SinuStudent> student(SinuPerson person) {
-        Person p = example.person();
+        Person p = of(person).person();
         return Optional.of(new SinuStudent(p.programCode(), p.pensumCode(), p.currentLevel()));
     }
 
     @Override
     public List<SinuRecord> records(SinuPerson person) {
         int shift = semesters(examplePeriod(), current());
-        return example.records().stream()
+        return of(person).records().stream()
                 .map(r -> new SinuRecord(r.sinuCode(), r.name(), r.status(), moved(r.period(), shift), r.grade()))
                 .toList();
     }

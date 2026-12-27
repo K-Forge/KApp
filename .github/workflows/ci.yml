@@ -81,7 +81,7 @@ jobs:
           # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
           out ios       'app/frontend/mobile/swift/|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           # The journeys read the services, the contracts, the compose file and the scripts that generate the run's secrets.
-          out e2e       'app/backend/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
+          out e2e       'app/backend/|deploy/dev-server/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
@@ -140,10 +140,24 @@ jobs:
     env:
       KAPP_STACK: e2e
       KAPP_PROJECT: kapp-e2e
+      # What a server runs: the password routes are closed, and answer 404. The journeys sign in with Microsoft only.
+      KAPP_LOCAL_SIGN_IN: "false"
+      # Lost and found tells a person about their claim through notification-service: the ownership test waits for one.
+      KAPP_NOTIFICATION_SERVICE_URL: http://notification-service:8086
+      # A second invented student in the test SINU, so that the ownership test can tell two students' data apart.
+      KAPP_FAKE_SINU_SECOND_STUDENT: estudiante2@kforge.dev
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The edge's nginx.conf is generated from routes.json; the file in the repository is what is tested.
+      - name: Check the edge's configuration is in step with its routes
+        run: python3 app/backend/edge/generate.py --check
+
+      # kapp.sh and agent.sh against stand-ins for docker and tailscale: what they ask for, in what order, with which profiles.
+      - name: Try the dev server's scripts
+        run: bash deploy/dev-server/test-kapp.sh
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -164,14 +178,14 @@ jobs:
           bash scripts/generate-jwt-keys.sh > /dev/null
           while IFS= read -r line; do
             case "$line" in
-              MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*)
+              MONGO_*_PASSWORD=*|KAPP_INTERNAL_TOKEN=*|KAPP_JWT_PRIVATE_KEY=*|KAPP_LOST_AND_FOUND_CODE_SECRET=*)
                 value=${line#*=}; value=${value#\'}; value=${value%\'}
                 [ -n "$value" ] && echo "::add-mask::$value"
                 ;;
             esac
           done < app/backend/microservices/.env
 
-      # Builds the six images from this commit. It READS the layers dev-images wrote (the same scopes) and never
+      # Builds the nine images from this commit. It READS the layers dev-images wrote (the same scopes) and never
       # writes them: a run of this job must not push out the cache the development server's images are built from.
       # A run only sees the cache of its own branch, the pull request's base and the default branch, so the first
       # run of a branch builds cold.
@@ -229,18 +243,124 @@ jobs:
           tags: kapp/map-service:e2e
           cache-from: type=gha,scope=map-service-amd64
 
+
+      - name: Build notification-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/notification-service/Dockerfile
+          load: true
+          tags: kapp/notification-service:e2e
+          cache-from: type=gha,scope=notification-service-amd64
+
+      - name: Build lost-and-found-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/lost-and-found-service/Dockerfile
+          load: true
+          tags: kapp/lost-and-found-service:e2e
+          cache-from: type=gha,scope=lost-and-found-service-amd64
+
+      - name: Build report-service
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/microservices
+          file: app/backend/microservices/report-service/Dockerfile
+          load: true
+          tags: kapp/report-service:e2e
+          cache-from: type=gha,scope=report-service-amd64
       - name: Start the stack
         working-directory: app/backend/microservices
-        run: docker compose --profile local-db --profile academic --profile map up -d --no-build --wait --wait-timeout 300
+        run: docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report up -d --no-build --wait --wait-timeout 300
+
+      # The public edge in front of the gateway, as a server runs it: no root, a read-only file system, no capability.
+      - name: Build the edge
+        uses: docker/build-push-action@v7
+        with:
+          context: app/backend/edge
+          load: true
+          tags: kapp/edge:e2e
+
+      - name: Start the edge
+        run: |
+          docker run -d --name e2e-edge --network host --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges kapp/edge:e2e
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18443/edge-health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "the edge did not answer its health check"; docker logs e2e-edge 2>&1 | tail -20; exit 1
+
+      # A second edge, made by the same generator, in front of a server that answers with the headers it was sent:
+      # the only way to see what the edge keeps from a caller and what it drops.
+      - name: Start an edge in front of an echo
+        run: |
+          python3 app/backend/edge/test/echo.py 18081 &
+          python3 app/backend/edge/generate.py --test-conf "$RUNNER_TEMP/edge-echo.conf" --upstream 127.0.0.1:18081 --port 18444
+          docker run -d --name e2e-edge-echo --network host --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -v "$RUNNER_TEMP/edge-echo.conf:/etc/nginx/nginx.conf:ro" kapp/edge:e2e
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18444/edge-health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "the edge in front of the echo did not answer"; docker logs e2e-edge-echo 2>&1 | tail -20; exit 1
+
+      # Where each service listens inside the stack's network, which a Linux runner reaches: PerimeterTest asks
+      # them without going through the gateway.
+      - name: Find each service's own address
+        run: |
+          out=""
+          for entry in auth:8081 user:8082 semaphore:8083 schedule:8084 map:8085 notification:8086 lost-and-found:8087 report:8088; do
+            name=${entry%:*}
+            ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "e2e-$name-service")
+            out="$out${out:+,}$name=http://$ip:${entry#*:}"
+          done
+          echo "KAPP_E2E_DIRECT=$out" >> "$GITHUB_ENV"
 
       - name: Walk the journeys
+        env:
+          KAPP_E2E_EDGE: http://127.0.0.1:18443
+          KAPP_E2E_EDGE_ECHO: http://127.0.0.1:18444
         run: app/backend/microservices/mvnw -B -ntp -f app/backend/e2e/pom.xml verify
+
+      # Only when the stack did not come up: which services stopped, and the few lines in which Spring says why
+      # (its startup report). The generated values are masked in this log, and what a service writes before it
+      # has started holds no token and no address.
+      - name: Say which service did not start
+        if: ${{ failure() }}
+        run: |
+          for name in $(docker ps -a --filter "label=com.docker.compose.project=kapp-e2e" \
+                          --filter "status=exited" --format '{{.Names}}'); do
+            echo "::group::$name stopped"
+            docker logs --tail 80 "$name" 2>&1 \
+              | grep -E 'APPLICATION FAILED|^Description|^Action|Caused by|Error creating bean|must not|is required|Unable to' \
+              | cut -c1-240 | head -12
+            echo "::endgroup::"
+          done
 
       # Always: the logs are checked even when the journeys pass. The step fails when a log holds a token, an
       # address or a generated secret, and says which service and which kind, never the line.
       - name: Check the services' logs
         if: ${{ always() }}
         run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs"
+
+      # How long a session that was already issued keeps working after its rights are taken away: its token's own
+      # expiry. auth-service is started again with a one-minute token so the wait is short, after the logs of the
+      # first run were checked, and its logs are checked again.
+      - name: Measure how long an old token lasts
+        working-directory: app/backend/microservices
+        env:
+          KAPP_JWT_TTL: 1m
+          KAPP_E2E_MEASURE_EXPIRY: "true"
+        run: |
+          docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report up -d --no-build --no-deps --wait --wait-timeout 180 auth-service
+          ./mvnw -B -ntp -f ../e2e/pom.xml test -Dtest=RevocationTest
+
+      - name: Check the services' logs after the measurement
+        if: ${{ always() }}
+        run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs-after"
 
       - name: Upload the redacted logs
         if: ${{ failure() }}
@@ -250,6 +370,12 @@ jobs:
           path: ${{ runner.temp }}/e2e-logs/*.log
           retention-days: 7
           if-no-files-found: ignore
+
+      # The reports of the access rules are not kept: a failure there can say which operation let a caller in, and an
+      # artifact of this repository is public. The log carries only counts and codes.
+      - name: Drop the access rules' reports
+        if: ${{ failure() }}
+        run: rm -f app/backend/e2e/target/surefire-reports/*AccessRulesTest*
 
       - name: Upload the journeys' reports
         if: ${{ failure() }}
@@ -264,7 +390,10 @@ jobs:
       - name: Take the stack down
         if: ${{ always() }}
         working-directory: app/backend/microservices
-        run: docker compose --profile local-db --profile academic --profile map down -v --remove-orphans
+        run: |
+          docker rm -f e2e-edge e2e-edge-echo || true
+          pkill -f 'edge/test/echo.py' || true
+          docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report down -v --remove-orphans
 
   openapi:
     name: Lint OpenAPI contracts

@@ -1,0 +1,317 @@
+{
+  "about": "A second invented student, for telling two people apart: the same pensum 1015 as example.json, another level, other courses taken and another timetable. Nothing here is real: not the person, the professors, the section codes or the rooms. Served only when a stack names this student's e-mail in KAPP_FAKE_SINU_SECOND_STUDENT; the electiveBank is example.json's.",
+  "person": {
+    "email": "segundo.estudiante@konradlorenz.edu.co",
+    "name": "ESTUDIANTE PRUEBA SEGUNDO",
+    "profile": "STUDENT",
+    "programCode": "506",
+    "programName": "Ingeniería de sistemas",
+    "pensumCode": "1015",
+    "pensumName": "Pensum Ingenieria de sistemas vigente",
+    "currentLevel": 3
+  },
+  "timetable": {
+    "period": "20271",
+    "sections": [
+      {
+        "sectionCode": "3201",
+        "sinuCode": "13015",
+        "courseName": "CÁLCULO II",
+        "level": 3,
+        "credits": 3,
+        "totalHours": 64,
+        "group": "11",
+        "subgroup": null,
+        "professor": "DOCENTE EJEMPLO SEIS",
+        "sede": "Sede Principal",
+        "meetings": [
+          {
+            "dayOfWeek": "MONDAY",
+            "startTime": "09:15",
+            "endTime": "11:30",
+            "blocks": 3,
+            "periods": [
+              {
+                "from": "2027-02-01",
+                "to": "2027-03-15",
+                "room": "305"
+              },
+              {
+                "from": "2027-03-29",
+                "to": "2027-05-24",
+                "room": "305"
+              }
+            ]
+          },
+          {
+            "dayOfWeek": "THURSDAY",
+            "startTime": "07:00",
+            "endTime": "08:30",
+            "blocks": 2,
+            "periods": [
+              {
+                "from": "2027-02-04",
+                "to": "2027-03-18",
+                "room": "305"
+              },
+              {
+                "from": "2027-04-08",
+                "to": "2027-05-27",
+                "room": "305"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionCode": "3202",
+        "sinuCode": "54034",
+        "courseName": "CINEMÁTICA",
+        "level": 3,
+        "credits": 3,
+        "totalHours": 64,
+        "group": "11",
+        "subgroup": null,
+        "professor": "DOCENTE EJEMPLO SIETE",
+        "sede": "Sede Principal",
+        "meetings": [
+          {
+            "dayOfWeek": "TUESDAY",
+            "startTime": "09:15",
+            "endTime": "11:30",
+            "blocks": 3,
+            "periods": [
+              {
+                "from": "2027-02-02",
+                "to": "2027-03-16",
+                "room": "412"
+              },
+              {
+                "from": "2027-03-30",
+                "to": "2027-05-25",
+                "room": "412"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionCode": "3203",
+        "sinuCode": "31014",
+        "courseName": "TÉCNICAS DE PROGRAMACIÓN II",
+        "level": 3,
+        "credits": 3,
+        "totalHours": 48,
+        "group": "11",
+        "subgroup": null,
+        "professor": "DOCENTE EJEMPLO OCHO",
+        "sede": "Sede Principal",
+        "meetings": [
+          {
+            "dayOfWeek": "WEDNESDAY",
+            "startTime": "14:00",
+            "endTime": "16:15",
+            "blocks": 3,
+            "periods": [
+              {
+                "from": "2027-02-03",
+                "to": "2027-03-17",
+                "room": "203"
+              },
+              {
+                "from": "2027-03-31",
+                "to": "2027-05-26",
+                "room": "203"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionCode": "3204",
+        "sinuCode": "54033",
+        "courseName": "ESTRUCTURAS DE DATOS",
+        "level": 3,
+        "credits": 3,
+        "totalHours": 64,
+        "group": "11",
+        "subgroup": null,
+        "professor": "DOCENTE EJEMPLO SEIS",
+        "sede": "Sede Principal",
+        "meetings": [
+          {
+            "dayOfWeek": "FRIDAY",
+            "startTime": "07:00",
+            "endTime": "09:15",
+            "blocks": 3,
+            "periods": [
+              {
+                "from": "2027-02-05",
+                "to": "2027-03-19",
+                "room": "508"
+              },
+              {
+                "from": "2027-04-02",
+                "to": "2027-05-28",
+                "room": "508"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionCode": "3205",
+        "sinuCode": "73081",
+        "courseName": "INGLÉS INTERMEDIO ALTO",
+        "level": 3,
+        "credits": 2,
+        "totalHours": 64,
+        "group": "12",
+        "subgroup": null,
+        "professor": "DOCENTE EJEMPLO NUEVE",
+        "sede": "Sede Principal",
+        "meetings": [
+          {
+            "dayOfWeek": "SATURDAY",
+            "startTime": "08:00",
+            "endTime": "10:15",
+            "blocks": 3,
+            "periods": [
+              {
+                "from": "2027-02-13",
+                "to": "2027-03-20",
+                "room": "301"
+              },
+              {
+                "from": "2027-04-03",
+                "to": "2027-05-29",
+                "room": "301"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "records": [
+    {
+      "sinuCode": "11015",
+      "name": "PRECÁLCULO",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 38
+    },
+    {
+      "sinuCode": "21012",
+      "name": "LÓGICA MATEMÁTICA",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 41
+    },
+    {
+      "sinuCode": "41025",
+      "name": "FUNDAMENTOS DE PROGRAMACIÓN",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 36
+    },
+    {
+      "sinuCode": "41012",
+      "name": "INTRODUCCIÓN A LA INGENIERÍA DE SISTEMAS",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 44
+    },
+    {
+      "sinuCode": "71181",
+      "name": "INGLÉS INTERMEDIO BAJO",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 40
+    },
+    {
+      "sinuCode": "71071",
+      "name": "HABILIDADES COMUNICATIVAS",
+      "status": "APROBADA",
+      "period": "20261",
+      "grade": 35
+    },
+    {
+      "sinuCode": "12015",
+      "name": "CÁLCULO I",
+      "status": "APROBADA",
+      "period": "20262",
+      "grade": 32
+    },
+    {
+      "sinuCode": "63202",
+      "name": "ÁLGEBRA LINEAL I",
+      "status": "PERDIDA",
+      "period": "20262",
+      "grade": 21
+    },
+    {
+      "sinuCode": "23012",
+      "name": "MATEMÁTICAS DISCRETAS",
+      "status": "APROBADA",
+      "period": "20262",
+      "grade": 37
+    },
+    {
+      "sinuCode": "31013",
+      "name": "TÉCNICAS DE PROGRAMACIÓN I",
+      "status": "APROBADA",
+      "period": "20262",
+      "grade": 46
+    },
+    {
+      "sinuCode": "72081",
+      "name": "INGLÉS INTERMEDIO MEDIO",
+      "status": "APROBADA",
+      "period": "20262",
+      "grade": 39
+    },
+    {
+      "sinuCode": "71221",
+      "name": "CULTURA I",
+      "status": "APROBADA",
+      "period": "20262",
+      "grade": 43
+    },
+    {
+      "sinuCode": "13015",
+      "name": "CÁLCULO II",
+      "status": "EN CURSO",
+      "period": "20271",
+      "grade": null
+    },
+    {
+      "sinuCode": "54034",
+      "name": "CINEMÁTICA",
+      "status": "EN CURSO",
+      "period": "20271",
+      "grade": null
+    },
+    {
+      "sinuCode": "31014",
+      "name": "TÉCNICAS DE PROGRAMACIÓN II",
+      "status": "EN CURSO",
+      "period": "20271",
+      "grade": null
+    },
+    {
+      "sinuCode": "54033",
+      "name": "ESTRUCTURAS DE DATOS",
+      "status": "EN CURSO",
+      "period": "20271",
+      "grade": null
+    },
+    {
+      "sinuCode": "73081",
+      "name": "INGLÉS INTERMEDIO ALTO",
+      "status": "EN CURSO",
+      "period": "20271",
+      "grade": null
+    }
+  ]
+}

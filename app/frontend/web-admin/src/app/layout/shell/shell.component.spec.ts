@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, type Renewal } from '../../core/auth/auth.service';
 import { TokenStore } from '../../core/auth/token.store';
 import { ClockService } from '../../core/clock/clock.service';
 import { ShellComponent } from './shell.component';
@@ -145,11 +145,11 @@ describe('ShellComponent renewal', () => {
   const now = Date.now();
   const clock = signal(now);
   const expire = vi.fn();
-  const renew = vi.fn<() => Promise<boolean>>();
+  const renew = vi.fn<() => Promise<Renewal>>();
 
   beforeEach(async () => {
     expire.mockReset();
-    renew.mockReset().mockResolvedValue(true);
+    renew.mockReset().mockResolvedValue('renewed');
     clock.set(now);
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
@@ -183,11 +183,27 @@ describe('ShellComponent renewal', () => {
   });
 
   it('signs out when the token runs out and the session cannot be renewed', async () => {
-    renew.mockResolvedValue(false);
+    renew.mockResolvedValue('ended');
 
     clock.set(now + 120_000);
     TestBed.tick();
     await vi.waitFor(() => expect(expire).toHaveBeenCalledTimes(1));
+  });
+
+  it('stays signed in and asks again when the renewal cannot be had now', async () => {
+    renew.mockResolvedValue('later');
+
+    clock.set(now + 120_000);
+    TestBed.tick();
+    await Promise.resolve();
+    clock.set(now + 121_000);
+    TestBed.tick();
+    expect(renew).toHaveBeenCalledTimes(1);
+
+    clock.set(now + 135_000);
+    TestBed.tick();
+    expect(renew).toHaveBeenCalledTimes(2);
+    expect(expire).not.toHaveBeenCalled();
   });
 
   it('stays signed in when the last-second renewal works', async () => {
