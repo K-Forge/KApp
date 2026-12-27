@@ -60,7 +60,7 @@ kapp edge status     # whether it is on, the container, and what Funnel and Serv
 ```
 
 - **Do not switch it on** until the access tests (b2, b3) and the limits (c) of #492 are in `develop`, and Brian has said yes.
-- `on` says "On" only after Funnel's status lists port 8443, and undoes everything (no `.edge` left) if anything fails or Funnel hangs (30 s). `off` and `stop` read Funnel's status afterwards: if 8443 is still there, or the status cannot be read, they say `NOT CLOSED`, give the command to run by hand, and exit with an error; the container is stopped anyway.
+- `on` says "On" only after Funnel's status lists port 8443 as public, and undoes everything (no `.edge` left) if anything fails or Funnel hangs. Every call to Tailscale has a time limit (30 s): with Funnel not allowed on the node it would wait for ever. `off` and `stop` read Funnel's status afterwards: if 8443 may still be public (a Serve "tailnet only" is not), or the status cannot be read, they say `NOT CLOSED`, give the command to run by hand, and exit with an error; the container is stopped anyway.
 - It follows the same rules as the extras: the agent keeps its image on the branch's, `kapp stop` closes the entry first, `kapp start`
   opens it again if it was on. The agent never switches it off by itself.
 - `off` uses `tailscale funnel --https=8443 off`, never `funnel reset`, which clears the whole configuration.

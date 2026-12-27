@@ -116,37 +116,51 @@ extras_off() {
 FUNNEL_TIMEOUT=${KAPP_FUNNEL_TIMEOUT:-30}
 CLOSE_BY_HAND="tailscale funnel --https=$FUNNEL_PORT off"
 
-# Whether Funnel's status lists the public port. Returns 2 when it cannot be read at all: an unreadable status is
-# not a closed entry.
-funnel_lists_port() {
+# Every call to Tailscale that opens, closes or reads has a time limit: with Funnel not allowed on the node, both
+# `funnel --bg` and `funnel off` wait for somebody to follow a link and never come back.
+ts() { timeout "$FUNNEL_TIMEOUT" tailscale "$@"; }
+
+# Whether Funnel's status says the public port is open to the internet. A Serve on that port, listed there too as
+# "tailnet only", is not.
+funnel_is_open() {
   local status
-  status=$(tailscale funnel status 2>&1) || return 2
-  grep -q ":$FUNNEL_PORT" <<<"$status"
+  status=$(ts funnel status 2>&1) || return 2
+  grep -qE ":$FUNNEL_PORT \(Funnel on\)" <<<"$status"
+}
+
+# The other way round, and stricter, for closing: whether anything on the public port could still be public - every
+# line that names it, unless it says "tailnet only". Returns 2 when the status cannot be read at all: an unreadable
+# status is not a closed entry.
+funnel_may_be_open() {
+  local status
+  status=$(ts funnel status 2>&1) || return 2
+  grep -E ":$FUNNEL_PORT([^0-9]|$)" <<<"$status" | grep -qv "(tailnet only)"
 }
 
 # Opens the Funnel and checks it is there before saying so. A Funnel that is not enabled on the account may print a
 # link and wait for somebody to follow it, so it gets a time limit, and whatever it printed is shown.
 funnel_open() {
   local out
-  if ! out=$(timeout "$FUNNEL_TIMEOUT" tailscale funnel --bg --https="$FUNNEL_PORT" "http://127.0.0.1:$EDGE_PORT" 2>&1); then
+  if ! out=$(ts funnel --bg --https="$FUNNEL_PORT" "http://127.0.0.1:$EDGE_PORT" 2>&1); then
     echo "Funnel did not open (it said, or the $FUNNEL_TIMEOUT s ran out):" >&2
     sed 's/^/  /' <<<"$out" >&2
     return 1
   fi
-  if ! funnel_lists_port; then
-    echo "Funnel said nothing wrong, but its status does not list port $FUNNEL_PORT (or cannot be read): not calling it open." >&2
+  if ! funnel_is_open; then
+    echo "Funnel said nothing wrong, but its status does not list port $FUNNEL_PORT as public (or cannot be read): not calling it open." >&2
     return 1
   fi
 }
 
 # `--https=<port> off` turns off that one Funnel. `funnel reset` clears the whole configuration, which could take
 # Serve's 443 and 8080 with it, so it is never used here. Closed means Funnel's status was read afterwards and does
-# not list the port: anything else is said, with the command to run by hand, and returns 1.
+# not list the port as public, whatever the close itself did or how long it took: anything else is said, with the
+# command to run by hand, and returns 1.
 funnel_close() {
   command -v tailscale >/dev/null || return 0
   local out listed
-  out=$(tailscale funnel --https="$FUNNEL_PORT" off 2>&1) || true
-  funnel_lists_port && listed=0 || listed=$?
+  out=$(ts funnel --https="$FUNNEL_PORT" off 2>&1) || true
+  funnel_may_be_open && listed=0 || listed=$?
   if [[ $listed != 1 ]]; then
     echo "NOT CLOSED: Funnel $( [[ $listed == 0 ]] && echo "still lists port $FUNNEL_PORT" || echo "status could not be read" )." >&2
     [[ -n "$out" ]] && sed 's/^/  tailscale said: /' <<<"$out" >&2
@@ -159,9 +173,16 @@ edge_on() {
   [[ -e .stopped ]] && { echo "The server is stopped: 'kapp start' first." >&2; exit 1; }
   command -v tailscale >/dev/null || { echo "Tailscale is not installed here: there is nothing to open the entry with." >&2; exit 1; }
   # Refuse when the public port is taken: by something that is not this entry, we do not touch it.
-  if ! edge_is_on && { tailscale serve status 2>/dev/null; tailscale funnel status 2>/dev/null; } | grep -q ":$FUNNEL_PORT"; then
-    echo "Port $FUNNEL_PORT is already used by a Serve or Funnel on this host: not opening anything." >&2
-    exit 1
+  if ! edge_is_on; then
+    local serve funnel
+    if ! serve=$(ts serve status 2>/dev/null) || ! funnel=$(ts funnel status 2>/dev/null); then
+      echo "Tailscale's status could not be read, so whether port $FUNNEL_PORT is free is unknown: not opening anything." >&2
+      exit 1
+    fi
+    if grep -q ":$FUNNEL_PORT" <<<"$serve"$'\n'"$funnel"; then
+      echo "Port $FUNNEL_PORT is already used by a Serve or Funnel on this host: not opening anything." >&2
+      exit 1
+    fi
   fi
   if ! edge_is_on && ss -ltn "sport = :$EDGE_PORT" | grep -q LISTEN; then
     echo "Something already listens on 127.0.0.1:$EDGE_PORT: not starting the edge." >&2
@@ -212,7 +233,7 @@ edge_off() {
   fi
   if command -v tailscale >/dev/null; then
     echo "What Serve still has (443 and 8080 should be here):"
-    tailscale serve status 2>/dev/null | sed 's/^/  /' || true
+    ts serve status 2>/dev/null | sed 's/^/  /' || echo "  (could not be read)"
   fi
   return $rc
 }
@@ -221,8 +242,8 @@ edge_status() {
   echo "edge: $(edge_is_on && echo on || echo off)"
   COMPOSE_PROFILES=edge docker compose ps --format 'table {{.Name}}\t{{.Status}}' edge 2>/dev/null || true
   if command -v tailscale >/dev/null; then
-    echo "funnel:"; tailscale funnel status 2>&1 | sed 's/^/  /'
-    echo "serve:"; tailscale serve status 2>&1 | sed 's/^/  /'
+    echo "funnel:"; ts funnel status 2>&1 | sed 's/^/  /' || echo "  (could not be read)"
+    echo "serve:"; ts serve status 2>&1 | sed 's/^/  /' || echo "  (could not be read)"
   fi
 }
 
