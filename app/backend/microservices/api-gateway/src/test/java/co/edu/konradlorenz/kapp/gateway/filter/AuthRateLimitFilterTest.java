@@ -2,6 +2,9 @@ package co.edu.konradlorenz.kapp.gateway.filter;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -15,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Who the login rate limit counts, including behind a proxy: Spring leaves the address the proxy
  * forwarded unresolved, and reading it as a resolved one answered every login with a 500.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class AuthRateLimitFilterTest {
 
     private static MockServerHttpRequest login(InetSocketAddress from) {
@@ -59,5 +63,17 @@ class AuthRateLimitFilterTest {
             last = (HttpStatus) exchange.getResponse().getStatusCode();
         }
         assertThat(last).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    @DisplayName("a refused redemption is logged without the pass's code")
+    void aRefusedRedemptionWritesNoCode(CapturedOutput output) {
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(1);
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            filter.filter(MockServerWebExchange.from(MockServerHttpRequest.post("/auth/visitor-passes/MARKED-CODE-7Q/redeem")
+                    .remoteAddress(new InetSocketAddress("127.0.0.1", 50000)).build()), e -> Mono.empty()).block();
+        }
+
+        assertThat(output.getAll()).contains("/auth/visitor-passes/{code}/redeem").doesNotContain("MARKED-CODE");
     }
 }
