@@ -1094,8 +1094,7 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN",
-      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
+      "data": "OWN"
     },
     {
       "op": "GET /api/schedule/me/day",
@@ -1107,8 +1106,7 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN",
-      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
+      "data": "OWN"
     },
     {
       "op": "GET /api/schedule/me/week",
@@ -1120,8 +1118,7 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN",
-      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
+      "data": "OWN"
     },
     {
       "op": "GET /api/catalog/programs",
@@ -1239,8 +1236,7 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN",
-      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/eligible",
@@ -1251,8 +1247,7 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN",
-      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/plans",

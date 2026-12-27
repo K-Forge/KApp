@@ -200,7 +200,7 @@ class OwnershipTest {
                 problems.add(code(operation));
             }
             // If A's and B's answers are the same, getting A's would look like getting B's: nothing is proved.
-            if (Leaks.same(mine, plain) && rule.path("alike").asText("").isBlank()) {
+            if (Leaks.same(mine, plain)) {
                 problems.add(code(operation) + " not told apart");
             }
         }
@@ -406,7 +406,13 @@ class OwnershipTest {
     }
 
     private String withRequired(Operation operation) {
-        return operation.path().endsWith("/day") ? operation.path() + "?date=" + LocalDate.now() : operation.path();
+        // A day with classes for both students: the fifth Monday of the period, whatever the date the test runs on.
+        if (operation.path().endsWith("/day") || operation.path().endsWith("/week")) {
+            LocalDate today = LocalDate.now();
+            LocalDate from = today.getMonthValue() <= 6 ? LocalDate.of(today.getYear(), 2, 1) : LocalDate.of(today.getYear(), 7, 25);
+            return operation.path() + "?date=" + from.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).plusWeeks(4);
+        }
+        return operation.path();
     }
 
     private String unlockedTopic() {
