@@ -111,7 +111,7 @@ final class InicioNowScreenshots: XCTestCase {
     func testTheAccountWithVeryLargeText() throws {
         let view = AccountSheet(
             name: "Pepito Pérez", detail: "Ingeniería de Sistemas, semestre 8",
-            onProfile: {}
+            onProfile: {}, onSignOut: {}
         )
         .frame(width: 390, height: 700)
         // Below the status bar, where a sheet is: under it the system blurs the top of a scroll view.

@@ -52,7 +52,14 @@ struct ProfileView: View {
                 ProfilePhotoSheet(model: photo, initials: Greeting(profile).initials) { editingPhoto = false }
             }
         }
-        .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+        .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
+    }
+}
+
+extension View {
+    /// The one question asked before signing out, wherever "Cerrar sesión" is offered.
+    func signOutConfirmation(isPresented: Binding<Bool>, onSignOut: @escaping () -> Void) -> some View {
+        confirmationDialog("¿Cerrar sesión?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive, action: onSignOut)
             Button("Cancelar", role: .cancel) {}
         } message: {

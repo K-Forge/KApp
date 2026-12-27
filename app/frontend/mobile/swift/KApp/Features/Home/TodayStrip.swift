@@ -34,6 +34,11 @@ struct TodayStripLayout: Equatable {
     }
 }
 
+/// How a finished class is muted: its colour fades and its name stays in the text ink, so it can still be read.
+enum FinishedBlock {
+    static let fill = 0.3
+}
+
 /// "Tu día" as a strip: each class a block of its own colour, as long as it lasts, with a line where the day is now.
 struct TodayStrip: View {
     let classes: [ClassOccurrence]
@@ -83,7 +88,6 @@ struct TodayStrip: View {
             }
         }
         .frame(height: 76)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func column(_ lesson: ClassOccurrence, width: CGFloat) -> some View {
@@ -92,13 +96,12 @@ struct TodayStrip: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(CourseName.shown(lesson.courseName))
                     .font(.system(.caption, weight: .semibold))
-                    .foregroundStyle(Color.ink(onApiHex: lesson.color))
+                    .foregroundStyle(finished ? KColor.text : Color.ink(onApiHex: lesson.color))
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
                     .padding(.horizontal, 7)
                     .frame(width: max(width - 2, 0), height: 46, alignment: .leading)
-                    .background(Color(apiHex: lesson.color), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .opacity(finished ? 0.6 : 1)
+                    .background(Color(apiHex: lesson.color).opacity(finished ? FinishedBlock.fill : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Text(lesson.startTime).font(KType.label).foregroundStyle(KColor.textSoft).lineLimit(1).fixedSize()
             }
             .frame(width: width, alignment: .leading)

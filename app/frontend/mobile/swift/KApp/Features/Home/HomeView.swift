@@ -6,6 +6,7 @@ import SwiftUI
 /// while the screen is open. An account with no profile role is told why it sees so little.
 struct HomeView: View {
     let workspace: Workspace
+    let onSignOut: () -> Void
     @State private var showingLostFound = false
     @State private var showingDamageReports = false
     @State private var topSheet: TopSheet?
@@ -167,7 +168,8 @@ struct HomeView: View {
             AccountSheet(
                 name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
                 detail: accountDetail,
-                onProfile: { afterSheet { workspace.open(.profile) } }
+                onProfile: { afterSheet { workspace.open(.profile) } },
+                onSignOut: { afterSheet(onSignOut) }
             )
             .presentationDetents([.medium, .large])
         }

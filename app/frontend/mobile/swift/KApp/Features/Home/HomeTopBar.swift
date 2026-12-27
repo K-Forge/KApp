@@ -63,11 +63,13 @@ struct AlertsSheet: View {
     }
 }
 
-/// The avatar's sheet: who is signed in, and their profile. What is done at the university is on Inicio, once.
+/// The avatar's sheet: who is signed in, their profile and the way out. What is done at the university is on Inicio, once.
 struct AccountSheet: View {
     let name: String
     let detail: String?
     var onProfile: () -> Void
+    var onSignOut: () -> Void
+    @State private var confirmingSignOut = false
 
     var body: some View {
         ScrollView {
@@ -78,10 +80,15 @@ struct AccountSheet: View {
                     row("person", "Mi perfil", "Foto y datos de tu cuenta", onProfile)
                 }
                 .padding(.top, 8)
+                SecondaryButton(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right") {
+                    confirmingSignOut = true
+                }
+                .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
+        .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
     }
 
     private func row(_ icon: String, _ title: String, _ subtitle: String, _ action: @escaping () -> Void) -> some View {

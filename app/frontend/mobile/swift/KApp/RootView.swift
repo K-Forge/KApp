@@ -59,7 +59,7 @@ private struct SignedInView: View {
             onContext: { workspace.act(on: $0) }
         ) { destination in
             switch destination {
-            case .home: HomeView(workspace: workspace)
+            case .home: HomeView(workspace: workspace, onSignOut: onSignOut)
             case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
             case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
             case .semaphore: SemaphoreView(model: workspace.semaphore)

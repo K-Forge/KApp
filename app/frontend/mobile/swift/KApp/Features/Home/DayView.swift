@@ -63,22 +63,25 @@ struct DayView: View {
                     .padding(.bottom, 12)
             }
             NowBlock(text: model.nowText(at: now), leave: leaveLine(plan.focus, todays), onOpenClass: onOpenClass, onDirections: onDirections ?? { _ in }, offersDirections: onDirections != nil)
-            if !plan.items.isEmpty {
+            if !plan.items.isEmpty || !plan.untimed.isEmpty {
                 Text("Tu día")
                     .font(KType.section)
                     .foregroundStyle(KColor.text)
                     .padding(.top, 26)
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
-                // With very large text a block cannot hold a name: the day is a list again.
-                if typeSize.isAccessibilitySize {
+                // From this size on a block cannot hold a name: the day is a list again.
+                if typeSize >= .xxLarge {
                     VStack(spacing: 0) {
                         ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
                             DayRow(item: item, place: place, onOpen: onOpenClass)
                         }
                     }
-                } else {
-                    TodayStrip(classes: todays, minute: minuteOfDay, place: place, onOpen: onOpenClass)
+                } else if !plan.items.isEmpty {
+                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass)
+                }
+                ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
+                    UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
                 }
             }
             // Only what is known: a day with classes, or a next week that was read and is empty.
@@ -123,6 +126,28 @@ struct DayView: View {
         let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
         if calendar.isSameDay(date, today) { return "hoy a las \(time)" }
         return "el \(ScheduleText.range(date, date, calendar).components(separatedBy: " –")[0]) a las \(time)"
+    }
+}
+
+/// A class of today whose hour cannot be read: said as such, without a place in the day.
+private struct UntimedRow: View {
+    let occurrence: ClassOccurrence
+    let place: String
+    let onOpen: (ClassOccurrence) -> Void
+
+    var body: some View {
+        Button { onOpen(occurrence) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(CourseName.shown(occurrence.courseName)).font(KType.rowTitle).foregroundStyle(KColor.text)
+                Text("Hora sin confirmar · \(place)").font(KType.meta).foregroundStyle(KColor.textSoft)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre el detalle de la clase")
     }
 }
 

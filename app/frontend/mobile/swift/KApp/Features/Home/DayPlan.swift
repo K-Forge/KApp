@@ -26,11 +26,21 @@ struct DayPlan: Equatable {
     }
 
     let items: [Item]
+    /// Classes whose start and end cannot be read, or do not make a span: listed apart, never given an hour.
+    let untimed: [ClassOccurrence]
     let focus: Focus
+
+    /// Whether a class's start and end can be read and make a span, as `NowModel` asks of them.
+    static func isTimed(_ occurrence: ClassOccurrence) -> Bool {
+        guard let start = Clock.minutes(occurrence.startTime), let end = Clock.minutes(occurrence.endTime) else { return false }
+        return end > start
+    }
 
     /// `minute` is the minute of the day, 0 to 1439.
     init(classes: [ClassOccurrence], minute: Int) {
+        untimed = classes.filter { !Self.isTimed($0) }
         let ordered = classes
+            .filter(Self.isTimed)
             .map { (occurrence: $0, start: Clock.minutes($0.startTime) ?? 0, end: Clock.minutes($0.endTime) ?? 0) }
             .sorted { ($0.start, $0.end) < ($1.start, $1.end) }
 
