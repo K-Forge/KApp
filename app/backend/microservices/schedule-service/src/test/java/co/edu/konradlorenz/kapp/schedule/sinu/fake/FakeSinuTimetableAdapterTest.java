@@ -62,8 +62,9 @@ class FakeSinuTimetableAdapterTest {
         var period = sinu.periodOn(LocalDate.of(2027, 2, 10));
         SinuTimetable mine = sinu.timetable(second(), period).orElseThrow();
         SinuTimetable first = sinu.timetable(STUDENT, period).orElseThrow();
-        assertThat(sinu.periods(second())).hasSize(2).contains(period);
-        assertThat(sinu.periods(STUDENT)).containsExactly(period);
+        // The list of periods says how many sections each has, so the counts must differ for it to tell them apart.
+        assertThat(mine.sections()).hasSize(5);
+        assertThat(first.sections()).hasSize(6);
         assertThat(mine.level()).isEqualTo(3);
         assertThat(first.level()).isEqualTo(5);
         assertThat(mine.pensumCode()).isEqualTo(first.pensumCode());

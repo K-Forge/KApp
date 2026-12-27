@@ -27,6 +27,9 @@ kapp:
     # Where a student's program, pensum and level are read from for their own profile. `fake`
     # serves the invented student of docs/api/sinu/ while the university has not opened SINU.
     adapter: ${KAPP_SINU_ADAPTER:fake}
+    fake:
+      # The test SINU's second invented student, by e-mail. Empty: everybody is the first one. Only the e2e stack sets it.
+      second-student-email: ${KAPP_FAKE_SINU_SECOND_STUDENT:}
   internal:
     # Shared secret guarding /internal/** in both directions: POST /internal/users here, which
     # auth-service calls during registration, and PATCH /internal/credentials/{id}/status there,

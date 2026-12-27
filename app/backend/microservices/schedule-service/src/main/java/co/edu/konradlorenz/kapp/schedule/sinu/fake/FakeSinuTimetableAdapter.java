@@ -61,7 +61,7 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
      *                           every student is the first one. Only a stack that tests two people apart sets it.
      */
     public FakeSinuTimetableAdapter(Clock clock, ObjectMapper json,
-                                    @Value("${KAPP_FAKE_SINU_SECOND_STUDENT:}") String secondStudentEmail) {
+                                    @Value("${kapp.sinu.fake.second-student-email:}") String secondStudentEmail) {
         this.clock = clock;
         this.example = read(json, EXAMPLE);
         this.secondEmail = secondStudentEmail == null ? "" : secondStudentEmail.trim();
@@ -89,13 +89,7 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
 
     @Override
     public List<AcademicPeriod> periods(SinuPerson person) {
-        AcademicPeriod now = periodOn(LocalDate.now(clock));
-        if (second != null && person.role() == SinuPerson.Role.STUDENT && secondEmail.equalsIgnoreCase(person.email())) {
-            // Also enrolled in the semester before, so that two people's lists of periods are not the same list.
-            AcademicPeriod before = now.semester() == 1 ? new AcademicPeriod(now.year() - 1, 2) : new AcademicPeriod(now.year(), 1);
-            return List.of(now, before);
-        }
-        return List.of(now);
+        return List.of(periodOn(LocalDate.now(clock)));
     }
 
     @Override

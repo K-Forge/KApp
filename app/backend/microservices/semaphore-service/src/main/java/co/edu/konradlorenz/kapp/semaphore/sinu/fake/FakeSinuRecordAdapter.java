@@ -51,7 +51,7 @@ public class FakeSinuRecordAdapter implements SinuRecordPort {
      *                           every student is the first one. Only a stack that tests two people apart sets it.
      */
     public FakeSinuRecordAdapter(Clock clock, ObjectMapper json,
-                                 @Value("${KAPP_FAKE_SINU_SECOND_STUDENT:}") String secondStudentEmail) {
+                                 @Value("${kapp.sinu.fake.second-student-email:}") String secondStudentEmail) {
         this.clock = clock;
         this.example = read(json, EXAMPLE);
         this.secondEmail = secondStudentEmail == null ? "" : secondStudentEmail.trim();

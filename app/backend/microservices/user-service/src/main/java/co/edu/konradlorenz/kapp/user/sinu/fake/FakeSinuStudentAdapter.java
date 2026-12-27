@@ -37,7 +37,7 @@ public class FakeSinuStudentAdapter implements SinuStudentPort {
      * @param secondStudentEmail the e-mail of the second invented student, or empty, which is the default: then
      *                           everybody is the first one. Only a stack that tests two people apart sets it.
      */
-    public FakeSinuStudentAdapter(ObjectMapper json, @Value("${KAPP_FAKE_SINU_SECOND_STUDENT:}") String secondStudentEmail) {
+    public FakeSinuStudentAdapter(ObjectMapper json, @Value("${kapp.sinu.fake.second-student-email:}") String secondStudentEmail) {
         this.student = read(json, EXAMPLE);
         this.secondEmail = secondStudentEmail == null ? "" : secondStudentEmail.trim();
         this.second = this.secondEmail.isEmpty() ? null : read(json, SECOND);

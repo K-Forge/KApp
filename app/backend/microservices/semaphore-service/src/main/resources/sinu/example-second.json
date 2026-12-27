@@ -190,38 +190,6 @@
             ]
           }
         ]
-      },
-      {
-        "sectionCode": "3206",
-        "sinuCode": "76011",
-        "courseName": "CÁTEDRA DE CULTURA II",
-        "level": 3,
-        "credits": 2,
-        "totalHours": 32,
-        "group": "11",
-        "subgroup": null,
-        "professor": "DOCENTE EJEMPLO DIEZ",
-        "sede": "Sede Principal",
-        "meetings": [
-          {
-            "dayOfWeek": "THURSDAY",
-            "startTime": "18:15",
-            "endTime": "20:30",
-            "blocks": 3,
-            "periods": [
-              {
-                "from": "2027-02-04",
-                "to": "2027-03-18",
-                "room": "614"
-              },
-              {
-                "from": "2027-04-08",
-                "to": "2027-05-27",
-                "room": "614"
-              }
-            ]
-          }
-        ]
       }
     ]
   },
@@ -341,13 +309,6 @@
     {
       "sinuCode": "73081",
       "name": "INGLÉS INTERMEDIO ALTO",
-      "status": "EN CURSO",
-      "period": "20271",
-      "grade": null
-    },
-    {
-      "sinuCode": "76011",
-      "name": "CÁTEDRA DE CULTURA II",
       "status": "EN CURSO",
       "period": "20271",
       "grade": null
