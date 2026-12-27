@@ -1038,6 +1038,7 @@ paths:
           description: The ground.
           headers:
             ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControlKeep' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ground' }
@@ -1052,7 +1053,10 @@ paths:
                 medians: []
                 streets:
                   - { name: Calle 63, label: CL 63, path: [[-74.0617, 4.6491], [-74.0611, 4.6486]] }
-        '304': { $ref: '#/components/responses/NotModified' }
+        '304':
+          description: Nothing changed since the `ETag` sent in `If-None-Match`. No body; keep using what you have.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/CacheControlKeep' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2058,6 +2062,10 @@ components:
 
   headers:
 
+    CacheControlKeep:
+      description: The client may keep this answer, for itself alone, and asks with `If-None-Match` before using it again.
+      schema: { type: string }
+      example: private, no-cache
     ETag:
       description: The version of this answer. Send it back in `If-None-Match` to be told when it changes. Since 3.6.
       schema: { type: string }
