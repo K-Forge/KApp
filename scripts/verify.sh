@@ -109,14 +109,14 @@ export_head() {
   git archive HEAD | tar -x -C "$EXPORT"
 }
 
-E2E_PROFILES='--profile local-db --profile academic --profile map'
+E2E_PROFILES='--profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report'
 # Brings down only the e2e stack of the copy and deletes the copy, with the .env of generated keys inside it. Runs
 # when the job ends and when it is interrupted.
 e2e_cleanup() {
   [ -n "$EXPORT" ] || return 0
   if [ -d "$EXPORT/app/backend/microservices" ]; then
     (cd "$EXPORT/app/backend/microservices" \
-      && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e docker compose $E2E_PROFILES down -v --remove-orphans > /dev/null 2>&1)
+      && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false docker compose $E2E_PROFILES down -v --remove-orphans > /dev/null 2>&1)
   fi
   rm -rf "$EXPORT"
   EXPORT=''
@@ -127,12 +127,13 @@ run_e2e() {
   export_head || return 1
   trap 'e2e_cleanup' EXIT
   trap 'e2e_cleanup; exit 130' INT TERM
-  inside() { (cd "$EXPORT" && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e "$@"); }
+  # KAPP_LOCAL_SIGN_IN=false is what a server runs, as ci.yml sets it: the password routes answer 404.
+  inside() { (cd "$EXPORT" && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false "$@"); }
   rc=0
   inside bash -c 'bash scripts/generate-dev-secrets.sh --local-db e2e > app/backend/microservices/.env 2> /dev/null \
     && bash scripts/generate-jwt-keys.sh > /dev/null' || rc=1
   if [ "$rc" -eq 0 ]; then
-    for s in api-gateway auth-service user-service semaphore-service schedule-service map-service; do
+    for s in api-gateway auth-service user-service semaphore-service schedule-service map-service notification-service lost-and-found-service report-service; do
       inside docker build -q -f "app/backend/microservices/$s/Dockerfile" -t "kapp/$s:e2e" app/backend/microservices > /dev/null || { rc=1; break; }
     done
   fi
