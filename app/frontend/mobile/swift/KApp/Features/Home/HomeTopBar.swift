@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the three things on Inicio's band open (#496): the K, the bell and the avatar.
+/// What the three things on Inicio's top open (#496): the K, the bell and the avatar.
 enum TopSheet: String, Identifiable {
     case now, alerts, account
     var id: String { rawValue }
@@ -115,7 +115,7 @@ struct AccountSheet: View {
     }
 }
 
-/// The bell in the band: a button with no badge, because nothing counts notices yet.
+/// The bell of Inicio's top: a button with no badge, because nothing counts notices yet.
 struct BellButton: View {
     let action: () -> Void
 
@@ -123,9 +123,11 @@ struct BellButton: View {
         Button(action: action) {
             Image(systemName: "bell")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .foregroundStyle(KColor.text)
+                .frame(width: 48, height: 48)
+                .background(KColor.surface, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Avisos")

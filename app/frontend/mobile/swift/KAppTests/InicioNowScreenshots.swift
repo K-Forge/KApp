@@ -30,16 +30,11 @@ final class InicioNowScreenshots: XCTestCase {
         let text = NowText.make(state, now: now, calendar: calendar) { "Salón \($0.room ?? "?") · Edificio Central" }
         let height: CGFloat = typeSize == nil ? 640 : 900
         let view = VStack(spacing: 0) {
-            BrandBand(
-                title: "Hola, Pepito", topInset: 47,
-                leading: AnyView(LivingK(progress: text.progress, urgent: false, label: text.headline) {}),
-                subtitle: text.short
-            ) {
-                HStack(spacing: 0) {
-                    BellButton {}
-                    ProfileAvatar(photo: nil, initials: "PP", size: 34, onBand: true).frame(width: 44, height: 44)
-                }
-            }
+            FloatingTopBar(
+                down: false, progress: text.progress, isEvent: false, short: text.short, headline: text.headline,
+                initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
+            )
+            .padding(.top, 47)
             NowSheet(text: text)
                 .background(KColor.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .padding(.top, 12)
@@ -58,19 +53,14 @@ final class InicioNowScreenshots: XCTestCase {
         if case .startingSoon = state { leave = "Sal antes de las 13:56: son unos 4 min a pie hasta el edificio, sin contar el trayecto adentro." }
         let height: CGFloat = typeSize == nil ? 640 : 1100
         let view = VStack(spacing: 0) {
-            BrandBand(
-                title: "Hola, Pepito", topInset: 47,
-                leading: AnyView(LivingK(progress: text.progress, urgent: false, label: text.headline) {}),
-                subtitle: text.short
-            ) {
-                HStack(spacing: 0) {
-                    BellButton {}
-                    ProfileAvatar(photo: nil, initials: "PP", size: 34, onBand: true).frame(width: 44, height: 44)
-                }
-            }
+            FloatingTopBar(
+                down: false, progress: text.progress, isEvent: false, short: text.short, headline: text.headline,
+                initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
+            )
+            .padding(.top, 47)
             NowBlock(text: text, leave: leave)
                 .padding(.horizontal, 20)
-                .padding(.top, -KMetrics.cardOverlap)
+                .padding(.top, 12)
             Spacer(minLength: 0)
         }
         .frame(width: 390, height: height)

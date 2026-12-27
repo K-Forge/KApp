@@ -1,49 +1,60 @@
 import SwiftUI
 
-/// The one switch for the K that moves. The university has not approved the animation yet (#496): while this is
-/// false the K is the still crest with its ring, and nothing else in the app depends on the flag. To drop the
-/// animation for good, delete this flag and the `if KFlags.animatedK` in `LivingK`.
-enum KFlags {
-    static let animatedK = false
-}
-
-/// The crest on Inicio's band with a ring around it that says how far the class or event under way has gone, and a
-/// slow breath when it is time to leave. It is a button: it opens what is happening now.
+/// The K of Inicio's top (`.kk`): the crest in a white pill, with a ring around it that says how far the class or event
+/// under way has gone. Open, it says in a few words what is happening. It is a button: it opens the whole of it.
 struct LivingK: View {
     let progress: Double?
-    /// "Sal ya" / "Sal en…": the one state that asks for attention.
-    let urgent: Bool
+    let isEvent: Bool
+    let short: String
+    let open: Bool
     let label: String
     let action: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathing = false
+    /// The pill is white in both appearances, as the mock-up draws it, and so is what is written on it.
+    private static let ink = Color(apiHex: "#1C1420")
+    private static let track = Color(apiHex: "#E9E1EE")
 
     var body: some View {
+        let height = open ? FloatingTopBar.smallK : FloatingTopBar.largeK
         Button(action: action) {
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.28), lineWidth: 3)
-                if let progress {
-                    Circle()
-                        .trim(from: 0, to: max(0.02, min(progress, 1)))
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+            HStack(spacing: 0) {
+                mark.frame(width: height - 10, height: height - 10)
+                if open, !short.isEmpty {
+                    Text(short)
+                        .font(.system(.callout, weight: .semibold))
+                        .foregroundStyle(Self.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: 190)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.leading, 8)
+                        .padding(.trailing, 14)
+                        .transition(.opacity)
                 }
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(KColor.crestTile)
-                    .frame(width: 34, height: 34)
-                    .overlay(Image("KonradLogo").resizable().scaledToFit().frame(width: 26, height: 26))
-                    .scaleEffect(KFlags.animatedK && urgent && !reduceMotion && breathing ? 1.06 : 1)
             }
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
+            .padding(5)
+            .frame(height: height)
+            .background(Color.white, in: Capsule())
+            .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityHint("Abre lo que pasa ahora")
-        .onAppear {
-            guard KFlags.animatedK, !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathing = true }
+    }
+
+    private var mark: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            ZStack {
+                Circle().stroke(Self.track, lineWidth: side * 0.05)
+                if let progress {
+                    Circle()
+                        .trim(from: 0, to: max(0.02, min(progress, 1)))
+                        .stroke(isEvent ? KColor.brand : KColor.action, style: StrokeStyle(lineWidth: side * 0.05, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Image("KonradLogo").resizable().scaledToFit().frame(width: side * 0.62, height: side * 0.62)
+            }
         }
     }
 }

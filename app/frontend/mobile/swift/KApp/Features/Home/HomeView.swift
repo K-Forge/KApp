@@ -32,10 +32,10 @@ struct HomeView: View {
         if workspace.destinations.contains(.map) { await workspace.campus.load() }
     }
 
-    /// The campus behind the band, when the role has a map, the service drew one and the letter leaves room for it.
-    private func backdrop(at date: Date) -> BandBackdrop? {
+    /// The campus at the top, when the role has a map, the service drew one and the letter leaves room for it.
+    private func campusMap(at date: Date) -> ((CGFloat, CGFloat) -> AnyView)? {
         guard workspace.destinations.contains(.map), let geometry = workspace.campus.geometry,
-              let extra = CampusBackdrop.extraHeight(typeSize) else { return nil }
+              !typeSize.isAccessibilitySize else { return nil }
         let now = AppClock.at(date)
         let today: [ClassOccurrence] = if case .loaded(let weeks) = workspace.home.weeks {
             weeks.classes(on: now, calendar: workspace.home.calendar) ?? []
@@ -43,14 +43,16 @@ struct HomeView: View {
             []
         }
         let focus = CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
-        return BandBackdrop(extra: extra) { header, _ in
-            AnyView(CampusBackdrop(geometry: geometry, focus: focus, header: header) { workspace.showBuilding(focus.target) })
+        return { covered, page in
+            AnyView(
+                CampusBackdrop(geometry: geometry, focus: focus, header: covered) { workspace.showBuilding(focus.target) }
+                    .frame(height: CampusBackdrop.height(typeSize, page: page))
+            )
         }
     }
 
     var body: some View {
-        BandScreen(
-            title: greeting.title,
+        InicioScreen(
             onRefresh: {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
@@ -58,15 +60,8 @@ struct HomeView: View {
                 async let campus: Void = loadCampus()
                 _ = await (profile, day, semester, campus)
             },
-            leading: AnyView(livingK(at: tick)),
-            subtitle: workspace.home.nowText(at: AppClock.at(tick)).short,
-            backdrop: backdrop(at: tick),
-            trailing: {
-                HStack(spacing: 0) {
-                    BellButton { topSheet = .alerts }
-                    avatar
-                }
-            }
+            map: campusMap(at: tick),
+            topBar: { down in topBar(at: tick, down: down) }
         ) {
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
@@ -172,12 +167,16 @@ struct HomeView: View {
 
     // MARK: - The K, the bell and the avatar
 
-    private func livingK(at date: Date) -> some View {
+    private func topBar(at date: Date, down: Bool) -> FloatingTopBar {
         let state = workspace.home.nowState(at: AppClock.at(date))
         let text = workspace.home.nowText(at: AppClock.at(date))
-        var urgent = false
-        if case .startingSoon(_, _, let leaveIn, _, _, _) = state, leaveIn == 0 { urgent = true }
-        return LivingK(progress: text.progress, urgent: urgent, label: "Qué pasa ahora: \(text.headline)") { topSheet = .now }
+        var isEvent = false
+        if case .inEvent = state { isEvent = true }
+        return FloatingTopBar(
+            down: down, progress: text.progress, isEvent: isEvent, short: text.short, headline: text.headline,
+            initials: greeting.initials, photo: workspace.photo?.image,
+            onBell: { topSheet = .alerts }, onK: { topSheet = .now }, onAccount: { topSheet = .account }
+        )
     }
 
     @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
@@ -215,17 +214,6 @@ struct HomeView: View {
     private var accountDetail: String? {
         guard case .loaded(let profile) = workspace.profile, let academic = profile.academic else { return nil }
         return "\(academic.programName), semestre \(academic.currentLevel)"
-    }
-
-    private var avatar: some View {
-        Button { topSheet = .account } label: {
-            ProfileAvatar(photo: workspace.photo?.image, initials: greeting.initials, size: 34, onBand: true)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Tu cuenta")
-        .accessibilityValue(workspace.photo?.hasPhoto == true ? "con tu foto" : "")
     }
 }
 

@@ -15,6 +15,7 @@ struct BarShrink: Equatable {
     var enabled = true
     private(set) var collapsed = false
     private var travelled: CGFloat = 0
+    private var lastOffset: CGFloat?
 
     /// The content moved by `dy` (positive: up). `atTop` says it is at its first row.
     mutating func scrolled(_ dy: CGFloat, atTop: Bool = false) {
@@ -28,6 +29,30 @@ struct BarShrink: Equatable {
         travelled += dy
         if travelled >= collapseAfter { collapsed = true }
         if -travelled >= expandAfter { collapsed = false }
+    }
+
+    /// The scroll view's real position: moving down the content folds, moving back up opens, and the top of the
+    /// content, or a screen with nothing to scroll, always opens.
+    mutating func follow(_ scroll: BarScroll) {
+        // The bounce past either end is not the finger: it would open the bar the moment the bottom is reached.
+        let offset = min(max(scroll.offset, 0), max(scroll.content - scroll.viewport, 0))
+        defer { lastOffset = offset }
+        guard scroll.scrollable, let last = lastOffset else {
+            if !scroll.scrollable || scroll.atTop { open() }
+            return
+        }
+        // The offset also moves when a screen finishes loading or the safe area settles; only a finger counts.
+        guard scroll.interacting else {
+            if scroll.atTop { open() }
+            return
+        }
+        scrolled(offset - last, atTop: scroll.atTop)
+    }
+
+    /// Another screen: open, and nothing of the last one is remembered.
+    mutating func reset() {
+        open()
+        lastOffset = nil
     }
 
     /// A tap on the circle, or a change of tab: open and forget what was counted.
