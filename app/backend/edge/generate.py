@@ -158,6 +158,7 @@ http {{
         proxy_set_header Connection "";
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header Authorization $http_authorization;
+        proxy_set_header Content-Length $proxy_internal_body_length;
         proxy_set_header Content-Type $content_type;
         proxy_set_header Accept $http_accept;
         proxy_set_header If-None-Match $http_if_none_match;

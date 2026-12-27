@@ -131,14 +131,16 @@ class EdgeTest {
                 "/api/map/spaces/EC;x", "/api/map/spaces/EC\\101", "/api//map/spaces/EC-101", "//api/map/buildings",
                 "/api/map/spaces//EC-101", "/api/map/./buildings", "/api/map/../map/buildings", "/api/map/buildings/..",
                 "/api/map/buildings/.", "/api/map/spaces/EC%0d%0aX-A:b", "/api/map/spaces/EC-101%2F..%2F..%2Factuator");
-        List<Integer> loose = new ArrayList<>();
+        List<String> loose = new ArrayList<>();
         for (int i = 0; i < cases.size(); i++) {
             Raw answer = raw("GET " + cases.get(i) + " HTTP/1.1");
             // A NUL byte is one nginx refuses itself, as a bad request, before any rule of ours; both are refusals.
             boolean refused = answer.status == 404 && answer.body.contains(NO_SUCH_ROUTE)
                     || answer.status == 400 && answer.body.contains("The request could not be read");
             if (!refused) {
-                loose.add(i + 1);
+                // What the edge answered, in its own words: nothing of a caller or a token is in it.
+                loose.add((i + 1) + ":" + answer.status + ":" + answer.body.replaceAll("\\s+", " ")
+                        .substring(0, Math.min(70, answer.body.replaceAll("\\s+", " ").length())));
             }
         }
         assertTrue(loose.isEmpty(), loose.size() + " odd path(s) were not refused; positions " + loose);
