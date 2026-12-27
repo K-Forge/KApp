@@ -69,11 +69,15 @@ struct SecondaryButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let systemImage { Image(systemName: systemImage) }
-                Text(title).font(KType.rowTitle)
+                Text(title).font(KType.rowTitle).lineLimit(3).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(tint)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: KMetrics.buttonHeight)
+            // At least this high, as `PrimaryButton`; and the whole outline answers the finger, not only the words.
+            .frame(minHeight: KMetrics.buttonHeight)
+            .contentShape(Rectangle())
             .overlay(
                 RoundedRectangle(cornerRadius: KMetrics.buttonRadius, style: .continuous)
                     .stroke(tint, lineWidth: 1.5)

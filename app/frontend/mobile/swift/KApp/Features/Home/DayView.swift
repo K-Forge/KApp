@@ -1,15 +1,18 @@
 import SwiftUI
 
-/// The body of Inicio: the next class, "Tu día" and "Mañana". `now` comes from a timeline that ticks
+/// The body of Inicio: what is happening now, "Tu día" and "Mañana". `now` comes from a timeline that ticks
 /// every minute, so "En 40 minutos" counts down while the screen is open.
 struct DayView: View {
     let model: HomeModel
     let now: Date
     /// A class was tapped: its detail opens.
     var onOpenClass: (ClassOccurrence) -> Void = { _ in }
+    /// "Cómo llegar" was tapped; nil for a role with no map, which is then not offered.
+    var onDirections: ((ClassOccurrence) -> Void)?
     /// "Mañana" was tapped: Horario opens on that day.
     var onOpenDay: (Date) -> Void = { _ in }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: ScheduleCalendar { model.calendar }
     private var today: Date { calendar.calendar.startOfDay(for: now) }
 
@@ -59,19 +62,27 @@ struct DayView: View {
                 InlineMessage(kind: .info, text: "Sin conexión. Esto es lo último que se leyó, \(when(weeks.readAt)).")
                     .padding(.bottom, 12)
             }
-            FocusCard(focus: plan.focus, leave: leaveLine(plan.focus, todays), place: place, onOpen: onOpenClass)
-            if !plan.items.isEmpty {
+            NowBlock(text: model.nowText(at: now), leave: leaveLine(plan.focus, todays), onOpenClass: onOpenClass, onDirections: onDirections ?? { _ in }, offersDirections: onDirections != nil)
+            if !plan.items.isEmpty || !plan.untimed.isEmpty {
                 Text("Tu día")
                     .font(KType.section)
                     .foregroundStyle(KColor.text)
-                    .padding(.top, 22)
+                    .padding(.top, 26)
+                    .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
-                        DayRow(item: item, place: place, onOpen: onOpenClass)
+                // From this size on a block cannot hold a name: the day is a list again.
+                if typeSize >= .xxLarge {
+                    VStack(spacing: 0) {
+                        ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
+                            DayRow(item: item, place: place, onOpen: onOpenClass)
+                        }
                     }
+                } else if !plan.items.isEmpty {
+                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass)
                 }
-                .padding(.top, 8)
+                ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
+                    UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
+                }
             }
             // Only what is known: a day with classes, or a next week that was read and is empty.
             // Never "nothing coming up" because a week was not read.
@@ -89,7 +100,8 @@ struct DayView: View {
         }.joined(separator: ",")
     }
 
-    /// "Sal antes de las…", only for the class coming and only when the map gave the walk.
+    /// "Sal antes de las…", for the class coming and only when the map gave the walk. It says what the K does not: that
+    /// the way inside the building is not counted.
     private func leaveLine(_ focus: DayPlan.Focus, _ todays: [ClassOccurrence]) -> String? {
         guard case .upcoming(let target, _) = focus,
               let previous = Leave.previousInOtherBuilding(todays, target),
@@ -117,58 +129,25 @@ struct DayView: View {
     }
 }
 
-/// The class that matters now: the next one, the one in progress, or why there is none.
-private struct FocusCard: View {
-    let focus: DayPlan.Focus
-    var leave: String?
-    let place: (ClassOccurrence) -> String
+/// A class of today whose hour cannot be read: said as such, without a place in the day.
+private struct UntimedRow: View {
+    let occurrence: ClassOccurrence
+    let place: String
     let onOpen: (ClassOccurrence) -> Void
 
     var body: some View {
-        switch focus {
-        case .upcoming(let occurrence, let startsIn):
-            card(eyebrow: "En \(Clock.duration(startsIn))", occurrence, leave: leave)
-        case .current(let occurrence, let endsAt):
-            card(eyebrow: "Ahora, hasta las \(endsAt)", occurrence)
-        case .allDone:
-            NoticeCard(systemImage: "checkmark.circle", title: "Terminaste por hoy")
-        case .noClasses:
-            NoticeCard(systemImage: "calendar", title: "Hoy no tienes clases")
-        }
-    }
-
-    private func card(eyebrow: String, _ occurrence: ClassOccurrence, leave: String? = nil) -> some View {
-        Button { onOpen(occurrence) } label: { cardBody(eyebrow: eyebrow, occurrence, leave: leave) }
-            .buttonStyle(.plain)
-            .accessibilityHint("Abre el detalle de la clase")
-    }
-
-    private func cardBody(eyebrow: String, _ occurrence: ClassOccurrence, leave: String?) -> some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 6)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(eyebrow)
-                    .font(KType.rowTitle)
-                    .foregroundStyle(KColor.brandText)
-                Text(CourseName.shown(occurrence.courseName))
-                    .font(KType.subject)
-                    .foregroundStyle(KColor.text)
-                    .multilineTextAlignment(.leading)
-                Text("\(occurrence.startTime) a \(occurrence.endTime), \(place(occurrence))")
-                    .font(KType.body)
-                    .foregroundStyle(KColor.textSoft)
-                if let leave {
-                    Text(leave)
-                        .font(KType.body)
-                        .foregroundStyle(KColor.text)
-                        .padding(.top, 4)
-                }
+        Button { onOpen(occurrence) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(CourseName.shown(occurrence.courseName)).font(KType.rowTitle).foregroundStyle(KColor.text)
+                Text("Hora sin confirmar · \(place)").font(KType.meta).foregroundStyle(KColor.textSoft)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .kCard(elevated: true)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre el detalle de la clase")
     }
 }
 
@@ -178,6 +157,8 @@ private struct DayRow: View {
     let place: (ClassOccurrence) -> String
     let onOpen: (ClassOccurrence) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The column of the hours grows with the letter, so "16:00" never breaks in two.
+    @ScaledMetric(relativeTo: .headline) private var timeWidth: CGFloat = 50
 
     var body: some View {
         switch item {
@@ -187,7 +168,7 @@ private struct DayRow: View {
                 .italic()
                 .foregroundStyle(KColor.textSoft)
                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 62)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : timeWidth + 12)
         case .lesson(let occurrence, let status):
             // With large text the time does not fit beside the name: it goes above it instead of breaking in two.
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
@@ -195,7 +176,8 @@ private struct DayRow: View {
                 Text(occurrence.startTime)
                     .font(KType.rowTitle)
                     .foregroundStyle(status == .finished ? KColor.textSoft : KColor.text)
-                    .frame(width: typeSize.isAccessibilitySize ? nil : 50, alignment: .leading)
+                    .lineLimit(1)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : timeWidth, alignment: .leading)
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(CourseName.shown(occurrence.courseName))

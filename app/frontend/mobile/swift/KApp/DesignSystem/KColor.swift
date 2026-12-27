@@ -115,6 +115,23 @@ extension Color {
         self.init(hex: value)
     }
 
+    /// The ink that reads on a colour the server sent: the dark one on light fills (never white on lime), white on the rest.
+    static func ink(onApiHex hex: String?) -> Color {
+        inkIsDark(onApiHex: hex) ? Color(hex: 0x1C1420) : .white
+    }
+
+    /// Whether the dark ink contrasts more than white does, by WCAG's relative luminance.
+    static func inkIsDark(onApiHex hex: String?) -> Bool {
+        guard let value = Color.hexValue(hex) else { return false }
+        func channel(_ shift: UInt32) -> Double {
+            let c = Double((value >> shift) & 0xFF) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        // The dark ink's own luminance is about 0.008.
+        return (luminance + 0.05) / 0.058 > 1.05 / (luminance + 0.05)
+    }
+
     /// `"#539392"` to `0x539392`, or nil when the string is not a six-digit hex colour.
     static func hexValue(_ string: String?) -> UInt32? {
         let cleaned = (string ?? "")

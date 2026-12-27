@@ -51,6 +51,43 @@ final class InicioNowScreenshots: XCTestCase {
         try write(view, name, width: width, height: height, dark: dark)
     }
 
+    /// The top of Inicio's body: the band with the K, and "Ahora" under it, from the same words at the same instant.
+    private func drawBody(_ name: String, _ state: NowState, dark: Bool, typeSize: DynamicTypeSize?) throws {
+        let text = NowText.make(state, now: now, calendar: calendar) { "Salón \($0.room ?? "?") · Edificio Central" }
+        var leave: String?
+        if case .startingSoon = state { leave = "Sal antes de las 13:56: son unos 4 min a pie hasta el edificio, sin contar el trayecto adentro." }
+        let height: CGFloat = typeSize == nil ? 640 : 1100
+        let view = VStack(spacing: 0) {
+            BrandBand(
+                title: "Hola, Pepito", topInset: 47,
+                leading: AnyView(LivingK(progress: text.progress, urgent: false, label: text.headline) {}),
+                subtitle: text.short
+            ) {
+                HStack(spacing: 0) {
+                    BellButton {}
+                    ProfileAvatar(photo: nil, initials: "PP", size: 34, onBand: true).frame(width: 44, height: 44)
+                }
+            }
+            NowBlock(text: text, leave: leave)
+                .padding(.horizontal, 20)
+                .padding(.top, -KMetrics.cardOverlap)
+            Spacer(minLength: 0)
+        }
+        .frame(width: 390, height: height)
+        .background(KColor.background)
+        .transformEnvironment(\.dynamicTypeSize) { if let typeSize { $0 = typeSize } }
+        try write(view, name, width: 390, height: height, dark: dark)
+    }
+
+    func testTheBodyInTheSevenStates() throws {
+        guard ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] != nil else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
+        for (name, state) in states {
+            try drawBody("ahora-\(name)-claro", state, dark: false, typeSize: nil)
+            try drawBody("ahora-\(name)-oscuro", state, dark: true, typeSize: nil)
+            try drawBody("ahora-\(name)-letra-muy-grande", state, dark: false, typeSize: .accessibility3)
+        }
+    }
+
     private func write(_ view: some View, _ name: String, width: CGFloat, height: CGFloat, dark: Bool) throws {
         guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
         let host = UIHostingController(rootView: view)
@@ -74,7 +111,7 @@ final class InicioNowScreenshots: XCTestCase {
     func testTheAccountWithVeryLargeText() throws {
         let view = AccountSheet(
             name: "Pepito Pérez", detail: "Ingeniería de Sistemas, semestre 8",
-            onProfile: {}, onLostFound: {}, onDamageReports: {}
+            onProfile: {}, onSignOut: {}
         )
         .frame(width: 390, height: 700)
         // Below the status bar, where a sheet is: under it the system blurs the top of a scroll view.

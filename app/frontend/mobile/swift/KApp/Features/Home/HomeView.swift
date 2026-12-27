@@ -6,6 +6,7 @@ import SwiftUI
 /// while the screen is open. An account with no profile role is told why it sees so little.
 struct HomeView: View {
     let workspace: Workspace
+    let onSignOut: () -> Void
     @State private var showingLostFound = false
     @State private var showingDamageReports = false
     @State private var topSheet: TopSheet?
@@ -36,7 +37,7 @@ struct HomeView: View {
                 _ = await (profile, day, semester)
             },
             leading: AnyView(livingK(at: tick)),
-            subtitle: nowText(at: tick).short,
+            subtitle: workspace.home.nowText(at: AppClock.at(tick)).short,
             trailing: {
                 HStack(spacing: 0) {
                     BellButton { topSheet = .alerts }
@@ -51,6 +52,8 @@ struct HomeView: View {
                     model: workspace.home,
                     now: AppClock.at(tick),
                     onOpenClass: { workspace.schedule.open($0) },
+                    onDirections: workspace.destinations.contains(.map)
+                        ? { workspace.act(on: .lesson($0, startsIn: nil, place: nil)) } : nil,
                     onOpenDay: { date in
                         Task {
                             await workspace.schedule.openDay(date)
@@ -62,7 +65,6 @@ struct HomeView: View {
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
                     SemesterCard(figures: figures) { workspace.open(.semaphore) }
                 }
-                if workspace.lostFound != nil || workspace.damageReports != nil { moreSection }
             } else {
                 NoticeCard(
                     systemImage: "calendar",
@@ -70,6 +72,8 @@ struct HomeView: View {
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
             }
+            // Outside the branches: it is the only door to these, for every role that may use them.
+            if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
         }
         .task { await loadSemester() }
         .task {
@@ -101,10 +105,11 @@ struct HomeView: View {
         }
     }
 
-    /// "Más", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable could not be read.
-    private var moreSection: some View {
+    /// "Resolver algo", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable
+    /// could not be read.
+    private var resolveSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Más").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+            Text("Resolver algo").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
             if workspace.lostFound != nil {
                 moreRow(icon: "shippingbox", title: "Objetos perdidos", subtitle: "Busca lo que perdiste o entrega lo que encontraste") { showingLostFound = true }
             }
@@ -142,29 +147,9 @@ struct HomeView: View {
 
     // MARK: - The K, the bell and the avatar
 
-    private func nowState(at date: Date) -> NowState {
-        let now = AppClock.at(date)
-        let calendar = workspace.home.calendar
-        guard case .loaded(let weeks) = workspace.home.weeks else {
-            return NowModel.state(weeks: nil, now: now, calendar: calendar)
-        }
-        let todays = weeks.classes(on: now, calendar: calendar) ?? []
-        return NowModel.state(weeks: weeks, now: now, calendar: calendar) { target in
-            Leave.previousInOtherBuilding(todays, target)
-                .flatMap { Leave.key($0, target) }
-                .flatMap { workspace.home.walks?.minutes[$0] }
-        }
-    }
-
-    private func nowText(at date: Date) -> NowText {
-        NowText.make(nowState(at: date), now: AppClock.at(date), calendar: workspace.home.calendar) { occurrence in
-            RoomText.text(room: occurrence.room, name: workspace.home.rooms?.name(for: occurrence), place: nil)
-        }
-    }
-
     private func livingK(at date: Date) -> some View {
-        let state = nowState(at: date)
-        let text = nowText(at: date)
+        let state = workspace.home.nowState(at: AppClock.at(date))
+        let text = workspace.home.nowText(at: AppClock.at(date))
         var urgent = false
         if case .startingSoon(_, _, let leaveIn, _, _, _) = state, leaveIn == 0 { urgent = true }
         return LivingK(progress: text.progress, urgent: urgent, label: "Qué pasa ahora: \(text.headline)") { topSheet = .now }
@@ -173,7 +158,7 @@ struct HomeView: View {
     @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
         switch sheet {
         case .now:
-            NowSheet(text: nowText(at: tick)) { occurrence in
+            NowSheet(text: workspace.home.nowText(at: AppClock.at(tick))) { occurrence in
                 afterSheet { workspace.schedule.open(occurrence) }
             }
             .presentationDetents([.medium, .large])
@@ -184,8 +169,7 @@ struct HomeView: View {
                 name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
                 detail: accountDetail,
                 onProfile: { afterSheet { workspace.open(.profile) } },
-                onLostFound: workspace.lostFound == nil ? nil : { afterSheet { showingLostFound = true } },
-                onDamageReports: workspace.damageReports == nil ? nil : { afterSheet { showingDamageReports = true } }
+                onSignOut: { afterSheet(onSignOut) }
             )
             .presentationDetents([.medium, .large])
         }
