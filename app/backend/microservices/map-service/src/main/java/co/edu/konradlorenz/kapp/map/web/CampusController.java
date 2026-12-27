@@ -13,6 +13,8 @@ import co.edu.konradlorenz.kapp.map.web.dto.SurveyResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -60,8 +62,12 @@ public class CampusController {
             description = "Its city blocks, sidewalks, roadways and streets, from the city's reference map, "
                     + "for drawing under the buildings. 404 for a campus with none. "
                     + "Allowed roles: ROLE_GUEST, ROLE_STUDENT, ROLE_PROFESSOR, ROLE_ADMIN.")
-    public GroundResponse ground(@PathVariable String campus) {
-        return ground.forCampus(campus);
+    public ResponseEntity<GroundResponse> ground(@PathVariable String campus) {
+        // The one read a client may keep: the city's plan, the same for everybody, to be checked with its ETag
+        // before it is used. Every other answer keeps Spring Security's no-store.
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-cache")
+                .body(ground.forCampus(campus));
     }
 
     @GetMapping("/{campus}/structures")

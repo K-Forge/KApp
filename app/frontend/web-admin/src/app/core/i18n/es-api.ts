@@ -919,6 +919,8 @@ export const ES_API: Record<string, string> = {
     'Todas las sedes que tienen al menos un edificio, con su número de edificios.\n\nRoles permitidos: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_ADMIN`.',
   'A campus (Sede) and how many buildings the map holds for it.':
     'Una sede y cuántos edificios tiene el mapa para ella.',
+  'The client may keep this answer, for itself alone, and asks with `If-None-Match` before using it again.':
+    'El cliente puede guardar esta respuesta, solo para sí, y pregunta con `If-None-Match` antes de usarla de nuevo.',
   'The ground around a campus':
     'El terreno alrededor de una sede',
   'The city around a campus - its blocks, sidewalks, roadways, medians and named streets, and\nthe lots of the blocks the university\'s buildings stand on - from the city\'s reference\nmap, for drawing under the buildings. Coordinates are\n`[lon, lat]` in WGS 84; lay a building\'s drawing on them with its `placement`. The campus\nname matches ignoring case and accents. `404` for a campus with no ground yet.\n\nAllowed roles: `ROLE_GUEST`, `ROLE_STUDENT`, `ROLE_PROFESSOR`, `ROLE_ADMIN`.':
