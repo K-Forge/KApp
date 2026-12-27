@@ -126,7 +126,7 @@ struct ScrollWatcher: UIViewRepresentable {
     final class Probe: UIView {
         var report: (BarScroll) -> Void = { _ in }
         private var observations: [NSKeyValueObservation] = []
-        /// The last reading that was not a finger's, waiting for the next turn of the main loop.
+        /// The latest reading, waiting for the next turn of the main loop.
         private var pending: BarScroll?
 
         override func didMoveToWindow() {
@@ -149,17 +149,15 @@ struct ScrollWatcher: UIViewRepresentable {
             ]
         }
 
-        /// A finger's movement goes up at once. Anything else (the first reading, the content growing as a screen loads) happens
-        /// while SwiftUI lays the view out, and changing state then is undefined behaviour: it waits for the next turn, only the
-        /// last reading is kept, and it is dropped if the view has left the window by then (a reading of the tab that was).
+        /// No reading goes up at once, not even a finger's: the offset also moves while SwiftUI lays the view out (the bar
+        /// folding under a swipe does it), and changing state then is undefined behaviour. Readings wait for the next turn and
+        /// only the latest is kept, still counting as a finger's if any of them was. It is dropped if the view has left the
+        /// window by then (a reading of the tab that was).
         private func deliver(_ value: BarScroll) {
-            if value.interacting {
-                pending = nil
-                report(value)
-                return
-            }
             let schedule = pending == nil
-            pending = value
+            var latest = value
+            latest.interacting = value.interacting || pending?.interacting == true
+            pending = latest
             guard schedule else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self, let value = self.pending else { return }
