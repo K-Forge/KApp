@@ -694,7 +694,7 @@ paths:
         prepositions are ignored, a plural also finds the singular, and at most eight words are read.
 
         The answer holds the spaces that match every word. Only when none does, with the same
-        filters, it holds the spaces that match at least one. They come ordered by how many words
+        filters, it holds the spaces that match at least one, not counting single letters. They come ordered by how many words
         match, then an exact door code, then whole words before beginnings, then building, floor
         and code. Internal codes are never matched, so a generated code cannot surface through the
         search.

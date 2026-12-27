@@ -90,7 +90,7 @@ class SpaceSearchTypingTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"stronom", "kripton", "GEN-KRIPTON", ".*", "((", "[0-9", "\\E.*"})
+    @ValueSource(strings = {"stronom", "kripton", "GEN-KRIPTON", ".*", "((", "[0-9", "a-zz9-qq", "\\E.*"})
     void findsNothing(String q) throws Exception {
         assertThat(search(q)).doesNotContain("T1", "T2", "T3", "GEN-KRIPTON");
     }

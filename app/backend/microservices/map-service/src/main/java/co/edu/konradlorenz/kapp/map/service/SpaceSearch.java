@@ -22,8 +22,8 @@ import java.util.List;
  *
  * <h2>Two rules</h2>
  * The spaces that hold every word; only when the filters leave none, the spaces that hold at least
- * one. "sala de sistemas" still finds "Laboratorio de Sistemas", and "salón 405" finds a room that
- * is not called "salón". The rule is chosen over the whole answer, never page by page.
+ * one, not counting single letters. "sala de sistemas" still finds "Laboratorio de Sistemas", and
+ * "salón 405" finds a room that is not called "salón". The rule is chosen over the whole answer, never page by page.
  *
  * <h2>Ranking</h2>
  * More words matched first; then the space whose door code is one of the words; then more whole
@@ -68,8 +68,10 @@ public class SpaceSearch {
             return new Result(List.of(), 0);
         }
         List<SpaceDocument> found = mongo.find(buildFilter(words, true, filters), SpaceDocument.class);
-        if (found.isEmpty() && words.size() > 1) {
-            found = mongo.find(buildFilter(words, false, filters), SpaceDocument.class);
+        // A lone letter begins too many words to find anything by itself.
+        List<String> telling = words.stream().filter(word -> word.length() > 1).toList();
+        if (found.isEmpty() && words.size() > 1 && !telling.isEmpty()) {
+            found = mongo.find(buildFilter(telling, false, filters), SpaceDocument.class);
         }
         List<SpaceDocument> content = found.stream()
                 .map(space -> Ranked.of(space, words))
