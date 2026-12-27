@@ -23,6 +23,14 @@ GATEWAY = "127.0.0.1:8080"
 # One path segment that stands for an id or a code: no '/', no '%', and it cannot start with a dot.
 SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._~-]{0,127}"
 
+# A campus goes in a path by its name ("Sede Principal"): words of letters and digits with single spaces between them,
+# 64 bytes at most. nginx compares the decoded path without UTF mode, so an accented letter is written as its two bytes.
+_LETTER = r"(?:[A-Za-z0-9]|\xC3[\x81\x89\x8D\x91\x93\x9A\x9C\xA1\xA9\xAD\xB1\xB3\xBA\xBC])"  # also ÁÉÍÑÓÚÜáéíñóúü
+CAMPUS = rf"(?=[^/]{{1,64}}/){_LETTER}+(?: {_LETTER}+)*"
+
+# The parameters that are not a SEGMENT.
+PARAMETERS = {"{campus}": CAMPUS}
+
 # What is refused in the PATH before any route is compared, in the raw request line: an encoded '/', '\', '.', '%' or
 # NUL or other control byte, ';', a backslash, a doubled slash, and '.' or '..' as a whole segment. The query is not
 # looked at: a ';' or a '%2f' there is data.
@@ -51,12 +59,13 @@ def regex_of(path):
     parts = []
     for segment in path.strip("/").split("/"):
         if segment.startswith("{") and segment.endswith("}"):
-            parts.append(SEGMENT)
+            parts.append(PARAMETERS.get(segment, SEGMENT))
         else:
             if not re.fullmatch(r"[A-Za-z0-9-]+", segment):
                 raise SystemExit(f"{path}: a literal segment is letters, digits and '-' only")
             parts.append(segment)
-    return "^/" + "/".join(parts) + "$"
+    # Quoted in nginx.conf, where a backslash is written twice.
+    return ("^/" + "/".join(parts) + "$").replace("\\", "\\\\")
 
 
 # Inside a quoted nginx string a backslash is written twice: the one the regex needs, doubled.
@@ -72,6 +81,7 @@ def build(gateway=GATEWAY, port=EDGE_PORT):
         method, path = key.split(" ", 1)
         entry = by_path.setdefault(path, {"methods": [], "limit": default_limit})
         entry["methods"].append(method)
+        entry["gzip"] = entry.get("gzip", False) or value.get("gzip", False)
         entry["limit"] = max(entry["limit"], value.get("bodyLimit", default_limit), key=_bytes)
     # The most literal paths first: a regex location is tried in the order it is written, so a path that is only
     # words must come before one with ids that could also match it.
@@ -83,11 +93,15 @@ def build(gateway=GATEWAY, port=EDGE_PORT):
         methods = "|".join(sorted(entry["methods"]))
         allow = ", ".join(sorted(entry["methods"]))
         limit = f"        client_max_body_size {entry['limit']};\n" if entry["limit"] != default_limit else ""
+        # Only where routes.json asks for it: a big answer that is the same for everybody. The gateway is never told the
+        # phone takes gzip (Accept-Encoding is not passed on), so it is compressed here.
+        compress = ("        gzip on;\n        gzip_types application/json;\n        gzip_proxied any;\n"
+                    "        gzip_vary on;\n") if entry["gzip"] else ""
         locations.append(f"""\
     # {", ".join(sorted(entry["methods"]))} {path}
     location ~ "{regex_of(path)}" {{
         set $route "r{index:03d}";
-{limit}        if ($request_method !~ "^(?:{methods})$") {{
+{limit}{compress}        if ($request_method !~ "^(?:{methods})$") {{
             add_header Allow "{allow}" always;
             return 405 '{{"status":405,"error":"Method Not Allowed","message":"This route does not take that method"}}';
         }}

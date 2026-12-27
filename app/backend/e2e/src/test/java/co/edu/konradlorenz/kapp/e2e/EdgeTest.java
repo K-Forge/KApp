@@ -72,14 +72,15 @@ class EdgeTest {
             }
             checked++;
             String[] parts = entry.getKey().split(" ", 2);
-            String path = parts[1].replaceAll("\\{[^}]+}", "edge-test-nothing");
+            // A campus is a name, not an id: the edge lets no '-' into it.
+            String path = parts[1].replace("{campus}", "Nowhere").replaceAll("\\{[^}]+}", "edge-test-nothing");
             boolean writes = !parts[0].equals("GET") && !parts[0].equals("DELETE");
             Answer answer = ask(parts[0], path, student.accessToken(), writes ? "{}" : null);
             if (edgeRefused(answer) || answer.status() == 413 || answer.status() == 502) {
                 shut.add("p" + checked);
             }
         }
-        assertEquals(42, checked, "the phones' routes in routes.json");
+        assertEquals(43, checked, "the phones' routes in routes.json");
         assertTrue(shut.isEmpty(), shut.size() + " route(s) of the phones were answered by the edge itself; positions " + shut);
     }
 
