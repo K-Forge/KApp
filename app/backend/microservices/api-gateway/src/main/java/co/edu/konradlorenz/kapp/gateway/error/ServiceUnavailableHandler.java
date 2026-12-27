@@ -15,7 +15,6 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.ConnectException;
-import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -28,7 +27,7 @@ import java.util.concurrent.TimeoutException;
  * <p>Before, a stopped service came back as Spring's {@code 500} and its default body: a client
  * could not tell "the server has a bug" from "that part of KApp is down for a moment". Now it can
  * show a "try again" state. The message is the same for every route and names no address; the log
- * names the route, where it points and the cause.
+ * names the route and the kind of failure.
  *
  * <p>Anything else is not this handler's: it passes on to Spring's, so a genuine gateway fault is
  * still a {@code 500}. It runs before Spring's own handler, which is {@code @Order(-1)}.
@@ -50,10 +49,10 @@ public class ServiceUnavailableHandler implements WebExceptionHandler {
             return Mono.error(failure);
         }
         Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
-        URI target = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
-        log.warn("{} {}: route {} to {} - {}", status.value(), exchange.getRequest().getPath().value(),
-                route == null ? "none" : route.getId(), target == null ? "unknown" : target,
-                rootCause(failure).toString());
+        // Which route and what kind of failure. Not the address asked for nor the one it was sent to, and not the
+        // cause's message: any of them can carry a path segment or a query that opens something.
+        log.warn("{} {}: route {} - {}", status.value(), exchange.getRequest().getMethod(),
+                route == null ? "none" : route.getId(), rootCause(failure).getClass().getSimpleName());
 
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
