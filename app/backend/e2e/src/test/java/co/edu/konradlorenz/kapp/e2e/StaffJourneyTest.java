@@ -8,21 +8,27 @@ import co.edu.konradlorenz.kapp.e2e.Api.Session;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
 /**
- * Somebody of the administrative staff: the profile and the map are theirs.
+ * Somebody of the administrative staff: the profile and the map are theirs; classes and the administrator's desk
+ * are not. Every refusal is asked next to the same request by whoever may make it.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class StaffJourneyTest {
 
     private Session staff;
+    private Session student;
+    private Session admin;
 
     @BeforeAll
     void signIn() {
-        staff = People.given(Api.signIn("administrativo"), "personal", "ROLE_STAFF", null);
+        admin = Api.signIn("administrativo");
+        staff = People.given(admin, "personal", "ROLE_STAFF", null);
+        student = Api.signIn("estudiante");
     }
 
     @Test
@@ -45,6 +51,20 @@ class StaffJourneyTest {
         assertFalse(space.path("code").asText().isEmpty(), "The search finds a space");
         Api.expect(Api.get("/api/map/spaces/" + enc(space.path("code").asText()) + "?buildingCode="
                 + enc(space.path("buildingCode").asText()), staff.accessToken()), 200, "opening that space");
+    }
+
+    @Test
+    void theyTakeAndTeachNoClasses() {
+        for (String path : List.of("/api/semaphore/me", "/api/semaphore/me/plans", "/api/schedule/me",
+                "/api/schedule/me/week")) {
+            Api.expect(Api.get(path, student.accessToken()), 200, "a student asking " + path);
+            Api.expect(Api.get(path, staff.accessToken()), 403, "a staff member asking " + path);
+        }
+    }
+
+    @Test
+    void theAdministratorsDeskIsNotTheirs() {
+        AdminDesk.refuses(staff, admin);
     }
 
     private static String enc(String value) {
