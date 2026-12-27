@@ -101,13 +101,7 @@ class ProfessorJourneyTest {
 
     @Test
     void theAdministratorsDeskIsNotTheirs() {
-        for (String path : List.of("/api/users", "/auth/admin/visitor-passes")) {
-            Api.expect(Api.get(path, admin.accessToken()), 200, "the administrator asking " + path);
-            Api.expect(Api.get(path, professor.accessToken()), 403, "a professor asking " + path);
-        }
-        // An empty building: the administrator gets as far as being told it is not valid, and nothing is written.
-        Api.expect(Api.post("/api/map/buildings", admin.accessToken(), "{}"), 400, "the administrator sending an empty building");
-        Api.expect(Api.post("/api/map/buildings", professor.accessToken(), "{}"), 403, "a professor writing on the map");
+        AdminDesk.refuses(professor, admin);
     }
 
     private static JsonNode schedule(Session who) {
