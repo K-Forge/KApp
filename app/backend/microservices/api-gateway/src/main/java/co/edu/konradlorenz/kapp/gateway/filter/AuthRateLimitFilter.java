@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.gateway.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
@@ -15,11 +16,13 @@ import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Throttles the credential endpoints, which are the only ones worth brute-forcing.
@@ -43,9 +46,17 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
 
     private final int maxAttemptsPerWindow;
     private final Map<String, Counter> counters = new ConcurrentHashMap<>();
+    private final Clock clock;
+    private final AtomicReference<Instant> nextSweep = new AtomicReference<>(Instant.MIN);
 
+    @Autowired
     public AuthRateLimitFilter(@Value("${kapp.rate-limit.auth-attempts-per-minute:10}") int max) {
+        this(max, Clock.systemUTC());
+    }
+
+    AuthRateLimitFilter(int max, Clock clock) {
         this.maxAttemptsPerWindow = max;
+        this.clock = clock;
     }
 
     @Override
@@ -90,12 +101,25 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     }
 
     private boolean overLimit(String client) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
+        forgetEnded(now);
         Counter counter = counters.compute(client, (key, existing) ->
-                existing == null || existing.windowStart.plus(WINDOW).isBefore(now)
+                existing == null || existing.ended(now)
                         ? new Counter(now)
                         : existing);
         return counter.hits.incrementAndGet() > maxAttemptsPerWindow;
+    }
+
+    /** Once a window, drops the callers whose window ended: every address that ever tried would stay otherwise. */
+    private void forgetEnded(Instant now) {
+        Instant due = nextSweep.get();
+        if (now.isAfter(due) && nextSweep.compareAndSet(due, now.plus(WINDOW))) {
+            counters.values().removeIf(counter -> counter.ended(now));
+        }
+    }
+
+    int counted() {
+        return counters.size();
     }
 
     /**
@@ -137,6 +161,10 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     private record Counter(Instant windowStart, AtomicInteger hits) {
         Counter(Instant windowStart) {
             this(windowStart, new AtomicInteger());
+        }
+
+        boolean ended(Instant now) {
+            return windowStart.plus(WINDOW).isBefore(now);
         }
     }
 }
