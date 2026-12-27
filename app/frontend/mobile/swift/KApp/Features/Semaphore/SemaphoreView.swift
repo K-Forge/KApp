@@ -145,6 +145,9 @@ struct SemaphoreView: View {
     /// The test notice, the choice between canvas and list, and, for the canvas, what colours it.
     private func controls(_ data: SemaphoreData, _ mode: SemaphoreMode) -> some View {
         VStack(spacing: 8) {
+            if let readAt = model.staleSince {
+                StaleBanner(readAt: readAt, today: AppClock.now(), calendar: ScheduleCalendar())
+            }
             if data.isTest {
                 // One line while painting: the room is the canvas's.
                 InlineMessage(

@@ -107,6 +107,76 @@ final class OfflineCopiesTests: XCTestCase {
         XCTAssertNotNil(later.staleSince)
     }
 
+    func testAWeekThatIsOverLosesItsCopy() async {
+        let session = cache.account("user-a")
+        session.save(week, as: "week-2026-09-14")
+        session.save(week, as: "week-2026-09-28")
+        session.save(week, as: "profile")
+
+        _ = await readInicio(.success(week))
+
+        XCTAssertNil(session.read(WeekAgenda.self, from: "week-2026-09-14"))
+        XCTAssertNotNil(session.read(WeekAgenda.self, from: "week-\(monday)"))
+        XCTAssertNotNil(session.read(WeekAgenda.self, from: "week-2026-09-28"))
+        XCTAssertNotNil(session.read(WeekAgenda.self, from: "profile"))
+    }
+
+    // MARK: Semáforo
+
+    private func stubSemaphore() throws -> StubSemaphore {
+        let stub = StubSemaphore()
+        let semaphore = try example(StudentSemaphore.self, "semaphore/me.json")
+        stub.semaphore = .success(semaphore)
+        stub.pensums[semaphore.pensumCode] = try example(Pensum.self, "catalog/pensums/\(semaphore.pensumCode).json")
+        stub.plans = .success([AcademicPlan(id: "p1", name: "Mi plan", pensumCode: semaphore.pensumCode, primary: true, placements: [])])
+        return stub
+    }
+
+    private func openSemaphore(_ stub: StubSemaphore) async -> SemaphoreModel {
+        let model = SemaphoreModel(service: stub, copies: cache.account("user-a"))
+        await model.load()
+        return model
+    }
+
+    func testTheSemaforoWithoutNetworkShowsTheKeptOneAndSaysFromWhen() async throws {
+        let stub = try stubSemaphore()
+        let first = await openSemaphore(stub)
+        XCTAssertNil(first.staleSince)
+
+        stub.semaphore = .failure(.offline)
+        let later = await openSemaphore(stub)
+
+        guard case .loaded(let data) = later.state else { return XCTFail("\(later.state)") }
+        XCTAssertNotNil(later.staleSince)
+        XCTAssertEqual(data.plan?.id, "p1")
+    }
+
+    func testPlansThatWereNotReadDoNotReplaceTheKeptOnes() async throws {
+        let stub = try stubSemaphore()
+        _ = await openSemaphore(stub)
+        stub.plans = .failure(.server(status: 500))
+        _ = await openSemaphore(stub)
+
+        stub.semaphore = .failure(.offline)
+        let later = await openSemaphore(stub)
+
+        XCTAssertEqual(later.plans.map(\.id), ["p1"])
+    }
+
+    func testNoSemaforoOrARefusalTakesTheCopyAway() async throws {
+        for refusal in [APIError.notFound, .forbidden] {
+            let stub = try stubSemaphore()
+            _ = await openSemaphore(stub)
+            stub.semaphore = .failure(refusal)
+            _ = await openSemaphore(stub)
+
+            stub.semaphore = .failure(.offline)
+            let later = await openSemaphore(stub)
+
+            XCTAssertEqual(later.state, .failed(.offline), "\(refusal)")
+        }
+    }
+
     // MARK: The session
 
     private let student = TokenResponse(accessToken: "a", tokenType: "Bearer", expiresIn: 900, refreshToken: "r", refreshExpiresIn: 86400, userId: "user-a", roles: ["ROLE_STUDENT"])
