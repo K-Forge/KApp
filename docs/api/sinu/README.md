@@ -16,6 +16,7 @@ names are KApp's. TI can deliver its own names, and the adapter maps them.
 | File | What it is |
 |---|---|
 | [`example.json`](example.json) | An invented student in this shape. In phase 2 it becomes the test SINU's data |
+| [`example-second.json`](example-second.json) | A second invented student, same pensum, other level, courses and timetable. Served only when a stack names their e-mail in `KAPP_FAKE_SINU_SECOND_STUDENT` (the e2e stack), so two students' data can be told apart |
 | [`pacr42-example.pdf`](pacr42-example.pdf) | The same timetable, printed the way SINU prints a student's (report `PACR42_GWT`). Written by [`make-example-pdf.py`](make-example-pdf.py) |
 
 Nothing in either file is real except the program, the pensum and the course codes of Ingeniería de

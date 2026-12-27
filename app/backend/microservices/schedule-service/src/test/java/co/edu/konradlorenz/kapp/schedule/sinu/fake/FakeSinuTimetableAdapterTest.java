@@ -33,7 +33,87 @@ class FakeSinuTimetableAdapterTest {
 
     private static FakeSinuTimetableAdapter on(String instant) {
         return new FakeSinuTimetableAdapter(Clock.fixed(Instant.parse(instant), ZoneId.of("America/Bogota")),
-                new ObjectMapper().findAndRegisterModules());
+                new ObjectMapper().findAndRegisterModules(), "");
+    }
+
+    private static final String SECOND_EMAIL = "second@konradlorenz.edu.co";
+
+    private static FakeSinuTimetableAdapter withSecond() {
+        return new FakeSinuTimetableAdapter(Clock.fixed(Instant.parse("2027-02-10T15:00:00Z"), ZoneId.of("America/Bogota")),
+                new ObjectMapper().findAndRegisterModules(), SECOND_EMAIL);
+    }
+
+    private static SinuPerson second() {
+        return new SinuPerson("u2", SECOND_EMAIL, SinuPerson.Role.STUDENT);
+    }
+
+    @Test
+    @DisplayName("the second student's copy is docs/api/sinu/example-second.json, byte for byte")
+    void secondCopyMatchesTheDocs() throws Exception {
+        byte[] copy = new ClassPathResource(FakeSinuTimetableAdapter.SECOND).getContentAsByteArray();
+        byte[] docs = Files.readAllBytes(Path.of("../../../../docs/api/sinu/example-second.json"));
+        assertThat(copy).as("copy docs/api/sinu/example-second.json to src/main/resources/sinu/").isEqualTo(docs);
+    }
+
+    @Test
+    @DisplayName("named in the property the second student has their own timetable, others keep the first one's, and nothing crosses")
+    void secondStudentHasTheirOwn() {
+        FakeSinuTimetableAdapter sinu = withSecond();
+        var period = sinu.periodOn(LocalDate.of(2027, 2, 10));
+        SinuTimetable mine = sinu.timetable(second(), period).orElseThrow();
+        SinuTimetable first = sinu.timetable(STUDENT, period).orElseThrow();
+        // The list of periods says how many sections each has, so the counts must differ for it to tell them apart.
+        assertThat(mine.sections()).hasSize(5);
+        assertThat(first.sections()).hasSize(6);
+        assertThat(mine.level()).isEqualTo(3);
+        assertThat(first.level()).isEqualTo(5);
+        assertThat(mine.pensumCode()).isEqualTo(first.pensumCode());
+        assertThat(mine.sections()).extracting(s -> s.sinuCode()).doesNotContainAnyElementsOf(
+                first.sections().stream().map(s -> s.sinuCode()).toList());
+        // The professor keeps seeing the first example's sections, as before.
+        assertThat(sinu.timetable(PROFESSOR, period).orElseThrow().sections()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("without the property every student is the first one, even one with the second's e-mail")
+    void withoutThePropertyNothingChanges() {
+        FakeSinuTimetableAdapter sinu = on("2027-02-10T15:00:00Z");
+        var period = sinu.periodOn(LocalDate.of(2027, 2, 10));
+        assertThat(sinu.timetable(second(), period)).isEqualTo(sinu.timetable(STUDENT, period));
+    }
+
+    @Test
+    @DisplayName("the second student has no two classes at the same time")
+    void secondStudentHasNoCrossedClasses() {
+        FakeSinuTimetableAdapter sinu = withSecond();
+        var all = sinu.timetable(second(), sinu.periodOn(LocalDate.of(2027, 2, 10))).orElseThrow().sections().stream()
+                .flatMap(s -> s.meetings().stream()).toList();
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                var x = all.get(i);
+                var y = all.get(j);
+                boolean crossed = x.dayOfWeek() == y.dayOfWeek()
+                        && x.startTime().isBefore(y.endTime()) && y.startTime().isBefore(x.endTime());
+                assertThat(crossed).as("meetings %s and %s", i, j).isFalse();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the cache keeps each person's timetable apart, whoever is read first")
+    void cacheKeepsPeopleApart() {
+        FakeSinuTimetableAdapter sinu = withSecond();
+        var period = sinu.periodOn(LocalDate.of(2027, 2, 10));
+        var clock = Clock.fixed(Instant.parse("2027-02-10T15:00:00Z"), ZoneId.of("America/Bogota"));
+        for (boolean firstFirst : new boolean[] {true, false}) {
+            var reader = new co.edu.konradlorenz.kapp.schedule.service.TimetableReader(sinu, clock, java.time.Duration.ofMinutes(5));
+            var order = firstFirst ? java.util.List.of(STUDENT, second(), STUDENT, second())
+                    : java.util.List.of(second(), STUDENT, second(), STUDENT);
+            for (SinuPerson who : order) {
+                assertThat(reader.read(who, period).orElseThrow().timetable().level())
+                        .isEqualTo(who == STUDENT ? 5 : 3);
+            }
+        }
     }
 
     @Test
