@@ -77,6 +77,15 @@ class VisitorJourneyTest {
         Api.expect(Api.refresh(visitor.accessToken()), 401, "renewing with the visit's access token");
     }
 
+    @Test
+    void aPassTheFrontDeskTakesBackDoesNotWork() {
+        String taken = newPass();
+        Api.expect(Api.delete("/auth/admin/visitor-passes/" + taken, admin.accessToken()), 204, "taking back a pass not yet used");
+        Api.expect(redeem(taken, "1000000004", "Visita revocada"), 404, "using a pass that was taken back");
+        // One already used is the record of a visit: it is not taken back.
+        Api.expect(Api.delete("/auth/admin/visitor-passes/" + code, admin.accessToken()), 409, "taking back a used pass");
+    }
+
     private String newPass() {
         Answer pass = Api.post("/auth/admin/visitor-passes", admin.accessToken(), "{\"notes\":\"e2e visitor\"}");
         Api.expect(pass, 201, "the administrator making a visitor's pass");
