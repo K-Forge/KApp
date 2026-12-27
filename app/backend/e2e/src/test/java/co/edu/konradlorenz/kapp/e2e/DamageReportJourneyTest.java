@@ -110,6 +110,10 @@ class DamageReportJourneyTest {
         Api.expect(Api.delete(BASE + "/reports/" + alone + "/affected", neighbour.accessToken()), 200, "leaving it again");
         Api.expect(Api.post(BASE + "/reports/" + alone + "/withdraw", author.accessToken(), null), 200, "the author withdrawing it");
         Api.expect(Api.get(BASE + "/reports/" + alone, neighbour.accessToken()), 404, "another member reading a withdrawn report");
+        Answer theirs = Api.get(BASE + "/me/reports", neighbour.accessToken());
+        Api.expect(theirs, 200, "the other member listing their own reports");
+        assertFalse(theirs.raw().contains(alone), "nor is it among their own");
+        assertTrue(Api.get(BASE + "/me/reports", author.accessToken()).raw().contains(alone), "it stays in the author's");
     }
 
     /** A report of `who` on a floor of its own, so that it is not taken for one already open. */
