@@ -126,14 +126,17 @@ struct ScrollWatcher: UIViewRepresentable {
     final class Probe: UIView {
         var report: (BarScroll) -> Void = { _ in }
         private var observations: [NSKeyValueObservation] = []
+        /// The last reading that was not a finger's, waiting for the next turn of the main loop.
+        private var pending: BarScroll?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
             observations = []
+            pending = nil
             guard window != nil, let scroll = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? UIScrollView }).first else { return }
             let send: (UIScrollView) -> Void = { [weak self] scroll in
                 let inset = scroll.adjustedContentInset
-                self?.report(BarScroll(
+                self?.deliver(BarScroll(
                     offset: scroll.contentOffset.y + inset.top,
                     content: scroll.contentSize.height,
                     viewport: scroll.bounds.height - inset.top - inset.bottom,
@@ -144,6 +147,26 @@ struct ScrollWatcher: UIViewRepresentable {
                 scroll.observe(\.contentOffset, options: [.initial, .new]) { scroll, _ in send(scroll) },
                 scroll.observe(\.contentSize, options: [.new]) { scroll, _ in send(scroll) },
             ]
+        }
+
+        /// A finger's movement goes up at once. Anything else (the first reading, the content growing as a screen loads) happens
+        /// while SwiftUI lays the view out, and changing state then is undefined behaviour: it waits for the next turn, only the
+        /// last reading is kept, and it is dropped if the view has left the window by then (a reading of the tab that was).
+        private func deliver(_ value: BarScroll) {
+            if value.interacting {
+                pending = nil
+                report(value)
+                return
+            }
+            let schedule = pending == nil
+            pending = value
+            guard schedule else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let value = self.pending else { return }
+                self.pending = nil
+                guard self.window != nil else { return }
+                self.report(value)
+            }
         }
     }
 }

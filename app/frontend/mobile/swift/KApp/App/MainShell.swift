@@ -130,12 +130,14 @@ struct KTabBar: View {
 
     private func surface(full: CGFloat) -> some View {
         let width = collapsed ? height : full
-        return tabs
-            // The tabs keep their full width inside and are clipped by the shrinking capsule, so they do not reflow.
-            .frame(width: full)
-            .opacity(collapsed ? 0 : 1)
-            .allowsHitTesting(!collapsed)
-            .accessibilityHidden(collapsed)
+        // The tabs are only there while the bar is open: hiding them in place left their hit areas stale for
+        // assistive hit testing after opening again. They keep their full width inside and are clipped by the
+        // shrinking capsule, so they do not reflow.
+        return ZStack(alignment: .leading) {
+            if !collapsed {
+                tabs.frame(width: full).transition(.opacity)
+            }
+        }
             .frame(width: width, height: height, alignment: .leading)
             .overlay {
                 selection.icon(active: true)

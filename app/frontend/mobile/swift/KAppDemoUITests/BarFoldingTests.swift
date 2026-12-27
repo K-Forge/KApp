@@ -82,7 +82,16 @@ final class BarFoldingTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Abrir la barra"].tap()
         waitFolded(app, false, "a tap on the circle opens it")
-        XCTAssertTrue(app.buttons["Horario"].isHittable)
+        // Open and settled: it is touchable within a moment, and touching it really opens Horario.
+        let schedule = app.buttons["Horario"]
+        let deadline = Date().addingTimeInterval(4)
+        while !schedule.isHittable, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+        XCTAssertTrue(schedule.isHittable, "Horario is touchable once the bar is open")
+        for tab in ["Perfil", "Semáforo", "Inicio", "Mapa"] { XCTAssertTrue(app.buttons[tab].isHittable, "\(tab) is touchable again") }
+        schedule.tap()
+        let opened = NSPredicate(format: "isSelected == true")
+        expectation(for: opened, evaluatedWith: schedule)
+        waitForExpectations(timeout: 5)
     }
 
     func testTheLastRowOfEachTabIsWholeAboveTheBar() {
