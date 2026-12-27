@@ -9,35 +9,57 @@ import SwiftUI
 struct BrandBand<Trailing: View>: View {
     let title: String
     let topInset: CGFloat
+    /// What stands where the crest does; Inicio's is the K with its ring. Nil: the crest.
+    var leading: AnyView?
+    /// A small line under the title, in the band's soft white: what Inicio's K says.
+    var subtitle: String?
     @ViewBuilder var trailing: () -> Trailing
+
+    init(title: String, topInset: CGFloat, leading: AnyView? = nil, subtitle: String? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.title = title
+        self.topInset = topInset
+        self.leading = leading
+        self.subtitle = subtitle
+        self.trailing = trailing
+    }
 
     /// The band below the status bar. The first card climbs `KMetrics.cardOverlap` back into it.
     static var contentHeight: CGFloat { 80 }
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(KColor.crestTile)
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image("KonradLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                )
-                .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+            if let leading { leading } else {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(KColor.crestTile)
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image("KonradLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30)
+                    )
+                    .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+            }
 
-            Text(title)
-                .font(KType.bandTitle)
-                .tracking(-0.4)
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(KType.bandTitle)
+                    .tracking(-0.4)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(KColor.onBrandSoft)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             trailing()
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.top, topInset)
         .frame(maxWidth: .infinity, minHeight: topInset + Self.contentHeight, alignment: .top)
@@ -61,14 +83,28 @@ extension BrandBand where Trailing == EmptyView {
 struct BandScreen<Trailing: View, Content: View>: View {
     let title: String
     let onRefresh: () async -> Void
+    var leading: AnyView?
+    var subtitle: String?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
+
+    init(
+        title: String, onRefresh: @escaping () async -> Void, leading: AnyView? = nil, subtitle: String? = nil,
+        @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.title = title
+        self.onRefresh = onRefresh
+        self.leading = leading
+        self.subtitle = subtitle
+        self.trailing = trailing
+        self.content = content
+    }
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
+                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, leading: leading, subtitle: subtitle, trailing: trailing)
                     VStack(alignment: .leading, spacing: 0) {
                         content()
                     }
