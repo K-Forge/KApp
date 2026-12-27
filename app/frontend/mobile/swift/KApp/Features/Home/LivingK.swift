@@ -4,7 +4,7 @@ import SwiftUI
 /// false the K is the still crest with its ring, and nothing else in the app depends on the flag. To drop the
 /// animation for good, delete this flag and the `if KFlags.animatedK` in `LivingK`.
 enum KFlags {
-    static let animatedK = true
+    static let animatedK = false
 }
 
 /// The crest on Inicio's band with a ring around it that says how far the class or event under way has gone, and a

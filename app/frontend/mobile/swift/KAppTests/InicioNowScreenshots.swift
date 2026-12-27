@@ -69,6 +69,8 @@ final class InicioNowScreenshots: XCTestCase {
         guard ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] != nil else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
         for (name, state) in states {
             try draw("inicio-k-\(name)-375-claro", state, width: 375, dark: false, typeSize: nil)
+            try draw("inicio-k-\(name)-375-oscuro", state, width: 375, dark: true, typeSize: nil)
+            try draw("inicio-k-\(name)-390-claro", state, width: 390, dark: false, typeSize: nil)
             try draw("inicio-k-\(name)-390-oscuro", state, width: 390, dark: true, typeSize: nil)
             try draw("inicio-k-\(name)-390-letra-grande", state, width: 390, dark: false, typeSize: .accessibility2)
         }
