@@ -53,23 +53,32 @@ final class BottomBarTests: XCTestCase {
 
     // MARK: - Sizing
 
+    func testRoomToSpareSharesTheWidthEvenlyWithTheActiveTabWider() {
+        // 365 is the bar of a 393 point phone.
+        let sizing = TabSizing.fit(width: 365, tabs: 5) { 68 * $0 }
+        XCTAssertEqual(sizing.factor, 1)
+        XCTAssertEqual(sizing.active, sizing.slot * 2.3, accuracy: 0.001)
+        XCTAssertEqual(sizing.active + sizing.slot * 4 + 12, 365, accuracy: 0.001)
+    }
+
     func testTheInactiveTabsGiveWayBeforeTheNameDoes() {
-        // A name of 60 points on a narrow screen with five tabs: the slots shrink, the name keeps its size.
-        let narrow = TabSizing.fit(width: 300, tabs: 5) { 60 * $0 }
+        let narrow = TabSizing.fit(width: 310, tabs: 5) { 68 * $0 }
         XCTAssertEqual(narrow.factor, 1)
-        XCTAssertLessThan(narrow.slot, 48)
+        XCTAssertEqual(narrow.active, 68 + TabSizing.activeExtra, accuracy: 0.001)
         XCTAssertGreaterThanOrEqual(narrow.slot, 44)
     }
 
     func testOnlyWhenTheSlotsAreAtTheirLeastDoesTheNameShrink() {
-        let tight = TabSizing.fit(width: 250, tabs: 5) { 60 * $0 }
-        XCTAssertEqual(tight.slot, 44)
+        let tight = TabSizing.fit(width: 290, tabs: 5) { 68 * $0 }
         XCTAssertLessThan(tight.factor, 1)
         XCTAssertGreaterThanOrEqual(tight.factor, 0.7)
+        XCTAssertGreaterThanOrEqual(tight.slot, 44 - 0.001)
+        XCTAssertLessThanOrEqual(68 * tight.factor + TabSizing.activeExtra, tight.active + 0.001)
     }
 
-    func testRoomToSpareKeepsEverythingAtItsFullSize() {
-        XCTAssertEqual(TabSizing.fit(width: 361, tabs: 5) { 60 * $0 }, TabSizing(slot: 48, factor: 1))
+    func testFewerTabsFillTheSameBar() {
+        let sizing = TabSizing.fit(width: 365, tabs: 2) { 68 * $0 }
+        XCTAssertEqual(sizing.active + sizing.slot + 12, 365, accuracy: 0.001)
     }
 
     // MARK: - The capsule

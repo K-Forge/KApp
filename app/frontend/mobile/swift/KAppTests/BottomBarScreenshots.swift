@@ -53,4 +53,15 @@ final class BottomBarScreenshots: XCTestCase {
     func testFoldedFindRoom() throws { try shot("barra-plegada-salon", collapsed: true, context: .findRoom) }
     func testFoldedDark() throws { try shot("barra-plegada-oscuro", dark: true, collapsed: true, context: lesson) }
     func testFoldedLargeText() throws { try shot("barra-plegada-texto-grande", typeSize: .accessibility2, collapsed: true, context: lesson) }
+
+    // The widths the mock-up is compared at: 375 (SE, mini) and 390 (16e), with Inicio selected as it draws it.
+    func testMockWidths() throws {
+        for width in [CGFloat(375), 390] {
+            for dark in [false, true] {
+                let suffix = "\(Int(width))-\(dark ? "oscuro" : "claro")"
+                try shot("barra-abierta-\(suffix)", width: width, dark: dark, selection: .home)
+                try shot("barra-plegada-\(suffix)", width: width, dark: dark, selection: .home, collapsed: true, context: lesson)
+            }
+        }
+    }
 }

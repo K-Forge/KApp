@@ -85,7 +85,6 @@ extension KAppDestination {
 ///
 /// The active tab always shows its name; the inactive ones, icons only, give way to it, so it fits at any width.
 struct KTabBar: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let destinations: [KAppDestination]
     let selection: KAppDestination
@@ -97,6 +96,10 @@ struct KTabBar: View {
 
     private let height = KMetrics.tabBarHeight
     private let scrimFade: CGFloat = 36
+    /// The height of the active tab's pill, which leaves the bar's padding of 6 above and below it.
+    /// The mock-up's movement: `cubic-bezier(.3,.9,.3,1)` in 0.34 s.
+    private static var motion: Animation { .timingCurve(0.3, 0.9, 0.3, 1, duration: 0.34) }
+    static var pillHeight: CGFloat { KMetrics.tabBarHeight - 12 }
 
     var body: some View {
         GeometryReader { proxy in
@@ -110,17 +113,21 @@ struct KTabBar: View {
                 }
                 surface(full: full)
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: collapsed)
+            .animation(reduceMotion ? nil : Self.motion, value: collapsed)
         }
         .frame(height: height)
         .padding(.horizontal, KMetrics.tabBarInset)
         .padding(.bottom, KMetrics.tabBarBottom)
         .padding(.top, scrimFade)
-        // Nothing legible below the bar: clear above it, then the screen's own background to the edge.
+        // Content fades out behind the bar, as in `Inicio-en-vivo.html`: it shows faintly through the glass, and below the
+        // bar there is only the screen's own background, so nothing legible is left between it and the edge.
         .background(alignment: .bottom) {
             VStack(spacing: 0) {
-                LinearGradient(colors: [KColor.background.opacity(0), KColor.background], startPoint: .top, endPoint: .bottom)
-                    .frame(height: scrimFade)
+                LinearGradient(
+                    stops: [.init(color: KColor.background.opacity(0), location: 0), .init(color: KColor.background, location: 0.9)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: scrimFade + height)
                 KColor.background
             }
             .ignoresSafeArea(edges: .bottom)
@@ -140,9 +147,11 @@ struct KTabBar: View {
         }
             .frame(width: width, height: height, alignment: .leading)
             .overlay {
-                selection.icon(active: true)
+                selection.icon(active: false)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(KColor.action)
+                    .frame(width: Self.pillHeight, height: Self.pillHeight)
+                    .background(KColor.action.opacity(0.15), in: Circle())
                     .opacity(collapsed ? 1 : 0)
                     .accessibilityHidden(true)
             }
@@ -154,15 +163,12 @@ struct KTabBar: View {
                         .accessibilityLabel("Abrir la barra")
                 }
             }
-        .background(KColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: height / 2, style: .continuous).stroke(KColor.borderSoft, lineWidth: 1))
-        .shadow(color: KColor.brand.opacity(scheme == .dark ? 0 : 0.20), radius: 13, x: 0, y: 8)
+        .barGlass(cornerRadius: height / 2)
     }
 
-    /// The name's size: 13 points, growing with the person's text size up to the point where it stays one line in a bar
+    /// The name's size: 15 points, growing with the person's text size up to the point where it stays one line in a bar
     /// that is 62 high.
-    @ScaledMetric(relativeTo: .footnote) private var scaledLabelSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .footnote) private var scaledLabelSize: CGFloat = 15
     private var labelSize: CGFloat { min(scaledLabelSize, 20) }
 
     private func sizing(for width: CGFloat) -> TabSizing {
@@ -180,18 +186,19 @@ struct KTabBar: View {
                     tabButton(tab, sizing: sizing)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, TabSizing.padding)
             .frame(maxHeight: .infinity)
+            .animation(reduceMotion ? nil : Self.motion, value: selection)
         }
     }
 
     private func tabButton(_ tab: KAppDestination, sizing: TabSizing) -> some View {
         let active = tab == selection
         return Button { onSelect(tab) } label: {
-            HStack(spacing: 6) {
-                tab.icon(active: active)
-                    .font(.system(size: 21, weight: active ? .semibold : .regular))
-                    .frame(width: 24, height: 24)
+            HStack(spacing: TabSizing.gap) {
+                tab.icon(active: false)
+                    .font(.system(size: 22, weight: .medium))
+                    .frame(width: TabSizing.icon, height: TabSizing.icon)
                 if active {
                     Text(tab.title)
                         .font(.system(size: labelSize * sizing.factor, weight: .semibold))
@@ -199,13 +206,9 @@ struct KTabBar: View {
                         .fixedSize()
                 }
             }
-            .foregroundStyle(active ? KColor.action : KColor.iconIdle)
-            .padding(.horizontal, active ? 12 : 0)
-            .frame(height: 44)
-            .background(active ? KColor.action.opacity(0.14) : .clear, in: Capsule())
-            // The active tab takes what the inactive ones leave; they give way first (`TabSizing`).
-            .frame(width: active ? nil : sizing.slot, height: KMetrics.buttonHeight)
-            .frame(maxWidth: active ? .infinity : nil)
+            .foregroundStyle(active ? KColor.action : KColor.textSoft)
+            .frame(width: active ? sizing.active : sizing.slot, height: Self.pillHeight)
+            .background(active ? KColor.action.opacity(0.15) : .clear, in: Capsule())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -214,33 +217,37 @@ struct KTabBar: View {
     }
 }
 
-/// How the open bar shares its width: the active tab's name is never hidden, so the inactive tabs give way first, from
-/// 48 points down to 44, and only then does the name shrink, by `factor` of its size, until it fits whole. Mirrors
-/// `tabSizing` in `KAppBottomBar.kt`.
+/// How the open bar shares its width: evenly, with the active tab 2.3 times as wide as each of the others. The active
+/// tab's name is never hidden, so when its share is too small it takes what it needs while the others give way down to 44
+/// points, and only then does the name shrink, by `factor` of its size, until it fits whole.
 struct TabSizing: Equatable {
+    /// The width of each inactive tab.
     var slot: CGFloat
+    /// The width of the active tab, the one with the pill.
+    var active: CGFloat
     var factor: CGFloat
 
-    static let slot = CGFloat(48)
+    static let share = CGFloat(2.3)
     static let minSlot = CGFloat(44)
     static let minFactor = CGFloat(0.7)
-    /// The icon (24), the gap before the name (6) and the pill's padding on both sides (12 + 12).
-    static let activeExtra = CGFloat(24 + 6 + 24)
+    /// The bar's padding at each end.
+    static let padding = CGFloat(6)
+    /// The gap between the icon and the name.
+    static let gap = CGFloat(7)
+    static let icon = CGFloat(25)
+    /// The icon (25), the gap before the name and the air at both ends of the pill (8 + 8).
+    static let activeExtra = icon + gap + 16
 
     /// `nameWidth(factor)` is the width of the active tab's name at that fraction of its size.
     static func fit(width: CGFloat, tabs: Int, nameWidth: (CGFloat) -> CGFloat) -> TabSizing {
-        func room(_ slot: CGFloat) -> CGFloat { width - 8 - slot * CGFloat(tabs - 1) }
-        var slot = Self.slot
-        while slot >= minSlot {
-            if nameWidth(1) + activeExtra <= room(slot) { return TabSizing(slot: slot, factor: 1) }
-            slot -= 1
-        }
+        let inner = max(width - padding * 2, 0)
+        let others = CGFloat(max(tabs - 1, 0))
+        let even = inner / (others + share)
+        let most = inner - minSlot * others
         var factor: CGFloat = 1
-        while factor > minFactor {
-            factor -= 0.05
-            if nameWidth(factor) + activeExtra <= room(minSlot) { return TabSizing(slot: minSlot, factor: factor) }
-        }
-        return TabSizing(slot: minSlot, factor: minFactor)
+        while factor > minFactor, nameWidth(factor) + activeExtra > most { factor -= 0.05 }
+        let active = min(max(even * share, nameWidth(factor) + activeExtra), most)
+        return TabSizing(slot: others > 0 ? (inner - active) / others : 0, active: active, factor: factor)
     }
 }
 
@@ -253,8 +260,8 @@ private struct ContextCapsule: View {
 
     @ViewBuilder private func capsuleLine(_ text: String, fixed: Bool = true) -> some View {
         let label = Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(KColor.textSoft)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(KColor.text)
             .lineLimit(1)
         if fixed {
             label.fixedSize(horizontal: true, vertical: false)
@@ -263,14 +270,22 @@ private struct ContextCapsule: View {
         }
     }
 
+    private func actionCircle(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(width: 46, height: 46)
+            .background(KColor.actionFill, in: Circle())
+    }
+
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 10) {
+            HStack(spacing: 11) {
                 switch context {
                 case .lesson(let occurrence, _, _):
                     VStack(alignment: .leading, spacing: 1) {
                         Text(occurrence.courseName)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(KColor.text)
                             .lineLimit(1)
                         // The full line when it fits; if not, the time is the part that gives way, never the room.
@@ -283,23 +298,24 @@ private struct ContextCapsule: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "location.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(Color.white)
-                        .frame(width: 46, height: 46)
-                        .background(KColor.actionFill, in: Circle())
+                    actionCircle("location.fill")
                 case .findRoom:
-                    Text(BarContext.findRoomLabel)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(KColor.action)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(BarContext.findRoomLabel)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(KColor.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        capsuleLine(BarContext.findRoomDetail, fixed: false)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    actionCircle("magnifyingglass")
                 }
             }
             .padding(.leading, 18)
             .padding(.trailing, 8)
             .frame(height: KMetrics.tabBarHeight)
-            .background(KColor.surface, in: Capsule())
-            .overlay(Capsule().stroke(KColor.borderSoft, lineWidth: 1))
+            .barGlass(cornerRadius: KMetrics.tabBarHeight / 2)
             // Its text stops growing at a large size: one line of each, always the height of the circle.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .contentShape(Capsule())
@@ -310,4 +326,33 @@ private struct ContextCapsule: View {
         .accessibilityLabel(context.spoken)
         .accessibilityAddTraits(.isButton)
     }
+}
+
+/// The floating bar's glass: what is behind it blurred and nearly covered, a hairline inside the edge and a soft
+/// shadow. With "Reducir transparencia" it is solid.
+private struct BarGlass: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return content
+            .background {
+                if reduceTransparency {
+                    KColor.surface
+                } else {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        KColor.glass
+                    }
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(KColor.glassLine, lineWidth: 1))
+            .shadow(color: KColor.barShadow.opacity(0.2), radius: 11, x: 0, y: 6)
+    }
+}
+
+private extension View {
+    func barGlass(cornerRadius: CGFloat) -> some View { modifier(BarGlass(cornerRadius: cornerRadius)) }
 }

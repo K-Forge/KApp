@@ -53,7 +53,7 @@ enum KMetrics {
 
     /// The floating bar: height, side margin, gap to the bottom edge and corner radius.
     static let tabBarHeight: CGFloat = 62
-    static let tabBarInset: CGFloat = 16
+    static let tabBarInset: CGFloat = 14
     static let tabBarBottom: CGFloat = 8
     static let tabBarRadius: CGFloat = 22
 

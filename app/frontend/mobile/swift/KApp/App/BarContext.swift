@@ -11,6 +11,7 @@ enum BarContext: Equatable {
     case findRoom
 
     static let findRoomLabel = "Buscar un salón"
+    static let findRoomDetail = "Mapa del campus"
     static let directionsLabel = "Cómo llegar"
 
     /// The context for what Inicio read, at `now`; nil when the role has no map (`hasMap` false), since the capsule

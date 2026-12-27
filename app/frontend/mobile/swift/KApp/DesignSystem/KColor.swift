@@ -57,6 +57,14 @@ enum KColor {
     /// A line too quiet to be a border: the edge of the floating bar, the paler skeleton bars.
     static let borderSoft = dynamic(light: 0xEFEBF1, dark: 0x2B2533)
 
+    /// The floating bar's translucent fill, the hairline inside it and the colour of its shadow (`--glass` and `--line`
+    /// in `Inicio-en-vivo.html`).
+    static let glass = Color(UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0x2F / 255, green: 0x27 / 255, blue: 0x34 / 255, alpha: 0xEC / 255)
+        : UIColor(white: 1, alpha: 0xE0 / 255) })
+    static let glassLine = dynamic(light: 0xE3DCE7, dark: 0x3A323F)
+    static let barShadow = Color(hex: 0x1B0626)
+
     /// A course not taken yet. Same value as `border`; the two roles are named apart on purpose.
     static let pending = dynamic(light: 0xE7E2EA, dark: 0x3A3342)
 
