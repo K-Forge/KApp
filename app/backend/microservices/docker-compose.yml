@@ -410,6 +410,10 @@ services:
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
       # The key one-time codes are hashed under (32 characters or more). Left empty, the service does not start.
       KAPP_LOST_AND_FOUND_CODE_SECRET: ${KAPP_LOST_AND_FOUND_CODE_SECRET:-}
+      # Empty, and then the service tells nobody about their claims: a stack that wants the notices sets the address
+      # of notification-service (and holds the same KAPP_INTERNAL_TOKEN as it).
+      KAPP_NOTIFICATION_SERVICE_URL: ${KAPP_NOTIFICATION_SERVICE_URL:-}
+      KAPP_INTERNAL_TOKEN: ${KAPP_INTERNAL_TOKEN:-}
       KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
     mem_limit: 512m
     healthcheck:
