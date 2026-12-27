@@ -81,7 +81,7 @@ class OwnershipTest {
         });
 
         // A report, a plan and a preference of A's own.
-        Answer report = Api.post("/api/damage-reports/reports", a.accessToken(), reportBody(a, null));
+        Answer report = Api.post("/api/damage-reports/reports", a.accessToken(), reportBody(a, null, 0));
         Api.expect(report, 201, "A making a report");
         reportId = report.json().path("id").asText();
         String pensum = Api.get("/api/semaphore/me", a.accessToken()).json().path("pensumCode").asText();
@@ -157,7 +157,9 @@ class OwnershipTest {
                     .replace("{pensumItemCode}", planCourse).replace("{claimId}", claimId)
                     .replace("{notificationId}", notificationId).replace("{deviceId}", deviceId);
             cases++;
-            if (Api.send(operation.method(), path, b.accessToken(), bodyFor(operation)).status() != 404) {
+            // Removing a device is idempotent: it answers 204 whether the device was there or not, and A's stays (read below).
+            int expected = operation.method().equals("DELETE") && operation.path().contains("/devices/") ? 204 : 404;
+            if (Api.send(operation.method(), path, b.accessToken(), bodyFor(operation)).status() != expected) {
                 problems.add(code(operation));
             }
         }
@@ -343,7 +345,7 @@ class OwnershipTest {
                 + "\",\"authorId\":\"" + other + "\",\"email\":\"someone@example.org\"";
         return switch (operation.key()) {
             case "PATCH /api/users/me" -> "{\"avatarUrl\":null" + extra + "}";
-            case "POST /api/damage-reports/reports" -> reportBody(b, extra);
+            case "POST /api/damage-reports/reports" -> reportBody(b, extra, other == null ? 0 : 1);
             case "POST /api/notifications/me/devices" -> "{\"platform\":\"IOS\",\"token\":\"" + "b".repeat(40) + "\"" + extra + "}";
             case "POST /api/semaphore/me/plans" -> "{\"name\":\"Plan de B\",\"pensumCode\":\""
                     + Api.get("/api/semaphore/me", b.accessToken()).json().path("pensumCode").asText() + "\"" + extra + "}";
@@ -353,8 +355,10 @@ class OwnershipTest {
         };
     }
 
-    private String reportBody(Session who, String extra) {
-        String category = first(Api.get("/api/damage-reports/categories", who.accessToken()).json()).path("code").asText();
+    /** `which` picks the category, so that two reports of the same person are not taken for one sent twice. */
+    private String reportBody(Session who, String extra, int which) {
+        JsonNode categories = Api.get("/api/damage-reports/categories", who.accessToken()).json().path("items");
+        String category = categories.path(Math.min(which, Math.max(0, categories.size() - 1))).path("code").asText();
         String building = first(Api.get("/api/map/buildings", who.accessToken()).json()).path("code").asText();
         return "{\"categoryCode\":\"" + category + "\",\"description\":\"Una lámpara del pasillo lleva días apagada.\","
                 + "\"place\":{\"buildingCode\":\"" + building + "\"}" + (extra == null ? "" : extra) + "}";

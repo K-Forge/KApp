@@ -78,7 +78,12 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "code": "the pass the desk gives the visitor",
+        "documentNumber": "the front desk checks who the visitor is",
+        "documentType": "the front desk checks who the visitor is",
+        "visitorName": "the front desk checks who the visitor is"
+      }
     },
     {
       "op": "POST /auth/admin/visitor-passes",
@@ -299,7 +304,10 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "reportedByEmail": "maintenance may ask the reporter about the damage (contract: who reported, yes)",
+        "reportedById": "the same reporter, by id"
+      }
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}",
@@ -311,7 +319,10 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "reportedByEmail": "maintenance may ask the reporter about the damage (contract: who reported, yes)",
+        "reportedById": "the same reporter, by id"
+      }
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}/history",
@@ -500,7 +511,10 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "handedInBy": "Reception knows who left the object",
+        "handedInByEmail": "Reception contacts the finder"
+      }
     },
     {
       "op": "GET /api/lost-and-found/reception/items/{itemId}/history",
@@ -524,7 +538,12 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "claimantEmail": "Reception contacts the person who claims",
+        "claimantId": "the same claimant, by id",
+        "handedInBy": "Reception knows who left the object",
+        "handedInByEmail": "Reception contacts the finder"
+      }
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/confirm",
@@ -1075,7 +1094,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN"
+      "data": "OWN",
+      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
     },
     {
       "op": "GET /api/schedule/me/day",
@@ -1087,7 +1107,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN"
+      "data": "OWN",
+      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
     },
     {
       "op": "GET /api/schedule/me/week",
@@ -1099,7 +1120,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN"
+      "data": "OWN",
+      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
     },
     {
       "op": "GET /api/catalog/programs",
@@ -1217,7 +1239,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN"
+      "data": "OWN",
+      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
     },
     {
       "op": "GET /api/semaphore/me/eligible",
@@ -1228,7 +1251,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "OWN"
+      "data": "OWN",
+      "alike": "the test SINU gives every student the same record, so two students' answers cannot tell whose is whose"
     },
     {
       "op": "GET /api/semaphore/me/plans",
@@ -1347,7 +1371,11 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "email": "an administrator tells accounts apart",
+        "firstName": "an administrator tells accounts apart",
+        "lastName": "an administrator tells accounts apart"
+      }
     },
     {
       "op": "GET /api/users/{userId}",
@@ -1359,7 +1387,11 @@
       "badToken": 401,
       "wrongRole": 403,
       "data": "STAFF",
-      "personal": {}
+      "personal": {
+        "email": "an administrator tells accounts apart",
+        "firstName": "an administrator tells accounts apart",
+        "lastName": "an administrator tells accounts apart"
+      }
     },
     {
       "op": "PATCH /api/users/{userId}/status",

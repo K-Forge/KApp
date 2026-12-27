@@ -53,7 +53,7 @@ final class Leaks {
                 || k.equals("familyname") || k.equals("firstname") || k.equals("lastname") || k.equals("username")
                 || k.equals("visitorname") || k.equals("claimantname") || k.startsWith("document") || k.startsWith("phone")
                 || k.equals("code") || k.endsWith("code") && (k.contains("delivery") || k.contains("handin"))
-                || k.equals("userid") || k.equals("claimantid") || k.equals("handedinby") || k.equals("reporterid")
+                || k.equals("userid") || k.equals("claimantid") || k.equals("handedinby") || k.equals("reporterid") || k.equals("reportedbyid")
                 || k.equals("authorid") || k.equals("ownerid") || k.equals("password") || k.equals("passwordhash")
                 || k.equals("refreshtoken") || k.equals("accesstoken") || k.equals("token") || k.equals("tokenhash")
                 || k.equals("secret") || k.equals("idtoken");
