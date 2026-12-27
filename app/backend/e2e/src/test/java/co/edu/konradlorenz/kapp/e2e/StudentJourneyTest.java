@@ -274,21 +274,7 @@ class StudentJourneyTest {
         String building = chosen.path("buildingCode").asText();
         String room = chosen.path("room").asText();
 
-        Answer found = Api.get("/api/map/spaces/search?q=" + enc(room) + "&buildingCode=" + enc(building), student.accessToken());
-        Api.expect(found, 200, "searching the map for the room of a class");
-        JsonNode space = null;
-        for (JsonNode candidate : found.json().path("content")) {
-            if (room.equals(candidate.path("doorCode").asText()) && building.equals(candidate.path("buildingCode").asText())) {
-                space = candidate;
-            }
-        }
-        if (space == null) {
-            fail("The timetable puts a class in room '" + room + "' of building '" + building + "' and the map has no space with that door code there");
-        }
-        Answer detail = Api.get("/api/map/spaces/" + enc(space.path("code").asText()) + "?buildingCode=" + enc(building), student.accessToken());
-        Api.expect(detail, 200, "opening the space of the class's room");
-        assertFalse(detail.json().path("floor").isMissingNode(), "The space's answer must carry its floor");
-        assertFalse(detail.json().path("building").isMissingNode(), "The space's answer must carry its building");
+        Rooms.open(student, building, room);
     }
 
     @Test
