@@ -156,21 +156,10 @@ final class BottomBarTests: XCTestCase {
 
     // MARK: - The icons
 
-    func testEveryTabHasItsIconsAndNoTwoLookAlike() {
-        for tab in KAppDestination.allCases {
-            for name in [tab.symbol, tab.activeSymbol] {
-                let image = tab.hasOwnIcon ? UIImage(named: name) : UIImage(systemName: name)
-                XCTAssertNotNil(image, "\(tab) \(name)")
-            }
-        }
-        XCTAssertEqual(Set(KAppDestination.allCases.map(\.symbol)).count, KAppDestination.allCases.count)
-    }
-
-    func testTheSemaforoIsATrafficLightNotFourSquares() {
-        // SF Symbols has no traffic light: the app draws its own, in an idle and an active form.
-        XCTAssertTrue(KAppDestination.semaphore.hasOwnIcon)
-        XCTAssertEqual(KAppDestination.allCases.filter(\.hasOwnIcon), [.semaphore])
-        XCTAssertNotEqual(UIImage(named: "SemaforoTab")?.pngData(), UIImage(named: "SemaforoTabFill")?.pngData())
+    func testEveryTabHasItsIconAndNoTwoLookAlike() {
+        let images = KAppDestination.allCases.map { UIImage(named: $0.imageName)?.pngData() }
+        XCTAssertFalse(images.contains(nil))
+        XCTAssertEqual(Set(images).count, KAppDestination.allCases.count)
     }
 
     func testTheBarFollowsTheListItIsGivenNotFiveFixedTabs() {

@@ -147,8 +147,7 @@ struct KTabBar: View {
         }
             .frame(width: width, height: height, alignment: .leading)
             .overlay {
-                selection.icon(active: false)
-                    .font(.system(size: 22, weight: .semibold))
+                selection.icon
                     .foregroundStyle(KColor.action)
                     .frame(width: Self.pillHeight, height: Self.pillHeight)
                     .background(KColor.action.opacity(0.15), in: Circle())
@@ -196,8 +195,7 @@ struct KTabBar: View {
         let active = tab == selection
         return Button { onSelect(tab) } label: {
             HStack(spacing: TabSizing.gap) {
-                tab.icon(active: false)
-                    .font(.system(size: 22, weight: .medium))
+                tab.icon
                     .frame(width: TabSizing.icon, height: TabSizing.icon)
                 if active {
                     Text(tab.title)
