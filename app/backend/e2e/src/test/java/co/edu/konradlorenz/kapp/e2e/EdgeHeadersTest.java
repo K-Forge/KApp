@@ -36,6 +36,9 @@ class EdgeHeadersTest {
         try (Socket socket = new Socket(edge.getHost(), edge.getPort())) {
             socket.setSoTimeout(10_000);
             StringBuilder request = new StringBuilder(requestLine).append("\r\n");
+            if (headers.stream().noneMatch(header -> header.toLowerCase().startsWith("host:"))) {
+                request.append("Host: ").append(edge.getHost()).append("\r\n");
+            }
             headers.forEach(header -> request.append(header).append("\r\n"));
             if (body != null) {
                 request.append("Content-Length: ").append(body.getBytes(StandardCharsets.UTF_8).length).append("\r\n");
