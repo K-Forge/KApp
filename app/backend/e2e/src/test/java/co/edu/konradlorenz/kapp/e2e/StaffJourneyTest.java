@@ -45,7 +45,7 @@ class StaffJourneyTest {
         Answer buildings = Api.get("/api/map/buildings", staff.accessToken());
         Api.expect(buildings, 200, "listing the buildings");
         assertTrue(buildings.json().size() > 0, "The map has buildings");
-        Answer found = Api.get("/api/map/spaces/search?q=a", staff.accessToken());
+        Answer found = Api.get("/api/map/spaces/search?q=au", staff.accessToken());
         Api.expect(found, 200, "searching the map");
         JsonNode space = found.json().path("content").path(0);
         assertFalse(space.path("code").asText().isEmpty(), "The search finds a space");
