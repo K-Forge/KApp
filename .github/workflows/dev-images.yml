@@ -1,9 +1,15 @@
 name: Dev images
 
-# Every push that touches what the dev server runs builds that service's image for the branch and
-# publishes it to GHCR, for amd64 and arm64: ghcr.io/k-forge/kapp-<service>:<branch>. A dev server
-# follows one branch - deploy/dev-server/agent.sh pulls the branch's images every few minutes,
-# checks they were built from that branch and restarts what changed.
+# Every merge into develop that touches what the dev server runs builds that service's image and publishes
+# it to GHCR, for amd64 and arm64: ghcr.io/k-forge/kapp-<service>:develop. A dev server follows one branch -
+# deploy/dev-server/agent.sh pulls the branch's images every few minutes, checks they were built from that
+# branch and restarts what changed. Other branches no longer build on every push (each build costs about 20
+# minutes of runner time): to try one on a server, run this workflow by hand on it (Run workflow, pick the
+# branch), which builds every image for that branch's tag.
+#
+# The builds also fill the layer cache (scope <service>-<platform>) that the end-to-end job of ci.yml reads.
+# A run can restore the caches of its own branch, the default branch and, for a pull request, its base branch
+# (docs.github.com, "Dependency caching reference"): the pull requests' runs read develop's.
 #
 # Nothing here reaches a server and no secret is used but the job's own token to write the
 # packages: the images are built from this public repository and carry nothing private. The
@@ -11,7 +17,7 @@ name: Dev images
 
 on:
   push:
-    branches-ignore: ['dependabot/**']
+    branches: [develop]
     paths:
       - 'app/backend/microservices/**'
       - 'app/frontend/web-admin/**'
@@ -32,7 +38,9 @@ concurrency:
 
 env:
   # What a dev server runs (deploy/dev-server/compose.yaml), the extras included: they are off
-  # until switched on, but their images have to be there. A service added there is added here.
+  # until switched on, but their images have to be there. A service added there is added here: put its
+  # name in this list. One that does not live in app/backend/microservices (as web-admin does not) also
+  # needs its path pattern in `plan` and its Docker context in `Where it is built`.
   SERVICES: api-gateway auth-service map-service web-admin user-service semaphore-service schedule-service
 
 jobs:

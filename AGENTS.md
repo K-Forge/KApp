@@ -46,7 +46,7 @@ Prism mocks, so client and server progress in parallel.
 | API contract | Hand-written OpenAPI 3.1 in `docs/api/`, served as Prism mocks |
 | Testing | JUnit 5 + Testcontainers |
 | Build | Maven multi-module |
-| Deployment | Docker Compose locally; **Kubernetes** (kind locally, and in production) is backend phase 6 (#59). The dev server on the-hive follows `develop` with per-branch images on GHCR |
+| Deployment | Docker Compose locally; **Kubernetes** (kind locally, and in production) is backend phase 6 (#59). The dev server on the-hive follows `develop`; its images are built when a pull request merges there |
 | Package manager | pnpm |
 
 ---
@@ -123,7 +123,8 @@ KApp/
 │   └── workflows/
 │       ├── ci.yml                   # Backend, contracts, portal, Android, iOS and the pensum seed, by path
 │       ├── conventions.yml          # Branch, title, commits and area label of every pull request
-│       ├── dev-images.yml           # Per-branch images for the dev server, on GHCR
+│       ├── dev-images.yml           # Images of develop for the dev server, on GHCR, built on every merge into it
+│       ├── direct-push.yml          # Goes red when a commit reaches main or develop without a pull request
 │       └── restack.yml              # After a squash merge, rebases the pull requests stacked on it
 ├── CONTRIBUTING.md                  # Verbatim copy of the K-Forge guide. Never edit here
 └── package.json

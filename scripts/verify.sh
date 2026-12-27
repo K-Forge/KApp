@@ -94,10 +94,12 @@ docker_answers() {
   if kill -0 "$pid" 2>/dev/null; then kill "$pid" 2>/dev/null; return 1; fi
   wait "$pid"
 }
+# A job that could not start returns NOT_RUN: it proves nothing about the commit, so it is neither a pass nor a failure.
+NOT_RUN=99
 need_docker() {
   docker_answers && return 0
   echo "verify: Docker does not answer. This script never starts Docker Desktop; start or unpause it yourself." >&2
-  return 1
+  return "$NOT_RUN"
 }
 
 # A copy of HEAD in a temporary directory: the jobs that write files run there, never in this checkout.
@@ -210,11 +212,14 @@ $DRY && exit 0
 clean_tree() { [ -z "$(git status --porcelain)" ]; }
 clean_before=true; clean_tree || clean_before=false
 
-failed=''
+failed='' notrun=''
 for job in $jobs; do
   echo "== $job"
   started=$SECONDS
-  if run_job "$job"; then echo "== $job: passed in $((SECONDS - started)) s"; else echo "== $job: FAILED after $((SECONDS - started)) s"; failed="$failed $job"; fi
+  run_job "$job"; rc=$?
+  if [ "$rc" -eq 0 ]; then echo "== $job: passed in $((SECONDS - started)) s"
+  elif [ "$rc" -eq "$NOT_RUN" ]; then echo "== $job: DID NOT RUN"; notrun="$notrun $job"
+  else echo "== $job: FAILED after $((SECONDS - started)) s"; failed="$failed $job"; fi
 done
 
 # Whether a status may be published at all, and if not, why.
@@ -246,6 +251,10 @@ if [ -n "$failed" ]; then
   exit 1
 fi
 
+if [ -n "$notrun" ]; then
+  echo "verify: did not run:$notrun (Docker does not answer). Nothing says whether they pass, so no status is published." >&2
+  exit 4
+fi
 if [ -n "$why" ]; then echo "verify: passed, but no status published: $why." >&2; exit 3; fi
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || { echo "verify: gh cannot name the repository" >&2; exit 3; }
