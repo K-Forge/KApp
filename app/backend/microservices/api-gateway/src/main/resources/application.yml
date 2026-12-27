@@ -22,6 +22,9 @@ kapp:
   # The proxies whose X-Forwarded-* headers are believed: IP addresses or CIDR blocks, separated by commas.
   # Empty, so that nobody's are, unless the deployment names the proxy it put in front.
   trusted-proxies: ${KAPP_TRUSTED_PROXIES:}
+  # The API's description: each service's OpenAPI document and the Swagger page, served here for
+  # development. A deployment that is not for developing turns it off.
+  api-docs: ${KAPP_API_DOCS:true}
   # Where each service answers. By name: Docker Compose and Kubernetes both resolve a
   # service's name to its address, so no registry is needed. A host-networked server sets
   # 127.0.0.1 and the port instead (deploy/dev-server/compose.yaml).
@@ -76,9 +79,11 @@ springdoc:
     # Left ENABLED even though the gateway exposes no API of its own. Turning it off also
     # removes /v3/api-docs/swagger-config, which is where the Swagger UI reads the list of
     # services below - the page then loads its shell and shows nothing, with no error.
-    # The gateway's own generated document is empty and harmless.
-    enabled: true
+    # The gateway's own generated document is empty and harmless. So it goes off only together
+    # with the page, under kapp.api-docs.
+    enabled: ${kapp.api-docs}
   swagger-ui:
+    enabled: ${kapp.api-docs}
     path: /swagger-ui.html
     # One dropdown entry per service. Declared explicitly rather than using springdoc's
     # gateway auto-discovery, which is fragile against the reactive gateway.
