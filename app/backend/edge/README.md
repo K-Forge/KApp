@@ -7,7 +7,7 @@ the route does not exist or is for the portal only.
 - `generate.py` — writes `nginx.conf` from it. `python3 generate.py --check` fails when the committed file is not what `routes.json` says.
 - `Dockerfile` — nginx's unprivileged build, pinned by digest. Run it read-only, with `--cap-drop ALL`, `no-new-privileges` and a `tmpfs` on `/tmp`.
 
-Closed on purpose for now, and opened in the pull requests that make a client call them: the notices (`/api/notifications/**`, for the apps that register devices) and the campus plan (`/api/map/campuses/**`, for the new Inicio).
+Closed on purpose for now, and opened in the pull requests that make a client call them: the notices (`/api/notifications/**`, for the apps that register devices) and the rest of the campus (`/api/map/campuses/**`: its list, structures and survey; only its ground is open, for Inicio).
 
 To open a route: change it in `routes.json` in the pull request that makes a client call it, run `python3 generate.py`, commit both.
 
@@ -15,7 +15,8 @@ What the configuration does, besides listing routes:
 
 - Refuses before comparing any path with an encoded `/`, `\`, `.`, `%` or control byte, a `;`, a backslash, a doubled slash, or `.` / `..` as a segment. The query is data and is not looked at.
 - `merge_slashes off`, and the request is forwarded as written: the route compared is the route forwarded.
-- An id in a path is one segment of letters, digits, `.`, `_`, `~` and `-`, not starting with a dot.
+- An id in a path is one segment of letters, digits, `.`, `_`, `~` and `-`, not starting with a dot. A campus is its name: words of letters (with Spanish accents) and digits, single spaces between them, 64 bytes at most.
+- Compresses the campus's ground (the same for everybody, and about 144 KB), and no other answer.
 - Takes only the methods each route lists (405 otherwise) and bodies of 32 KB (413 otherwise).
 - Passes on only `Authorization`, `Content-Type`, `Accept` and `If-None-Match` (and the body's length): any other header of the caller, listed or not, is dropped, so an internal header added tomorrow is not one a caller can bring. `Host` is the gateway's own address. The gateway is told the address the edge saw.
 - nginx's own errors (bad request, too slow, too large) come in the same JSON envelope, with nothing of the server in them.

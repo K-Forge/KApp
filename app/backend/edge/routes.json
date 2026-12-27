@@ -175,8 +175,8 @@
       "why": "Editing of the map, or reading no mobile client does; the portal."
     },
     "GET /api/map/campuses/{campus}/ground": {
-      "access": "excluded",
-      "why": "Editing of the map, or reading no mobile client does; the portal."
+      "access": "phone",
+      "gzip": true
     },
     "GET /api/map/campuses/{campus}/structures": {
       "access": "excluded",
