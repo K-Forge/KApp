@@ -57,6 +57,7 @@ final class BarFoldingTests: XCTestCase {
         app.buttons["Inicio"].tap()
         settle(app)
         waitFolded(app, false, "the bar starts open")
+        save(app, "inicio-arriba-abierta")
 
         dragUp(app)
         waitFolded(app, true, "reading further down folds the bar")

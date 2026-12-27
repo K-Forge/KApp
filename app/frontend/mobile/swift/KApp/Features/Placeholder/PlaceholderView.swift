@@ -19,7 +19,7 @@ struct PendingScreenCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            destination.icon(active: false)
+            destination.icon
                 .font(.system(size: 22))
                 .foregroundStyle(destination.colour)
                 .frame(width: 48, height: 48)
