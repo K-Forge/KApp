@@ -88,7 +88,7 @@ class OwnershipTest {
         Answer plan = Api.post("/api/semaphore/me/plans", a.accessToken(), "{\"name\":\"Plan de A\",\"pensumCode\":\"" + pensum + "\"}");
         Api.expect(plan, 201, "A making a plan");
         planId = plan.json().path("id").asText();
-        planCourse = Api.get("/api/catalog/pensums/" + pensum + "/courses", a.accessToken()).json().path(0).path("code").asText();
+        planCourse = first(Api.get("/api/catalog/pensums/" + pensum + "/courses", a.accessToken()).json()).path("code").asText();
         Api.expect(Api.put("/api/semaphore/me/plans/" + planId + "/placements/" + planCourse, a.accessToken(), "{\"plannedLevel\":8}"),
                 200, "A placing a course");
         Api.expect(Api.put("/api/notifications/me/preferences/" + unlockedTopic(), a.accessToken(), "{\"push\":false}"), 200,
@@ -353,16 +353,16 @@ class OwnershipTest {
     }
 
     private String reportBody(Session who, String extra) {
-        String category = Api.get("/api/damage-reports/categories", who.accessToken()).json().path(0).path("code").asText();
-        String building = Api.get("/api/map/buildings", who.accessToken()).json().path(0).path("code").asText();
+        String category = first(Api.get("/api/damage-reports/categories", who.accessToken()).json()).path("code").asText();
+        String building = first(Api.get("/api/map/buildings", who.accessToken()).json()).path("code").asText();
         return "{\"categoryCode\":\"" + category + "\",\"description\":\"Una lámpara del pasillo lleva días apagada.\","
                 + "\"place\":{\"buildingCode\":\"" + building + "\"}" + (extra == null ? "" : extra) + "}";
     }
 
     private String handInBody(Session reception, String extra) {
         String code = Api.post("/api/lost-and-found/reception/handin-codes", reception.accessToken(), "{}").json().path("code").asText();
-        String category = Api.get("/api/lost-and-found/categories", b.accessToken()).json().path(0).path("code").asText();
-        String building = Api.get("/api/map/buildings", b.accessToken()).json().path(0).path("code").asText();
+        String category = first(Api.get("/api/lost-and-found/categories", b.accessToken()).json()).path("code").asText();
+        String building = first(Api.get("/api/map/buildings", b.accessToken()).json()).path("code").asText();
         return "{\"handInCode\":\"" + code + "\",\"categoryCode\":\"" + category + "\",\"description\":\"Un objeto de prueba del recorrido\","
                 + "\"place\":{\"buildingCode\":\"" + building + "\"},\"foundAt\":\"" + OffsetDateTime.now().minusHours(1) + "\""
                 + (extra == null ? "" : extra) + "}";
@@ -434,6 +434,11 @@ class OwnershipTest {
             }
         }
         return null;
+    }
+
+    /** The first of a list, whether the contract wraps the list in `items` or sends it bare. */
+    private static JsonNode first(JsonNode list) {
+        return (list.isArray() ? list : list.path("items")).path(0);
     }
 
     private String code(Operation operation) {
