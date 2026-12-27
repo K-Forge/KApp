@@ -32,7 +32,7 @@ final class People {
     }
 
     /** Signs `userName` in, has the administrator set their roles, and signs them in again to hold them. */
-    private static Session given(Session admin, String userName, String profileRole, String permission) {
+    static Session given(Session admin, String userName, String profileRole, String permission) {
         Session first = Api.signIn(userName);
         String permissions = permission == null ? "[]" : "[\"" + permission + "\"]";
         Answer set = Api.put("/auth/admin/accounts/" + first.userId() + "/roles", admin.accessToken(),
