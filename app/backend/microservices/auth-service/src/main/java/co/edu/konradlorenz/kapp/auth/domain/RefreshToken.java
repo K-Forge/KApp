@@ -25,6 +25,9 @@ import java.time.Instant;
  *                  document once it has passed, used or not
  * @param usedAt    when it was exchanged for the next one; null while it is the current token
  * @param revokedAt when its family was revoked - sign-out, reuse or a suspended account
+ * @param nextId    the id of the token it was exchanged for
+ * @param supersededAt when it was replaced unused, because the answer that carried it was lost. Sent after
+ *                  that, it is a reuse
  */
 @Document(collection = RefreshToken.COLLECTION)
 public record RefreshToken(
@@ -36,7 +39,9 @@ public record RefreshToken(
         Instant createdAt,
         Instant expiresAt,
         Instant usedAt,
-        Instant revokedAt
+        Instant revokedAt,
+        String nextId,
+        Instant supersededAt
 ) {
 
     public static final String COLLECTION = "refresh_tokens";
