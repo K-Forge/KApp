@@ -94,6 +94,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/test-check-push-has-pr.sh
 
+      - name: Check when the iOS tests are repeated
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-ios-test.sh
+
   contributing:
     # Deliberately NOT required: a change to the organization's guide would otherwise block every open
     # pull request here until someone syncs. The red mark on the pull request is the reminder.
