@@ -401,7 +401,7 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 |---|---|---|
 | 0–2 | #54, #55 | Done |
 | 3 · Microsoft sign-in, refresh tokens, roles and permissions | #56 | Done and closed (#141, #142, #169, #172, #179, #148, #156) |
-| 4 · End-to-end journeys per profile | #57 | Not started |
+| 4 · End-to-end journeys per profile | #57 | The journeys run in CI; not yet a required check (see above) |
 | 5 · EC floors faithful to reality | #58 | P1 done (#183, #193; auditorium from its plan in #218). P2 to P8 wait for Brian's sketches |
 | 6 · Kubernetes with kind, and production | #59 | Branch stale. Production waits on IT's server decision |
 | 7 · notification-service | #60 | Built and off. Needs Firebase, and APNs needs the Apple account |
@@ -452,16 +452,26 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 
 ## End-to-end journeys (#57)
 
-- **Step 1 (`feature/e2e-stack-student`):** `app/backend/e2e/`, a Maven module outside the reactor (JUnit, Java's HTTP client, Jackson), and an `e2e`
-  job in `ci.yml` that builds the six images from the commit, starts `local-db` + `academic` + `map` (project `kapp-e2e`) and walks the student
-  through the gateway: sign-in with the test OIDC (code + PKCE), refresh rotation (the used token is refused), semáforo, a plan with an elective
-  read back and deleted, another student cannot see it, the room of a class opened on the map. Keys and passwords are generated in the run and never
-  printed; `collect-logs.sh` fails the job when a service log holds a token, an address or a generated secret. Not required yet: required after
-  about ten green runs on `develop`. The images read the `dev-images` cache and never write it.
-- **Second student:** `estudiante2` in `fake-oidc/config.json`. The test SINU serves every student the same record, so what the journey proves is
-  that the plans are separate, not the records.
-- **Next:** step 2 (professor, administrative staff, visitor), step 3 (lost and found and damage reports; needs the `kapp_report` and
-  `kapp_lost_and_found` accounts in `mongo-init/rs-init.js`).
+`app/backend/e2e/` is a Maven module outside the reactor (JUnit, Java's HTTP client, Jackson). The `e2e` job of
+`ci.yml` builds the images from the commit, starts the `local-db` stack (project `kapp-e2e`) and goes through the
+gateway with the test sign-in. Keys and passwords are generated in the run; `collect-logs.sh` fails the job when a
+service log holds a token, an address or a generated secret. It is **not a required check yet**: that was planned
+after about ten green runs on `develop`.
+
+| Journey | PR |
+|---|---|
+| Student: sign-in and renewal, semáforo, plan with an elective, timetable, the room of a class on the map | #486 |
+| Professor: the sections they teach, their rooms, `403` on the semáforo | #550 |
+| Administrative staff: the map only | #551 |
+| Visitor: a day pass, the map only | #552 |
+| Lost and found: hand-in to delivery, Reception's desk | #557 |
+| Damage reports: from the author to resolved, Maintenance's desk | #559 |
+
+The same job also checks access rules per operation, other people's data, the gateway's perimeter and the public edge.
+`estudiante2` is a second student in `fake-oidc/config.json`; the test SINU serves every student the same record, so
+the journeys prove that what each one creates is separate, not that the records differ.
+
+A journey must not leave notices on `estudiante` or `estudiante2`: `OwnershipTest` reads their inboxes.
 
 ## Access tokens: issuer and audience (#506)
 
