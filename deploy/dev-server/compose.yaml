@@ -100,8 +100,8 @@ services:
       KAPP_MICROSOFT_CLIENT_IDS: ${KAPP_MICROSOFT_CLIENT_IDS:-}
       KAPP_MICROSOFT_PORTAL_CLIENT_ID: ${KAPP_MICROSOFT_PORTAL_CLIENT_ID:-}
       KAPP_FIRST_ADMINS: ${KAPP_FIRST_ADMINS:-}
-      # Passwords stay on until signing in with Microsoft has been tried here; then `false`.
-      KAPP_LOCAL_SIGN_IN: ${KAPP_LOCAL_SIGN_IN:-true}
+      # Closed: members sign in with Microsoft, and the password routes answer 404.
+      KAPP_LOCAL_SIGN_IN: ${KAPP_LOCAL_SIGN_IN:-false}
       JAVA_OPTS: "-Xmx96m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=48m -XX:MaxMetaspaceSize=160m -Xss512k"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health || exit 1"]
