@@ -43,7 +43,8 @@ rm -f /opt/kapp/.stopped
 # recreates only the services whose configuration differs. Skipped when nothing runs yet: the
 # agent's first run below pulls and starts everything.
 if [[ -n "$(cd /opt/kapp && docker compose ps -q)" ]]; then
-  profiles=; [[ -e /opt/kapp/.extras ]] && profiles=extras
+  profiles=(); [[ -e /opt/kapp/.extras ]] && profiles+=(extras); [[ -e /opt/kapp/.edge ]] && profiles+=(edge)
+  profiles=$(IFS=,; echo "${profiles[*]:-}")
   (cd /opt/kapp && COMPOSE_PROFILES=$profiles docker compose up -d --no-build --remove-orphans)
 fi
 # The first run through systemd, as the timer's are: one at a time, and in the journal.

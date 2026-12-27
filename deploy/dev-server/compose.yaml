@@ -220,3 +220,18 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  # The public edge (#492): nginx in front of the gateway with the list of routes the phones may reach
+  # (app/backend/edge). Off unless somebody switches it on - `kapp edge on` - and it only listens on this
+  # host's loopback (127.0.0.1:18443): what makes it public is a Tailscale Funnel that `kapp edge on` opens on
+  # port 8443 and `kapp edge off` closes. Read-only, no capability, nothing gained later.
+  edge:
+    <<: *kapp
+    profiles: [edge]
+    image: ${KAPP_DEV_IMAGES:-ghcr.io/k-forge/kapp}-edge:${KAPP_DEV_TAG:?set KAPP_DEV_TAG in .env}
+    container_name: kapp-edge
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 32m
+    memswap_limit: 32m
