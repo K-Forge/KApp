@@ -11,8 +11,9 @@ import org.yaml.snakeyaml.Yaml;
 /** The operations of docs/api/*.openapi.yaml: what the platform promises, read from the files and not from a copy. */
 final class Contracts {
 
-    /** One operation. `roles` is its `x-roles`; `open` is `security: []`. */
-    record Operation(String method, String path, List<String> roles, boolean open, boolean multipart) {
+    /** One operation. `roles` is its `x-roles`; `open` is `security: []`; `developmentOnly` is `x-development-only`. */
+    record Operation(String method, String path, List<String> roles, boolean open, boolean multipart,
+                     boolean developmentOnly) {
         String key() {
             return method + " " + path;
         }
@@ -55,7 +56,7 @@ final class Contracts {
                         operations.add(new Operation(method.toUpperCase(), path.getKey(),
                                 roles == null ? List.of() : List.copyOf((List<String>) roles),
                                 security instanceof List<?> list && list.isEmpty(),
-                                takesAnUpload(operation)));
+                                takesAnUpload(operation), Boolean.TRUE.equals(operation.get("x-development-only"))));
                     }
                 }
             } catch (java.io.IOException e) {

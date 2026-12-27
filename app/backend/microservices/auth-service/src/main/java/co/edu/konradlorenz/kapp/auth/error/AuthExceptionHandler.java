@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -42,6 +43,15 @@ public class AuthExceptionHandler {
         ApiError body = ApiError.of(status.value(), status.getReasonPhrase(), ex.getMessage(),
                 request.getRequestURI(), List.of());
         return ResponseEntity.status(status).body(body);
+    }
+
+    @ExceptionHandler(TooManyRenewalsException.class)
+    public ResponseEntity<ApiError> handleTooManyRenewals(TooManyRenewalsException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.TOO_MANY_REQUESTS;
+        ApiError body = ApiError.of(status.value(), status.getReasonPhrase(), ex.getMessage(),
+                request.getRequestURI(), List.of());
+        long seconds = Math.max(1, ex.getWait().plusMillis(999).toSeconds());
+        return ResponseEntity.status(status).header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds)).body(body);
     }
 
     @ExceptionHandler(RoleNotAllowedException.class)

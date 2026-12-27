@@ -247,6 +247,35 @@ final class Workspace {
         Task { await map.open(target, withDirections: true) }
     }
 
+    /// What the capsule beside the folded bar offers, from what Inicio read; nil for a role with no map.
+    func barContext(now: Date = AppClock.now()) -> BarContext? {
+        BarContext.make(weeks: home.weeks, calendar: home.calendar, now: now, hasMap: destinations.contains(.map), rooms: home.rooms)
+    }
+
+    /// The capsule was tapped: a class's room on Mapa with directions, or Mapa with its search ready.
+    func act(on context: BarContext) {
+        switch context {
+        case .findRoom:
+            guard destinations.contains(.map) else { return }
+            selectedTab = .map
+            map.search.askForFocus()
+        case .lesson(let occurrence, _, _):
+            guard destinations.contains(.map) else { return }
+            guard let number = occurrence.room, let building = occurrence.buildingCode else {
+                // No room or no mapped building: nothing to point at, so the way to look for one.
+                act(on: .findRoom)
+                return
+            }
+            Task { [services] in
+                if let space = try? await services.map.space(room: number, buildingCode: building) {
+                    showOnMap(space.target)
+                } else {
+                    act(on: .findRoom)
+                }
+            }
+        }
+    }
+
     func open(_ destination: KAppDestination) {
         guard destinations.contains(destination) else { return }
         selectedTab = destination

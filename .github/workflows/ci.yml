@@ -307,6 +307,18 @@ jobs:
           done
           echo "the edge in front of the echo did not answer"; docker logs e2e-edge-echo 2>&1 | tail -20; exit 1
 
+      # Where each service listens inside the stack's network, which a Linux runner reaches: PerimeterTest asks
+      # them without going through the gateway.
+      - name: Find each service's own address
+        run: |
+          out=""
+          for entry in auth:8081 user:8082 semaphore:8083 schedule:8084 map:8085 notification:8086 lost-and-found:8087 report:8088; do
+            name=${entry%:*}
+            ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "e2e-$name-service")
+            out="$out${out:+,}$name=http://$ip:${entry#*:}"
+          done
+          echo "KAPP_E2E_DIRECT=$out" >> "$GITHUB_ENV"
+
       - name: Walk the journeys
         env:
           KAPP_E2E_EDGE: http://127.0.0.1:18443

@@ -360,14 +360,16 @@ The session, in `data/session/`:
 
 ## Running against the dev server
 
-the-hive runs `develop` with the real services, at `https://the-hive.tail1e5d4e.ts.net` (see the
-[dev server's README](../../../../deploy/dev-server/README.md)). It is reachable only through the
-team's Tailscale network, and it signs in only with Microsoft: no fake OIDC server and no
-passwords. So a debug build pointed at it needs the three `kapp.msal.*` values above, your hash
-registered, and a test user of the tenant (Brian creates them, one per profile role):
+the-hive runs `develop` with the real services, at `https://kapp.example.org` (see the
+[dev server's README](../../../../deploy/dev-server/README.md)). `kapp.example.org` stands for its
+address, which is not written in this public repository: Brian gives it to you privately. It is
+reachable only through the team's Tailscale network, and it signs in only with Microsoft: no fake
+OIDC server and no passwords. So a debug build pointed at it needs the three `kapp.msal.*` values
+above, your hash registered, and a test user of the tenant (Brian creates them, one per profile
+role):
 
 ```bash
-./gradlew installDebug -Pkapp.api.baseUrl=https://the-hive.tail1e5d4e.ts.net:8080/
+./gradlew installDebug -Pkapp.api.baseUrl=https://kapp.example.org:8080/
 ```
 
 - **Port 8080 is the API.** The address without a port is the admin portal, which answers every

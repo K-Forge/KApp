@@ -65,7 +65,8 @@ kapp edge status     # whether it is on, the container, and what Funnel and Serv
   opens it again if it was on. The agent never switches it off by itself.
 - `off` uses `tailscale funnel --https=8443 off`, never `funnel reset`, which clears the whole configuration.
 - The edge is read-only, has no capability and gains none; its log has the caller's address, the method, a route code, the status and the time.
-- What Funnel tells the edge about the caller's address has to be measured before any per-address limit relies on it: see `app/backend/edge/README.md`.
+- The edge limits requests per address from what Funnel says the caller's address is. **The first thing after `on`** is to check that it says it:
+  see "First check" in `app/backend/edge/README.md`; if it fails, `kapp edge off`.
 - Nothing here runs by itself: the scripts are tried against stand-ins for Docker and Tailscale by `test-kapp.sh` (CI runs it).
 
 ## Users, the semaphore and the timetable, on demand

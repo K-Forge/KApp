@@ -26,6 +26,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(OutputCaptureExtension.class)
 class AuthRateLimitFilterTest {
 
+    private static RateLimits passwords(int max) {
+        return new RateLimits(max, 30, 5, 120, 120, 600, 100);
+    }
+
     private static MockServerHttpRequest login(InetSocketAddress from) {
         return MockServerHttpRequest.post("/auth/login").remoteAddress(from).build();
     }
@@ -46,7 +50,7 @@ class AuthRateLimitFilterTest {
     @Test
     @DisplayName("behind a proxy the login is let through, then stopped after the attempts allowed")
     void loginsThroughAProxyAreCounted() {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(2);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(passwords(2));
         InetSocketAddress phone = InetSocketAddress.createUnresolved("100.73.35.53", 0);
         for (int attempt = 1; attempt <= 3; attempt++) {
             MockServerWebExchange exchange = MockServerWebExchange.from(login(phone));
@@ -59,7 +63,7 @@ class AuthRateLimitFilterTest {
     @Test
     @DisplayName("replacing a password takes the current one, so it is counted like a login")
     void passwordChangesAreCounted() {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(1);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(passwords(1));
         InetSocketAddress phone = new InetSocketAddress("127.0.0.1", 50000);
         HttpStatus last = null;
         for (int attempt = 1; attempt <= 2; attempt++) {
@@ -74,10 +78,10 @@ class AuthRateLimitFilterTest {
     @Test
     @DisplayName("a refused redemption is logged without the pass's code")
     void aRefusedRedemptionWritesNoCode(CapturedOutput output) {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(1);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(new RateLimits(10, 1, 5, 120, 120, 600, 100));
         for (int attempt = 1; attempt <= 2; attempt++) {
             filter.filter(MockServerWebExchange.from(MockServerHttpRequest.post("/auth/visitor-passes/MARKED-CODE-7Q/redeem")
-                    .remoteAddress(new InetSocketAddress("127.0.0.1", 50000)).build()), e -> Mono.empty()).block();
+                    .remoteAddress(new InetSocketAddress("203.0.113.1", 50000)).build()), e -> Mono.empty()).block();
         }
 
         assertThat(output.getAll()).contains("/auth/visitor-passes/{code}/redeem").doesNotContain("MARKED-CODE");
@@ -103,7 +107,7 @@ class AuthRateLimitFilterTest {
                 return now.get();
             }
         };
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(10, clock);
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(passwords(10), clock);
         for (int caller = 1; caller <= 50; caller++) {
             attempt(filter, "10.0.0." + caller);
         }

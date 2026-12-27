@@ -27,11 +27,21 @@ enum KAppDestination: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .profile: "person"
-        case .semaphore: "square.grid.2x2"
+        case .semaphore: "SemaforoTab"
         case .home: "house"
         case .map: "mappin.and.ellipse"
         case .schedule: "calendar"
         }
+    }
+
+    /// Whether `symbol` is an image of the app's own: SF Symbols has no traffic light, and four squares say "menu", not
+    /// "semáforo".
+    var hasOwnIcon: Bool { self == .semaphore }
+
+    /// The tab's icon, in its idle or active form.
+    func icon(active: Bool) -> Image {
+        let name = active ? activeSymbol : symbol
+        return hasOwnIcon ? Image(name) : Image(systemName: name)
     }
 
     /// The icon of the active tab. Named one by one because a filled variant is not a rule of SF
@@ -40,7 +50,7 @@ enum KAppDestination: String, CaseIterable, Identifiable {
     var activeSymbol: String {
         switch self {
         case .profile: "person.fill"
-        case .semaphore: "square.grid.2x2.fill"
+        case .semaphore: "SemaforoTabFill"
         case .home: "house.fill"
         case .map: "mappin.and.ellipse"
         case .schedule: "calendar"
