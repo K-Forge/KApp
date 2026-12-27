@@ -16,25 +16,22 @@ final class OfflineCacheTests: XCTestCase {
     }
 
     private var folder: URL!
-    private var defaults: UserDefaults!
     private var keys: Keys!
     private let suite = "offline-\(UUID().uuidString)"
     private let saved = Date(timeIntervalSince1970: 1_790_000_000)
 
     override func setUp() {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("offline-\(UUID().uuidString)", isDirectory: true)
-        defaults = UserDefaults(suiteName: suite)
         keys = Keys()
     }
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: folder)
-        defaults.removePersistentDomain(forName: suite)
     }
 
     private func cache() -> OfflineCache {
         let date = saved
-        return OfflineCache(folder: folder, keys: keys, defaults: defaults, now: { date })
+        return OfflineCache(folder: folder, keys: keys, now: { date })
     }
 
     private var file: URL { folder.appendingPathComponent("week.sealed") }
@@ -121,16 +118,6 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertNil(session.read(Int.self, from: "week"))
         keys.locked = false
         XCTAssertEqual(session.read(Int.self, from: "week")?.value, 1)
-    }
-
-    func testTheFirstLaunchAfterAnInstallDeletesTheKeyAnEarlierOneLeft() {
-        keys.key = SymmetricKey(size: .bits256)
-        _ = cache()
-        XCTAssertNil(keys.key)
-
-        cache().account("user-a").save(1, as: "week")
-        _ = cache()
-        XCTAssertNotNil(keys.key, "only the first launch")
     }
 
     func testTheKeychainKeepsTheKeyAndForgetsIt() throws {

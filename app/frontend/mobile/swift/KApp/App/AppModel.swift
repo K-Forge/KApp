@@ -82,6 +82,11 @@ final class AppModel {
             avatar: LocalAvatar.standard()
         )
         let store = KeychainSessionStore()
+        // Before the session is read: what an earlier install left in the Keychain is not anybody's here.
+        InstallMark.standard.check {
+            OfflineCache.standard().clear()
+            return store.delete()
+        }
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
         if UserDefaults.standard.bool(forKey: "KAppResetSession") {
             store.clear()

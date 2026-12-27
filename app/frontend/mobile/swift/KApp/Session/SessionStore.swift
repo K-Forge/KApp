@@ -36,7 +36,14 @@ struct KeychainSessionStore: SessionStore {
     }
 
     func clear() {
-        SecItemDelete(baseQuery as CFDictionary)
+        delete()
+    }
+
+    /// `clear()`, saying whether the Keychain holds no session now.
+    @discardableResult
+    func delete() -> Bool {
+        let status = SecItemDelete(baseQuery as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 
     private var baseQuery: [String: Any] {
