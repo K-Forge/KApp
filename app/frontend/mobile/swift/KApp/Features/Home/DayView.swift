@@ -1,15 +1,18 @@
 import SwiftUI
 
-/// The body of Inicio: the next class, "Tu día" and "Mañana". `now` comes from a timeline that ticks
+/// The body of Inicio: what is happening now, "Tu día" and "Mañana". `now` comes from a timeline that ticks
 /// every minute, so "En 40 minutos" counts down while the screen is open.
 struct DayView: View {
     let model: HomeModel
     let now: Date
     /// A class was tapped: its detail opens.
     var onOpenClass: (ClassOccurrence) -> Void = { _ in }
+    /// "Cómo llegar" was tapped; nil for a role with no map, which is then not offered.
+    var onDirections: ((ClassOccurrence) -> Void)?
     /// "Mañana" was tapped: Horario opens on that day.
     var onOpenDay: (Date) -> Void = { _ in }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: ScheduleCalendar { model.calendar }
     private var today: Date { calendar.calendar.startOfDay(for: now) }
 
@@ -59,19 +62,24 @@ struct DayView: View {
                 InlineMessage(kind: .info, text: "Sin conexión. Esto es lo último que se leyó, \(when(weeks.readAt)).")
                     .padding(.bottom, 12)
             }
-            FocusCard(focus: plan.focus, leave: leaveLine(plan.focus, todays), place: place, onOpen: onOpenClass)
+            NowBlock(text: model.nowText(at: now), leave: leaveLine(plan.focus, todays), onOpenClass: onOpenClass, onDirections: onDirections ?? { _ in }, offersDirections: onDirections != nil)
             if !plan.items.isEmpty {
                 Text("Tu día")
                     .font(KType.section)
                     .foregroundStyle(KColor.text)
-                    .padding(.top, 22)
+                    .padding(.top, 26)
+                    .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
-                        DayRow(item: item, place: place, onOpen: onOpenClass)
+                // With very large text a block cannot hold a name: the day is a list again.
+                if typeSize.isAccessibilitySize {
+                    VStack(spacing: 0) {
+                        ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
+                            DayRow(item: item, place: place, onOpen: onOpenClass)
+                        }
                     }
+                } else {
+                    TodayStrip(classes: todays, minute: minuteOfDay, place: place, onOpen: onOpenClass)
                 }
-                .padding(.top, 8)
             }
             // Only what is known: a day with classes, or a next week that was read and is empty.
             // Never "nothing coming up" because a week was not read.
@@ -89,7 +97,8 @@ struct DayView: View {
         }.joined(separator: ",")
     }
 
-    /// "Sal antes de las…", only for the class coming and only when the map gave the walk.
+    /// "Sal antes de las…", for the class coming and only when the map gave the walk. It says what the K does not: that
+    /// the way inside the building is not counted.
     private func leaveLine(_ focus: DayPlan.Focus, _ todays: [ClassOccurrence]) -> String? {
         guard case .upcoming(let target, _) = focus,
               let previous = Leave.previousInOtherBuilding(todays, target),
@@ -114,61 +123,6 @@ struct DayView: View {
         let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
         if calendar.isSameDay(date, today) { return "hoy a las \(time)" }
         return "el \(ScheduleText.range(date, date, calendar).components(separatedBy: " –")[0]) a las \(time)"
-    }
-}
-
-/// The class that matters now: the next one, the one in progress, or why there is none.
-private struct FocusCard: View {
-    let focus: DayPlan.Focus
-    var leave: String?
-    let place: (ClassOccurrence) -> String
-    let onOpen: (ClassOccurrence) -> Void
-
-    var body: some View {
-        switch focus {
-        case .upcoming(let occurrence, let startsIn):
-            card(eyebrow: "En \(Clock.duration(startsIn))", occurrence, leave: leave)
-        case .current(let occurrence, let endsAt):
-            card(eyebrow: "Ahora, hasta las \(endsAt)", occurrence)
-        case .allDone:
-            NoticeCard(systemImage: "checkmark.circle", title: "Terminaste por hoy")
-        case .noClasses:
-            NoticeCard(systemImage: "calendar", title: "Hoy no tienes clases")
-        }
-    }
-
-    private func card(eyebrow: String, _ occurrence: ClassOccurrence, leave: String? = nil) -> some View {
-        Button { onOpen(occurrence) } label: { cardBody(eyebrow: eyebrow, occurrence, leave: leave) }
-            .buttonStyle(.plain)
-            .accessibilityHint("Abre el detalle de la clase")
-    }
-
-    private func cardBody(eyebrow: String, _ occurrence: ClassOccurrence, leave: String?) -> some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 6)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(eyebrow)
-                    .font(KType.rowTitle)
-                    .foregroundStyle(KColor.brandText)
-                Text(occurrence.courseName)
-                    .font(KType.subject)
-                    .foregroundStyle(KColor.text)
-                    .multilineTextAlignment(.leading)
-                Text("\(occurrence.startTime) a \(occurrence.endTime), \(place(occurrence))")
-                    .font(KType.body)
-                    .foregroundStyle(KColor.textSoft)
-                if let leave {
-                    Text(leave)
-                        .font(KType.body)
-                        .foregroundStyle(KColor.text)
-                        .padding(.top, 4)
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .kCard(elevated: true)
-        .accessibilityElement(children: .combine)
     }
 }
 

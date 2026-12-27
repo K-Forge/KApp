@@ -36,7 +36,7 @@ struct HomeView: View {
                 _ = await (profile, day, semester)
             },
             leading: AnyView(livingK(at: tick)),
-            subtitle: nowText(at: tick).short,
+            subtitle: workspace.home.nowText(at: AppClock.at(tick)).short,
             trailing: {
                 HStack(spacing: 0) {
                     BellButton { topSheet = .alerts }
@@ -51,6 +51,8 @@ struct HomeView: View {
                     model: workspace.home,
                     now: AppClock.at(tick),
                     onOpenClass: { workspace.schedule.open($0) },
+                    onDirections: workspace.destinations.contains(.map)
+                        ? { workspace.act(on: .lesson($0, startsIn: nil, place: nil)) } : nil,
                     onOpenDay: { date in
                         Task {
                             await workspace.schedule.openDay(date)
@@ -142,29 +144,9 @@ struct HomeView: View {
 
     // MARK: - The K, the bell and the avatar
 
-    private func nowState(at date: Date) -> NowState {
-        let now = AppClock.at(date)
-        let calendar = workspace.home.calendar
-        guard case .loaded(let weeks) = workspace.home.weeks else {
-            return NowModel.state(weeks: nil, now: now, calendar: calendar)
-        }
-        let todays = weeks.classes(on: now, calendar: calendar) ?? []
-        return NowModel.state(weeks: weeks, now: now, calendar: calendar) { target in
-            Leave.previousInOtherBuilding(todays, target)
-                .flatMap { Leave.key($0, target) }
-                .flatMap { workspace.home.walks?.minutes[$0] }
-        }
-    }
-
-    private func nowText(at date: Date) -> NowText {
-        NowText.make(nowState(at: date), now: AppClock.at(date), calendar: workspace.home.calendar) { occurrence in
-            RoomText.text(room: occurrence.room, name: workspace.home.rooms?.name(for: occurrence), place: nil)
-        }
-    }
-
     private func livingK(at date: Date) -> some View {
-        let state = nowState(at: date)
-        let text = nowText(at: date)
+        let state = workspace.home.nowState(at: AppClock.at(date))
+        let text = workspace.home.nowText(at: AppClock.at(date))
         var urgent = false
         if case .startingSoon(_, _, let leaveIn, _, _, _) = state, leaveIn == 0 { urgent = true }
         return LivingK(progress: text.progress, urgent: urgent, label: "Qué pasa ahora: \(text.headline)") { topSheet = .now }
@@ -173,7 +155,7 @@ struct HomeView: View {
     @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
         switch sheet {
         case .now:
-            NowSheet(text: nowText(at: tick)) { occurrence in
+            NowSheet(text: workspace.home.nowText(at: AppClock.at(tick))) { occurrence in
                 afterSheet { workspace.schedule.open(occurrence) }
             }
             .presentationDetents([.medium, .large])

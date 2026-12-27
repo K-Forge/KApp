@@ -21,6 +21,8 @@ struct NowText: Equatable {
     let after: String?
     /// Whether the state carries an event, which the sheet then does not deny knowing about.
     var hasEvent = false
+    /// `place` without the walk, for a screen that says the walk apart.
+    var placeWithoutWalk: String?
 
     static let unknownHeadline = "Todavía no sabemos qué pasa ahora"
 
@@ -55,7 +57,8 @@ struct NowText: Equatable {
             return NowText(
                 headline: headline, short: short, subject: "\(lesson.courseName), \(hour(lesson.startTime))",
                 place: placeOf(lesson) + walking, target: lesson, progress: progress,
-                after: event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, hasEvent: event != nil
+                after: event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, hasEvent: event != nil,
+                placeWithoutWalk: placeOf(lesson)
             )
 
         case .inEvent(let event, _, let progress, let next):
