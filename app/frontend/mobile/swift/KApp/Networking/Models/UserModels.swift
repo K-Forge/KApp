@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Since user 1.0.0 it carries no identity document, phone or student code, and `roles` is a list:
 /// one profile role plus any permissions, such as `["ROLE_STAFF", "ROLE_ADMIN"]`.
-struct UserProfile: Decodable, Equatable {
+struct UserProfile: Codable, Equatable {
     let id: String
     let email: String
     let firstName: String
@@ -21,7 +21,7 @@ struct UserProfile: Decodable, Equatable {
 }
 
 /// `AcademicInfo`: a student's programme, pensum and level, as SINU has them.
-struct AcademicInfo: Decodable, Equatable {
+struct AcademicInfo: Codable, Equatable {
     let programCode: String
     let programName: String
     let pensumCode: String

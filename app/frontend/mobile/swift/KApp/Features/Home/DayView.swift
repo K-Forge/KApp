@@ -59,7 +59,7 @@ struct DayView: View {
     private func content(_ weeks: HomeWeeks, _ plan: DayPlan, _ todays: [ClassOccurrence]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if model.isStale {
-                InlineMessage(kind: .info, text: "Sin conexión. Esto es lo último que se leyó, \(when(weeks.readAt)).")
+                InlineMessage(kind: .info, text: StaleNote.text(readAt: weeks.readAt, today: today, calendar: calendar))
                     .padding(.bottom, 12)
             }
             NowBlock(text: model.nowText(at: now), leave: leaveLine(plan.focus, todays), onOpenClass: onOpenClass, onDirections: onDirections ?? { _ in }, offersDirections: onDirections != nil)
@@ -118,14 +118,6 @@ struct DayView: View {
 
     private func place(_ occurrence: ClassOccurrence) -> String {
         RoomText.text(room: occurrence.room, name: model.rooms?.name(for: occurrence), place: nil)
-    }
-
-    /// "hoy a las 14:05", or "el 21 sep a las 14:05" when the reading is older than today.
-    private func when(_ date: Date) -> String {
-        let parts = calendar.calendar.dateComponents([.hour, .minute], from: date)
-        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-        if calendar.isSameDay(date, today) { return "hoy a las \(time)" }
-        return "el \(ScheduleText.range(date, date, calendar).components(separatedBy: " –")[0]) a las \(time)"
     }
 }
 

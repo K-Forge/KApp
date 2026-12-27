@@ -2,27 +2,28 @@ import CryptoKit
 import XCTest
 @testable import KApp
 
-final class OfflineCacheTests: XCTestCase {
-    private final class Keys: OfflineKeyStore {
-        var key: SymmetricKey?
-        var locked = false
+/// The key kept in memory, which can be made to answer as a locked phone does.
+final class MemoryOfflineKeys: OfflineKeyStore {
+    var key: SymmetricKey?
+    var locked = false
 
-        func read() throws -> SymmetricKey? {
-            if locked { throw KeychainFailure(status: errSecInteractionNotAllowed) }
-            return key
-        }
-        func save(_ key: SymmetricKey) throws { self.key = key }
-        func delete() { key = nil }
+    func read() throws -> SymmetricKey? {
+        if locked { throw KeychainFailure(status: errSecInteractionNotAllowed) }
+        return key
     }
+    func save(_ key: SymmetricKey) throws { self.key = key }
+    func delete() { key = nil }
+}
 
+final class OfflineCacheTests: XCTestCase {
     private var folder: URL!
-    private var keys: Keys!
+    private var keys: MemoryOfflineKeys!
     private let suite = "offline-\(UUID().uuidString)"
     private let saved = Date(timeIntervalSince1970: 1_790_000_000)
 
     override func setUp() {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("offline-\(UUID().uuidString)", isDirectory: true)
-        keys = Keys()
+        keys = MemoryOfflineKeys()
     }
 
     override func tearDown() {
@@ -118,6 +119,24 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertNil(session.read(Int.self, from: "week"))
         keys.locked = false
         XCTAssertEqual(session.read(Int.self, from: "week")?.value, 1)
+    }
+
+    func testASaveWithThePhoneLockedKeepsTheCopyBefore() {
+        let session = cache().account("user-a")
+        session.save(1, as: "week")
+
+        keys.locked = true
+        session.save(2, as: "week")
+        keys.locked = false
+
+        XCTAssertEqual(session.read(Int.self, from: "week")?.value, 1)
+    }
+
+    func testARemovedCopyIsGone() {
+        let session = cache().account("user-a")
+        session.save(1, as: "week")
+        session.remove("week")
+        XCTAssertNil(session.read(Int.self, from: "week"))
     }
 
     func testTheKeychainKeepsTheKeyAndForgetsIt() throws {
