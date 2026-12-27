@@ -284,9 +284,25 @@ jobs:
           done
           echo "the edge did not answer its health check"; docker logs e2e-edge 2>&1 | tail -20; exit 1
 
+      # A second edge, made by the same generator, in front of a server that answers with the headers it was sent:
+      # the only way to see what the edge keeps from a caller and what it drops.
+      - name: Start an edge in front of an echo
+        run: |
+          python3 app/backend/edge/test/echo.py 18081 &
+          python3 app/backend/edge/generate.py --test-conf "$RUNNER_TEMP/edge-echo.conf" --upstream 127.0.0.1:18081 --port 18444
+          docker run -d --name e2e-edge-echo --network host --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -v "$RUNNER_TEMP/edge-echo.conf:/etc/nginx/nginx.conf:ro" kapp/edge:e2e
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18444/edge-health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "the edge in front of the echo did not answer"; docker logs e2e-edge-echo 2>&1 | tail -20; exit 1
+
       - name: Walk the journeys
         env:
           KAPP_E2E_EDGE: http://127.0.0.1:18443
+          KAPP_E2E_EDGE_ECHO: http://127.0.0.1:18444
         run: app/backend/microservices/mvnw -B -ntp -f app/backend/e2e/pom.xml verify
 
       # Only when the stack did not come up: which services stopped, and the few lines in which Spring says why
@@ -339,7 +355,8 @@ jobs:
         if: ${{ always() }}
         working-directory: app/backend/microservices
         run: |
-          docker rm -f e2e-edge || true
+          docker rm -f e2e-edge e2e-edge-echo || true
+          pkill -f 'edge/test/echo.py' || true
           docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report down -v --remove-orphans
 
   openapi:

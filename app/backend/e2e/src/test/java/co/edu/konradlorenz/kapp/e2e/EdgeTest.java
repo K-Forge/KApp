@@ -43,8 +43,11 @@ class EdgeTest {
         return Api.sendTo(EDGE.replaceAll("/+$", ""), method, path, token, body, "application/json");
     }
 
+    /** The edge's own words, which no service uses: an answer that has one of them did not come from a service. */
     private static boolean edgeRefused(Answer answer) {
-        return answer.raw().contains(NO_SUCH_ROUTE) || answer.raw().contains("does not take that method");
+        return answer.raw().contains(NO_SUCH_ROUTE) || answer.raw().contains("does not take that method")
+                || answer.raw().contains("The request could not be read") || answer.raw().contains("The request is too large")
+                || answer.raw().contains("The request took too long");
     }
 
     @Test
@@ -56,6 +59,28 @@ class EdgeTest {
                 "a search through the edge");
         assertTrue(!edgeRefused(ask("GET", "/api/map/spaces/" + ANY_ID, student.accessToken(), null)),
                 "a space by code through the edge");
+    }
+
+    @Test
+    void everyOperationOfThePhonesIsAnsweredByAService() {
+        Api.Session student = Api.signIn("estudiante");
+        List<String> shut = new ArrayList<>();
+        int checked = 0;
+        for (var entry : (Iterable<java.util.Map.Entry<String, JsonNode>>) routes::fields) {
+            if (!entry.getValue().path("access").asText().equals("phone")) {
+                continue;
+            }
+            checked++;
+            String[] parts = entry.getKey().split(" ", 2);
+            String path = parts[1].replaceAll("\\{[^}]+}", "edge-test-nothing");
+            boolean writes = !parts[0].equals("GET") && !parts[0].equals("DELETE");
+            Answer answer = ask(parts[0], path, student.accessToken(), writes ? "{}" : null);
+            if (edgeRefused(answer) || answer.status() == 413 || answer.status() == 502) {
+                shut.add("p" + checked);
+            }
+        }
+        assertEquals(42, checked, "the phones' routes in routes.json");
+        assertTrue(shut.isEmpty(), shut.size() + " route(s) of the phones were answered by the edge itself; positions " + shut);
     }
 
     @Test
@@ -109,7 +134,10 @@ class EdgeTest {
         List<Integer> loose = new ArrayList<>();
         for (int i = 0; i < cases.size(); i++) {
             Raw answer = raw("GET " + cases.get(i) + " HTTP/1.1");
-            if (answer.status != 404 || !answer.body.contains(NO_SUCH_ROUTE)) {
+            // A NUL byte is one nginx refuses itself, as a bad request, before any rule of ours; both are refusals.
+            boolean refused = answer.status == 404 && answer.body.contains(NO_SUCH_ROUTE)
+                    || answer.status == 400 && answer.body.contains("The request could not be read");
+            if (!refused) {
                 loose.add(i + 1);
             }
         }
