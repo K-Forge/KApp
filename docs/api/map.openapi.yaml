@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: KApp Map API
-  version: 3.10.0
+  version: 3.11.0
   summary: Schematic campus map and space search for Fundacion Universitaria Konrad Lorenz.
   description: |
     Digital campus map for Fundacion Universitaria Konrad Lorenz (Bogota, Colombia).
@@ -689,9 +689,15 @@ paths:
       summary: Search or list spaces across the campus
       description: |
         **With `q`:** matched against the door code, the name and the aliases, case- and
-        accent-insensitively, ordered by descending relevance. It matches whole words, not
-        prefixes: `sistemas` finds the lab, `sistem` does not. Internal codes are never matched,
-        so a generated code cannot surface through the search.
+        accent-insensitively. Each word of `q` matches the beginning of a word, so a name is found
+        while it is typed: `sistem` finds the systems lab, `stemas` does not. Articles and
+        prepositions are ignored, a plural also finds the singular, and at most eight words are read.
+
+        The answer holds the spaces that match every word. Only when none does, with the same
+        filters, it holds the spaces that match at least one. They come ordered by how many words
+        match, then an exact door code, then whole words before beginnings, then building, floor
+        and code. Internal codes are never matched, so a generated code cannot surface through the
+        search.
 
         **Without `q`:** every space the filters allow, ordered by building, floor and code -
         how a floor is managed rather than how a person finds a room.
