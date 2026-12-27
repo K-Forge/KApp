@@ -2,6 +2,8 @@
 
 > Owner: Backend. Refreshed by Core on 2026-12-18 from Backend's hand-over, `develop` at `126e0a7` (v0.3.0). Nothing
 > has merged since 2026-11-20: "In flight" lists what waits on Brian.
+> Backend updated the journeys, the public edge and "Next" on 2026-12-27; the service table and test counts above them
+> are from the 2026-12-18 refresh.
 
 ---
 
@@ -349,7 +351,7 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 ## In flight
 
 - **notification-service (#60), four parts.** Contract (#327), inbox and internal endpoint (#330), preferences and
-  devices (#331) and the push port (#335) are in `develop`; the user-service outbox is this PR (#333).
+  devices (#331), the push port (#335) and the user-service outbox (#333) are in `develop`.
   - *Service.* Needs `MONGO_NOTIFICATION_URI` (Compose profile `notification`; no Atlas account exists yet). A new
     notification is pushed to the person's phones when the topic's preference allows it. The push runs in its own
     small executor (2 threads, queue of 200): when full it is dropped with a log line that names only the notice,
@@ -363,18 +365,7 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
     401 and network errors retry with a wait that doubles up to an hour.
   - The dev server stays untouched until Brian decides to deploy notification-service.
 
-| PR / branch | Issue | State |
-|---|---|---|
-| #266 | #241 | `KAPP_FIRST_ADMINS` grants ADMIN only to a new account, or to one with no permission whose roles no admin ever set; auth 1.2.1. Green |
-| #268 | #246 | Fake OIDC only with `local-db`; `StandInSignInGuard` stops auth-service on Atlas with a non-Microsoft issuer; auth V006 and user V004 delete the `@kforge.dev` accounts and profiles; `create-dev-accounts.sh` removed. Green |
-| #271 | #255 | Invitation codes removed everywhere; auth V007 drops the collection; `/auth/register` stays for local development only, with no code, and gives `ROLE_UNASSIGNED`; auth 1.3.0. Green, conflicts after #266 (see `core.md`) |
-| #272 | #157 | The gateway answers 503 when a service is down and 504 on a timeout, with the ApiError body; `docs/api/README.md`. Green |
-| #273 | none | `docs/state/backend.md` as of 2026-11-25. **Superseded by this file: close it, do not merge** |
-| #280 | #245 | Usuarios redesign: profile and permission columns, a side panel, bulk actions, confirm dialogs. Screenshots in `app/frontend/web-admin/docs/screenshots/usuarios-245/` |
-| #281 | #143 | The profile's program name is the catalog's (`ProgramNames`, kept an hour), with SINU's spelling as the fallback; user 1.2.1. The dev-server compose gives user-service `KAPP_SEMAPHORE_SERVICE_URL` |
-| #282 | #198 | The portal's `CATEGORY_COLORS` generated from `docs/design/map-style.json` |
-| #284 | #213 | Contract: `verticalCode` and `GET /api/map/buildings/{code}/vertical-cores`; map 3.9.0 |
-| #289 | #213 | map-service: `verticalCode` through every layer, `SpaceRules`, `FloorMerge`, `GET /api/map/buildings/{code}/vertical-cores`, snapshot export, and `VerticalCoreTest`. Testcontainers tests run only in CI; waits on #284's contract |
+The pull requests this list used to hold (#266 to #289, and #327 to #335) are all merged; #273 was closed.
 
 ## Pending decisions
 
@@ -405,14 +396,12 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 | 5 · EC floors faithful to reality | #58 | P1 done (#183, #193; auditorium from its plan in #218). P2 to P8 wait for Brian's sketches |
 | 6 · Kubernetes with kind, and production | #59 | Branch stale. Production waits on IT's server decision |
 | 7 · notification-service | #60 | Built and off. Needs Firebase, and APNs needs the Apple account |
-| 8 · Points, voice, damage reports, lost and found | #61 | Lost and found: service built and off, screens in #379 to #381. The rest not started |
+| 8 · Points, voice, damage reports, lost and found | #61 | Lost and found and damage reports: services built; portal desks done; Kotlin lost objects in #379. Points and voice not started |
 
 ---
 
 ## Known debt
 
-- #157: the gateway should answer 503, not 500.
-- #143: one program name; the catalogue and SINU spell it differently.
 - Not in an issue yet:
   - the team's development accounts have ADMIN but no profile role (legacy data; fixable with the editor);
   - local password sign-in opens an APP session (30 days) even from the portal;
@@ -422,13 +411,11 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
 
 ## Next
 
-1. **#213, service (#289):** open and ready; wait for CI (the Testcontainers tests run only there) and for #284's
-   contract decision on the `verticalCode` pattern.
-2. **#213, data:** `verticalCode` on the ~90 stairs, lifts and ramps (EC 45, CPC1 16, JAAB 13, BI 12, MU 5), from each
-   floor spec's `stack` in `scripts/plan-tracing`, in a migration plus the seeds through `export-map-snapshot.py`.
-3. **#213, portal:** a `verticalCode` field in the space editor, shown only for CIRCULATION types.
-4. **#256:** an outline on every EC floor, traced with `scripts/plan-tracing` like #221, never by eye. The overlays go
-   to Core before the PR.
+1. **#555:** the map search finds a space while its name is still being typed.
+2. **A2** (require `aud`, see below): waits for Core's confirmation.
+3. **#57:** see the comment on the issue for what is left.
+
+---
 
 ## Portal: maintenance desk (#415)
 
@@ -448,7 +435,8 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   sent the report" or "Another person from maintenance" (the contract gives an id, never shown nor looked up). An unknown event type is
   shown as it comes. Also: a move answered while its detail was closed and reopened now shows its result. The end-to-end path is a
   whole-page test with the real route and guards and a hand-answered API (the portal has no browser tests). Closes #415.
-- **Next:** #57 (notices and points delivery for the reports service).
+- #415 is complete (#481, #482, #485). Left for the reports service: its notices, which wait on a notification topic,
+  and the delivery of the points in its outbox.
 
 ## End-to-end journeys (#57)
 
@@ -486,4 +474,6 @@ A journey must not leave notices on `estudiante` or `estudiante2`: `OwnershipTes
 - `app/backend/edge/`: `routes.json` decides every operation of `docs/api` as `phone` (what the Kotlin and Swift clients call) or `excluded` with its reason; `generate.py` writes `nginx.conf` from it
   (`--check` fails when they differ); `EdgeRoutesTest` fails when the file and the contracts disagree; `EdgeTest` asks a running edge in the CI `e2e` job.
 - To open a route, change `routes.json` in the pull request that makes a client call it, and run `python3 app/backend/edge/generate.py`.
-- Not switched on anywhere. The compose profile, `kapp edge on|off|status`, the published image and the README come next; Brian authorises turning it on.
+- The compose profile and `kapp edge on|off|status` are in (#519), with limits per address (#532) and the campus ground
+  open to the phones (#544). The perimeter checks are #528.
+- The public entrance has been on since 2026-12-27 (Core runs the server).
