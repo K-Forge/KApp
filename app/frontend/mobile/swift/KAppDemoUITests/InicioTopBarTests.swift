@@ -48,6 +48,7 @@ final class InicioTopBarTests: XCTestCase {
         let app = launch()
         let campus = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus: Edificio Central")).firstMatch
         XCTAssertTrue(campus.waitForExistence(timeout: 20))
+        save(app, "inicio-con-mapa")
         campus.tap()
         let mapa = app.buttons["Mapa"]
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: mapa)
