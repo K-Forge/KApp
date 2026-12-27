@@ -48,14 +48,14 @@ final class NowModelTests: XCTestCase {
     }
 
     func testTheExactStartIsAlreadyTheClass() {
-        guard case .inClass(let current, let left, let progress, _) = state(8, 0, weeks(day)) else { return XCTFail() }
+        guard case .inClass(let current, let left, let progress, _, _) = state(8, 0, weeks(day)) else { return XCTFail() }
         XCTAssertEqual(current, databases)
         XCTAssertEqual(left, 120)
         XCTAssertEqual(progress, 0)
     }
 
     func testOneMinuteBeforeTheEndOneMinuteIsLeft() {
-        guard case .inClass(_, let left, _, _) = state(9, 59, weeks(day)) else { return XCTFail() }
+        guard case .inClass(_, let left, _, _, _) = state(9, 59, weeks(day)) else { return XCTFail() }
         XCTAssertEqual(left, 1)
     }
 
@@ -66,7 +66,7 @@ final class NowModelTests: XCTestCase {
     }
 
     func testProgressRunsFromZeroToOne() {
-        guard case .inClass(_, _, let progress, _) = state(9, 0, weeks(day)) else { return XCTFail() }
+        guard case .inClass(_, _, let progress, _, _) = state(9, 0, weeks(day)) else { return XCTFail() }
         XCTAssertEqual(progress, 0.5, accuracy: 0.0001)
     }
 
@@ -87,10 +87,10 @@ final class NowModelTests: XCTestCase {
 
     func testBackToBackClassesGoStraightToTheNext() {
         let first = lesson("A", "08:00", "10:00"), second = lesson("B", "10:00", "12:00")
-        guard case .inClass(let before, let left, _, _) = state(9, 59, weeks([first, second])) else { return XCTFail() }
+        guard case .inClass(let before, let left, _, _, _) = state(9, 59, weeks([first, second])) else { return XCTFail() }
         XCTAssertEqual(before, first)
         XCTAssertEqual(left, 1)
-        guard case .inClass(let current, _, _, _) = state(10, 0, weeks([first, second])) else { return XCTFail() }
+        guard case .inClass(let current, _, _, _, _) = state(10, 0, weeks([first, second])) else { return XCTFail() }
         XCTAssertEqual(current, second)
     }
 
@@ -163,7 +163,7 @@ final class NowModelTests: XCTestCase {
     func testClassesWithTimesThatCannotBeReadAreNotInventedAHour() {
         let broken = lesson("Broken", "??", "10:00")
         XCTAssertEqual(state(12, 0, weeks([broken])), .unknown)
-        guard case .inClass(let current, _, _, _) = state(8, 30, weeks([broken, databases])) else { return XCTFail() }
+        guard case .inClass(let current, _, _, _, _) = state(8, 30, weeks([broken, databases])) else { return XCTFail() }
         XCTAssertEqual(current, databases)
     }
 
@@ -172,14 +172,14 @@ final class NowModelTests: XCTestCase {
     private let fair = NowEvent(name: "Feria de clubes", startMinute: 13 * 60, endMinute: 15 * 60 + 30, place: "Edificio Central")
 
     func testAnEventOnItsOwnIsWhatIsHappeningWhenThereIsNoClass() {
-        guard case .inEvent(let event, let left, let progress) = state(13, 15, weeks(day), events: [fair]) else { return XCTFail("\(state(13, 15, weeks(day), events: [fair]))") }
+        guard case .inEvent(let event, let left, let progress, _) = state(13, 15, weeks(day), events: [fair]) else { return XCTFail("\(state(13, 15, weeks(day), events: [fair]))") }
         XCTAssertEqual(event, fair)
         XCTAssertEqual(left, 135)
         XCTAssertEqual(progress, 15.0 / 150.0, accuracy: 0.0001)
     }
 
     func testAnEventThatCoincidesWithAClassIsBesideTheClassNotInsteadOfIt() {
-        guard case .inClass(let current, _, _, let event) = state(11, 30, weeks(day), events: [NowEvent(name: "Feria", startMinute: 11 * 60, endMinute: 12 * 60, place: nil)]) else { return XCTFail() }
+        guard case .inClass(let current, _, _, let event, _) = state(11, 30, weeks(day), events: [NowEvent(name: "Feria", startMinute: 11 * 60, endMinute: 12 * 60, place: nil)]) else { return XCTFail() }
         XCTAssertEqual(current, statistics)
         XCTAssertEqual(event?.name, "Feria")
     }
@@ -196,11 +196,42 @@ final class NowModelTests: XCTestCase {
     }
 
     func testNoEventsReadMeansNoneIsMentioned() {
-        guard case .inClass(_, _, _, let event) = state(9, 0, weeks(day)) else { return XCTFail() }
+        guard case .inClass(_, _, _, let event, _) = state(9, 0, weeks(day)) else { return XCTFail() }
         XCTAssertNil(event)
     }
 
     func testAnEventOnADayNothingWasReadIsNotSaid() {
         XCTAssertEqual(state(13, 15, nil, events: [fair]), .unknown)
+    }
+
+    // MARK: - What cannot be read, and what comes after
+
+    func testAnUnreadableClassAndAFinishedOneAreNotADoneDay() {
+        let broken = lesson("Broken", "??", "10:00")
+        XCTAssertEqual(state(11, 0, weeks([databases, broken])), .unknown, "the broken one may still be ahead")
+    }
+
+    func testAnUnreadableClassAndAFutureOneSayTheFutureOne() {
+        let broken = lesson("Broken", "??", "10:00")
+        guard case .free(let next, _) = state(9, 0, weeks([broken, statistics])) else { return XCTFail() }
+        XCTAssertEqual(next, statistics)
+    }
+
+    func testDuringAClassTheNextOneIsKnown() {
+        guard case .inClass(_, _, _, _, let next) = state(9, 0, weeks(day)) else { return XCTFail() }
+        XCTAssertEqual(next, statistics)
+        guard case .inClass(_, _, _, _, let none) = state(15, 0, weeks(day)) else { return XCTFail() }
+        XCTAssertNil(none, "the last class of the day has no next")
+    }
+
+    func testAnEventDoesNotHideTheNextClass() {
+        // The fair is from 13:00 to 15:30 and Redes II at 14:00: at 13:15 the class is still named.
+        guard case .inEvent(_, _, _, let next) = state(13, 15, weeks(day), events: [fair]) else { return XCTFail() }
+        XCTAssertEqual(next, networks)
+    }
+
+    func testAnEventWithNoClassAfterItHasNoNext() {
+        guard case .inEvent(_, _, _, let next) = state(13, 15, weeks([databases]), events: [fair]) else { return XCTFail() }
+        XCTAssertNil(next)
     }
 }

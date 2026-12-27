@@ -19,17 +19,22 @@ struct NowEvent: Equatable {
 /// - "No classes" is said only when the week was read and that day is empty.
 /// - Two classes never overlap (SINU forbids it), but an event may coincide with a class: it is reported beside the
 ///   class, never instead of it.
+/// - "Done for today" needs every class of the day to have a readable time: one that cannot be read may still be
+///   ahead, so then it is `.unknown`. For the same reason, the "next" class of `free`, `startingSoon`, `inClass` and
+///   `inEvent` is the next one *among those with a readable time*: an unreadable one could come before it.
 /// - A class is under way from its first minute and over at its last: at 10:00 a class that ends at 10:00 is done.
 enum NowState: Equatable {
     /// Nothing is known about today: say nothing, or say that it is unknown.
     case unknown
     /// A class is under way.
-    case inClass(ClassOccurrence, minutesLeft: Int, progress: Double, event: NowEvent?)
+    /// `next` is the next class that starts after now, to say "después, Redes II en el 612".
+    case inClass(ClassOccurrence, minutesLeft: Int, progress: Double, event: NowEvent?, next: ClassOccurrence?)
     /// A class starts within `NowModel.soonWindow` minutes. `leaveIn` is how long until it is time to walk, and is
     /// known only when the walk to its room was read; 0 means "leave now". Nil means the walk is not known.
     case startingSoon(ClassOccurrence, startsIn: Int, leaveIn: Int?, walkMinutes: Int?, progress: Double, event: NowEvent?)
     /// An event is on and no class is: free time with something to do.
-    case inEvent(NowEvent, minutesLeft: Int, progress: Double)
+    /// `next` keeps the next class in view: an event never hides what matters most.
+    case inEvent(NowEvent, minutesLeft: Int, progress: Double, next: ClassOccurrence?)
     /// Free until `next` starts, `freeMinutes` from now.
     case free(next: ClassOccurrence, freeMinutes: Int)
     /// Every class of today is over.
@@ -66,13 +71,13 @@ enum NowModel {
         }.sorted { ($0.1, $0.2) < ($1.1, $1.2) }
         let onNow = events.filter { minute >= $0.startMinute && minute < $0.endMinute }.min { $0.startMinute < $1.startMinute }
 
+        let next = timed.first { $0.1 > minute }
         if let current = timed.first(where: { minute >= $0.1 && minute < $0.2 }) {
             return .inClass(
                 current.0, minutesLeft: current.2 - minute,
-                progress: Double(minute - current.1) / Double(current.2 - current.1), event: onNow
+                progress: Double(minute - current.1) / Double(current.2 - current.1), event: onNow, next: next?.0
             )
         }
-        let next = timed.first { $0.1 > minute }
         if let next, next.1 - minute <= soonWindow {
             let walkMinutes = walk(next.0)
             let startsIn = next.1 - minute
@@ -84,14 +89,14 @@ enum NowModel {
         if let onNow {
             return .inEvent(
                 onNow, minutesLeft: onNow.endMinute - minute,
-                progress: Double(minute - onNow.startMinute) / Double(onNow.endMinute - onNow.startMinute)
+                progress: Double(minute - onNow.startMinute) / Double(onNow.endMinute - onNow.startMinute), next: next?.0
             )
         }
         if let next { return .free(next: next.0, freeMinutes: next.1 - minute) }
         let following = weeks.upcoming(after: now, calendar: calendar)
         if classes.isEmpty { return .noClassesToday(next: following) }
-        // Classes that exist but whose times cannot be read: not "done", not "free". It is not known.
-        return timed.isEmpty ? .unknown : .doneForToday(next: following)
+        // "Done" says every class is over: with one whose time cannot be read, that is not known.
+        return timed.count < classes.count ? .unknown : .doneForToday(next: following)
     }
 
     private static func minuteOfDay(_ date: Date, _ calendar: ScheduleCalendar) -> Int {
