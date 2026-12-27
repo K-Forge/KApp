@@ -64,7 +64,6 @@ struct HomeView: View {
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
                     SemesterCard(figures: figures) { workspace.open(.semaphore) }
                 }
-                if workspace.lostFound != nil || workspace.damageReports != nil { moreSection }
             } else {
                 NoticeCard(
                     systemImage: "calendar",
@@ -72,6 +71,8 @@ struct HomeView: View {
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
             }
+            // Outside the branches: it is the only door to these, for every role that may use them.
+            if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
         }
         .task { await loadSemester() }
         .task {
@@ -103,10 +104,11 @@ struct HomeView: View {
         }
     }
 
-    /// "Más", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable could not be read.
-    private var moreSection: some View {
+    /// "Resolver algo", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable
+    /// could not be read.
+    private var resolveSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Más").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+            Text("Resolver algo").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
             if workspace.lostFound != nil {
                 moreRow(icon: "shippingbox", title: "Objetos perdidos", subtitle: "Busca lo que perdiste o entrega lo que encontraste") { showingLostFound = true }
             }
@@ -165,9 +167,7 @@ struct HomeView: View {
             AccountSheet(
                 name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
                 detail: accountDetail,
-                onProfile: { afterSheet { workspace.open(.profile) } },
-                onLostFound: workspace.lostFound == nil ? nil : { afterSheet { showingLostFound = true } },
-                onDamageReports: workspace.damageReports == nil ? nil : { afterSheet { showingDamageReports = true } }
+                onProfile: { afterSheet { workspace.open(.profile) } }
             )
             .presentationDetents([.medium, .large])
         }

@@ -109,14 +109,14 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(leave).firstMatch.waitForExistence(timeout: 20), "Inicio says when to leave")
     }
 
-    /// Inicio, Más, Objetos perdidos: the list shows objects, "Ver más" brings the third, and Volver returns.
+    /// Inicio, Resolver algo, Objetos perdidos: the list shows objects, "Ver más" brings the third, and Volver returns.
     /// The demo cuts the list in pages of two, so the third is only there after the tap.
     func testAStudentReadsTheLostAndFoundList() {
         let app = launch(profile: "student")
         signIn(app)
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
-        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Más offers Objetos perdidos")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Objetos perdidos")
         scrollClear(app, entry)
         entry.tap()
 
@@ -320,7 +320,7 @@ final class DemoSmokeTests: XCTestCase {
     private func openLostAndFound(_ app: XCUIApplication) {
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
-        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Más offers Objetos perdidos")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Objetos perdidos")
         scrollClear(app, entry)
         entry.tap()
     }

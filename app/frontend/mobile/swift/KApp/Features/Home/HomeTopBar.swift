@@ -63,13 +63,11 @@ struct AlertsSheet: View {
     }
 }
 
-/// The avatar's sheet: who is signed in and the doors that are not tabs.
+/// The avatar's sheet: who is signed in, and their profile. What is done at the university is on Inicio, once.
 struct AccountSheet: View {
     let name: String
     let detail: String?
     var onProfile: () -> Void
-    var onLostFound: (() -> Void)?
-    var onDamageReports: (() -> Void)?
 
     var body: some View {
         ScrollView {
@@ -78,8 +76,6 @@ struct AccountSheet: View {
                 if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
                 VStack(spacing: 8) {
                     row("person", "Mi perfil", "Foto y datos de tu cuenta", onProfile)
-                    if let onLostFound { row("shippingbox", "Objetos perdidos", "Busca o entrega un objeto", onLostFound) }
-                    if let onDamageReports { row("wrench.and.screwdriver", "Reportar un daño", "Con el lugar y qué se dañó", onDamageReports) }
                 }
                 .padding(.top, 8)
             }

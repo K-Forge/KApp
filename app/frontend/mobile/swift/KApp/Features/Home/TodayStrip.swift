@@ -98,7 +98,7 @@ struct TodayStrip: View {
                     .padding(.horizontal, 7)
                     .frame(width: max(width - 2, 0), height: 46, alignment: .leading)
                     .background(Color(apiHex: lesson.color), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .opacity(finished ? 0.45 : 1)
+                    .opacity(finished ? 0.6 : 1)
                 Text(lesson.startTime).font(KType.label).foregroundStyle(KColor.textSoft).lineLimit(1).fixedSize()
             }
             .frame(width: width, alignment: .leading)
