@@ -254,7 +254,7 @@ private struct LessonBlock: View {
             HStack(spacing: 0) {
                 Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 4)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(occurrence.courseName)
+                    Text(CourseName.shown(occurrence.courseName))
                         .font(narrow ? KType.label.weight(.semibold) : KType.rowTitle)
                         .foregroundStyle(KColor.text)
                         .lineLimit(LessonLines.nameLines(cardHeight: height, nameLine: narrow ? smallLine : titleLine, roomLine: smallLine))
@@ -277,7 +277,7 @@ private struct LessonBlock: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(occurrence.courseName), \(occurrence.startTime) a \(occurrence.endTime), \(model.roomLine(of: occurrence, compact: true))")
+        .accessibilityLabel("\(CourseName.shown(occurrence.courseName)), \(occurrence.startTime) a \(occurrence.endTime), \(model.roomLine(of: occurrence, compact: true))")
         .accessibilityAddTraits(.isButton)
     }
 }

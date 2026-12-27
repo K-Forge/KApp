@@ -56,7 +56,7 @@ struct SemaphoreItem: Equatable {
     var displayCode: String? { entry?.resolvedSinuCode ?? course.sinuCode }
 
     /// The name to show: the course that filled a slot, else the item's own.
-    var displayName: String { entry?.resolvedName ?? course.name }
+    var displayName: String { CourseName.shown(entry?.resolvedName ?? course.name) }
 }
 
 /// One semester of the grid.
