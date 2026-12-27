@@ -6,7 +6,7 @@ import Foundation
 
 /// `Schedule`: a person's timetable for one period. `source` is `SINU`, or `TEST` while SINU is
 /// not open. The programme, pensum and level are null for a professor.
-struct Schedule: Decodable, Equatable {
+struct Schedule: Codable, Equatable {
     let period: String
     let programCode: String?
     let pensumCode: String?
@@ -20,7 +20,7 @@ struct Schedule: Decodable, Equatable {
 }
 
 /// `Section`: a course and the group taken, or taught.
-struct Section: Decodable, Equatable {
+struct Section: Codable, Equatable {
     let sectionCode: String
     let sinuCode: String
     let pensumItemCode: String?
@@ -33,7 +33,7 @@ struct Section: Decodable, Equatable {
 }
 
 /// `Meeting`: a weekly slot, taught over `periods` that need not be contiguous.
-struct Meeting: Decodable, Equatable {
+struct Meeting: Codable, Equatable {
     let dayOfWeek: String
     let startTime: String
     let endTime: String
@@ -43,7 +43,7 @@ struct Meeting: Decodable, Equatable {
 }
 
 /// `MeetingPeriod`: a date range, both ends inclusive, and the room in force during it.
-struct MeetingPeriod: Decodable, Equatable {
+struct MeetingPeriod: Codable, Equatable {
     let from: String
     let to: String
     let room: String?
@@ -51,7 +51,7 @@ struct MeetingPeriod: Decodable, Equatable {
 
 /// `ClassOccurrence`: one class on one date, already resolved by the server. The room is the one
 /// in force that day. What Inicio and the timetable draw.
-struct ClassOccurrence: Decodable, Equatable, Hashable {
+struct ClassOccurrence: Codable, Equatable, Hashable {
     let sectionCode: String
     let sinuCode: String
     let pensumItemCode: String?
@@ -68,7 +68,7 @@ struct ClassOccurrence: Decodable, Equatable, Hashable {
 }
 
 /// `WeekAgenda`: Monday to Sunday. `days` always carries the seven keys, `MONDAY` to `SUNDAY`.
-struct WeekAgenda: Decodable, Equatable {
+struct WeekAgenda: Codable, Equatable {
     let weekStart: String
     let weekEnd: String
     let days: [String: [ClassOccurrence]]
@@ -78,6 +78,9 @@ struct WeekAgenda: Decodable, Equatable {
         guard WeekAgenda.dayKeys.indices.contains(index) else { return [] }
         return days[WeekAgenda.dayKeys[index]] ?? []
     }
+
+    /// The name of the offline copy of the week that starts on `monday`.
+    static func copyName(_ monday: String) -> String { "week-\(monday)" }
 
     static let dayKeys = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
 }

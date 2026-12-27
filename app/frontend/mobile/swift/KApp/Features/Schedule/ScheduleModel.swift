@@ -79,6 +79,14 @@ final class ScheduleModel {
     private let defaults: UserDefaults
     static let viewKey = "schedule.view"
     private var weeks: [String: WeekAgenda] = [:]
+    /// Where the last good reading is kept for a start without network; nil for a visitor.
+    private let copies: OfflineCache.Account?
+    /// When the copy on screen was saved; nil when what is drawn came from the server.
+    private(set) var weekSavedAt: Date?
+    private(set) var scheduleSavedAt: Date?
+
+    /// From when what the view shows is, if it is a copy.
+    var staleSince: Date? { view == .month ? scheduleSavedAt : weekSavedAt }
     private var roomTask: Task<Void, Never>?
 
     init(
@@ -86,12 +94,14 @@ final class ScheduleModel {
         map: MapService,
         walks: Walks? = nil,
         rooms: RoomNames? = nil,
+        copies: OfflineCache.Account? = nil,
         today: Date = AppClock.now(),
         calendar: ScheduleCalendar = ScheduleCalendar(),
         defaults: UserDefaults = .standard,
         clock: @escaping () -> Date = { AppClock.now() }
     ) {
         self.clock = clock
+        self.copies = copies
         self.service = service
         self.map = map
         self.walks = walks ?? Walks(map: map)
@@ -127,10 +137,10 @@ final class ScheduleModel {
     /// `again` reads even when the timetable is already here. If that read fails, what is drawn
     /// stays: a bad connection on a refresh must not wipe the month's marks.
     private func loadSchedule(again: Bool = false) async {
-        if case .loaded = schedule, !again { return }
+        if case .loaded = schedule, scheduleSavedAt == nil, !again { return }
         let result = await read { try await self.service.mySchedule() }
         if again, case .loaded = schedule, case .failed = result { return }
-        schedule = result
+        (schedule, scheduleSavedAt) = keeping(result, as: "schedule")
     }
 
     /// Called when the app comes back to the foreground. If the calendar's day is no longer the
@@ -155,14 +165,32 @@ final class ScheduleModel {
         let key = calendar.text(asked)
         if let kept = weeks[key] {
             week = .loaded(kept)
+            weekSavedAt = nil
             return
         }
         week = .loading
+        weekSavedAt = nil
         let result = await read { try await self.service.week(containing: key) }
         // The person may have moved on to another week while this one was coming.
         guard calendar.startOfWeek(anchor) == asked else { return }
         if case .loaded(let agenda) = result { weeks[key] = agenda }
-        week = result
+        (week, weekSavedAt) = keeping(result, as: WeekAgenda.copyName(key))
+    }
+
+    /// Keeps a good answer and gives the kept one when there is no network. A `404` or a `403` is an answer: the
+    /// copy goes and is never shown.
+    private func keeping<Value: Codable & Equatable>(_ result: Loadable<Value>, as name: String) -> (Loadable<Value>, Date?) {
+        switch result {
+        case .loaded(let value):
+            copies?.save(value, as: name)
+        case .none, .failed(.forbidden):
+            copies?.remove(name)
+        case .failed(.offline):
+            if let kept = copies?.read(Value.self, from: name) { return (.loaded(kept.value), kept.savedAt) }
+        case .failed, .loading:
+            break
+        }
+        return (result, nil)
     }
 
     private func read<Value>(_ call: () async throws -> Value) async -> Loadable<Value> {

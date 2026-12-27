@@ -58,7 +58,11 @@ final class HomeModel {
     /// The map's names for rooms SINU gives as codes.
     let rooms: RoomNames?
 
-    init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
+    /// Where the last good reading is kept for a start without network; nil for a visitor.
+    private let copies: OfflineCache.Account?
+
+    init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, copies: OfflineCache.Account? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
+        self.copies = copies
         self.service = service
         self.walks = walks
         self.rooms = rooms
@@ -93,18 +97,37 @@ final class HomeModel {
             if Task.isCancelled { return }
             weeks = .loaded(HomeWeeks(today: current, following: following, readAt: now))
             isStale = false
+            copies?.save(current, as: WeekAgenda.copyName(current.weekStart))
+            if let following { copies?.save(following, as: WeekAgenda.copyName(following.weekStart)) }
         } catch APIError.notFound {
             if Task.isCancelled { return }
+            copies?.remove(WeekAgenda.copyName(calendar.text(calendar.startOfWeek(today))))
             weeks = .none
             isStale = false
         } catch {
             // APIClient reports a cancelled request as `offline`, so the task is what says it.
             if Task.isCancelled || error is CancellationError { return }
+            if error as? APIError == .forbidden {
+                copies?.remove(WeekAgenda.copyName(calendar.text(calendar.startOfWeek(today))))
+            }
             if case .loaded = weeks {
+                isStale = true
+            } else if error as? APIError == .offline, let kept = copy(of: today) {
+                weeks = .loaded(kept)
                 isStale = true
             } else {
                 weeks = .failed(error as? APIError ?? .unreadableResponse)
             }
         }
+    }
+
+    /// The kept week of `today`, and the next one if it was kept too.
+    private func copy(of today: Date) -> HomeWeeks? {
+        let monday = calendar.startOfWeek(today)
+        func kept(_ day: Date) -> Cached<WeekAgenda>? {
+            copies?.read(WeekAgenda.self, from: WeekAgenda.copyName(calendar.text(day)))
+        }
+        guard let current = kept(monday) else { return nil }
+        return HomeWeeks(today: current.value, following: kept(calendar.adding(weeks: 1, to: monday))?.value, readAt: current.savedAt)
     }
 }
