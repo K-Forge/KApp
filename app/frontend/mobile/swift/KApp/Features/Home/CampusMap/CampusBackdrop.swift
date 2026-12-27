@@ -33,15 +33,22 @@ struct CampusBackdrop: View {
         }
     }
 
+    private static let topFade: CGFloat = 36
+    private static let bottomFade: CGFloat = 28
+
     private var map: some View {
         GeometryReader { proxy in
-            CampusMapView(geometry: geometry, focus: focus, covered: header)
+            CampusMapView(
+                geometry: geometry, focus: focus, covered: header,
+                // Half of the top fade is still dark enough to swallow a name.
+                fades: EdgeInsets(top: Self.topFade / 2, leading: 0, bottom: Self.bottomFade, trailing: 0)
+            )
                 .overlay {
                     LinearGradient(
                         stops: [
                             .init(color: KColor.brand, location: 0),
                             .init(color: KColor.brand, location: header / proxy.size.height),
-                            .init(color: KColor.brand.opacity(0), location: min((header + 36) / proxy.size.height, 1)),
+                            .init(color: KColor.brand.opacity(0), location: min((header + Self.topFade) / proxy.size.height, 1)),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
@@ -49,7 +56,7 @@ struct CampusBackdrop: View {
                 }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [KColor.background.opacity(0), KColor.background], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 28)
+                        .frame(height: Self.bottomFade)
                         .allowsHitTesting(false)
                 }
                 // A tap, never a drag: the page scrolls over the map as over anything else.

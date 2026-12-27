@@ -15,11 +15,13 @@ struct CampusMapView: View {
     let focus: CampusMapFocus
     /// The top of the view that something else is written over: the framing stays below it.
     var covered: CGFloat = 0
+    /// How far the view fades out under the covered top and above its bottom edge: no name is written there.
+    var fades = EdgeInsets()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let frame = geometry.frame(target: focus.target, origin: focus.origin)
-        CampusMapCanvas(geometry: geometry, focus: focus, frame: frame, covered: covered)
+        CampusMapCanvas(geometry: geometry, focus: focus, frame: frame, covered: covered, fades: fades)
             // Inicio is drawn again each minute; the picture only when what it shows changes.
             .equatable()
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: frame)
@@ -43,9 +45,10 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     let focus: CampusMapFocus
     var frame: CampusFrame
     var covered: CGFloat = 0
+    var fades = EdgeInsets()
 
     nonisolated static func == (a: CampusMapCanvas, b: CampusMapCanvas) -> Bool {
-        MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.geometry == b.geometry }
+        MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.fades == b.fades && a.geometry == b.geometry }
     }
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
@@ -72,7 +75,8 @@ struct CampusMapCanvas: View, Animatable, Equatable {
             }
             if let target = geometry.building(focus.target) {
                 let end = frame.place(CGPoint(x: target.bounds.midX, y: target.bounds.midY), in: size)
-                if let origin = geometry.building(focus.origin) {
+                let origin = geometry.building(focus.origin)
+                if let origin {
                     let start = frame.place(CGPoint(x: origin.bounds.midX, y: origin.bounds.midY), in: size)
                     // Straight and dotted, over the roofs: it joins two places and is not mistaken for a way to walk.
                     var line = Path()
@@ -83,7 +87,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
                     context.fill(dot, with: .color(KColor.action))
                     context.stroke(dot, with: .color(.white), lineWidth: 3)
                 }
-                label(target, in: &context, size: size)
+                label(target, from: origin, in: &context, size: size)
             }
         }
     }
@@ -97,14 +101,48 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         return path
     }
 
-    /// The target's name under it, on a chip so it reads over any roof.
-    private func label(_ shape: CampusMapGeometry.Shape, in context: inout GraphicsContext, size: CGSize) {
-        let text = context.resolve(Text(shape.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(KColor.text))
-        let measured = text.measure(in: CGSize(width: size.width * 0.7, height: 60))
-        let below = frame.place(CGPoint(x: shape.bounds.midX, y: shape.bounds.maxY), in: size)
-        let x = min(max(below.x - measured.width / 2, 8), size.width - measured.width - 8)
-        let box = CGRect(x: x, y: below.y + 8, width: measured.width, height: measured.height)
-        context.fill(Path(roundedRect: box.insetBy(dx: -6, dy: -3), cornerRadius: 8), with: .color(Self.ground))
+    /// The names, on chips so they read over any roof: the target's on the side away from the origin, clear of the
+    /// line, and the origin's at the other end, only where it collides with nothing.
+    private func label(_ target: CampusMapGeometry.Shape, from origin: CampusMapGeometry.Shape?, in context: inout GraphicsContext, size: CGSize) {
+        let bounds = CGRect(x: 2, y: fades.top + 2, width: size.width - 4, height: max(size.height - fades.top - fades.bottom - 4, 1))
+        let roof = screen(target, size)
+        let end = frame.place(CGPoint(x: target.bounds.midX, y: target.bounds.midY), in: size)
+        let start = origin.map { frame.place(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY), in: size) }
+        let dot = start.map { CGRect(x: $0.x - 8, y: $0.y - 8, width: 16, height: 16) }
+
+        let name = resolve(target.name, in: context, size: size)
+        let toOrigin = start.map { CampusMapLabels.side(of: $0, from: end) }
+        // Away from the origin first; the side facing it, where the line runs, last.
+        let sides: [CampusMapLabels.Side] = toOrigin.map { facing in
+            [facing.opposite] + CampusMapLabels.Side.allCases.filter { $0 != facing && $0 != facing.opposite } + [facing]
+        } ?? [.below, .above, .right, .left]
+        let box = CampusMapLabels.box(name.size, beside: roof, sides: sides, in: bounds, avoiding: dot.map { [$0] } ?? [])
+            ?? CampusMapLabels.place(name.size, beside: roof, sides[0], in: bounds)
+        draw(name.text, in: box, &context)
+
+        guard let origin, let dot, let toOrigin else { return }
+        let from = resolve(origin.name, in: context, size: size)
+        let across = CampusMapLabels.Side.allCases.filter { $0 != toOrigin && $0 != toOrigin.opposite }
+        if let other = CampusMapLabels.box(
+            from.size, beside: screen(origin, size).union(dot), sides: [toOrigin] + across, in: bounds,
+            avoiding: [roof, CampusMapLabels.chip(box)]
+        ) {
+            draw(from.text, in: other, &context)
+        }
+    }
+
+    /// The box around a building as the view shows it.
+    private func screen(_ shape: CampusMapGeometry.Shape, _ size: CGSize) -> CGRect {
+        CampusMapGeometry.box(shape.rings.flatMap { $0 }.map { frame.place($0, in: size) })
+    }
+
+    private func resolve(_ name: String, in context: GraphicsContext, size: CGSize) -> (text: GraphicsContext.ResolvedText, size: CGSize) {
+        let text = context.resolve(Text(name).font(.system(size: 11, weight: .semibold)).foregroundStyle(KColor.text))
+        return (text, text.measure(in: CGSize(width: size.width * 0.7, height: 60)))
+    }
+
+    private func draw(_ text: GraphicsContext.ResolvedText, in box: CGRect, _ context: inout GraphicsContext) {
+        context.fill(Path(roundedRect: CampusMapLabels.chip(box), cornerRadius: 8), with: .color(Self.ground))
         context.draw(text, in: box)
     }
 }
