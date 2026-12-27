@@ -120,7 +120,7 @@ check "  published nothing"              "$(cat "$GH_LOG")" ""
 git merge -q --no-edit origin/develop && git push -q origin chore/try
 
 echo "-- one run at a time"
-lockf "$KAPP_VERIFY_LOCK" sleep 4 &
+if command -v lockf > /dev/null 2>&1; then lockf "$KAPP_VERIFY_LOCK" sleep 4 & else flock "$KAPP_VERIFY_LOCK" sleep 4 & fi
 sleep 1
 check "another run holds the lock: exit 75" "$(KAPP_VERIFY_LOCK_WAIT=0 run scripts/verify.sh)" "75"
 check "  ran nothing"                    "$(cat "$RUN_LOG")" ""

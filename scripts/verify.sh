@@ -73,10 +73,15 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 # One run at a time on this computer. Wait for the other one, and say so; KAPP_VERIFY_LOCK_WAIT=0 gives up at once.
 if ! $DRY && [ -z "${KAPP_VERIFY_LOCKED:-}" ]; then
   lock=${KAPP_VERIFY_LOCK:-/tmp/kapp-verify.lock}
-  wait_flag=()
-  [ -n "${KAPP_VERIFY_LOCK_WAIT:-}" ] && wait_flag=(-t "$KAPP_VERIFY_LOCK_WAIT")
+  wait=${KAPP_VERIFY_LOCK_WAIT:-}
+  # lockf on macOS, flock on Linux (CI runs the tests there); both give up with 75 when they must not wait.
+  if command -v lockf > /dev/null 2>&1; then
+    locker=(lockf); [ -n "$wait" ] && locker+=(-t "$wait")
+  else
+    locker=(flock -E 75); if [ "$wait" = 0 ]; then locker+=(-n); elif [ -n "$wait" ]; then locker+=(-w "$wait"); fi
+  fi
   echo "verify: waiting for $lock if another run holds it..." >&2
-  KAPP_VERIFY_LOCKED=1 lockf "${wait_flag[@]+"${wait_flag[@]}"}" "$lock" "$SELF" "${ARGS[@]+"${ARGS[@]}"}"
+  KAPP_VERIFY_LOCKED=1 "${locker[@]}" "$lock" "$SELF" "${ARGS[@]+"${ARGS[@]}"}"
   rc=$?
   [ "$rc" -eq 75 ] && echo "verify: another run holds the lock (not waiting)." >&2
   exit "$rc"
