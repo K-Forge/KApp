@@ -43,8 +43,8 @@ struct HomeView: View {
             []
         }
         let focus = CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
-        return BandBackdrop(extra: extra) { header, height in
-            AnyView(CampusBackdrop(geometry: geometry, focus: focus, header: header, height: height) { workspace.showBuilding(focus.target) })
+        return BandBackdrop(extra: extra) { header, _ in
+            AnyView(CampusBackdrop(geometry: geometry, focus: focus, header: header) { workspace.showBuilding(focus.target) })
         }
     }
 
