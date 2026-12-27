@@ -52,9 +52,9 @@ kapp:
     # In-memory, single instance. See AuthRateLimitFilter before adding a second one. A minute each; per
     # address unless it says otherwise. RateLimits says why each is as wide as it is.
     auth-attempts-per-minute: ${KAPP_AUTH_RATE_LIMIT:10}
-    visitor-per-address: ${KAPP_RATE_VISITOR_PER_ADDRESS:5}
+    visitor-per-address: ${KAPP_RATE_VISITOR_PER_ADDRESS:30}
     visitor-per-code: ${KAPP_RATE_VISITOR_PER_CODE:5}
-    visitor-total: ${KAPP_RATE_VISITOR_TOTAL:30}
+    visitor-total: ${KAPP_RATE_VISITOR_TOTAL:120}
     microsoft-per-address: ${KAPP_RATE_MICROSOFT_PER_ADDRESS:120}
     refresh-per-address: ${KAPP_RATE_REFRESH_PER_ADDRESS:600}
     # Credential requests in flight at once, from everybody.

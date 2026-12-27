@@ -542,7 +542,7 @@ it points and why (`ServiceUnavailableHandler`). `docker compose ps` shows which
 ### 429 Too Many Requests under `/auth`
 
 The rate limiter, working. `Retry-After` says how long to wait. A minute, per address: 10 on the
-password routes, 5 on redeeming a visitor pass (also 5 per pass and 30 from everybody), 120 signing
+password routes, 30 on redeeming a visitor pass (also 5 per pass and 120 from everybody), 120 signing
 in with Microsoft, 600 renewing; and 100 of them in flight at once. `kapp.rate-limit.*` changes them.
 
 ### A service shows `unhealthy` but seems to work

@@ -18,9 +18,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("kapp.rate-limit")
 public record RateLimits(
         @DefaultValue("10") int authAttemptsPerMinute,
-        @DefaultValue("5") int visitorPerAddress,
+        @DefaultValue("30") int visitorPerAddress,
         @DefaultValue("5") int visitorPerCode,
-        @DefaultValue("30") int visitorTotal,
+        @DefaultValue("120") int visitorTotal,
         @DefaultValue("120") int microsoftPerAddress,
         @DefaultValue("600") int refreshPerAddress,
         @DefaultValue("100") int concurrent) {

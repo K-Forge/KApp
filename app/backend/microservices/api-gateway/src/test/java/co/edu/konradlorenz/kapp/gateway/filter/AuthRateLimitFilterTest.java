@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuthRateLimitFilterTest {
 
     private static RateLimits passwords(int max) {
-        return new RateLimits(max, 5, 5, 30, 120, 600, 100);
+        return new RateLimits(max, 30, 5, 120, 120, 600, 100);
     }
 
     private static MockServerHttpRequest login(InetSocketAddress from) {
@@ -78,7 +78,7 @@ class AuthRateLimitFilterTest {
     @Test
     @DisplayName("a refused redemption is logged without the pass's code")
     void aRefusedRedemptionWritesNoCode(CapturedOutput output) {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(new RateLimits(10, 1, 5, 30, 120, 600, 100));
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(new RateLimits(10, 1, 5, 120, 120, 600, 100));
         for (int attempt = 1; attempt <= 2; attempt++) {
             filter.filter(MockServerWebExchange.from(MockServerHttpRequest.post("/auth/visitor-passes/MARKED-CODE-7Q/redeem")
                     .remoteAddress(new InetSocketAddress("203.0.113.1", 50000)).build()), e -> Mono.empty()).block();
