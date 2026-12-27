@@ -88,9 +88,9 @@ class OwnershipTest {
         Answer plan = Api.post("/api/semaphore/me/plans", a.accessToken(), "{\"name\":\"Plan de A\",\"pensumCode\":\"" + pensum + "\"}");
         Api.expect(plan, 201, "A making a plan");
         planId = plan.json().path("id").asText();
-        planCourse = first(Api.get("/api/catalog/pensums/" + pensum + "/courses", a.accessToken()).json()).path("code").asText();
-        Api.expect(Api.put("/api/semaphore/me/plans/" + planId + "/placements/" + planCourse, a.accessToken(), "{\"plannedLevel\":8}"),
-                200, "A placing a course");
+        // Only an elective slot takes a placement; B is refused at the plan before the slot is looked at.
+        planCourse = first(Api.get("/api/catalog/pensums/" + pensum + "/courses?isElectiveSlot=true", a.accessToken()).json())
+                .path("pensumItemCode").asText("SLOT");
         Api.expect(Api.put("/api/notifications/me/preferences/" + unlockedTopic(), a.accessToken(), "{\"push\":false}"), 200,
                 "A turning a topic off");
 
