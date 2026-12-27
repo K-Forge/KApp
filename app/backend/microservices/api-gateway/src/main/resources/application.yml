@@ -49,8 +49,16 @@ kapp:
     # error rather than a status code.
     allowed-origins: ${KAPP_CORS_ORIGINS:http://localhost:4300,http://localhost:4200,http://localhost:5173}
   rate-limit:
-    # In-memory, single instance. See AuthRateLimitFilter before adding a second one.
+    # In-memory, single instance. See AuthRateLimitFilter before adding a second one. A minute each; per
+    # address unless it says otherwise. RateLimits says why each is as wide as it is.
     auth-attempts-per-minute: ${KAPP_AUTH_RATE_LIMIT:10}
+    visitor-per-address: ${KAPP_RATE_VISITOR_PER_ADDRESS:5}
+    visitor-per-code: ${KAPP_RATE_VISITOR_PER_CODE:5}
+    visitor-total: ${KAPP_RATE_VISITOR_TOTAL:30}
+    microsoft-per-address: ${KAPP_RATE_MICROSOFT_PER_ADDRESS:120}
+    refresh-per-address: ${KAPP_RATE_REFRESH_PER_ADDRESS:600}
+    # Credential requests in flight at once, from everybody.
+    concurrent: ${KAPP_RATE_CONCURRENT:100}
 
 resilience4j:
   circuitbreaker:

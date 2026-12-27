@@ -539,10 +539,11 @@ The service behind it is not running, or is still starting: the gateway could no
 (#157). The body is an `ApiError` that names no address; the gateway's log says which route, where
 it points and why (`ServiceUnavailableHandler`). `docker compose ps` shows which one is down.
 
-### 429 Too Many Requests on login or register
+### 429 Too Many Requests under `/auth`
 
-The rate limiter, working. Ten attempts per minute per client on the credential endpoints. Wait a
-minute.
+The rate limiter, working. `Retry-After` says how long to wait. A minute, per address: 10 on the
+password routes, 5 on redeeming a visitor pass (also 5 per pass and 30 from everybody), 120 signing
+in with Microsoft, 600 renewing; and 100 of them in flight at once. `kapp.rate-limit.*` changes them.
 
 ### A service shows `unhealthy` but seems to work
 
