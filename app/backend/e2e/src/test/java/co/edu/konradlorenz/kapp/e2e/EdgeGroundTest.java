@@ -56,7 +56,7 @@ class EdgeGroundTest {
         byte[] whole = new GZIPInputStream(new ByteArrayInputStream(through.body())).readAllBytes();
         assertArrayEquals(direct.body(), whole, "what arrives is what the gateway answers, all of it");
         System.out.println("EdgeGroundTest bytes: " + whole.length + " plain, " + through.body().length + " sent");
-        System.out.println("EdgeGroundTest Cache-Control: " + through.headers().firstValue("Cache-Control").orElse("none"));
+        assertEquals("private, no-cache", through.headers().firstValue("Cache-Control").orElse("none"), "may be kept, and checked");
     }
 
     @Test
@@ -68,6 +68,7 @@ class EdgeGroundTest {
         HttpResponse<byte[]> again = get(EDGE, token, "Accept-Encoding", "gzip", "If-None-Match", etag);
         assertEquals(304, again.statusCode(), "asked with the tag it was given");
         assertEquals(0, again.body().length);
+        assertEquals("private, no-cache", again.headers().firstValue("Cache-Control").orElse("none"));
     }
 
     @Test
