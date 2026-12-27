@@ -392,7 +392,7 @@ The pull requests this list used to hold (#266 to #289, and #327 to #335) are al
 |---|---|---|
 | 0–2 | #54, #55 | Done |
 | 3 · Microsoft sign-in, refresh tokens, roles and permissions | #56 | Done and closed (#141, #142, #169, #172, #179, #148, #156) |
-| 4 · End-to-end journeys per profile | #57 | The journeys run in CI; not yet a required check (see above) |
+| 4 · End-to-end journeys per profile | #57 | Done: the journeys run in CI (not yet a required check) |
 | 5 · EC floors faithful to reality | #58 | P1 done (#183, #193; auditorium from its plan in #218). P2 to P8 wait for Brian's sketches |
 | 6 · Kubernetes with kind, and production | #59 | Branch stale. Production waits on IT's server decision |
 | 7 · notification-service | #60 | Built and off. Needs Firebase, and APNs needs the Apple account |
@@ -413,7 +413,6 @@ The pull requests this list used to hold (#266 to #289, and #327 to #335) are al
 
 1. **#555:** the map search finds a space while its name is still being typed.
 2. **A2** (require `aud`, see below): waits for Core's confirmation.
-3. **#57:** see the comment on the issue for what is left.
 
 ---
 
