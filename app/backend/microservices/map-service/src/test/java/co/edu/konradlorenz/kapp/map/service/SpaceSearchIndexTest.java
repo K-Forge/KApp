@@ -8,11 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.TextQuery;
 import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -26,28 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Proves, rather than asserts, that {@link SpaceSearch} is served from
- * {@code tx_spaces_search} rather than a collection scan - modelled on
- * {@code user-service}'s {@code DirectorySearchIndexTest}, which is the reference for this
- * kind of test in this codebase.
+ * {@code ix_spaces_search_words} rather than a collection scan - modelled on
+ * {@code user-service}'s {@code DirectorySearchIndexTest}.
  *
- * <h2>Why this needs proving instead of trusting the javadoc</h2>
- * An {@code IXSCAN} in a winning plan does not by itself mean a query is cheap. In MongoDB
- * 7, an unanchored, case-insensitive regex against an indexed field also reports
- * {@code IXSCAN} in its plan - it is walking the index, just across its full unbounded key
- * range, which costs the same as reading every document while sounding, from the stage
- * name alone, like it found a shortcut. "Uses the index" only means something once the
- * bounds are checked and {@code totalDocsExamined} is shown to track {@code nReturned}
- * rather than the collection size. That is what {@link #searchExaminesOnlyMatchingDocuments}
- * checks, not just {@link #searchAvoidsACollectionScan}.
- *
- * <p>{@code $text} does not have a regex-shaped failure mode - MongoDB refuses to run a
- * {@code $text} query at all without a text index to serve it, so there is no silent
- * degrade-to-collection-scan path the way there is for a regex. That is precisely why
- * {@code SpaceSearch} is built on {@code $text} rather than a case-insensitive regex; see
- * its class javadoc. These tests exist to keep that guarantee honest as the query gains a
- * sort, a skip/limit and extra filter criteria on top of the bare {@code $text} predicate,
- * any one of which could in principle force an in-memory step over more than the matched
- * documents.
+ * <p>An {@code IXSCAN} alone does not mean a query is cheap: an unanchored or case-insensitive
+ * regular expression walks the whole index. So the plan is checked and so is
+ * {@code totalDocsExamined}, which has to follow what is returned, not the size of the collection.
  */
 @SpringBootTest
 @Testcontainers
@@ -112,28 +94,26 @@ class SpaceSearchIndexTest {
     }
 
     @Test
-    @DisplayName("the filter SpaceSearch builds is answered by the text index, not a collection scan")
+    @DisplayName("the filter SpaceSearch builds is answered by the index on the words, not a collection scan")
     void searchAvoidsACollectionScan() {
-        TextQuery filter = SpaceSearch.buildFilter("302", new SpaceSearch.Filters("302", null, null, null, null, null));
+        Query filter = SpaceSearch.buildFilter(List.of("302"), true, new SpaceSearch.Filters("302", null, null, null, null, null));
 
         Document plan = winningPlanOf(explain(filter));
 
         assertThat(plan.toJson())
-                .contains("tx_spaces_search")
+                .contains("ix_spaces_search_words")
                 .doesNotContain("COLLSCAN");
     }
 
     @Test
     @DisplayName("the index scan examines only the matching document, not the filler collection")
     void searchExaminesOnlyMatchingDocuments() {
-        TextQuery filter = SpaceSearch.buildFilter("302", new SpaceSearch.Filters("302", null, null, null, null, null));
+        Query filter = SpaceSearch.buildFilter(List.of("302"), true, new SpaceSearch.Filters("302", null, null, null, null, null));
 
         Document stats = executionStatsOf(explain(filter));
 
-        // Exactly one document carries the term "302" as a whole word (room 302's own code,
-        // plus its aliases "lab 302" / "laboratorio 302" - all on the SAME document, so a
-        // single document still means a single match). Anything approaching the filler
-        // count would mean the text scan degenerated into reading everything.
+        // One document holds a word starting with "302". Anything approaching the filler count
+        // would mean the scan degenerated into reading everything.
         assertThat(stats.getInteger("nReturned")).isEqualTo(1);
         assertThat(stats.getInteger("totalDocsExamined")).isEqualTo(1);
         assertThat(stats.getInteger("totalDocsExamined"))
@@ -142,29 +122,27 @@ class SpaceSearchIndexTest {
     }
 
     @Test
-    @DisplayName("the full paged query (score sort, code sort, skip/limit) still resolves through the index")
+    @DisplayName("the rule that accepts one word of several is answered by the index too")
     void pagedQueryStillUsesTheIndex() {
-        TextQuery filter = SpaceSearch.buildFilter("302", new SpaceSearch.Filters("302", null, null, null, null, null));
-        filter.sortByScore();
-        filter.with(Sort.by(Sort.Direction.ASC, "code"));
-        filter.skip(0).limit(20);
-
+        Query filter = SpaceSearch.buildFilter(List.of("302", "nothing"), false,
+                new SpaceSearch.Filters("302 nothing", null, null, null, null, null));
         Document explained = explain(filter);
         Document plan = winningPlanOf(explained);
         Document stats = executionStatsOf(explained);
 
-        assertThat(plan.toJson()).contains("tx_spaces_search").doesNotContain("COLLSCAN");
+        assertThat(plan.toJson()).contains("ix_spaces_search_words").doesNotContain("COLLSCAN");
         assertThat(stats.getInteger("totalDocsExamined")).isEqualTo(1);
     }
 
     @Test
     @DisplayName("extra filter criteria (campus/type/buildingCode) still resolve through the same index")
     void combinedCriteriaStillUsesTheIndex() {
-        TextQuery filter = SpaceSearch.buildFilter("302", new SpaceSearch.Filters("302", "Sede Principal", List.of("LAB"), "A", null, null));
+        Query filter = SpaceSearch.buildFilter(List.of("302"), true,
+                new SpaceSearch.Filters("302", "Sede Principal", List.of("LAB"), "A", null, null));
 
         Document plan = winningPlanOf(explain(filter));
 
-        assertThat(plan.toJson()).contains("tx_spaces_search").doesNotContain("COLLSCAN");
+        assertThat(plan.toJson()).contains("ix_spaces_search_words").doesNotContain("COLLSCAN");
     }
 
     @Test

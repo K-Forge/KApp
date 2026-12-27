@@ -5,60 +5,33 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.TextCriteria;
-import org.springframework.data.mongodb.core.query.TextQuery;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
- * The campus-wide space search.
+ * The campus-wide space search, which answers while a name is still being typed.
  *
- * <h2>Why this is a text index and not a regex</h2>
- * The search has to be case- AND accent-insensitive: a student types "matematicas" and
- * expects "Matemáticas", and types "sala de sistemas" for a room whose door says
- * "Laboratorio de Sistemas". The obvious implementation - a case-insensitive regex - fails
- * both halves at once: {@code /matematicas/i} does not match "Matemáticas" at all, because
- * case folding is not accent folding, and a regex carrying the {@code i} flag cannot be
- * served from an index, so it degrades to a collection scan as the map grows.
+ * <p>Every space stores its {@link SearchWords}: lower case and without accents, so both
+ * insensitivities are settled when the space is written. A typed word matches a stored word that
+ * starts with it, through an anchored, case-sensitive regular expression, which MongoDB answers
+ * from the index on the words. The word holds letters and digits only, so it cannot carry an
+ * expression of its own.
  *
- * <p>MongoDB's text index solves both properly. Terms are folded to lower case AND stripped
- * of diacritics when the index is built and again when the query is parsed, so the
- * insensitivity is a property of the index rather than something this code re-implements.
- * {@code V004_MapModelV2} declares one text index over {@code doorCode}, {@code name} and
- * {@code aliases} with Spanish as the default language, so Spanish stemming and stop words
- * apply: "de" and "la" are dropped, and "salones" and "salon" reach each other.
- *
- * <p>The index covers the door code, not the internal {@code code}. For a numbered room they
- * are the same; for a dependency with nothing on its door the internal code is generated, and a
- * search that matched it would put an invented identifier in front of the person searching.
+ * <h2>Two rules</h2>
+ * The spaces that hold every word; only when the filters leave none, the spaces that hold at least
+ * one. "sala de sistemas" still finds "Laboratorio de Sistemas", and "salón 405" finds a room that
+ * is not called "salón". The rule is chosen over the whole answer, never page by page.
  *
  * <h2>Ranking</h2>
- * The index weights {@code doorCode} 5, {@code name} 3 and {@code aliases} 2, and results are
- * sorted by {@code $meta: "textScore"} descending, then by building, floor level and {@code code}
- * so that equal scores come back in a stable order rather than in whatever order the storage engine
- * felt like. {@code code} alone is not enough: the same code ("P1-ESC") exists in several
- * buildings, and a tie on it let one space appear on two pages. The weights are what make a search for "708" return room 708 itself ahead of
- * a room that merely mentions 708 in an alias.
- *
- * <h2>Consequence worth telling the mobile team</h2>
- * A text index matches WORDS, not prefixes: "sistemas" finds the lab, "sistem" does not.
- * This is a search box the student submits, not a type-ahead that fires on every keystroke.
- * Prefix matching would need a second, differently-shaped index, and MongoDB permits only
- * one text index per collection.
+ * More words matched first; then the space whose door code is one of the words; then more whole
+ * words; then building, floor level and {@code code}, so that equal ranks never show one space on
+ * two pages. Ranked here rather than in the database: a campus is some hundreds of spaces.
  */
 @Component
 public class SpaceSearch {
-
-    /**
-     * Must match the {@code default_language} of {@code tx_spaces_search}. Passing it
-     * explicitly keeps the query's stemmer and stop-word list identical to the one the
-     * index was built with, instead of relying on the index default staying put.
-     */
-    private static final String LANGUAGE = "spanish";
 
     private final MongoTemplate mongo;
 
@@ -84,45 +57,35 @@ public class SpaceSearch {
     }
 
     public Result search(Filters filters, int page, int size) {
-
-        boolean searching = StringUtils.hasText(filters.q());
-        String term = sanitize(filters.q());
-
-        if (searching && term.isEmpty()) {
-            // Everything the caller typed was punctuation the text query language would
-            // have read as an operator. An empty $search is an error in MongoDB, and an
-            // empty page is the honest answer.
-            return new Result(List.of(), 0);
-        }
-
-        if (!searching) {
+        if (!StringUtils.hasText(filters.q())) {
             // No term at all is a different question: "show me what is in this building",
             // which is how somebody manages a floor rather than how a student finds a room.
-            // It cannot go through the text index - $search has nothing to match - so it is
-            // an ordinary filtered query, ordered the way a person reads a building: by
-            // floor, then by code.
             return browse(filters, page, size);
         }
-
-        TextQuery query = buildFilter(term, filters);
-
-        // Counted before skip and limit are set: MongoTemplate folds both into the count's
-        // options, so counting afterwards would return at most one page's worth.
-        long total = mongo.count(query, SpaceDocument.class);
-
-        query.sortByScore();
-        query.with(Sort.by(Sort.Direction.ASC, "buildingCode", "floorLevel", "code"));
-        query.skip((long) page * size).limit(size);
-
-        return new Result(mongo.find(query, SpaceDocument.class), total);
+        List<String> words = SearchWords.ofQuery(filters.q());
+        if (words.isEmpty()) {
+            // Punctuation only: nothing to look for.
+            return new Result(List.of(), 0);
+        }
+        List<SpaceDocument> found = mongo.find(buildFilter(words, true, filters), SpaceDocument.class);
+        if (found.isEmpty() && words.size() > 1) {
+            found = mongo.find(buildFilter(words, false, filters), SpaceDocument.class);
+        }
+        List<SpaceDocument> content = found.stream()
+                .map(space -> Ranked.of(space, words))
+                .sorted(Ranked.ORDER)
+                .map(Ranked::space)
+                .skip((long) page * size)
+                .limit(size)
+                .toList();
+        return new Result(content, found.size());
     }
 
     /**
      * Listing rather than searching: every space matching the filters, in reading order.
      *
      * <p>Unbounded in principle and bounded in practice by the same page size the search uses.
-     * There is no text index involved and none is wanted: {@code $search} needs something to
-     * match, and "everything in building A" has nothing to match on.
+     * No word is involved: "everything in building A" has nothing to match on.
      */
     private Result browse(Filters filters, int page, int size) {
         Query query = new Query();
@@ -139,14 +102,18 @@ public class SpaceSearch {
     /**
      * The one place the search filter is assembled, shared by {@link #search} and by
      * {@code SpaceSearchIndexTest}, which hands this exact filter to MongoDB's
-     * {@code explain} to prove it is served from {@code tx_spaces_search} rather than a
-     * collection scan. A second, hand-copied query in the test would only prove that the
-     * test's own idea of the filter uses the index, not that the service's does.
+     * {@code explain} to prove it is served from the index on the words.
      *
-     * @param term already sanitized by {@link #sanitize(String)}; not the raw {@code q}
+     * @param words as {@link SearchWords#ofQuery} cut them; never the raw {@code q}
+     * @param every whether a space has to hold every word, or one is enough
      */
-    static TextQuery buildFilter(String term, Filters filters) {
-        TextQuery query = new TextQuery(TextCriteria.forLanguage(LANGUAGE).matching(term));
+    static Query buildFilter(List<String> words, boolean every, Filters filters) {
+        List<Criteria> each = words.stream()
+                .map(word -> new Criteria().orOperator(SearchWords.variants(word).stream()
+                        .map(variant -> Criteria.where(SearchWords.FIELD).regex("^" + variant))
+                        .toList()))
+                .toList();
+        Query query = new Query(every ? new Criteria().andOperator(each) : new Criteria().orOperator(each));
         addFilters(query, filters);
         return query;
     }
@@ -171,25 +138,28 @@ public class SpaceSearch {
         }
     }
 
-    /**
-     * Strips the characters that mean something to MongoDB's text query language, so a
-     * student's search box cannot accidentally drive it.
-     *
-     * <p>{@code $search} is a small language, not a literal: {@code "a phrase"} forces an
-     * exact phrase and a leading {@code -} EXCLUDES a term. Someone searching for
-     * {@code -302} would otherwise get every room except the one they were looking for, and
-     * an unbalanced quote turns the rest of the query into a phrase. Neither is a security
-     * hole - the operators only ever narrow a read of public data - but both are baffling
-     * from the far side of a search box.
-     */
-    static String sanitize(String raw) {
-        if (raw == null) {
-            return "";
+    private record Ranked(SpaceDocument space, long matched, boolean door, long whole) {
+
+        static final Comparator<Ranked> ORDER = Comparator
+                .comparingLong(Ranked::matched).reversed()
+                .thenComparing(Ranked::door, Comparator.reverseOrder())
+                .thenComparing(Ranked::whole, Comparator.reverseOrder())
+                .thenComparing(ranked -> ranked.space().buildingCode())
+                .thenComparingDouble(ranked -> ranked.space().floorLevel())
+                .thenComparing(ranked -> ranked.space().code());
+
+        static Ranked of(SpaceDocument space, List<String> words) {
+            List<String> stored = SearchWords.ofSpace(space.doorCode(), space.name(), space.aliases());
+            String door = String.join("", SearchWords.split(space.doorCode()));
+            long matched = words.stream()
+                    .filter(word -> SearchWords.variants(word).stream()
+                            .anyMatch(variant -> stored.stream().anyMatch(s -> s.startsWith(variant))))
+                    .count();
+            long whole = words.stream()
+                    .filter(word -> SearchWords.variants(word).stream().anyMatch(stored::contains))
+                    .count();
+            boolean exactDoor = !door.isEmpty() && (words.contains(door) || door.equals(String.join("", words)));
+            return new Ranked(space, matched, exactDoor, whole);
         }
-        String withoutOperators = raw.replace('"', ' ').replace('\\', ' ');
-        return Arrays.stream(withoutOperators.trim().split("\\s+"))
-                .map(word -> word.replaceAll("^-+", ""))
-                .filter(word -> !word.isEmpty())
-                .collect(Collectors.joining(" "));
     }
 }
