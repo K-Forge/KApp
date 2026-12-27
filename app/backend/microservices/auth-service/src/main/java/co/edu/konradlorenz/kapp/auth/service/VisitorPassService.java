@@ -119,7 +119,12 @@ public class VisitorPassService {
                     List.of(new ApiError.FieldIssue("reason", "already-redeemed")));
         }
         passes.delete(pass);
-        log.info("Revoked unredeemed visitor pass {}", code);
+        log.info("Revoked unredeemed visitor pass ending in {}", ending(code));
+    }
+
+    /** Enough to match a line with the register by eye, and no use to anybody else. */
+    private static String ending(String code) {
+        return code.substring(Math.max(0, code.length() - 2));
     }
 
     /**
@@ -168,7 +173,7 @@ public class VisitorPassService {
 
         // The document number is deliberately absent from this log line. It is in the
         // register, which has a retention period; a log line has none.
-        log.info("Visitor pass {} redeemed, access until {}", code, redeemed.accessExpiresAt());
+        log.info("Visitor pass ending in {} redeemed, access until {}", ending(code), redeemed.accessExpiresAt());
 
         return jwt.issue(subject, null, List.of(KappRoles.GUEST), ACCESS_TTL);
     }
