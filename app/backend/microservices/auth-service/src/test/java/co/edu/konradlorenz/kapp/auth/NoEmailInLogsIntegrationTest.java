@@ -98,13 +98,13 @@ class NoEmailInLogsIntegrationTest extends AbstractAuthIntegrationTest {
     @DisplayName("the verification mail writes no address, with a relay that fails and with none")
     void theMailerWritesNoAddress(CapturedOutput output) {
         RegistrationProperties properties = new RegistrationProperties(
-                List.of("konradlorenz.edu.co"), false, "https://kapp.example/verify", Duration.ofHours(1), "kapp@example.test");
+                List.of("konradlorenz.edu.co"), false, "https://kapp.example/verify", Duration.ofHours(1), "kapp@example.test", false);
         String recipient = MARK + ".mail" + INSTITUTIONAL_DOMAIN;
 
-        // No relay configured: the link is logged, for development, and nothing else about who it is for.
+        // No relay configured: only that nothing was sent is logged, and nothing about who it is for.
         @SuppressWarnings("unchecked")
         ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
-        new VerificationMailer(none, properties, "").sendVerificationLink(recipient, "a-raw-token");
+        new VerificationMailer(none, properties, "", true).sendVerificationLink(recipient, "a-raw-token");
 
         // A relay whose failure names the recipient in its message: only the kind of failure is logged.
         JavaMailSender sender = mock(JavaMailSender.class);
@@ -113,7 +113,7 @@ class NoEmailInLogsIntegrationTest extends AbstractAuthIntegrationTest {
         ObjectProvider<JavaMailSender> relay = mock(ObjectProvider.class);
         when(relay.getIfAvailable()).thenReturn(sender);
         when(relay.getObject()).thenReturn(sender);
-        new VerificationMailer(relay, properties, "relay.example.test").sendVerificationLink(recipient, "a-raw-token");
+        new VerificationMailer(relay, properties, "relay.example.test", true).sendVerificationLink(recipient, "a-raw-token");
 
         assertThat(output.getAll().toLowerCase()).doesNotContain(MARK).doesNotContain(INSTITUTIONAL_DOMAIN);
     }
