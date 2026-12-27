@@ -18,7 +18,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * An object from the person who found it to its owner, through Reception: handed in with Reception's code, claimed,
- * confirmed and delivered with the owner's code.
+ * confirmed and delivered with the owner's code. On the way, what only Reception may do is asked by the others too,
+ * and nobody sees what is somebody else's.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -83,6 +84,19 @@ class LostAndFoundJourneyTest {
         assertEquals("COMPLETED", find(list(owner, BASE + "/me/claims?limit=50"), claimId).path("status").asText());
         assertNull(find(list(owner, BASE + "/items?limit=50"), itemId), "a delivered object is no longer listed");
         Api.expect(Api.post(BASE + "/reception/deliveries", reception.accessToken(), body), 403, "the same delivery code again");
+    }
+
+    @Test
+    @Order(4)
+    void onlyReceptionWorksTheDesk() {
+        assertNotNull(claimId, "no claim from the steps before");
+        for (String path : new String[] {"/reception/items", "/reception/claims", "/reception/items/" + itemId + "/history"}) {
+            Api.expect(Api.get(BASE + path, reception.accessToken()), 200, "Reception asking " + path);
+            Api.expect(Api.get(BASE + path, finder.accessToken()), 403, "a student asking " + path);
+            Api.expect(Api.get(BASE + path, admin.accessToken()), 403, "an administrator without the permission asking " + path);
+        }
+        Api.expect(Api.post(BASE + "/reception/handin-codes", owner.accessToken(), null), 403, "a student making a hand-in code");
+        Api.expect(Api.post(BASE + "/items", finder.accessToken(), handIn(handInCode)), 403, "a hand-in code used again");
     }
 
     private static String handIn(String code) {
