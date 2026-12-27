@@ -334,6 +334,22 @@ jobs:
         if: ${{ always() }}
         run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs"
 
+      # How long a session that was already issued keeps working after its rights are taken away: its token's own
+      # expiry. auth-service is started again with a one-minute token so the wait is short, after the logs of the
+      # first run were checked, and its logs are checked again.
+      - name: Measure how long an old token lasts
+        working-directory: app/backend/microservices
+        env:
+          KAPP_JWT_TTL: 1m
+          KAPP_E2E_MEASURE_EXPIRY: "true"
+        run: |
+          docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report up -d --no-build --no-deps --wait --wait-timeout 180 auth-service
+          ./mvnw -B -ntp -f ../e2e/pom.xml test -Dtest=RevocationTest
+
+      - name: Check the services' logs after the measurement
+        if: ${{ always() }}
+        run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs-after"
+
       - name: Upload the redacted logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
