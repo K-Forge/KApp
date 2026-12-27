@@ -462,3 +462,18 @@ Built in four small PRs by the Portal session, against lost-and-found 1.0.3 and 
   that the plans are separate, not the records.
 - **Next:** step 2 (professor, administrative staff, visitor), step 3 (lost and found and damage reports; needs the `kapp_report` and
   `kapp_lost_and_found` accounts in `mongo-init/rs-init.js`).
+
+## Access tokens: issuer and audience (#506)
+
+- Every service checks `iss` (default `https://kapp.konradlorenz.edu.co`, `KAPP_JWT_ISSUER`) and `aud` (default `kapp`, `KAPP_JWT_AUDIENCE`) of an access token, in the shared decoder of `common`. A blank
+  value is the same as none. The compose files pass neither, so every service uses the defaults.
+- auth-service issues `aud: kapp`. A token with **no** `aud` is still accepted, for the ones issued before; one with another `aud` is refused.
+- **A2 (require `aud`) is waiting.** An access token lasts 1 hour (`KAPP_JWT_TTL`), a visitor's 24 hours. The images of #506 (`86c1570`) finished publishing on **2026-12-26 at 23:13:11 UTC**; that is the
+  publication time, **not** the deployment time. The deployment is **to be confirmed** by Core. A2 is not merged before that and 24 hours after it.
+
+## Public edge for the phones (#492)
+
+- `app/backend/edge/`: `routes.json` decides every operation of `docs/api` as `phone` (what the Kotlin and Swift clients call) or `excluded` with its reason; `generate.py` writes `nginx.conf` from it
+  (`--check` fails when they differ); `EdgeRoutesTest` fails when the file and the contracts disagree; `EdgeTest` asks a running edge in the CI `e2e` job.
+- To open a route, change `routes.json` in the pull request that makes a client call it, and run `python3 app/backend/edge/generate.py`.
+- Not switched on anywhere. The compose profile, `kapp edge on|off|status`, the published image and the README come next; Brian authorises turning it on.
