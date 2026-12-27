@@ -48,6 +48,7 @@ struct CampusSearchField: View {
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.vertical, 8)
         .task { await search.loadShortcuts() }
+        .onChange(of: search.focusRequests) { focused = true }
     }
 }
 
