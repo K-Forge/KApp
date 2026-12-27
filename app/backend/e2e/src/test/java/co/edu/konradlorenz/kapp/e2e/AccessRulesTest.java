@@ -143,10 +143,16 @@ class AccessRulesTest {
             if (rule == null || "OPEN".equals(rule.path("kind").asText())) {
                 continue;
             }
+            // A route that is only there in development answers 404 to everyone, before any token is read, and the
+            // gateway limits the password routes per minute: one bad token proves it, and the rest would only wait.
+            boolean oneIsEnough = "DEVELOPMENT_ONLY".equals(rule.path("kind").asText());
             for (Map.Entry<String, String> token : bad.entrySet()) {
                 int got = call(operation, token.getValue()).status();
                 if (got != rule.path("badToken").asInt()) {
                     problems.add(code(operation));
+                }
+                if (oneIsEnough) {
+                    break;
                 }
             }
         }
