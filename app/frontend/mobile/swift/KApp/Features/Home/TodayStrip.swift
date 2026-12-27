@@ -90,7 +90,7 @@ struct TodayStrip: View {
         let finished = (Clock.minutes(lesson.endTime) ?? 0) <= minute
         return Button { onOpen(lesson) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(lesson.courseName)
+                Text(CourseName.shown(lesson.courseName))
                     .font(.system(.caption, weight: .semibold))
                     .foregroundStyle(Color.ink(onApiHex: lesson.color))
                     .multilineTextAlignment(.leading)
@@ -105,7 +105,7 @@ struct TodayStrip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(lesson.courseName), \(lesson.startTime) a \(lesson.endTime), \(place(lesson))\(finished ? ", ya terminó" : "")")
+        .accessibilityLabel("\(CourseName.shown(lesson.courseName)), \(lesson.startTime) a \(lesson.endTime), \(place(lesson))\(finished ? ", ya terminó" : "")")
         .accessibilityHint("Abre el detalle de la clase")
     }
 }
