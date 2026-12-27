@@ -282,7 +282,7 @@ private struct ContextCapsule: View {
                 switch context {
                 case .lesson(let occurrence, _, _):
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(occurrence.courseName)
+                        Text(CourseName.shown(occurrence.courseName))
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(KColor.text)
                             .lineLimit(1)

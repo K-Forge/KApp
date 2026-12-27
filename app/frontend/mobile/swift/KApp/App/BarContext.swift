@@ -68,7 +68,7 @@ enum BarContext: Equatable {
     /// What VoiceOver reads: the whole of it, not the summary that fits.
     var spoken: String {
         switch self {
-        case .lesson(let occurrence, _, _): "\(occurrence.courseName). \(line ?? ""). \(Self.directionsLabel)"
+        case .lesson(let occurrence, _, _): "\(CourseName.shown(occurrence.courseName)). \(line ?? ""). \(Self.directionsLabel)"
         case .findRoom: Self.findRoomLabel
         }
     }
