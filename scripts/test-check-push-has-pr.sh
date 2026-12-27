@@ -20,13 +20,23 @@ chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" ANSWERS="$work/answers" REPO=owner/name SHA=0123456789abcdef TRIES=3 PAUSE=0 BRANCH=develop ACTOR=someone
 
 run() { printf '%s\n' "$@" > "$ANSWERS"; bash "$repo/scripts/check-push-has-pr.sh" > "$work/out" 2>&1; echo $?; }
-check "one pull request: passes"                "$(run 1)" "0"
-check "two pull requests: passes"               "$(run 2)" "0"
-check "none, asked three times: red"            "$(run 0)" "1"
-check "  the message names the branch and who"  "$(grep -c 'reached develop with no pull request, pushed by someone' "$work/out")" "1"
-check "none at first, then one (lag): passes"   "$(run 0 0 1)" "0"
+# What GitHub answers: the pull requests that brought the commit, merged or not, into any base.
+merged_here='{"number":505,"merged_at":"2026-12-26T20:00:00Z","base":{"ref":"develop"}}'
+merged_main='{"number":300,"merged_at":"2026-12-20T20:00:00Z","base":{"ref":"main"}}'
+open_here='{"number":518,"merged_at":null,"base":{"ref":"develop"}}'
+
+check "merged into this branch: passes"         "$(run "[$merged_here]")" "0"
+check "two merged here: passes"                 "$(run "[$merged_here,$merged_here]")" "0"
+check "merged here and one still open: passes"  "$(run "[$merged_here,$open_here]")" "0"
+check "none, asked three times: red"            "$(run '[]')" "1"
+check "  the message names the branch and who"  "$(grep -c 'reached develop with no merged pull request, pushed by someone' "$work/out")" "1"
+check "only an open pull request: red"          "$(run "[$open_here]")" "1"
+check "merged into another base only: red"      "$(run "[$merged_main]")" "1"
+check "merged elsewhere plus one open: red"     "$(run "[$merged_main,$open_here]")" "1"
+check "none at first, then merged (lag): passes" "$(run '[]' '[]' "[$merged_here]")" "0"
 check "GitHub cannot be asked: red, not a pass" "$(run fail)" "2"
-check "an error, then an answer: passes"        "$(run fail 1)" "0"
-check "an error, then none: red as no pull request" "$(run fail 0)" "1"
+check "an error, then an answer: passes"        "$(run fail "[$merged_here]")" "0"
+check "an error, then none: red as no pull request" "$(run fail '[]')" "1"
+check "an answer that is not a list: red"       "$(run 'not json')" "2"
 
 if [ "$fails" -eq 0 ]; then echo "All checks passed."; else echo "$fails failed."; exit 1; fi
