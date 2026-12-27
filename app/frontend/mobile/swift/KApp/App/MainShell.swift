@@ -96,9 +96,9 @@ struct KTabBar: View {
 
     private let height = KMetrics.tabBarHeight
     private let scrimFade: CGFloat = 36
-    /// The height of the active tab's pill, which leaves the bar's padding of 6 above and below it.
     /// The mock-up's movement: `cubic-bezier(.3,.9,.3,1)` in 0.34 s.
     private static var motion: Animation { .timingCurve(0.3, 0.9, 0.3, 1, duration: 0.34) }
+    /// The height of the active tab's pill, which leaves the bar's padding of 6 above and below it.
     static var pillHeight: CGFloat { KMetrics.tabBarHeight - 12 }
 
     var body: some View {
