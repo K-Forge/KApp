@@ -99,21 +99,15 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     }
 
     /**
-     * Prefers {@code X-Forwarded-For} because in any real deployment a reverse proxy
-     * terminates TLS in front of this, and the socket address would otherwise be the
-     * proxy for every caller alike.
+     * The request's remote address, and never {@code X-Forwarded-For} itself: behind a trusted proxy
+     * {@code TrustedProxyHeaderTransformer} has already put the caller there, and from anyone else the header
+     * is whatever the caller wrote.
      *
-     * <p>With {@code forward-headers-strategy: framework} that header never gets here:
-     * Spring applies it to the remote address and removes it. The address it leaves is
-     * unresolved - a host string with no {@code InetAddress} behind it - so it is read as
-     * a string. Reading its {@code InetAddress} answered every request through a proxy
-     * with a 500, the login included.
+     * <p>The address the transformer leaves is unresolved - a host string with no {@code InetAddress} behind it -
+     * so it is read as a string. Reading its {@code InetAddress} answered every request through a proxy with a
+     * 500, the login included.
      */
     static String clientKey(ServerHttpRequest request) {
-        String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
         InetSocketAddress remote = request.getRemoteAddress();
         if (remote == null) {
             return "unknown";

@@ -33,8 +33,9 @@ class AuthRateLimitFilterTest {
         assertThat(AuthRateLimitFilter.clientKey(login(new InetSocketAddress("127.0.0.1", 50000))))
                 .isEqualTo("127.0.0.1");
         assertThat(AuthRateLimitFilter.clientKey(MockServerHttpRequest.post("/auth/login")
-                .header("X-Forwarded-For", "100.73.35.53, 127.0.0.1").build()))
-                .isEqualTo("100.73.35.53");
+                .remoteAddress(new InetSocketAddress("127.0.0.1", 50000))
+                .header("X-Forwarded-For", "100.73.35.53").build()))
+                .isEqualTo("127.0.0.1");
     }
 
     @Test

@@ -1,6 +1,7 @@
 server:
   port: ${SERVER_PORT:8080}
-  forward-headers-strategy: framework
+  # ForwardedHeadersConfig believes X-Forwarded-* from kapp.trusted-proxies only; `framework` believes anyone.
+  forward-headers-strategy: none
 
 spring:
   application:
@@ -18,6 +19,9 @@ spring:
         response-timeout: 10s
 
 kapp:
+  # The proxies whose X-Forwarded-* headers are believed: IP addresses or CIDR blocks, separated by commas.
+  # Empty, so that nobody's are, unless the deployment names the proxy it put in front.
+  trusted-proxies: ${KAPP_TRUSTED_PROXIES:}
   # Where each service answers. By name: Docker Compose and Kubernetes both resolve a
   # service's name to its address, so no registry is needed. A host-networked server sets
   # 127.0.0.1 and the port instead (deploy/dev-server/compose.yaml).
