@@ -14,6 +14,8 @@ struct HomeView: View {
     /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
     @Environment(\.scenePhase) private var scenePhase
+    /// False while another screen is over Inicio, so that the K stops.
+    @State private var onScreen = false
     @Environment(\.dynamicTypeSize) private var typeSize
     /// What a row of the top sheet asked for, done once the sheet is gone.
     @State private var afterTopSheet: (() -> Void)?
@@ -93,6 +95,8 @@ struct HomeView: View {
             // Outside the branches: it is the only door to these, for every role that may use them.
             if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
         .task { await loadSemester() }
         // Apart from everything else: Inicio never waits for the map.
         .task { if workspace.destinations.contains(.map) { await workspace.campus.load() } }
@@ -170,10 +174,9 @@ struct HomeView: View {
     private func topBar(at date: Date, down: Bool) -> FloatingTopBar {
         let state = workspace.home.nowState(at: AppClock.at(date))
         let text = workspace.home.nowText(at: AppClock.at(date))
-        var isEvent = false
-        if case .inEvent = state { isEvent = true }
         return FloatingTopBar(
-            down: down, progress: text.progress, isEvent: isEvent, short: text.short, headline: text.headline,
+            down: down, progress: text.progress, mood: KMood(state),
+            moving: onScreen && scenePhase == .active && topSheet == nil, short: text.short, headline: text.headline,
             initials: greeting.initials, photo: workspace.photo?.image,
             onBell: { topSheet = .alerts }, onK: { topSheet = .now }, onAccount: { topSheet = .account }
         )

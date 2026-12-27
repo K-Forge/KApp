@@ -4,7 +4,10 @@ import SwiftUI
 /// under way has gone. Open, it says in a few words what is happening. It is a button: it opens the whole of it.
 struct LivingK: View {
     let progress: Double?
-    let isEvent: Bool
+    /// The ring is purple during an event, and the action's colour otherwise.
+    let mood: KMood
+    /// The K loops only while it can be seen.
+    let moving: Bool
     let short: String
     let open: Bool
     let label: String
@@ -50,10 +53,14 @@ struct LivingK: View {
                 if let progress {
                     Circle()
                         .trim(from: 0, to: max(0.02, min(progress, 1)))
-                        .stroke(isEvent ? KColor.brand : KColor.action, style: StrokeStyle(lineWidth: side * 0.05, lineCap: .round))
+                        .stroke(mood == .event ? KColor.brand : KColor.action, style: StrokeStyle(lineWidth: side * 0.05, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                Image("KonradLogo").resizable().scaledToFit().frame(width: side * 0.62, height: side * 0.62)
+                if KFlags.animatedK {
+                    KMark(mood: mood, moving: moving)
+                } else {
+                    Image("KonradLogo").resizable().scaledToFit().frame(width: side * 0.62, height: side * 0.62)
+                }
             }
         }
     }

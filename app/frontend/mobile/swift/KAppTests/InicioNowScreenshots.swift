@@ -31,7 +31,7 @@ final class InicioNowScreenshots: XCTestCase {
         let height: CGFloat = typeSize == nil ? 640 : 900
         let view = VStack(spacing: 0) {
             FloatingTopBar(
-                down: false, progress: text.progress, isEvent: false, short: text.short, headline: text.headline,
+                down: false, progress: text.progress, mood: KMood(state), moving: false, short: text.short, headline: text.headline,
                 initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
             )
             .padding(.top, 47)
@@ -54,7 +54,7 @@ final class InicioNowScreenshots: XCTestCase {
         let height: CGFloat = typeSize == nil ? 640 : 1100
         let view = VStack(spacing: 0) {
             FloatingTopBar(
-                down: false, progress: text.progress, isEvent: false, short: text.short, headline: text.headline,
+                down: false, progress: text.progress, mood: KMood(state), moving: false, short: text.short, headline: text.headline,
                 initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
             )
             .padding(.top, 47)

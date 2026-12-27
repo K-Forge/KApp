@@ -7,8 +7,8 @@ struct FloatingTopBar: View {
     /// The person reads further down: the small K with its words.
     let down: Bool
     let progress: Double?
-    /// The ring is purple during an event, and the action's colour otherwise.
-    let isEvent: Bool
+    let mood: KMood
+    let moving: Bool
     let short: String
     let headline: String
     let initials: String
@@ -33,7 +33,7 @@ struct FloatingTopBar: View {
                 Spacer(minLength: 0)
                 account
             }
-            LivingK(progress: progress, isEvent: isEvent, short: short, open: down, label: "Qué pasa ahora: \(headline)", action: onK)
+            LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: "Qué pasa ahora: \(headline)", action: onK)
         }
         .padding(.horizontal, Self.side)
         .padding(.top, Self.top)
