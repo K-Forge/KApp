@@ -124,6 +124,94 @@ describe('authInterceptor', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  describe('with a session that can be renewed', () => {
+    const REFRESH = 'http://localhost:8080/auth/refresh';
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+    beforeEach(() => {
+      vi.stubGlobal('navigator', {});
+      tokenStore.start({ accessToken: 'a.b.old', refreshToken: 'rt_1' });
+    });
+
+    afterEach(() => {
+      tokenStore.clear();
+      vi.unstubAllGlobals();
+    });
+
+    function renewal() {
+      return httpMock.expectOne((req) => req.url.endsWith('/auth/refresh'));
+    }
+
+    it('renews once and sends the request again', async () => {
+      let answer: unknown;
+      http.post('/api/users', { name: 'x' }).subscribe((body) => (answer = body));
+      httpMock.expectOne('/api/users').flush({}, unauthorized);
+
+      await vi.waitFor(() => renewal().flush({ accessToken: 'a.b.new', refreshToken: 'rt_2' }));
+      const again = await vi.waitFor(() => httpMock.expectOne('/api/users'));
+      expect(again.request.headers.get('Authorization')).toBe('Bearer a.b.new');
+      expect(again.request.body).toEqual({ name: 'x' });
+      again.flush({ ok: true });
+
+      expect(answer).toEqual({ ok: true });
+    });
+
+    it('signs out, without looping, when the new token is refused too', async () => {
+      http.get('/api/users').subscribe({ error: () => undefined });
+      httpMock.expectOne('/api/users').flush({}, unauthorized);
+      await vi.waitFor(() => renewal().flush({ accessToken: 'a.b.new', refreshToken: 'rt_2' }));
+      (await vi.waitFor(() => httpMock.expectOne('/api/users'))).flush({}, unauthorized);
+
+      expect(tokenStore.raw()).toBeNull();
+      expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes one renewal for two requests refused at once', async () => {
+      http.get('/api/users').subscribe();
+      http.get('/api/map/buildings').subscribe();
+      httpMock.expectOne('/api/users').flush({}, unauthorized);
+      httpMock.expectOne('/api/map/buildings').flush({}, unauthorized);
+
+      await vi.waitFor(() => renewal().flush({ accessToken: 'a.b.new', refreshToken: 'rt_2' }));
+      (await vi.waitFor(() => httpMock.expectOne('/api/users'))).flush({});
+      (await vi.waitFor(() => httpMock.expectOne('/api/map/buildings'))).flush({});
+    });
+
+    it('takes the token another request or tab already renewed', () => {
+      http.get('/api/users').subscribe();
+      const first = httpMock.expectOne('/api/users');
+      tokenStore.start({ accessToken: 'a.b.new', refreshToken: 'rt_2' });
+      first.flush({}, unauthorized);
+
+      const again = httpMock.expectOne('/api/users');
+      expect(again.request.headers.get('Authorization')).toBe('Bearer a.b.new');
+      again.flush({});
+    });
+
+    it('signs out when the renewal is refused', async () => {
+      let status: number | undefined;
+      http.get('/api/users').subscribe({ error: (err) => (status = err.status) });
+      httpMock.expectOne('/api/users').flush({}, unauthorized);
+      await vi.waitFor(() => renewal().flush({}, unauthorized));
+      await vi.waitFor(() => expect(status).toBe(401));
+
+      expect(tokenStore.raw()).toBeNull();
+    });
+
+    it('keeps the session, and repeats nothing, when the renewal is throttled', async () => {
+      let status: number | undefined;
+      http.post('/api/users', {}).subscribe({ error: (err) => (status = err.status) });
+      httpMock.expectOne('/api/users').flush({}, unauthorized);
+      await vi.waitFor(() => renewal().flush({}, { status: 429, statusText: 'Too Many Requests' }));
+
+      await vi.waitFor(() => expect(status).toBe(401));
+
+      expect(tokenStore.raw()).toBe('a.b.old');
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      httpMock.expectNone(REFRESH);
+    });
+  });
+
   afterEach(() => {
     httpMock.verify();
   });

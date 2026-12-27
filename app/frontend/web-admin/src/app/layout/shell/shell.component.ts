@@ -156,12 +156,31 @@ import { navFor } from '../nav';
         </nav>
 
         <main id="shell-content" class="shell-content" tabindex="-1">
+          @if (auth.blockedUntil(); as until) {
+            <div class="renewal-notice" role="status">
+              <span>{{ 'Your session could not be renewed. It will be tried again.' | t }}</span>
+              <button class="btn btn-sm" type="button" [disabled]="clock.now() < until" (click)="retryRenewal()">
+                {{ 'Retry the renewal' | t }}
+              </button>
+            </div>
+          }
           <router-outlet />
         </main>
       </div>
     </div>
   `,
   styles: `
+    .renewal-notice {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid currentColor;
+      border-radius: 6px;
+    }
+
     .shell {
       min-height: 100dvh;
       display: flex;
@@ -537,21 +556,28 @@ export class ShellComponent {
 
     // The shell is on screen exactly while somebody is signed in, so it watches the clock. A
     // minute before the access token runs out it renews the session; when the token runs out
-    // with no renewal, it tries once more and otherwise signs out that second. Each happens once
-    // per access token: a renewal brings a new one.
-    const clock = inject(ClockService);
+    // with no renewal, it tries once more and signs out that second if the server refuses. Each
+    // happens once per access token - a renewal brings a new one - except that a renewal which
+    // could not be had now is asked for again shortly.
+    const clock = this.clock;
     let renewedEarlyFor: string | null = null;
     let endedFor: string | null = null;
+    let retryAt: number | null = null;
+    const askAgainShortly = () => (retryAt = this.auth.blockedUntil() ?? clock.now() + RENEW_RETRY_MS);
     effect(() => {
       const raw = this.tokenStore.raw();
       const claims = this.tokenStore.decoded()?.claims;
       if (!raw || !claims) {
         return;
       }
+      if (retryAt !== null && clock.now() >= retryAt) {
+        retryAt = null;
+        renewedEarlyFor = endedFor = null;
+      }
       if (isTokenExpired(claims, clock.now())) {
         if (endedFor !== raw) {
           endedFor = raw;
-          untracked(() => this.renewOrExpire());
+          untracked(() => this.renewOrExpire(askAgainShortly));
         }
       } else if (
         secondsUntilExpiry(claims, clock.now()) <= RENEW_BEFORE_SECONDS &&
@@ -559,7 +585,7 @@ export class ShellComponent {
         renewedEarlyFor !== raw
       ) {
         renewedEarlyFor = raw;
-        untracked(() => void this.auth.renew());
+        untracked(() => void this.auth.renew().then((renewal) => renewal === 'later' && askAgainShortly()));
       }
     });
   }
@@ -602,7 +628,8 @@ export class ShellComponent {
     document.getElementById('shell-content')?.focus();
   }
 
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
+  protected readonly clock = inject(ClockService);
   private readonly config = inject(ApiConfigService);
   protected readonly tokenStore = inject(TokenStore);
   protected readonly theme = inject(ThemeService);
@@ -660,17 +687,30 @@ export class ShellComponent {
     this.auth.logout();
   }
 
-  private renewOrExpire(): void {
+  retryRenewal(): void {
+    void this.auth.renew();
+  }
+
+  private renewOrExpire(later: () => void): void {
     if (!this.tokenStore.refreshToken()) {
       this.auth.expire();
       return;
     }
-    void this.auth.renew().then((renewed) => renewed || this.auth.expire());
+    void this.auth.renew().then((renewal) => {
+      if (renewal === 'ended') {
+        this.auth.expire();
+      } else if (renewal === 'later') {
+        later();
+      }
+    });
   }
 }
 
 /** How long before the access token runs out the shell renews it. */
 const RENEW_BEFORE_SECONDS = 60;
+
+/** How long after a renewal that could not be had before asking again. */
+const RENEW_RETRY_MS = 15_000;
 
 const NAV_HIDDEN_KEY = 'kapp-admin:nav-hidden';
 

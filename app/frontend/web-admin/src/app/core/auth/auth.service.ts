@@ -1,5 +1,5 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, tap, throwError } from 'rxjs';
 import { ApiConfigService } from '../config/api-config.service';
@@ -8,6 +8,20 @@ import { AppHttpError } from '../http/api-http-error';
 import type { TokenResponse } from './auth.model';
 import { PORTAL_PERMISSIONS } from './permissions';
 import { TokenStore } from './token.store';
+
+/**
+ * How a renewal went. `later` is one that could not be had now - too many requests, a server or
+ * network failing - and says nothing about the session: only the server's `401` or `403` ends it.
+ */
+export type Renewal = 'renewed' | 'ended' | 'later';
+
+/** How long to wait before asking again when the server does not say. */
+const DEFAULT_RETRY_MS = 15_000;
+
+function retryDelayMs(err: unknown): number {
+  const seconds = err instanceof HttpErrorResponse ? Number(err.headers.get('Retry-After')) : NaN;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS;
+}
 
 /**
  * Deliberately bypasses ApiClientService: login is the one call the app makes with no token to
@@ -21,7 +35,11 @@ export class AuthService {
   private readonly config = inject(ApiConfigService);
   private readonly tokenStore = inject(TokenStore);
   private readonly router = inject(Router);
-  private renewal: Promise<boolean> | null = null;
+  private renewal: Promise<Renewal> | null = null;
+  private readonly blocked = signal<number | null>(null);
+
+  /** When a renewal that could not be had may be asked for again; null while nothing is wrong. */
+  readonly blockedUntil = this.blocked.asReadonly();
 
   login(email: string, password: string): Observable<TokenResponse> {
     // The portal is for accounts with a permission: the server refuses any other here, before it
@@ -53,10 +71,14 @@ export class AuthService {
    * the whole session. Callers that ask while a renewal is under way get that one's answer; a tab
    * that waited while another renewed takes that tab's tokens instead of asking again.
    *
-   * @returns whether the session goes on; false when there is nothing to renew with or the
-   *          server refused (signed out elsewhere, deactivated, or past its 12 hours)
+   * @returns `ended` when there is nothing to renew with or the server refused (signed out
+   *          elsewhere, deactivated, or past its 12 hours)
    */
-  renew(): Promise<boolean> {
+  renew(): Promise<Renewal> {
+    // The server said when to come back (Retry-After): until then nothing is asked of it.
+    if (Date.now() < (this.blocked() ?? 0)) {
+      return Promise.resolve('later');
+    }
     if (!this.renewal) {
       const held = this.tokenStore.refreshToken();
       this.renewal = withRenewalLock(() => this.refresh(held)).finally(() => (this.renewal = null));
@@ -64,24 +86,31 @@ export class AuthService {
     return this.renewal;
   }
 
-  private async refresh(held: string | null): Promise<boolean> {
+  private async refresh(held: string | null): Promise<Renewal> {
     this.tokenStore.reload();
     const refreshToken = this.tokenStore.refreshToken();
     if (!refreshToken) {
-      return false;
+      return 'ended';
     }
     if (refreshToken !== held) {
       // Another tab renewed while this one waited: its tokens are this tab's now.
-      return true;
+      this.blocked.set(null);
+      return 'renewed';
     }
     try {
       const response = await firstValueFrom(
         this.http.post<TokenResponse>(`${this.config.baseUrl()}/auth/refresh`, { refreshToken }),
       );
       this.tokenStore.start(response);
-      return true;
-    } catch {
-      return false;
+      this.blocked.set(null);
+      return 'renewed';
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && (err.status === 401 || err.status === 403)) {
+        this.blocked.set(null);
+        return 'ended';
+      }
+      this.blocked.set(Date.now() + retryDelayMs(err));
+      return 'later';
     }
   }
 
