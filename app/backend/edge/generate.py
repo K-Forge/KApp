@@ -63,7 +63,7 @@ def regex_of(path):
 BAD_PATH_IN_QUOTES = BAD_PATH.replace("\\", "\\\\")
 
 
-def build():
+def build(gateway=GATEWAY, port=EDGE_PORT):
     default_limit, ops = load()
     by_path = {}
     for key, value in ops.items():
@@ -91,7 +91,7 @@ def build():
             add_header Allow "{allow}" always;
             return 405 '{{"status":405,"error":"Method Not Allowed","message":"This route does not take that method"}}';
         }}
-        proxy_pass http://{GATEWAY};
+        proxy_pass http://{gateway};
     }}
 """)
 
@@ -138,7 +138,7 @@ http {{
     }}
 
     server {{
-        listen 127.0.0.1:{EDGE_PORT};
+        listen 127.0.0.1:{port};
         set $route "-";
 
         if ($bad_path) {{
@@ -146,28 +146,30 @@ http {{
             return 404 '{{"status":404,"error":"Not Found","message":"No such route"}}';
         }}
 
-        # What the gateway is told about the caller is what this server saw and nothing the caller wrote. Behind
-        # Tailscale Funnel the peer is Funnel's own process, so until its client address is measured and trusted
-        # (see README) this is the loopback address, and per-address limits must not rely on it.
+        # Only what the apps send is passed on: a header that is not listed here never reaches the gateway, whatever
+        # its name, so an internal header added tomorrow is not one a caller can bring. nginx adds Content-Length and
+        # Connection itself; Host is the gateway's own address, never what the caller wrote.
+        # What the gateway is told about the caller is what this server saw: behind Tailscale Funnel the peer is
+        # Funnel's own process, so until its client address is measured and trusted (see README) this is the
+        # loopback address, and per-address limits must not rely on it.
         proxy_http_version 1.1;
+        proxy_pass_request_headers off;
+        proxy_set_header Host $proxy_host;
         proxy_set_header Connection "";
-        proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Host "";
-        proxy_set_header X-Forwarded-Proto "";
-        proxy_set_header X-Forwarded-Port "";
-        proxy_set_header X-Forwarded-Prefix "";
-        proxy_set_header X-Real-IP "";
-        proxy_set_header Forwarded "";
-        # Identity and internal calls are made inside the stack; no caller may bring them.
-        proxy_set_header X-User-Email "";
-        proxy_set_header X-Internal-Token "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Content-Type $content_type;
+        proxy_set_header Accept $http_accept;
+        proxy_set_header If-None-Match $http_if_none_match;
         proxy_connect_timeout 3s;
         proxy_send_timeout    15s;
         proxy_read_timeout    30s;
 
-        error_page 400 414 = @bad_request;
+        # nginx's own errors, in the same envelope as the rest and with nothing of the server in them.
+        error_page 400 414 431 494 495 496 497 501 505 = @bad_request;
+        error_page 408     = @too_slow;
         error_page 413     = @too_large;
+        error_page 500     = @failed;
         error_page 502 503 504 = @unavailable;
 
         location = /edge-health {{
@@ -181,6 +183,8 @@ http {{
         }}
 
         location @bad_request {{ return 400 '{{"status":400,"error":"Bad Request","message":"The request could not be read"}}'; }}
+        location @too_slow    {{ return 408 '{{"status":408,"error":"Request Timeout","message":"The request took too long"}}'; }}
+        location @failed      {{ return 500 '{{"status":500,"error":"Internal Server Error","message":"The request could not be answered"}}'; }}
         location @too_large   {{ return 413 '{{"status":413,"error":"Payload Too Large","message":"The request is too large"}}'; }}
         location @unavailable {{ return 503 '{{"status":503,"error":"Service Unavailable","message":"The service is not available"}}'; }}
     }}
@@ -193,7 +197,17 @@ def _bytes(limit):
     return int(number) * {"": 1, "k": 1024, "m": 1024 * 1024}[unit.lower()]
 
 
+def _option(name, fallback):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else fallback
+
+
 if __name__ == "__main__":
+    if "--test-conf" in sys.argv:
+        # The same configuration in front of another upstream and on another port, for a test that needs to see what
+        # reaches the upstream. Never committed.
+        pathlib.Path(_option("--test-conf", "")).write_text(
+            build(_option("--upstream", GATEWAY), int(_option("--port", EDGE_PORT))))
+        sys.exit(0)
     text = build()
     if "--check" in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
