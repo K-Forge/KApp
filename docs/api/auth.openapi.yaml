@@ -222,7 +222,12 @@ paths:
         - `401` the refresh token is unknown, expired or revoked. The client signs in again.
         - `401` as well when the refresh token **was already used**: somebody holds a copy, so its
           whole family is revoked and every device holding one of them has to sign in again.
+        - The exception, for an answer lost on the way: within 30 seconds of a renewal, and while the
+          token it returned is unused, the one sent may be sent again. It gets a new token in place
+          of that one, which from then on counts as already used.
         - `403` the account was deactivated.
+        - `429` too many renewals. Nothing was spent and the session goes on: wait as long as
+          `Retry-After` says and send the same token.
 
         The roles in the new tokens are the account's roles now, so a permission granted or taken
         away reaches the client at its next renewal.
@@ -257,6 +262,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          description: Rate limited, as on the other credential endpoints.
 
   /auth/logout:
     post:

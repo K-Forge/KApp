@@ -81,7 +81,7 @@ struct ElectivePickerView: View {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isChosen ? KColor.action : KColor.textSoft)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(offering.name).font(KType.rowTitle).foregroundStyle(KColor.text)
+                    Text(CourseName.shown(offering.name)).font(KType.rowTitle).foregroundStyle(KColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(offering.sinuCode) · \(SemaphoreStyle.credits(offering.credits))")
                         .font(KType.meta).foregroundStyle(KColor.textSoft)
@@ -94,7 +94,7 @@ struct ElectivePickerView: View {
         .buttonStyle(.plain)
         .disabled(!canChoose)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(offering.name), \(offering.sinuCode), \(SemaphoreStyle.credits(offering.credits))" + (isChosen ? ", elegida" : ""))
+        .accessibilityLabel("\(CourseName.shown(offering.name)), \(offering.sinuCode), \(SemaphoreStyle.credits(offering.credits))" + (isChosen ? ", elegida" : ""))
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(canChoose ? "La pone en «\(slot.displayName)»" : "")
     }

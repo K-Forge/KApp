@@ -256,7 +256,7 @@ private struct ClassRow: View {
                     Text("\(occurrence.startTime) – \(occurrence.endTime)")
                         .font(KType.label.weight(.semibold))
                         .foregroundStyle(KColor.textSoft)
-                    Text(occurrence.courseName)
+                    Text(CourseName.shown(occurrence.courseName))
                         .font(compact ? .system(size: 13, weight: .semibold) : KType.rowTitle)
                         .foregroundStyle(KColor.text)
                         .lineLimit(compact ? 3 : 2)
@@ -362,7 +362,7 @@ struct ClassSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(occurrence.courseName)
+                Text(CourseName.shown(occurrence.courseName))
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)
                 Text(ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))

@@ -34,7 +34,7 @@ extension SemaphoreData {
             : "Ninguna electiva de este semestre va en «\(item.displayName)»."
     }
 
-    func electiveName(_ sinuCode: String) -> String? { bank?.first { $0.sinuCode == sinuCode }?.name }
+    func electiveName(_ sinuCode: String) -> String? { bank?.first { $0.sinuCode == sinuCode }.map { CourseName.shown($0.name) } }
 
     /// The chosen elective is not in this semester's bank: the plan's own word, or the bank when read.
     func isNotOffered(_ item: SemaphoreItem) -> Bool {

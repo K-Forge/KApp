@@ -150,7 +150,7 @@ private struct FocusCard: View {
                 Text(eyebrow)
                     .font(KType.rowTitle)
                     .foregroundStyle(KColor.brandText)
-                Text(occurrence.courseName)
+                Text(CourseName.shown(occurrence.courseName))
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)
                     .multilineTextAlignment(.leading)
@@ -198,7 +198,7 @@ private struct DayRow: View {
                     .frame(width: typeSize.isAccessibilitySize ? nil : 50, alignment: .leading)
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(occurrence.courseName)
+                    Text(CourseName.shown(occurrence.courseName))
                         .font(KType.rowTitle)
                         .foregroundStyle(status == .finished ? KColor.textSoft : KColor.text)
                     Text(detail(occurrence, status))

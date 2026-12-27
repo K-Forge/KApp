@@ -8,6 +8,13 @@ struct HomeView: View {
     let workspace: Workspace
     @State private var showingLostFound = false
     @State private var showingDamageReports = false
+    @State private var topSheet: TopSheet?
+    /// The one instant, in the device's time (`AppClock.at` turns it into the app's), that the K, the line under the
+    /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
+    @State private var tick = Date()
+    @Environment(\.scenePhase) private var scenePhase
+    /// What a row of the top sheet asked for, done once the sheet is gone.
+    @State private var afterTopSheet: (() -> Void)?
 
     private var greeting: Greeting {
         if case .loaded(let profile) = workspace.profile { return Greeting(profile) }
@@ -28,24 +35,29 @@ struct HomeView: View {
                 async let semester: Void = loadSemester()
                 _ = await (profile, day, semester)
             },
-            trailing: { avatar }
+            leading: AnyView(livingK(at: tick)),
+            subtitle: nowText(at: tick).short,
+            trailing: {
+                HStack(spacing: 0) {
+                    BellButton { topSheet = .alerts }
+                    avatar
+                }
+            }
         ) {
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
-                TimelineView(.everyMinute) { context in
-                    DayView(
-                        model: workspace.home,
-                        now: AppClock.at(context.date),
-                        onOpenClass: { workspace.schedule.open($0) },
-                        onOpenDay: { date in
-                            Task {
-                                await workspace.schedule.openDay(date)
-                                workspace.open(.schedule)
-                            }
+                DayView(
+                    model: workspace.home,
+                    now: AppClock.at(tick),
+                    onOpenClass: { workspace.schedule.open($0) },
+                    onOpenDay: { date in
+                        Task {
+                            await workspace.schedule.openDay(date)
+                            workspace.open(.schedule)
                         }
-                    )
-                }
+                    }
+                )
                 // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
                     SemesterCard(figures: figures) { workspace.open(.semaphore) }
@@ -60,6 +72,20 @@ struct HomeView: View {
             }
         }
         .task { await loadSemester() }
+        .task {
+            while !Task.isCancelled {
+                tick = Date()
+                // To just past the next minute, when the times on screen change.
+                let second = Calendar.current.component(.second, from: tick)
+                try? await Task.sleep(for: .seconds(60 - second))
+            }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .active { tick = Date() } }
+        .sheet(item: $topSheet, onDismiss: {
+            let then = afterTopSheet
+            afterTopSheet = nil
+            then?()
+        }) { sheet in topSheetContent(sheet) }
         .fullScreenCover(isPresented: $showingLostFound) {
             if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
         }
@@ -114,14 +140,82 @@ struct HomeView: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    // MARK: - The K, the bell and the avatar
+
+    private func nowState(at date: Date) -> NowState {
+        let now = AppClock.at(date)
+        let calendar = workspace.home.calendar
+        guard case .loaded(let weeks) = workspace.home.weeks else {
+            return NowModel.state(weeks: nil, now: now, calendar: calendar)
+        }
+        let todays = weeks.classes(on: now, calendar: calendar) ?? []
+        return NowModel.state(weeks: weeks, now: now, calendar: calendar) { target in
+            Leave.previousInOtherBuilding(todays, target)
+                .flatMap { Leave.key($0, target) }
+                .flatMap { workspace.home.walks?.minutes[$0] }
+        }
+    }
+
+    private func nowText(at date: Date) -> NowText {
+        NowText.make(nowState(at: date), now: AppClock.at(date), calendar: workspace.home.calendar) { occurrence in
+            RoomText.text(room: occurrence.room, name: workspace.home.rooms?.name(for: occurrence), place: nil)
+        }
+    }
+
+    private func livingK(at date: Date) -> some View {
+        let state = nowState(at: date)
+        let text = nowText(at: date)
+        var urgent = false
+        if case .startingSoon(_, _, let leaveIn, _, _, _) = state, leaveIn == 0 { urgent = true }
+        return LivingK(progress: text.progress, urgent: urgent, label: "Qué pasa ahora: \(text.headline)") { topSheet = .now }
+    }
+
+    @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
+        switch sheet {
+        case .now:
+            NowSheet(text: nowText(at: tick)) { occurrence in
+                afterSheet { workspace.schedule.open(occurrence) }
+            }
+            .presentationDetents([.medium, .large])
+        case .alerts:
+            AlertsSheet().presentationDetents([.fraction(0.3), .medium, .large])
+        case .account:
+            AccountSheet(
+                name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
+                detail: accountDetail,
+                onProfile: { afterSheet { workspace.open(.profile) } },
+                onLostFound: workspace.lostFound == nil ? nil : { afterSheet { showingLostFound = true } },
+                onDamageReports: workspace.damageReports == nil ? nil : { afterSheet { showingDamageReports = true } }
+            )
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// Closes the top sheet and leaves `then` for its `onDismiss`: a sheet that is dismissed and another that is presented
+    /// in the same moment is a presentation SwiftUI drops, and how long a dismissal takes depends on the phone.
+    private func afterSheet(_ then: @escaping () -> Void) {
+        afterTopSheet = then
+        topSheet = nil
+    }
+
+    private var accountName: String {
+        if case .loaded(let profile) = workspace.profile { return profile.fullName }
+        return "Tu cuenta"
+    }
+
+    private var accountDetail: String? {
+        guard case .loaded(let profile) = workspace.profile, let academic = profile.academic else { return nil }
+        return "\(academic.programName), semestre \(academic.currentLevel)"
+    }
+
     private var avatar: some View {
-        Button { workspace.open(.profile) } label: {
+        Button { topSheet = .account } label: {
             ProfileAvatar(photo: workspace.photo?.image, initials: greeting.initials, size: 34, onBand: true)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Abrir tu perfil")
+        .accessibilityLabel("Tu cuenta")
         .accessibilityValue(workspace.photo?.hasPhoto == true ? "con tu foto" : "")
     }
 }

@@ -60,7 +60,7 @@ enum Leave {
         let gapMinutes: Int
         let walkMinutes: Int
         /// Which class it is about, as Android's `schedule_walk_warning`: with three classes in a day, or two days side by side, the name says it.
-        var text: String { "Antes de \(target.courseName): \(Leave.text(.notEnoughTime(gapMinutes: gapMinutes, walkMinutes: walkMinutes)))" }
+        var text: String { "Antes de \(CourseName.shown(target.courseName)): \(Leave.text(.notEnoughTime(gapMinutes: gapMinutes, walkMinutes: walkMinutes)))" }
     }
 
     /// The warnings of one day's `classes`, given the walks the map answered (`walks` by `key`). A walk
