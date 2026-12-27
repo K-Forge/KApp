@@ -18,18 +18,41 @@ echo "docker[${COMPOSE_PROFILES-unset}] $*" >> "$CALLS"
 case "$*" in
   *"ps --format {{.Health}}"*) echo healthy ;;
   *pull*) [[ -e "$KAPP_DIR/.pull-fails" ]] && exit 1 ;;
+  *"up -d edge"*) [[ -e "$KAPP_DIR/.up-fails" ]] && exit 1 ;;
 esac
 exit 0
 S
-# tailscale: records; `status` shows what the test put in the file.
+# tailscale: records, and keeps what `funnel status` says in a file: opening writes the 8443 line, closing removes it.
+# A test can make any step fail (.funnel-open-fails, .funnel-off-fails), hang (.funnel-open-hangs), leave the entry
+# open after a close that said nothing (.funnel-sticky) or make `funnel status` unreadable (.funnel-status-fails).
 cat > "$work/bin/tailscale" <<'S'
 #!/usr/bin/env bash
 echo "tailscale $*" >> "$CALLS"
 case "$1 $2" in
   "serve status") cat "$KAPP_DIR/.serve-status" 2>/dev/null || true ;;
-  "funnel status") cat "$KAPP_DIR/.funnel-status" 2>/dev/null || true ;;
+  "funnel status")
+    [[ -e "$KAPP_DIR/.funnel-status-fails" ]] && { echo "failed to connect" >&2; exit 1; }
+    cat "$KAPP_DIR/.funnel-status" 2>/dev/null || true ;;
+  "funnel --bg")
+    [[ -e "$KAPP_DIR/.funnel-open-hangs" ]] && exec sleep 20
+    [[ -e "$KAPP_DIR/.funnel-open-fails" ]] && { echo "Funnel is not enabled on this account: visit https://login.example/enable" >&2; exit 1; }
+    echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status" ;;
+  "funnel --https=8443")
+    [[ -e "$KAPP_DIR/.funnel-off-fails" ]] && { echo "could not reach tailscaled" >&2; exit 1; }
+    [[ -e "$KAPP_DIR/.funnel-sticky" ]] || rm -f "$KAPP_DIR/.funnel-status" ;;
 esac
 exit 0
+S
+# timeout: the real one is not on every machine this runs on.
+cat > "$work/bin/timeout" <<'S'
+#!/usr/bin/env bash
+limit=$1; shift
+"$@" & pid=$!
+( sleep "$limit"; kill "$pid" 2>/dev/null ) > /dev/null 2>&1 & watcher=$!
+wait "$pid"; code=$?
+kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+[[ $code -eq 143 ]] && exit 124
+exit $code
 S
 printf '#!/usr/bin/env bash\ncat "$KAPP_DIR/.ss" 2>/dev/null || true\n' > "$work/bin/ss"
 for stub in sudo flock; do printf '#!/usr/bin/env bash\nexit 0\n' > "$work/bin/$stub"; done
@@ -97,5 +120,42 @@ for extras in 0 1; do for edge in 0 1; do
   (cd "$KAPP_DIR" && bash ./agent.sh > /dev/null 2>&1) || true
   if [[ $extras == 0 ]]; then saw "docker[$want] compose pull -q"; fi
 done; done
+
+echo "off says it is closed only when Funnel really is"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-off-fails"; echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status"
+kapp edge off && fail "edge off said it was done when the close failed"
+grep -qF "tailscale funnel --https=8443 off" "$work/out.txt" || fail "the message does not give the command to close it by hand"
+grep -q "^Off: the public entry is closed" "$work/out.txt" && fail "it said closed"
+saw "rm -sf edge"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-sticky"; echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status"
+kapp edge off && fail "edge off said it was done with 8443 still open"
+grep -qF "tailscale funnel --https=8443 off" "$work/out.txt" || fail "no manual command with 8443 still open"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-status-fails"
+kapp edge off && fail "edge off said it was done with Funnel's state unreadable"
+reset; touch "$KAPP_DIR/.edge" "$KAPP_DIR/.funnel-off-fails"; echo "https://host.example:8443 (Funnel on)" > "$KAPP_DIR/.funnel-status"
+kapp stop && fail "stop said it was done when the entry did not close"
+saw "compose stop"
+
+echo "on: a Funnel that fails or hangs is shown, not hidden, and leaves nothing on"
+reset; touch "$KAPP_DIR/.funnel-open-fails"
+kapp edge on && fail "edge on went ahead when Funnel failed"
+grep -qF "not enabled on this account" "$work/out.txt" || fail "Funnel's own message was not shown"
+[[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind after a failed open"
+saw "rm -sf edge"
+reset; touch "$KAPP_DIR/.funnel-open-hangs"
+KAPP_FUNNEL_TIMEOUT=1 kapp edge on && fail "edge on went ahead when Funnel hung"
+[[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind after a hung open"
+reset; touch "$KAPP_DIR/.funnel-sticky"
+printf 'x' > "$KAPP_DIR/.funnel-never-listed"
+# opened, but 8443 is not in Funnel's status afterwards: the stand-in's `funnel status` is made to fail
+touch "$KAPP_DIR/.funnel-status-fails"
+kapp edge on && fail "edge on said On without seeing 8443 in Funnel's status"
+[[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind when the open could not be checked"
+
+echo "on: a container that does not come up leaves no .edge, so a later start opens nothing"
+reset; touch "$KAPP_DIR/.up-fails"
+kapp edge on && fail "edge on went ahead when the container did not start"
+[[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind after a failed up"
+never "tailscale funnel --bg"
 
 echo "all good"

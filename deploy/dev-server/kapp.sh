@@ -88,16 +88,21 @@ stop_all() {
   # The agent leaves a stopped server alone, so it does not start it again two minutes later.
   touch .stopped
   # The public entry closes with the rest: Funnel first, so nothing outside reaches a server that is going down.
-  funnel_close
+  local rc=0
+  funnel_close || rc=1
   COMPOSE_PROFILES=$ALL_PROFILES docker compose stop
   echo "Stopped: the whole server is down until 'kapp start'. The host's other work is untouched."
+  return $rc
 }
 
 start_all() {
   rm -f .stopped
   COMPOSE_PROFILES=$(profiles) docker compose up -d
   # The entry was on before the stop, so it comes back with the server: a person turned it on.
-  edge_is_on && funnel_open
+  if edge_is_on && ! funnel_open; then
+    echo "The server started, but the public entry did not open. 'kapp edge status' shows what Funnel says." >&2
+    exit 1
+  fi
   echo "Started: the map's four$(is_on && echo ' and the extras')$(edge_is_on && echo ' and the public edge'). The gateway answers in about a minute."
 }
 
@@ -107,14 +112,46 @@ extras_off() {
   echo "Off: users, the semaphore and the timetable are stopped. The map, the portal and signing in keep running."
 }
 
+FUNNEL_TIMEOUT=${KAPP_FUNNEL_TIMEOUT:-30}
+CLOSE_BY_HAND="tailscale funnel --https=$FUNNEL_PORT off"
+
+# Whether Funnel's status lists the public port. Returns 2 when it cannot be read at all: an unreadable status is
+# not a closed entry.
+funnel_lists_port() {
+  local status
+  status=$(tailscale funnel status 2>&1) || return 2
+  grep -q ":$FUNNEL_PORT" <<<"$status"
+}
+
+# Opens the Funnel and checks it is there before saying so. A Funnel that is not enabled on the account may print a
+# link and wait for somebody to follow it, so it gets a time limit, and whatever it printed is shown.
 funnel_open() {
-  tailscale funnel --bg --https="$FUNNEL_PORT" "http://127.0.0.1:$EDGE_PORT" >/dev/null
+  local out
+  if ! out=$(timeout "$FUNNEL_TIMEOUT" tailscale funnel --bg --https="$FUNNEL_PORT" "http://127.0.0.1:$EDGE_PORT" 2>&1); then
+    echo "Funnel did not open (it said, or the $FUNNEL_TIMEOUT s ran out):" >&2
+    sed 's/^/  /' <<<"$out" >&2
+    return 1
+  fi
+  if ! funnel_lists_port; then
+    echo "Funnel said nothing wrong, but its status does not list port $FUNNEL_PORT (or cannot be read): not calling it open." >&2
+    return 1
+  fi
 }
 
 # `--https=<port> off` turns off that one Funnel. `funnel reset` clears the whole configuration, which could take
-# Serve's 443 and 8080 with it, so it is never used here.
+# Serve's 443 and 8080 with it, so it is never used here. Closed means Funnel's status was read afterwards and does
+# not list the port: anything else is said, with the command to run by hand, and returns 1.
 funnel_close() {
-  command -v tailscale >/dev/null && tailscale funnel --https="$FUNNEL_PORT" off >/dev/null 2>&1 || true
+  command -v tailscale >/dev/null || return 0
+  local out listed
+  out=$(tailscale funnel --https="$FUNNEL_PORT" off 2>&1) || true
+  funnel_lists_port && listed=0 || listed=$?
+  if [[ $listed != 1 ]]; then
+    echo "NOT CLOSED: Funnel $( [[ $listed == 0 ]] && echo "still lists port $FUNNEL_PORT" || echo "status could not be read" )." >&2
+    [[ -n "$out" ]] && sed 's/^/  tailscale said: /' <<<"$out" >&2
+    echo "Close it by hand now: sudo $CLOSE_BY_HAND   (then check: tailscale funnel status)" >&2
+    return 1
+  fi
 }
 
 edge_on() {
@@ -134,8 +171,13 @@ edge_on() {
     echo "Its image is not published for this branch yet: GitHub Actions builds it when the change reaches develop." >&2
     exit 1
   fi
-  touch .edge
-  COMPOSE_PROFILES=$(profiles) docker compose up -d edge
+  # .edge is written last, when the entry is really open: a failure on the way must not leave a file that a later
+  # `kapp start` would read as "somebody asked for it".
+  undo() { COMPOSE_PROFILES=edge docker compose rm -sf edge >/dev/null 2>&1 || true; rm -f .edge; }
+  if ! COMPOSE_PROFILES=$(profiles),edge docker compose up -d edge; then
+    echo "The edge did not start." >&2
+    undo; exit 1
+  fi
   echo -n "Starting"
   for _ in $(seq 1 30); do
     [[ "$(COMPOSE_PROFILES=edge docker compose ps --format '{{.Health}}' edge)" == healthy ]] && break
@@ -143,22 +185,35 @@ edge_on() {
     sleep 2
   done
   echo
-  [[ "$(COMPOSE_PROFILES=edge docker compose ps --format '{{.Health}}' edge)" == healthy ]] \
-    || { echo "The edge is not healthy: not opening the entry. 'docker logs kapp-edge' says why." >&2; edge_off; exit 1; }
-  funnel_open
+  if [[ "$(COMPOSE_PROFILES=edge docker compose ps --format '{{.Health}}' edge)" != healthy ]]; then
+    echo "The edge is not healthy: not opening the entry. 'docker logs kapp-edge' says why." >&2
+    undo; exit 1
+  fi
+  if ! funnel_open; then
+    funnel_close || true
+    undo; exit 1
+  fi
+  touch .edge
   echo "On: the phones' routes answer through Funnel on port $FUNNEL_PORT. 'kapp edge status' shows it."
 }
 
-# Funnel first, then the container: nothing is left pointing at a stopped edge. Serve's 443 is looked at after.
+# Funnel first, then the container: nothing is left pointing at a stopped edge. The container stops either way: with
+# it down nothing reaches the gateway, even if Funnel could not be closed. Serve's 443 is looked at after.
 edge_off() {
-  funnel_close
+  local rc=0
+  funnel_close || rc=1
   rm -f .edge
   COMPOSE_PROFILES=edge docker compose rm -sf edge >/dev/null 2>&1 || true
-  echo "Off: the public entry is closed and the edge is stopped."
+  if (( rc == 0 )); then
+    echo "Off: the public entry is closed (Funnel's status no longer lists port $FUNNEL_PORT) and the edge is stopped."
+  else
+    echo "The edge container is stopped, so nothing reaches the gateway through it, but the entry is NOT confirmed closed." >&2
+  fi
   if command -v tailscale >/dev/null; then
     echo "What Serve still has (443 and 8080 should be here):"
     tailscale serve status 2>/dev/null | sed 's/^/  /' || true
   fi
+  return $rc
 }
 
 edge_status() {
