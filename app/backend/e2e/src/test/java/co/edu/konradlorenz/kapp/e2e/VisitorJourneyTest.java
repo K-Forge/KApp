@@ -5,16 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.edu.konradlorenz.kapp.e2e.Api.Answer;
 import co.edu.konradlorenz.kapp.e2e.Api.Session;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
 /**
- * A visitor, from the pass the front desk makes to the campus map, and what a visit does not open. Every refusal is asked next to the same request by whoever may make it.
+ * A visitor, from the pass the front desk makes to the campus map, and what a visit does not open. A pass is used
+ * once and its session ends with it. Every refusal is asked next to the same request by whoever may make it.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class VisitorJourneyTest {
+
+    private static final long ONE_DAY = 24 * 3600;
 
     private Session admin;
     private Session student;
@@ -48,6 +56,25 @@ class VisitorJourneyTest {
             Api.expect(Api.get(path, visitor.accessToken()), 403, "a visitor asking " + path);
         }
         AdminDesk.refuses(visitor, admin);
+    }
+
+    @Test
+    void aPassIsUsedOnce() {
+        // Somebody else, with their own document, who only has the code.
+        Api.expect(redeem(code, "1000000003", "Otra persona"), 409, "another person using the same pass");
+    }
+
+    @Test
+    void theVisitCannotBeMadeLongerThanThePass() throws IOException {
+        JsonNode tokens = redeemed.json();
+        assertTrue(tokens.path("refreshToken").isNull() || tokens.path("refreshToken").isMissingNode(),
+                "A visit gets nothing to renew itself with");
+        assertTrue(tokens.path("expiresIn").asLong() <= ONE_DAY, "It says it lasts a day at most");
+        JsonNode claims = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(visitor.accessToken().split("\\.")[1]));
+        assertTrue(claims.path("exp").asLong() <= Instant.now().getEpochSecond() + ONE_DAY,
+                "and the token itself ends within that day");
+        // The session's own token is not a way to another one.
+        Api.expect(Api.refresh(visitor.accessToken()), 401, "renewing with the visit's access token");
     }
 
     private String newPass() {
