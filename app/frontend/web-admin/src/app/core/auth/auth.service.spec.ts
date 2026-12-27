@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiConfigService } from '../config/api-config.service';
-import { AuthService } from './auth.service';
+import { AuthService, type Renewal } from './auth.service';
 import { TokenStore } from './token.store';
 
 const RENEWED = {
@@ -48,7 +48,7 @@ describe('AuthService renewal', () => {
     expect(call.request.body).toEqual({ refreshToken: 'rt_1' });
     call.flush(RENEWED);
 
-    expect(await renewed).toBe(true);
+    expect(await renewed).toBe('renewed');
     expect(start).toHaveBeenCalledWith(RENEWED);
   });
 
@@ -60,8 +60,8 @@ describe('AuthService renewal', () => {
 
     http.expectOne('http://localhost:8080/auth/refresh').flush(RENEWED);
 
-    expect(await first).toBe(true);
-    expect(await second).toBe(true);
+    expect(await first).toBe('renewed');
+    expect(await second).toBe('renewed');
     expect(start).toHaveBeenCalledTimes(1);
   });
 
@@ -73,14 +73,41 @@ describe('AuthService renewal', () => {
       { status: 401, statusText: 'Unauthorized' },
     );
 
-    expect(await renewed).toBe(false);
+    expect(await renewed).toBe('ended');
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each([429, 500, 503, 0])('keeps the session when the renewal answers %i', async (status) => {
+    const renewed = auth.renew();
+
+    const call = http.expectOne('http://localhost:8080/auth/refresh');
+    if (status === 0) {
+      call.error(new ProgressEvent('error'));
+    } else {
+      call.flush({ status }, { status, statusText: 'Not now' });
+    }
+
+    expect(await renewed).toBe('later');
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing again before the time the server gave', async () => {
+    const first = auth.renew();
+    http.expectOne('http://localhost:8080/auth/refresh').flush(
+      {},
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' } },
+    );
+    expect(await first).toBe('later');
+    expect(auth.blockedUntil()! - Date.now()).toBeGreaterThan(25_000);
+
+    expect(await auth.renew()).toBe('later');
+    http.expectNone('http://localhost:8080/auth/refresh');
   });
 
   it('asks nothing of the server when there is no refresh token', async () => {
     refreshToken.mockReturnValue(null);
 
-    expect(await auth.renew()).toBe(false);
+    expect(await auth.renew()).toBe('ended');
     http.expectNone('http://localhost:8080/auth/refresh');
   });
 
@@ -88,19 +115,19 @@ describe('AuthService renewal', () => {
   it('takes the session another tab renewed while this one waited', async () => {
     refreshToken.mockReturnValueOnce('rt_1').mockReturnValue('rt_2');
 
-    expect(await auth.renew()).toBe(true);
+    expect(await auth.renew()).toBe('renewed');
     expect(reload).toHaveBeenCalled();
     http.expectNone('http://localhost:8080/auth/refresh');
   });
 
   it('renews holding the lock every tab of the portal shares', async () => {
-    const request = vi.fn((_name: string, work: () => Promise<boolean>) => work());
+    const request = vi.fn((_name: string, work: () => Promise<Renewal>) => work());
     vi.stubGlobal('navigator', { locks: { request } });
 
     const renewed = auth.renew();
     await vi.waitFor(() => http.expectOne('http://localhost:8080/auth/refresh').flush(RENEWED));
 
-    expect(await renewed).toBe(true);
+    expect(await renewed).toBe('renewed');
     expect(request).toHaveBeenCalledWith('kapp-admin:renewal', expect.any(Function));
     vi.unstubAllGlobals();
   });

@@ -48,7 +48,7 @@ export const authGuard: CanActivateFn = (_route, state) => {
     }
     return inject(AuthService)
       .renew()
-      .then((renewed) => (renewed ? admitted(tokenStore, router) : expired()));
+      .then((renewal) => (renewal === 'ended' ? expired() : admitted(tokenStore, router)));
   }
 
   return admitted(tokenStore, router);
