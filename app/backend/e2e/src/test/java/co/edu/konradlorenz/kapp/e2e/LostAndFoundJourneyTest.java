@@ -99,6 +99,19 @@ class LostAndFoundJourneyTest {
         Api.expect(Api.post(BASE + "/items", finder.accessToken(), handIn(handInCode)), 403, "a hand-in code used again");
     }
 
+    @Test
+    @Order(5)
+    void nobodyTouchesWhatIsSomebodyElses() {
+        assertNotNull(claimId, "no claim from the steps before");
+        assertNull(find(list(finder, BASE + "/me/claims?limit=50"), claimId), "the claim is not in another person's list");
+        assertNotNull(find(list(finder, BASE + "/me/handed-in?limit=50"), itemId), "what they handed in is in theirs");
+        assertNull(find(list(owner, BASE + "/me/handed-in?limit=50"), itemId), "and not in the owner's");
+        Api.expect(Api.post(BASE + "/me/claims/" + claimId + "/cancel", finder.accessToken(), null), 404,
+                "another person cancelling the claim");
+        Api.expect(Api.post(BASE + "/me/claims/" + claimId + "/delivery-code", finder.accessToken(), null), 404,
+                "another person asking for its delivery code");
+    }
+
     private static String handIn(String code) {
         return "{\"handInCode\":\"" + code + "\",\"categoryCode\":\"KEYS\",\"description\":\"Llavero azul con tres llaves.\","
                 + "\"place\":{\"buildingCode\":\"EC\"},\"foundAt\":\"" + Instant.now().minusSeconds(60) + "\"}";
