@@ -141,6 +141,67 @@ class PerimeterTest {
         report("service asked directly", problems);
     }
 
+    @Test
+    void anAddressWrittenOddlyOpensNothing() {
+        List<String> bases = new ArrayList<>(List.of(Stack.GATEWAY));
+        String edge = System.getenv("KAPP_E2E_EDGE");
+        if (edge != null) {
+            bases.add(edge);
+        }
+        List<String> problems = new ArrayList<>();
+        int cases = 0;
+        List<String> administrators = List.of("/api/users", "/auth/admin/visitor-passes", "/api/lost-and-found/reception/items");
+        List<String> protectedReads = List.of("/api/users/me", "/api/schedule/me", "/api/map/buildings", "/api/notifications/me");
+        for (int b = 0; b < bases.size(); b++) {
+            for (int i = 0; i < administrators.size() + protectedReads.size(); i++) {
+                boolean admin = i < administrators.size();
+                String path = admin ? administrators.get(i) : protectedReads.get(i - administrators.size());
+                String token = admin ? student.accessToken() : null;
+                List<String> variants = variants(path);
+                for (int v = 0; v < variants.size(); v++) {
+                    cases++;
+                    if (answersWithData(bases.get(b), "GET", variants.get(v), token)) {
+                        problems.add("p" + b + "-" + i + "-" + v);
+                    }
+                }
+                List<String> methods = List.of("HEAD", "OPTIONS", "TRACE", "PROPFIND", "PATCH", "FOO");
+                for (int m = 0; m < methods.size(); m++) {
+                    cases++;
+                    if (answersWithData(bases.get(b), methods.get(m), path, token)) {
+                        problems.add("m" + b + "-" + i + "-" + m);
+                    }
+                }
+            }
+            List<String> never = List.of("/actuator/env", "/actuator/gateway/routes", "/swagger-ui/index.html", "/swagger-ui.html",
+                    "/v3/api-docs", "/auth/v3/api-docs", "/users/v3/api-docs", "/map/v3/api-docs", "/api/users/actuator/env");
+            for (int n = 0; n < never.size(); n++) {
+                cases++;
+                if (answersWithData(bases.get(b), "GET", never.get(n), null)) {
+                    problems.add("n" + b + "-" + n);
+                }
+            }
+        }
+        System.out.println("PerimeterTest paths: " + cases + " odd addresses and methods at " + bases.size() + " doors");
+        report("odd address", problems);
+    }
+
+    private static List<String> variants(String path) {
+        String rest = path.substring(1);
+        String head = rest.substring(0, rest.indexOf('/'));
+        String tail = rest.substring(head.length());
+        return List.of(
+                "//" + rest, "/" + head + "/" + tail, path + "/", path + "//", path.toUpperCase(), path + ";x=1",
+                path + ".json", "/" + head + "/.." + path, "/" + head + "/%2e%2e" + path, "/" + head + "/..;" + path,
+                "/api/map/.." + path, "/" + head + "%2f" + tail.substring(1), "/%2e/" + rest, path + "%20", path + "%00",
+                "/auth/health/.." + "/.." + path);
+    }
+
+    /** A 2xx that carries something: a preflight or a `HEAD` with an empty body gives nothing away. */
+    private static boolean answersWithData(String base, String method, String path, String token) {
+        HttpResponse<String> response = send(base, method, path, token, Map.of());
+        return response != null && response.statusCode() / 100 == 2 && response.body() != null && !response.body().isBlank();
+    }
+
     private static String serviceOf(String path) {
         return SERVICE_OF.entrySet().stream().filter(e -> path.startsWith(e.getKey())).map(Map.Entry::getValue)
                 .findFirst().orElseThrow(() -> new AssertionError("no service known for an operation"));
