@@ -50,12 +50,12 @@ struct Building: Decodable, Equatable, Identifiable {
 }
 
 /// One part of a building from above: its closed outline, `[lon, lat]` point by point.
-struct FootprintPart: Decodable, Equatable {
+struct FootprintPart: Codable, Equatable {
     let ring: [[Double]]
 }
 
 /// `Ground`, as much as Inicio's map draws: the city blocks around a campus and who to credit for them.
-struct CampusGround: Decodable, Equatable {
+struct CampusGround: Codable, Equatable {
     let campus: String
     /// To be shown wherever the data is (CC BY 4.0).
     let source: String
