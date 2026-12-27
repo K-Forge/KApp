@@ -42,15 +42,30 @@ class EdgeLimitsTest {
         assertEquals(null, firstRefusal(null, 800));
     }
 
+    /** A known gap, written in the README: the edge answers these before its limits count anything. */
+    @Test
+    void aRouteThatDoesNotExistIsRefusedWithoutBeingCounted() throws IOException {
+        for (int i = 0; i < 800; i++) {
+            try (Socket socket = open()) {
+                write(socket, "GET /no-such-route HTTP/1.1\r\nHost: edge\r\nX-Forwarded-For: 198.51.100.20\r\n"
+                        + "Connection: close\r\n\r\n");
+                String answer = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                assertTrue(answer.startsWith("HTTP/1.1 404"), "request " + i);
+            }
+        }
+    }
+
     @Test
     void requestsInFlightAreCappedPerAddressAndInAll() throws Exception {
         List<Socket> held = new ArrayList<>();
         try {
-            hold(held, "198.51.100.10", 200);
+            hold(held, "198.51.100.10", 100);
             assertEquals(429, get("198.51.100.10"), "one more from an address at its cap");
             assertEquals(200, get("198.51.100.11"), "another address");
-            hold(held, "198.51.100.12", 200);
-            assertEquals(429, get("198.51.100.13"), "one more when everybody's cap is reached");
+            for (int address = 12; address <= 14; address++) {
+                hold(held, "198.51.100." + address, 100);
+            }
+            assertEquals(429, get("198.51.100.15"), "one more when everybody's cap is reached");
         } finally {
             for (Socket socket : held) {
                 socket.close();

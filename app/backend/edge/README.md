@@ -29,12 +29,15 @@ This comes from reading Tailscale's code (`ipn/ipnlocal/serve.go`), not from a m
 | Limit | Value | Over it |
 |---|---|---|
 | Requests per address | 50 a second, bursts of 500 | 429 with `Retry-After` |
-| Requests in flight per address | 200 | 429 with `Retry-After` |
+| Requests in flight per address | 100 | 429 with `Retry-After` |
 | Requests in flight in all | 400 | 429 with `Retry-After` |
 
 The limits are wide because many phones share the campus's address. A caller left with the loopback address has no per-address limit: it would be one limit for everybody.
 
 **First check after turning the edge on, before anything else.** From a phone on mobile data, send one request with an invented header (`X-Forwarded-For: 203.0.113.99`) and read `docker logs kapp-edge`:
 the line must show the phone's public address, not `127.0.0.1`, not a `100.x` address and not the invented one. If it does not, turn the edge off (`kapp edge off`, or `tailscale funnel --https=8443 off`).
+
+**Not limited: what the edge refuses itself.** A 404 (no such route) and a 405 are answered before anything is counted (`return` runs in nginx's rewrite phase, the limits
+later), so a flood of invalid addresses is not slowed down and can rotate the log.
 
 The log therefore holds the callers' full addresses. It stays only in the container's rotated log (10 MB, three files).

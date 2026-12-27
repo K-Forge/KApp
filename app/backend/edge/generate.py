@@ -149,7 +149,7 @@ http {{
     limit_conn_zone $limited_address zone=per_address:10m;
     limit_conn_zone $server_port     zone=everybody:1m;
     limit_req  zone=requests burst=500 nodelay;
-    limit_conn per_address 200;
+    limit_conn per_address 100;
     limit_conn everybody 400;
     limit_req_status  429;
     limit_conn_status 429;
