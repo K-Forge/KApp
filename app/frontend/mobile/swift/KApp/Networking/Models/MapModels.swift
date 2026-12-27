@@ -15,16 +15,22 @@ struct Building: Decodable, Equatable, Identifiable {
     /// The wings the building declares, each with the name people use. Empty when it declares none
     /// or the answer does not carry them.
     let wings: [BuildingWing]
+    /// The building from above, part by part, as the cadastre records it. Empty when nobody has taken it from there.
+    let footprint: [FootprintPart]
 
     var id: String { code }
 
-    init(code: String, name: String, campus: String, address: String? = nil, floors: [BuildingFloor] = [], wings: [BuildingWing] = []) {
+    init(
+        code: String, name: String, campus: String, address: String? = nil, floors: [BuildingFloor] = [], wings: [BuildingWing] = [],
+        footprint: [FootprintPart] = []
+    ) {
         self.code = code
         self.name = name
         self.campus = campus
         self.address = address
         self.floors = floors
         self.wings = wings
+        self.footprint = footprint
     }
 
     init(from decoder: Decoder) throws {
@@ -36,9 +42,24 @@ struct Building: Decodable, Equatable, Identifiable {
         floors = try values.decode([BuildingFloor].self, forKey: .floors)
         // Read forgivingly: a missing or odd `wings` is no wings, never a building that fails to load.
         wings = (try? values.decodeIfPresent([BuildingWing].self, forKey: .wings)) ?? []
+        // The same for the footprint: without a readable one there is no drawing of it, and nothing else changes.
+        footprint = (try? values.decodeIfPresent([FootprintPart].self, forKey: .footprint)) ?? []
     }
 
-    private enum Keys: String, CodingKey { case code, name, campus, address, floors, wings }
+    private enum Keys: String, CodingKey { case code, name, campus, address, floors, wings, footprint }
+}
+
+/// One part of a building from above: its closed outline, `[lon, lat]` point by point.
+struct FootprintPart: Decodable, Equatable {
+    let ring: [[Double]]
+}
+
+/// `Ground`, as much as Inicio's map draws: the city blocks around a campus and who to credit for them.
+struct CampusGround: Decodable, Equatable {
+    let campus: String
+    /// To be shown wherever the data is (CC BY 4.0).
+    let source: String
+    let blocks: [[[Double]]]
 }
 
 /// A wing of a building: `code` is what the doors and directions carry, `name` what a person says.

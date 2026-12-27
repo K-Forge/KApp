@@ -20,6 +20,18 @@ final class DemoBackendTests: XCTestCase {
         XCTAssertEqual(body["path"] as? String, "/api/nothing/here")
     }
 
+    /// The files `scripts/export-demo-map.py` writes, read by the app's own decoder.
+    func testTheCampusFromAboveIsAnsweredAndCanBeDrawn() async throws {
+        let ground = await backend.answer(DemoFixtures.request("GET", "api/map/campuses/Sede Principal/ground"))
+        let buildings = await backend.answer(DemoFixtures.request("GET", "api/map/buildings"))
+        XCTAssertEqual(ground.status, 200)
+        let geometry = try XCTUnwrap(CampusMapGeometry(
+            ground: JSONDecoder().decode(CampusGround.self, from: ground.body),
+            buildings: JSONDecoder().decode([Building].self, from: buildings.body)
+        ))
+        XCTAssertNotNil(geometry.building("EC"))
+    }
+
     func testSigningOutAnswers204() async {
         let answer = await backend.answer(DemoFixtures.request("POST", "auth/logout"))
         XCTAssertEqual(answer.status, 204)
