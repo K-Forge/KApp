@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
@@ -23,6 +24,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -221,5 +223,29 @@ class GroundTest {
     void unknownCampus() throws Exception {
         mockMvc.perform(get("/api/map/campuses/{campus}/ground", "Sede Nowhere").with(as("ROLE_STUDENT")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("the ground may be kept and checked again, and nothing else of the map may")
+    void onlyTheGroundMayBeKept() throws Exception {
+        String keep = "private, no-cache";
+        String etag = mockMvc.perform(get("/api/map/campuses/{campus}/ground", "Sede Principal").with(as("ROLE_GUEST")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, keep))
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        mockMvc.perform(get("/api/map/campuses/{campus}/ground", "Sede Principal").with(as("ROLE_GUEST"))
+                        .header(HttpHeaders.IF_NONE_MATCH, etag))
+                .andExpect(status().isNotModified())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, keep));
+
+        mockMvc.perform(get("/api/map/campuses/{campus}/ground", "Sede Principal"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+        mockMvc.perform(get("/api/map/campuses/{campus}/ground", "Sede Nowhere").with(as("ROLE_GUEST")))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+        mockMvc.perform(get("/api/map/campuses").with(as("ROLE_GUEST")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
     }
 }
