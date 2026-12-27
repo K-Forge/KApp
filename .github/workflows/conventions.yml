@@ -89,6 +89,11 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/test-verify.sh
 
+      # And the check that direct-push.yml runs on every push to main or develop, with a stub for `gh`.
+      - name: Try the direct push check
+        if: github.event_name == 'pull_request'
+        run: bash scripts/test-check-push-has-pr.sh
+
   contributing:
     # Deliberately NOT required: a change to the organization's guide would otherwise block every open
     # pull request here until someone syncs. The red mark on the pull request is the reminder.
