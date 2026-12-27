@@ -111,6 +111,8 @@ kapp:
       # How long a refresh token lasts if it is not used. Every renewal starts the count again.
       app-ttl: ${KAPP_SESSION_APP_TTL:30d}
       portal-ttl: ${KAPP_SESSION_PORTAL_TTL:12h}
+      # A renewal whose answer was lost may be asked again with the same token for this long.
+      reuse-grace: ${KAPP_SESSION_REUSE_GRACE:30s}
 
     # Where user-service answers. By name: Docker Compose and Kubernetes both resolve a
     # service's name to its address, so no registry is needed. A host-networked server or a

@@ -4,7 +4,6 @@ import co.edu.konradlorenz.kapp.auth.domain.Credential;
 import co.edu.konradlorenz.kapp.auth.domain.RefreshToken;
 import co.edu.konradlorenz.kapp.auth.service.SessionService;
 import co.edu.konradlorenz.kapp.auth.service.VerificationService;
-import co.edu.konradlorenz.kapp.common.error.InvalidCredentialsException;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +137,7 @@ class RefreshTokenIntegrationTest extends AbstractAuthIntegrationTest {
     void refresh_reuse_revokesTheFamily() throws Exception {
         String first = signIn();
         String second = refreshToken(refresh(first).andExpect(status().isOk()));
+        longAfter(first);
 
         refresh(first)
                 .andExpect(status().isUnauthorized())
@@ -151,6 +151,7 @@ class RefreshTokenIntegrationTest extends AbstractAuthIntegrationTest {
         String phone = signIn();
         String tablet = signIn();
         refresh(phone).andExpect(status().isOk());
+        longAfter(phone);
 
         refresh(phone).andExpect(status().isUnauthorized());
 
@@ -271,40 +272,51 @@ class RefreshTokenIntegrationTest extends AbstractAuthIntegrationTest {
     // Races and storage
     // ---------------------------------------------------------------------------------
 
-    /**
-     * Two renewals with one token at the same moment: at most one gets a session, and the family
-     * ends revoked whichever way they interleave, so the winner's new token cannot escape it.
-     */
+    /** The app and its retry at the same moment: nobody is signed out, and the session keeps one live token. */
     @Test
-    @DisplayName("two renewals racing with one token leave at most one winner, and the family revoked")
-    void refresh_race_endsTheFamily() throws Exception {
+    @DisplayName("two renewals racing with one token leave the session with exactly one live token")
+    void refresh_race_leavesOneLiveToken() throws Exception {
         String token = signIn();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
-        Callable<Object> attempt = () -> {
+        Callable<SessionService.SessionTokens> attempt = () -> {
             start.await();
-            try {
-                return sessions.renew(token);
-            } catch (InvalidCredentialsException refused) {
-                return refused;
-            }
+            return sessions.renew(token);
         };
-        Future<Object> one = pool.submit(attempt);
-        Future<Object> two = pool.submit(attempt);
+        Future<SessionService.SessionTokens> one = pool.submit(attempt);
+        Future<SessionService.SessionTokens> two = pool.submit(attempt);
         start.countDown();
-        List<Object> outcomes = List.of(one.get(), two.get());
+        one.get();
+        two.get();
         pool.shutdown();
 
-        List<SessionService.SessionTokens> winners = outcomes.stream()
-                .filter(SessionService.SessionTokens.class::isInstance)
-                .map(SessionService.SessionTokens.class::cast)
-                .toList();
-        assertThat(winners).hasSizeLessThanOrEqualTo(1);
-        assertThat(mongoTemplate.count(Query.query(Criteria.where("revokedAt").is(null)), RefreshToken.class))
+        assertThat(mongoTemplate.count(Query.query(Criteria.where("usedAt").is(null).and("revokedAt").is(null)),
+                RefreshToken.class)).isEqualTo(1);
+        assertThat(mongoTemplate.count(Query.query(Criteria.where("revokedAt").ne(null)), RefreshToken.class))
                 .isZero();
-        for (SessionService.SessionTokens winner : winners) {
-            refresh(winner.refresh().token()).andExpect(status().isUnauthorized());
-        }
+    }
+
+    @Test
+    @DisplayName("a renewal whose answer was lost can be asked again, and the token that was lost then ends the session")
+    void refresh_lostAnswer_isGivenAgain() throws Exception {
+        String first = signIn();
+        String lost = refreshToken(refresh(first).andExpect(status().isOk()));
+        String again = refreshToken(refresh(first).andExpect(status().isOk()));
+        assertThat(again).isNotEqualTo(lost);
+
+        refresh(lost).andExpect(status().isUnauthorized());
+        refresh(again).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("once the token a renewal returned was used, the one before is a reuse however soon")
+    void refresh_successorUsed_isReuse() throws Exception {
+        String first = signIn();
+        String second = refreshToken(refresh(first).andExpect(status().isOk()));
+        String third = refreshToken(refresh(second).andExpect(status().isOk()));
+
+        refresh(first).andExpect(status().isUnauthorized());
+        refresh(third).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -324,6 +336,13 @@ class RefreshTokenIntegrationTest extends AbstractAuthIntegrationTest {
     // ---------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------
+
+    /** As if {@code token} had been used up longer ago than the grace for a lost answer. */
+    private void longAfter(String token) {
+        mongoTemplate.getCollection(RefreshToken.COLLECTION).updateOne(
+                new Document("tokenHash", VerificationService.hash(token)),
+                new Document("$set", new Document("usedAt", Date.from(Instant.now().minusSeconds(120)))));
+    }
 
     private String credentials() {
         return """

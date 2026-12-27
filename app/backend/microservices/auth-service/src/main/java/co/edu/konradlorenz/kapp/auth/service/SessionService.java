@@ -7,6 +7,7 @@ import co.edu.konradlorenz.kapp.auth.domain.RefreshToken;
 import co.edu.konradlorenz.kapp.auth.error.AccountDeactivatedException;
 import co.edu.konradlorenz.kapp.auth.jwt.JwtIssuer;
 import co.edu.konradlorenz.kapp.common.error.InvalidCredentialsException;
+import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -34,6 +35,9 @@ import java.util.UUID;
  *       as used.</li>
  *   <li><strong>Reuse.</strong> A used token sent again revokes its whole family: two parties hold
  *       the same session, and nothing here can tell the person from whoever copied it.</li>
+ *   <li><strong>A lost answer.</strong> For a few seconds, while the token a renewal returned is
+ *       unused, the one it used up gets another in its place - the network dropped the answer. The
+ *       replaced token is then a reuse if anybody sends it, so a copy still shows.</li>
  *   <li><strong>Sliding expiry.</strong> Each new token lasts its full time from the moment it is
  *       issued, so only a session left unused that long ends on its own.</li>
  *   <li><strong>The account now.</strong> A renewal signs the roles and the status the account has
@@ -70,8 +74,8 @@ public class SessionService {
     /** A new session for an access token just issued at sign-in: the first token of a new family. */
     public SessionTokens open(JwtIssuer.IssuedToken access, RefreshToken.Client client) {
         Instant now = Instant.now();
-        return new SessionTokens(access,
-                issueRefresh(UUID.randomUUID().toString(), access.userId(), client, now));
+        return new SessionTokens(access, issueRefresh(new ObjectId().toHexString(), UUID.randomUUID().toString(),
+                access.userId(), client, now));
     }
 
     /**
@@ -97,22 +101,14 @@ public class SessionService {
             throw ended();
         }
 
-        // Claimed atomically: of two renewals racing with the same token, one gets past this and
-        // the other is a reuse like any other.
-        RefreshToken claimed = presented.usedAt() != null ? null : mongo.findAndModify(
-                Query.query(Criteria.where("id").is(presented.id())
-                        .and("usedAt").is(null)
-                        .and("revokedAt").is(null)),
-                new Update().set("usedAt", now),
-                RefreshToken.class);
-        if (claimed == null) {
-            long revoked = revokeFamily(presented.familyId(), now);
-            log.warn("A used refresh token of user {} was presented again: {} tokens of its family revoked",
-                    presented.userId(), revoked);
-            throw ended();
+        if (presented.usedAt() != null && !answerMayBeLost(presented, now)) {
+            throw reuse(presented, now);
         }
 
-        IssuedRefresh next = issueRefresh(presented.familyId(), account.userId(), presented.client(), now);
+        // Written before the token presented is claimed, so that whoever finds it claimed finds its successor.
+        String nextId = new ObjectId().toHexString();
+        IssuedRefresh next = issueRefresh(nextId, presented.familyId(), account.userId(), presented.client(), now);
+        rotate(presented, nextId, now);
         // The other side of the race: a reuse may have revoked the family between the claim and
         // the insert, and the token just written would escape it. Checked after writing, so the
         // family ends revoked whichever way the two renewals interleave.
@@ -124,6 +120,58 @@ public class SessionService {
 
         JwtIssuer.IssuedToken access = jwtIssuer.issue(account.userId(), account.email(), account.roles());
         return new SessionTokens(access, next);
+    }
+
+    /**
+     * Makes {@code nextId} the one successor of the token presented. Atomically: of two renewals with the same
+     * token, one claims it and the other finds it claimed, and takes it over like a renewal whose answer was lost.
+     */
+    private void rotate(RefreshToken presented, String nextId, Instant now) {
+        RefreshToken held = presented;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (held.usedAt() == null) {
+                if (change(Criteria.where("id").is(held.id()).and("usedAt").is(null),
+                        new Update().set("usedAt", now).set("nextId", nextId))) {
+                    return;
+                }
+            } else if (answerMayBeLost(held, now)) {
+                if (change(Criteria.where("id").is(held.id()).and("nextId").is(held.nextId()),
+                        new Update().set("nextId", nextId))) {
+                    // The successor it had is replaced, unless somebody has used it: then two parties hold this.
+                    if (change(Criteria.where("id").is(held.nextId()).and("usedAt").is(null),
+                            new Update().set("usedAt", now).set("supersededAt", now))) {
+                        return;
+                    }
+                    break;
+                }
+            } else {
+                break;
+            }
+            held = mongo.findById(held.id(), RefreshToken.class);
+            if (held == null || held.revokedAt() != null) {
+                break;
+            }
+        }
+        throw reuse(presented, now);
+    }
+
+    /** One atomic change to a token of a family that is not revoked; whether there was one to change. */
+    private boolean change(Criteria which, Update update) {
+        return mongo.findAndModify(Query.query(which.and("revokedAt").is(null)), update, RefreshToken.class) != null;
+    }
+
+    /** Used up moments ago, and not itself one that was replaced. Whether its successor is unused is checked apart. */
+    private boolean answerMayBeLost(RefreshToken token, Instant now) {
+        return token.usedAt() != null && token.supersededAt() == null && token.nextId() != null
+                && now.isBefore(token.usedAt().plus(properties.reuseGrace()));
+    }
+
+    /** Revokes the family, the token just written for this renewal with it. */
+    private InvalidCredentialsException reuse(RefreshToken presented, Instant now) {
+        long revoked = revokeFamily(presented.familyId(), now);
+        log.warn("A used refresh token of user {} was presented again: {} tokens of its family revoked",
+                presented.userId(), revoked);
+        return ended();
     }
 
     /**
@@ -158,14 +206,14 @@ public class SessionService {
                 RefreshToken.class).getModifiedCount();
     }
 
-    private IssuedRefresh issueRefresh(String familyId, String userId, RefreshToken.Client client, Instant now) {
+    private IssuedRefresh issueRefresh(String id, String familyId, String userId, RefreshToken.Client client, Instant now) {
         byte[] bytes = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
         String raw = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
         Duration ttl = properties.ttlFor(client);
-        mongo.insert(new RefreshToken(null, VerificationService.hash(raw), familyId, userId, client, now,
-                now.plus(ttl), null, null));
+        mongo.insert(new RefreshToken(id, VerificationService.hash(raw), familyId, userId, client, now,
+                now.plus(ttl), null, null, null, null));
         return new IssuedRefresh(raw, ttl.toSeconds());
     }
 
