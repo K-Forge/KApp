@@ -30,7 +30,8 @@ ALL_PROFILES=extras,edge
 # What the three may take (their mem_limit) and what the host keeps besides: below this, no.
 NEED_MB=$((256 + 288 + 256 + 400))
 
-available_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+# KAPP_MEMINFO is for test-kapp.sh too, so that what it tries does not depend on the memory of who runs it.
+available_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' "${KAPP_MEMINFO:-/proc/meminfo}"; }
 is_on() { [[ -e .extras ]]; }
 edge_is_on() { [[ -e .edge ]]; }
 
