@@ -82,11 +82,14 @@ final class DamageReportsModel {
 
     /// Every time the screen opens: the buildings (kept once read) and, if a place was chosen, its reports again.
     func start() async {
+        // The reading `open()` started, kept before the first wait: if it ends while the buildings are awaited, `opening`
+        // is nil by then, and not having seen it would read the same place a second time.
+        let started = opening
         async let kinds: Void = loadCategories()
         if case .loaded = buildings {} else {
             do { buildings = .loaded(try await map.buildings()) } catch { buildings = .failed }
         }
-        if let opening { await opening.value } else if place.buildingCode != nil { await load() }
+        if let pending = opening ?? started { await pending.value } else if place.buildingCode != nil { await load() }
         await kinds
     }
 
@@ -135,6 +138,8 @@ final class DamageReportsModel {
         }
     }
 
+    /// Whether the reading `open()` started is still going; the tests wait on it instead of guessing with yields.
+    var isOpening: Bool { opening != nil }
     private var opening: Task<Void, Never>?
     private var openingToken = 0
 
