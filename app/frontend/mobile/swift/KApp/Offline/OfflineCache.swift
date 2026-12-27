@@ -41,8 +41,6 @@ final class OfflineCache: @unchecked Sendable {
         }
     }
 
-    private static let installedKey = "KAppOfflineInstalled"
-
     private let folder: URL
     private let keys: OfflineKeyStore
     private let now: () -> Date
@@ -51,22 +49,18 @@ final class OfflineCache: @unchecked Sendable {
     private var generation = 0
     private var owner: String?
 
-    /// The Keychain outlives the app: on the first launch after an install, what an earlier one left is deleted.
-    init(folder: URL, keys: OfflineKeyStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init) {
+    /// The Keychain outlives the app: `InstallMark` has `clear()` called on the first launch after an install.
+    init(folder: URL, keys: OfflineKeyStore, now: @escaping () -> Date = Date.init) {
         self.folder = folder
         self.keys = keys
         self.now = now
-        if !defaults.bool(forKey: Self.installedKey) {
-            delete()
-            defaults.set(true, forKey: Self.installedKey)
-        }
     }
 
     static func standard() -> OfflineCache {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return OfflineCache(
             folder: base.appendingPathComponent("offline", isDirectory: true),
-            keys: KeychainOfflineKeyStore(), defaults: .standard
+            keys: KeychainOfflineKeyStore()
         )
     }
 

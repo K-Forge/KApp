@@ -22,6 +22,9 @@ final class AppModel {
     let microsoft: MicrosoftSignIn
     let sessions: SessionManager
     private let defaults: UserDefaults
+    /// `InstallMark`, for the launch that could not tell yet: asked again when the app comes to the front, and before a
+    /// sign-in, so that it never wipes a session made after it.
+    @ObservationIgnored var checkInstall: () -> Void = {}
 
     private static let mockProfileKey = "KAppMockProfile"
 
@@ -82,6 +85,13 @@ final class AppModel {
             avatar: LocalAvatar.standard()
         )
         let store = KeychainSessionStore()
+        // Before the session is read: what an earlier install left in the Keychain is not anybody's here.
+        let install = InstallMark(defaults: .standard)
+        let wipe = {
+            store.clear()
+            OfflineCache.standard().clear()
+        }
+        install.check(wipe)
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
         if UserDefaults.standard.bool(forKey: "KAppResetSession") {
             store.clear()
@@ -94,6 +104,7 @@ final class AppModel {
             microsoft: microsoft ?? MicrosoftSignInChoice.forLaunch(environment),
             sessions: sessions
         )
+        app.checkInstall = { install.check(wipe) }
         model = app
         return app
     }
@@ -118,6 +129,7 @@ final class AppModel {
     /// token's roles stand in and Perfil offers to try again: refusing entry over the profile would
     /// be worse than showing the tabs the token says. A visitor has no profile to ask for.
     func start(_ token: TokenResponse) async {
+        checkInstall()
         let session = sessions.start(token)
         var profile = Workspace.ProfileState.none
         if !session.isVisitor {

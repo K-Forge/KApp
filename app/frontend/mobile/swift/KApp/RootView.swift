@@ -5,6 +5,7 @@ struct RootView: View {
     let app: AppModel
     // Held here rather than built in `body`, which runs again on every change.
     @State private var login: LoginViewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     init(app: AppModel) {
         self.app = app
@@ -20,6 +21,10 @@ struct RootView: View {
             }
         }
         .animation(.default, value: app.workspace == nil)
+        // For an app iOS started before the first unlock, which could not tell then whether it was a new install.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { app.checkInstall() }
+        }
     }
 }
 
