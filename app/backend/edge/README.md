@@ -1,0 +1,21 @@
+# The public edge
+
+nginx in front of the gateway, for the phones. It lets through only the operations marked `phone` in `routes.json` and answers 404 to everything else, in the same words whether
+the route does not exist or is for the portal only.
+
+- `routes.json` — every operation of `docs/api/*.openapi.yaml`, `phone` or `excluded` with a reason. What is `phone` is what the Kotlin and Swift clients call.
+- `generate.py` — writes `nginx.conf` from it. `python3 generate.py --check` fails when the committed file is not what `routes.json` says.
+- `Dockerfile` — nginx's unprivileged build, pinned by digest. Run it read-only, with `--cap-drop ALL`, `no-new-privileges` and a `tmpfs` on `/tmp`.
+
+To open a route: change it in `routes.json` in the pull request that makes a client call it, run `python3 generate.py`, commit both.
+
+What the configuration does, besides listing routes:
+
+- Refuses before comparing any path with an encoded `/`, `\`, `.`, `%` or control byte, a `;`, a backslash, a doubled slash, or `.` / `..` as a segment. The query is data and is not looked at.
+- `merge_slashes off`, and the request is forwarded as written: the route compared is the route forwarded.
+- An id in a path is one segment of letters, digits, `.`, `_`, `~` and `-`, not starting with a dot.
+- Takes only the methods each route lists (405 otherwise) and bodies of 32 KB (413 otherwise).
+- Drops `X-Forwarded-*`, `Forwarded`, `X-Real-IP`, `X-User-Email` and `X-Internal-Token` from the caller, and tells the gateway the address it saw.
+- Logs the caller's address, the method, a route code (`rNNN`, never the path: a visitor's pass code is in one), the status and the time. No query, no `Authorization`, no body.
+
+The address the edge sees behind Tailscale Funnel is Funnel's own process until the client address is measured and trusted; do not build a per-address limit on it before that.
