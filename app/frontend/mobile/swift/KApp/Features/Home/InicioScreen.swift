@@ -15,6 +15,9 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     /// Kept in a box: it changes on every frame of a scroll and only `down` draws anything.
     @State private var tracker = Tracker()
     @State private var down = false
+    /// The system's indicator for pulling to refresh ends up under the status bar, out of sight: the page draws its
+    /// own below the K.
+    @State private var refreshing = false
 
     private final class Tracker { var shrink = BarShrink() }
 
@@ -39,12 +42,28 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                     .background { ScrollWatcher { follow($0) } }
                 }
                 .ignoresSafeArea(edges: .top)
-                .refreshable { await onRefresh() }
+                .refreshable {
+                    // In a task of its own: showing the indicator redraws the page, which cancels the gesture's task
+                    // and with it every request of the refresh.
+                    await Task {
+                        refreshing = true
+                        await onRefresh()
+                        refreshing = false
+                    }.value
+                }
 
                 TopVeil(inset: inset)
                     .opacity(down ? 1 : 0)
                     .ignoresSafeArea(edges: .top)
                 topBar(down)
+                if refreshing {
+                    ProgressView()
+                        .padding(10)
+                        .background(KColor.surface, in: Circle())
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                        .padding(.top, FloatingTopBar.height + 8)
+                        .accessibilityLabel("Actualizando")
+                }
             }
             .background(KColor.background)
             .animation(.easeOut(duration: 0.2), value: down)
