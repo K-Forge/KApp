@@ -1,0 +1,416 @@
+{
+  "comment": "Every operation of docs/api is decided here: phone (what the Kotlin and Swift clients call, and so the only thing the public edge lets through) or excluded, with the reason. An operation with no entry, or an entry for one that does not exist, fails the build. To open a route, change it here in the PR that makes the client call it.",
+  "bodyLimit": "32k",
+  "operations": {
+    "GET /.well-known/jwks.json": {
+      "access": "excluded",
+      "why": "The services fetch it from auth-service directly; no client needs it."
+    },
+    "GET /api/catalog/pensums": {
+      "access": "excluded",
+      "why": "Catalog browsing the apps do not use yet; they read the pensum of the student."
+    },
+    "POST /api/catalog/pensums/import": {
+      "access": "excluded",
+      "why": "The catalog backup upload; administrators, from the portal."
+    },
+    "GET /api/catalog/pensums/{pensumCode}": {
+      "access": "phone"
+    },
+    "GET /api/catalog/pensums/{pensumCode}/courses": {
+      "access": "excluded",
+      "why": "Catalog browsing the apps do not use yet; they read the pensum of the student."
+    },
+    "GET /api/catalog/pensums/{pensumCode}/electives": {
+      "access": "phone"
+    },
+    "GET /api/catalog/programs": {
+      "access": "excluded",
+      "why": "Catalog browsing the apps do not use yet; they read the pensum of the student."
+    },
+    "GET /api/catalog/programs/{programCode}": {
+      "access": "excluded",
+      "why": "Catalog browsing the apps do not use yet; they read the pensum of the student."
+    },
+    "GET /api/damage-reports/categories": {
+      "access": "phone"
+    },
+    "GET /api/damage-reports/maintenance/reports": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/damage-reports/maintenance/reports/{reportId}": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/damage-reports/maintenance/reports/{reportId}/dismiss": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/damage-reports/maintenance/reports/{reportId}/history": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/damage-reports/maintenance/reports/{reportId}/resolve": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/damage-reports/maintenance/reports/{reportId}/start": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/damage-reports/maintenance/reports/{reportId}/validate": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/damage-reports/me/reports": {
+      "access": "phone"
+    },
+    "GET /api/damage-reports/reports": {
+      "access": "phone"
+    },
+    "POST /api/damage-reports/reports": {
+      "access": "phone"
+    },
+    "GET /api/damage-reports/reports/{reportId}": {
+      "access": "phone"
+    },
+    "DELETE /api/damage-reports/reports/{reportId}/affected": {
+      "access": "phone"
+    },
+    "PUT /api/damage-reports/reports/{reportId}/affected": {
+      "access": "phone"
+    },
+    "POST /api/damage-reports/reports/{reportId}/withdraw": {
+      "access": "phone"
+    },
+    "GET /api/lost-and-found/categories": {
+      "access": "phone"
+    },
+    "GET /api/lost-and-found/items": {
+      "access": "phone"
+    },
+    "POST /api/lost-and-found/items": {
+      "access": "phone"
+    },
+    "POST /api/lost-and-found/items/{itemId}/claims": {
+      "access": "phone"
+    },
+    "GET /api/lost-and-found/me/claims": {
+      "access": "phone"
+    },
+    "POST /api/lost-and-found/me/claims/{claimId}/cancel": {
+      "access": "phone"
+    },
+    "POST /api/lost-and-found/me/claims/{claimId}/delivery-code": {
+      "access": "phone"
+    },
+    "GET /api/lost-and-found/me/handed-in": {
+      "access": "phone"
+    },
+    "GET /api/lost-and-found/reception/claims": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/lost-and-found/reception/claims/{claimId}/confirm": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/lost-and-found/reception/claims/{claimId}/reject": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/lost-and-found/reception/claims/{claimId}/release": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/lost-and-found/reception/deliveries": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "POST /api/lost-and-found/reception/handin-codes": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/lost-and-found/reception/items": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/lost-and-found/reception/items/{itemId}/history": {
+      "access": "excluded",
+      "why": "A desk tool of the portal; no mobile client calls it."
+    },
+    "GET /api/map/buildings": {
+      "access": "phone"
+    },
+    "POST /api/map/buildings": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "DELETE /api/map/buildings/{code}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/buildings/{code}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "PUT /api/map/buildings/{code}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/buildings/{code}/floors/{floorCode}": {
+      "access": "phone"
+    },
+    "PUT /api/map/buildings/{code}/floors/{floorCode}/layout": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/buildings/{code}/vertical-cores": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/campuses": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/campuses/{campus}/ground": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/campuses/{campus}/structures": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "PUT /api/map/campuses/{campus}/structures": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/campuses/{campus}/survey": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "PUT /api/map/campuses/{campus}/survey": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/directions": {
+      "access": "phone"
+    },
+    "GET /api/map/space-types": {
+      "access": "phone"
+    },
+    "POST /api/map/space-types": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "DELETE /api/map/space-types/{typeCode}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "PUT /api/map/space-types/{typeCode}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "POST /api/map/spaces": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/spaces/search": {
+      "access": "phone"
+    },
+    "DELETE /api/map/spaces/{code}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/map/spaces/{code}": {
+      "access": "phone"
+    },
+    "PUT /api/map/spaces/{code}": {
+      "access": "excluded",
+      "why": "Editing of the map, or reading no mobile client does; the portal."
+    },
+    "GET /api/notifications/me": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "POST /api/notifications/me/devices": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "DELETE /api/notifications/me/devices/{deviceId}": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "PUT /api/notifications/me/items/{notificationId}/read": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "GET /api/notifications/me/preferences": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "PUT /api/notifications/me/preferences/{topic}": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "POST /api/notifications/me/read-all": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "GET /api/notifications/me/unread-count": {
+      "access": "excluded",
+      "why": "No mobile client calls it yet; it opens when the apps register for notices."
+    },
+    "GET /api/schedule/me": {
+      "access": "phone"
+    },
+    "GET /api/schedule/me/day": {
+      "access": "phone"
+    },
+    "GET /api/schedule/me/periods": {
+      "access": "excluded",
+      "why": "No mobile client calls it."
+    },
+    "GET /api/schedule/me/week": {
+      "access": "phone"
+    },
+    "GET /api/semaphore/me": {
+      "access": "phone"
+    },
+    "GET /api/semaphore/me/eligible": {
+      "access": "phone"
+    },
+    "GET /api/semaphore/me/plans": {
+      "access": "phone"
+    },
+    "POST /api/semaphore/me/plans": {
+      "access": "phone"
+    },
+    "DELETE /api/semaphore/me/plans/{planId}": {
+      "access": "phone"
+    },
+    "GET /api/semaphore/me/plans/{planId}": {
+      "access": "excluded",
+      "why": "No mobile client calls it."
+    },
+    "PATCH /api/semaphore/me/plans/{planId}": {
+      "access": "excluded",
+      "why": "No mobile client calls it."
+    },
+    "DELETE /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}": {
+      "access": "phone"
+    },
+    "PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}": {
+      "access": "phone"
+    },
+    "GET /api/semaphore/me/summary": {
+      "access": "phone"
+    },
+    "GET /api/users": {
+      "access": "excluded",
+      "why": "Administration of accounts; the portal, inside the network."
+    },
+    "GET /api/users/me": {
+      "access": "phone"
+    },
+    "PATCH /api/users/me": {
+      "access": "phone"
+    },
+    "GET /api/users/{userId}": {
+      "access": "excluded",
+      "why": "Administration of accounts; the portal, inside the network."
+    },
+    "PATCH /api/users/{userId}/status": {
+      "access": "excluded",
+      "why": "Administration of accounts; the portal, inside the network."
+    },
+    "POST /auth/admin/accounts": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "DELETE /auth/admin/accounts/{userId}": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "PUT /auth/admin/accounts/{userId}/roles": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "POST /auth/admin/accounts/{userId}/temporary-password": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "GET /auth/admin/visitor-passes": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "POST /auth/admin/visitor-passes": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "DELETE /auth/admin/visitor-passes/{code}": {
+      "access": "excluded",
+      "why": "Administrator and Reception tools; they run in the portal, inside the network."
+    },
+    "GET /auth/health": {
+      "access": "phone"
+    },
+    "POST /auth/login": {
+      "access": "excluded",
+      "why": "Password sign-in; it exists only in development and a server answers 404 to it."
+    },
+    "POST /auth/logout": {
+      "access": "phone"
+    },
+    "POST /auth/microsoft": {
+      "access": "phone"
+    },
+    "POST /auth/password": {
+      "access": "excluded",
+      "why": "Password sign-in; it exists only in development and a server answers 404 to it."
+    },
+    "POST /auth/refresh": {
+      "access": "phone"
+    },
+    "POST /auth/register": {
+      "access": "excluded",
+      "why": "Password sign-in; it exists only in development and a server answers 404 to it."
+    },
+    "GET /auth/sign-in-options": {
+      "access": "excluded",
+      "why": "No mobile client asks it; the apps know their sign-in."
+    },
+    "POST /auth/verify": {
+      "access": "excluded",
+      "why": "Password sign-in; it exists only in development and a server answers 404 to it."
+    },
+    "POST /auth/verify/resend": {
+      "access": "excluded",
+      "why": "Password sign-in; it exists only in development and a server answers 404 to it."
+    },
+    "POST /auth/visitor-passes/{code}/redeem": {
+      "access": "phone"
+    },
+    "POST /internal/credentials/{userId}/status": {
+      "access": "excluded",
+      "why": "Service to service, with the internal token; never reachable from outside."
+    },
+    "POST /internal/notifications": {
+      "access": "excluded",
+      "why": "Service to service, with the internal token; never reachable from outside."
+    },
+    "POST /internal/users": {
+      "access": "excluded",
+      "why": "Service to service, with the internal token; never reachable from outside."
+    },
+    "DELETE /internal/users/{id}": {
+      "access": "excluded",
+      "why": "Service to service, with the internal token; never reachable from outside."
+    },
+    "PUT /internal/users/{id}/roles": {
+      "access": "excluded",
+      "why": "Service to service, with the internal token; never reachable from outside."
+    }
+  }
+}

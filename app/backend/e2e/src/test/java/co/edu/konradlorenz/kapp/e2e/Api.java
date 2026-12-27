@@ -88,9 +88,14 @@ final class Api {
     static final java.util.concurrent.atomic.AtomicInteger WAITS = new java.util.concurrent.atomic.AtomicInteger();
 
     static Answer send(String method, String path, String accessToken, String body, String contentType) {
+        return sendTo(Stack.GATEWAY, method, path, accessToken, body, contentType);
+    }
+
+    /** The same, to another address than the gateway's: the public edge, in front of it. */
+    static Answer sendTo(String base, String method, String path, String accessToken, String body, String contentType) {
         try {
             for (int attempt = 0; ; attempt++) {
-                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(Stack.GATEWAY + path)).timeout(Duration.ofSeconds(30));
+                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(30));
                 if (accessToken != null) {
                     request.header("Authorization", "Bearer " + accessToken);
                 }
