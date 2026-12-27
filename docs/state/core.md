@@ -1,12 +1,12 @@
 # Core State
 
-> Owner: Core. As of 2026-12-27 in the morning, `develop` at `298ad8f`.
+> Owner: Core. As of 2026-12-27 at midday, `develop` at `5c98e5b`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and gives each worker session its next purpose. Decisions are recorded in issues, pull requests or ADRs.
 
 **Since 2026-12-24 Core also merges into `develop` and decides contracts and architecture**, on Brian's word. The
-exceptions are the-hive and any other infrastructure, which stay untouched until Brian says they are ready.
+exceptions are the server and any other infrastructure, where every change needs Brian's yes.
 Releases to `main` and anything that costs money or leaves the project are still Brian's.
 
 ---
@@ -41,13 +41,15 @@ quota. His iPhone 16e and his Android phone (an LG with a 720x1520 screen and An
 the latest `develop`, never the demo, which is for people who look from the internet. The LG reaches the dev server
 over USB for now; the iPhone waits for the public entrance (#492).
 
+**The server is called LABB** (renamed from the-hive on 2026-12-27). It runs KApp and its monitoring, nothing else.
+
 **The app is portrait only, on both platforms.** The active tab always shows its name, and an icon has to be what it
 opens.
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | The new bottom bar is in (#516). Next, in this order: making it look like the approved mock-up, the CI's screen tests, which often fail to start, and the top bar. Course names lose SINU's capitals in #535. The Microsoft sign-in with MSAL is in (#507, #513) and starts on Brian's iPhone through Microsoft Authenticator; it cannot finish there until the public entrance is open | The live Inicio (#496) in four pieces: the model of "now" (done, #523), the top bar, the body, the campus map. Then what Android has and iOS does not. Brian asks this session directly for the details he sees while trying the app |
-| Backend | #492 the public entrance, see below: the code is complete, and the list of steps to switch it on is being written | Then the rest of #57 |
+| Swift | The bottom bar like the approved mock-up (#516, #541), the CI's screen tests (#537), normal capitals in course names (#535), and the live Inicio (#496): the model of "now" (#523), the top bar (#540), the body (#542) and the campus drawing (#543). The map behind Inicio is in review (#546). The Microsoft sign-in (#507, #513) starts on Brian's iPhone and cannot finish until the public entrance is open | What Android has and iOS does not (#468, #469), then letting each person choose the bar's shortcuts. Brian asks this session directly for the details he sees while trying the app |
+| Backend | #492 the public entrance, see below: the code is complete. Now: `kapp edge` must not wait forever for Tailscale. The campus ground may be kept by the phone (#545, in review) | Then the rest of #57 |
 | Kotlin | On hold, session open. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The bottom bar's changes and the live Inicio, copied from iOS once they are polished; #499, #416, #469, #396, #393, #462, #465 |
 | Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
 
@@ -65,7 +67,12 @@ the routes and headers the apps use, and it is off until Brian says so. Everythi
 | How long a session outlives its revocation | Measured (#525): the access token works until it expires, up to about an hour; renewal is cut at once |
 | Nothing private in the logs | Done (#526, #527) |
 | Limits at the edge, on sign-in and passes, and per session | Done (#532, #533, #534) |
-| Reinstalling the server's compose and switching it on | Waits for Brian |
+| The campus ground reaches the phones, compressed | Done (#544) |
+| Reinstalling the server's compose | Done on 2026-12-27, from `55759af` |
+| Switching it on | Waits for Brian to allow Tailscale Funnel for the server |
+
+The first `kapp edge on` failed because Funnel is not allowed for the server's tag, and its undo waited forever on
+Tailscale. The entrance is closed.
 
 The first check once it is on is that the edge's log shows a phone's real public address (`app/backend/edge/README.md`).
 The limits rely on it, and it is known only from reading Tailscale's code. If it fails, the entrance goes off.
@@ -118,7 +125,7 @@ On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #40
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
 On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476, #478 to #491,
-#493, #495, #497, #498, #500 to #515, #517 and #518. On 2026-12-27: #516 and #519 to #534. Issues closed on the 26th: #47, #137, #417, #424, #456,
+#493, #495, #497, #498, #500 to #515, #517 and #518. On 2026-12-27: #516 and #519 to #544. Issues closed on the 26th: #47, #137, #417, #424, #456,
 #459 and #494.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
@@ -130,11 +137,13 @@ On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #47
   complete green run of `develop` with both was at `ed4f2e2`. Every merge cancels the run before it, so Core lets one
   finish after each batch.
 - **The iOS job may never start.** On 2026-12-24 GitHub had no `xcode-27` runner for hours. The job is not a required
-  check, and it shows red once GitHub gives up waiting. Core then runs the job's `xcodebuild test` command on Brian's Mac, which has the same Xcode, and records
-  the result on the pull request before merging (#328, #334, #395, #399, #400).
-- **The demo's screen tests may fail to start on GitHub**: "Failed to launch", or the runner crashing before any test
-  (`handleStalledWait`). It happens on pull requests that change no iOS code. Until it is fixed, Core merges only when
-  the app's suite passed there and both suites passed on Brian's Mac, and writes the reason on the pull request (#516, #523).
+  check, and it shows red once GitHub gives up waiting. Core runs it again.
+- The demo's screen tests used to fail to start on GitHub ("Failed to launch"). #537 fixed it: `scripts/ios-test.sh`
+  runs both suites in about 30 minutes.
+- **Full suites run on GitHub, not on the Mac** (2026-12-27). Running both iOS suites locally on every change overheated
+  Brian's Mac. Locally: only the tests of what changed, one simulator, no Gradle, emulators or Docker.
+- **GitHub may cancel the iOS job after 15 minutes** when it finds no Mac runner. That is not a failure of the code:
+  `gh run rerun <run> --failed`.
 - **One simulator at a time.** Three test runs at once left the Mac unusable on 2026-12-25. Every local iOS test, by any
   session, goes through `lockf -k /tmp/kapp-simulator.lock xcodebuild test … -parallel-testing-enabled NO`.
 - The iOS app is registered in the test tenant since 2026-12-26, so MSAL on iOS (#135) can go on.
@@ -150,17 +159,15 @@ On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #47
 - **The phones**: both are connected and take the app. Pending: a second Android phone to compare, and a complete
   Microsoft sign-in, which on the iPhone waits for the public entrance.
 - **The university's word on animating the K** (#496): it is its logo.
-- **Opening the public entrance** (#492): Core tells him before anything changes on the server.
-- **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
+- **Opening the public entrance** (#492): he said yes. He has to allow Funnel for the server in Tailscale.
+- **The portal's Microsoft sign-in**: its new address has to be added as a redirect in Entra. The phones do not need it.
+- **Matching rooms on the plan**, on the server: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
 - **A release to `main`**, after he tries the phones: GitHub's three dependency alerts (one critical) are on `main` and
   close with it.
 - **The profile photo on a real Android phone** (#296, fixed in #389): the original failure was not reproduced.
 - **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
   right has to be seen in the building. Until then they carry no `verticalCode`.
-- **the-hive's compose**: the agent there never touches `/opt/kapp/compose.yaml`, so `KAPP_SEMAPHORE_SERVICE_URL`
-  (#281) arrives only when the compose is reinstalled. Until then the profile shows SINU's program name. Nothing
-  breaks.
 - **One real Microsoft sign-in** on Android with MSAL 8.7.1 (#295).
 - **Android platform 37.1** on the computers of whoever builds the app.
 - **The 9A measures** (84 to 94 in the survey sheet), for the provisional Carrera 9A exit of EC P1 (#221, #248).
