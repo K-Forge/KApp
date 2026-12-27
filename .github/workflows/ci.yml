@@ -35,6 +35,7 @@ jobs:
       backend: ${{ steps.paths.outputs.backend }}
       contracts: ${{ steps.paths.outputs.contracts }}
       pensums: ${{ steps.paths.outputs.pensums }}
+      demomap: ${{ steps.paths.outputs.demomap }}
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
       portal: ${{ steps.paths.outputs.portal }}
@@ -75,6 +76,8 @@ jobs:
           out backend   'app/backend/|docs/api/'
           out contracts 'docs/api/'
           out pensums   'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/'
+          # The campus of the mobile demos is generated from what map-service loads.
+          out demomap   'scripts/export-demo-map\.py|app/backend/microservices/map-service/src/main/resources/db/(seed/map|ground)/|app/frontend/mobile/kotlin/app/src/demo/assets/demo/get/api/map/'
           out android   'app/frontend/mobile/kotlin/'
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
           # client decodes are watched too: a change there is the one a client has to notice.
@@ -421,7 +424,7 @@ jobs:
   pensum-seed:
     name: Pensum seed matches its transcriptions
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.pensums == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.pensums == 'true' || needs.changes.outputs.demomap == 'true') }}
     runs-on: ubuntu-latest
 
     # The seed under db/seed/pensums/ is generated from docs/pensums/transcriptions/. Editing a
@@ -439,6 +442,10 @@ jobs:
           python3 docs/pensums/tools/build_seed.py
           git diff --exit-code -- app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums \
             || { echo "::error::The pensum seed is out of date. Run docs/pensums/tools/build_seed.py and commit the result."; exit 1; }
+
+      # The other generated data, in the same job so the same required check covers it.
+      - name: Check the demo map against the map seeds
+        run: python3 scripts/export-demo-map.py --check
 
   android:
     name: Build and test the android client (JDK 25)
