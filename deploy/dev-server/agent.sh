@@ -25,6 +25,9 @@ flock -n 9 || exit 0
 # The same order for sort whatever the host's locale.
 export LC_ALL=C
 
+# The profiles that are on: `extras` (kapp extras on) and `edge` (kapp edge on) are added to one another, so
+# keeping one up to date never drops the other. The edge is never switched off by the agent: a person opened it.
+profiles=()
 EXTRAS_FLOOR_MB=300
 if [[ -e .extras ]]; then
   available=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
@@ -34,9 +37,12 @@ if [[ -e .extras ]]; then
     echo "switched off on $(date '+%F %R') by the agent: only $available MB were left on the host" > .extras-auto-off
     echo "extras switched off: only $available MB available on the host" >&2
   else
-    export COMPOSE_PROFILES=extras
+    profiles+=(extras)
   fi
 fi
+[[ -e .edge ]] && profiles+=(edge)
+COMPOSE_PROFILES=$(IFS=,; echo "${profiles[*]:-}")
+export COMPOSE_PROFILES
 
 setting() { sed -n "s/^$1=//p" .env | tail -1; }
 REPO=$(setting KAPP_DEV_REPO); REPO=${REPO:-K-Forge/KApp}

@@ -21,6 +21,7 @@ on:
     paths:
       - 'app/backend/microservices/**'
       - 'app/frontend/web-admin/**'
+      - 'app/backend/edge/**'
       - 'docs/api/**'
       - 'docs/design/map-style.json'
       - '.github/workflows/dev-images.yml'
@@ -39,9 +40,9 @@ concurrency:
 env:
   # What a dev server runs (deploy/dev-server/compose.yaml), the extras included: they are off
   # until switched on, but their images have to be there. A service added there is added here: put its
-  # name in this list. One that does not live in app/backend/microservices (as web-admin does not) also
+  # name in this list. One that does not live in app/backend/microservices (as web-admin and edge do not) also
   # needs its path pattern in `plan` and its Docker context in `Where it is built`.
-  SERVICES: api-gateway auth-service map-service web-admin user-service semaphore-service schedule-service
+  SERVICES: api-gateway auth-service map-service web-admin user-service semaphore-service schedule-service edge
 
 jobs:
   plan:
@@ -88,6 +89,8 @@ jobs:
             if [[ "$GITHUB_EVENT_NAME" != push ]]; then build+=("$s"); continue; fi
             if [[ "$s" == web-admin ]]; then
               pattern='^(app/frontend/web-admin/|docs/api/|docs/design/map-style\.json)'
+            elif [[ "$s" == edge ]]; then
+              pattern='^app/backend/edge/'
             else
               # The reactor root is every JVM service's build context: its pom, wrapper and common
               # module change them all.
@@ -150,6 +153,9 @@ jobs:
           if [[ "$SERVICE" == web-admin ]]; then
             echo "context=." >> "$GITHUB_OUTPUT"
             echo "file=app/frontend/web-admin/Dockerfile" >> "$GITHUB_OUTPUT"
+          elif [[ "$SERVICE" == edge ]]; then
+            echo "context=app/backend/edge" >> "$GITHUB_OUTPUT"
+            echo "file=app/backend/edge/Dockerfile" >> "$GITHUB_OUTPUT"
           else
             echo "context=app/backend/microservices" >> "$GITHUB_OUTPUT"
             echo "file=app/backend/microservices/$SERVICE/Dockerfile" >> "$GITHUB_OUTPUT"
