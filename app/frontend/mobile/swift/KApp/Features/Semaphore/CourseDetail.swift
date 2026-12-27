@@ -38,7 +38,7 @@ enum CourseDetail {
         if let area = areas.first(where: { $0.code == item.course.area }) { rows.append(DetailRow(label: "Área", value: area.name)) }
         // Only once SINU filled the slot: the title is then the course, and this names the slot.
         if item.course.isElectiveSlot, item.entry?.resolvedName != nil {
-            rows.append(DetailRow(label: "Espacio de electiva", value: item.course.name))
+            rows.append(DetailRow(label: "Espacio de electiva", value: CourseName.shown(item.course.name)))
         }
         return rows
     }
