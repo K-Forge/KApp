@@ -113,6 +113,7 @@ kapp:
       portal-ttl: ${KAPP_SESSION_PORTAL_TTL:12h}
       # A renewal whose answer was lost may be asked again with the same token for this long.
       reuse-grace: ${KAPP_SESSION_REUSE_GRACE:30s}
+      renewals-per-minute: ${KAPP_SESSION_RENEWALS_PER_MINUTE:10}
 
     # Where user-service answers. By name: Docker Compose and Kubernetes both resolve a
     # service's name to its address, so no registry is needed. A host-networked server or a

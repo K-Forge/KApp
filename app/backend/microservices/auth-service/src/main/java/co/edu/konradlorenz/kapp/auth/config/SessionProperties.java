@@ -13,14 +13,17 @@ import java.time.Duration;
  * @param portalTtl the admin portal: a working day
  * @param reuseGrace how long after a renewal the token it used up may be sent again, while the one it returned is
  *                   unused: the answer was lost on the way. Zero turns it off
+ * @param renewalsPerMinute renewals one session may ask for in a minute
  */
 @ConfigurationProperties(prefix = "kapp.auth.sessions")
-public record SessionProperties(Duration appTtl, Duration portalTtl, Duration reuseGrace) {
+public record SessionProperties(Duration appTtl, Duration portalTtl, Duration reuseGrace,
+                                Integer renewalsPerMinute) {
 
     public SessionProperties {
         appTtl = appTtl == null ? Duration.ofDays(30) : appTtl;
         portalTtl = portalTtl == null ? Duration.ofHours(12) : portalTtl;
         reuseGrace = reuseGrace == null ? Duration.ofSeconds(30) : reuseGrace;
+        renewalsPerMinute = renewalsPerMinute == null ? 10 : renewalsPerMinute;
     }
 
     public Duration ttlFor(RefreshToken.Client client) {

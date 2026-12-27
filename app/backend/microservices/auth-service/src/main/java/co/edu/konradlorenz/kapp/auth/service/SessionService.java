@@ -5,6 +5,7 @@ import co.edu.konradlorenz.kapp.auth.domain.Credential;
 import co.edu.konradlorenz.kapp.auth.domain.CredentialRepository;
 import co.edu.konradlorenz.kapp.auth.domain.RefreshToken;
 import co.edu.konradlorenz.kapp.auth.error.AccountDeactivatedException;
+import co.edu.konradlorenz.kapp.auth.error.TooManyRenewalsException;
 import co.edu.konradlorenz.kapp.auth.jwt.JwtIssuer;
 import co.edu.konradlorenz.kapp.common.error.InvalidCredentialsException;
 import org.bson.types.ObjectId;
@@ -17,6 +18,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -62,6 +64,7 @@ public class SessionService {
     private final CredentialRepository credentials;
     private final JwtIssuer jwtIssuer;
     private final SessionProperties properties;
+    private final RenewalLimit limit;
 
     public SessionService(MongoTemplate mongo, CredentialRepository credentials, JwtIssuer jwtIssuer,
                           SessionProperties properties) {
@@ -69,6 +72,7 @@ public class SessionService {
         this.credentials = credentials;
         this.jwtIssuer = jwtIssuer;
         this.properties = properties;
+        this.limit = new RenewalLimit(properties.renewalsPerMinute(), Clock.systemUTC());
     }
 
     /** A new session for an access token just issued at sign-in: the first token of a new family. */
@@ -84,6 +88,7 @@ public class SessionService {
      * @throws InvalidCredentialsException (401) for a token that is unknown, expired, revoked or
      *                                     already used - the last revoking its family
      * @throws AccountDeactivatedException (403) when the account was deactivated
+     * @throws TooManyRenewalsException    (429) when the session renews too often; nothing is spent
      */
     public SessionTokens renew(String rawToken) {
         Instant now = Instant.now();
@@ -103,6 +108,11 @@ public class SessionService {
 
         if (presented.usedAt() != null && !answerMayBeLost(presented, now)) {
             throw reuse(presented, now);
+        }
+        // Before anything is claimed: a refusal here leaves the token as it was.
+        Duration wait = limit.refusedFor(presented.familyId());
+        if (wait != null) {
+            throw new TooManyRenewalsException(wait);
         }
 
         // Written before the token presented is claimed, so that whoever finds it claimed finds its successor.

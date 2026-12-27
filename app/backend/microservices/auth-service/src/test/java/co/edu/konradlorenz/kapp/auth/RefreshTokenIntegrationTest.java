@@ -33,6 +33,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -317,6 +318,24 @@ class RefreshTokenIntegrationTest extends AbstractAuthIntegrationTest {
 
         refresh(first).andExpect(status().isUnauthorized());
         refresh(third).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("a session renewing in a loop is told to wait, and keeps its token and its other devices")
+    void refresh_tooOften_isThrottledAndSpendsNothing() throws Exception {
+        String token = signIn();
+        String other = signIn();
+        for (int i = 0; i < 10; i++) {
+            token = refreshToken(refresh(token).andExpect(status().isOk()));
+        }
+
+        refresh(token).andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+
+        RefreshToken stored = mongoTemplate.findOne(
+                Query.query(Criteria.where("tokenHash").is(VerificationService.hash(token))), RefreshToken.class);
+        assertThat(stored.usedAt()).isNull();
+        assertThat(stored.revokedAt()).isNull();
+        refresh(other).andExpect(status().isOk());
     }
 
     @Test

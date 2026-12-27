@@ -226,6 +226,8 @@ paths:
           token it returned is unused, the one sent may be sent again. It gets a new token in place
           of that one, which from then on counts as already used.
         - `403` the account was deactivated.
+        - `429` too many renewals. Nothing was spent and the session goes on: wait as long as
+          `Retry-After` says and send the same token.
 
         The roles in the new tokens are the account's roles now, so a permission granted or taken
         away reaches the client at its next renewal.
@@ -260,6 +262,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          description: Rate limited, as on the other credential endpoints.
 
   /auth/logout:
     post:
