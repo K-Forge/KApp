@@ -60,6 +60,8 @@ services:
       KAPP_SEMAPHORE_SERVICE_URL: http://127.0.0.1:8083
       KAPP_SCHEDULE_SERVICE_URL: http://127.0.0.1:8084
       KAPP_MAP_SERVICE_URL: http://127.0.0.1:8085
+      # What sits in front on this host's loopback (`tailscale serve`, the edge): only their X-Forwarded-* count.
+      KAPP_TRUSTED_PROXIES: 127.0.0.1,::1
       # The portal as people open it: the gateway answers that origin only.
       KAPP_CORS_ORIGINS: ${KAPP_DEV_URL:?set KAPP_DEV_URL in .env}
       KAPP_LOG_LEVEL: INFO
