@@ -136,6 +136,9 @@ services:
       MONGO_USER_PASSWORD: ${MONGO_USER_PASSWORD:-}
       MONGO_SEMAPHORE_PASSWORD: ${MONGO_SEMAPHORE_PASSWORD:-}
       MONGO_MAP_PASSWORD: ${MONGO_MAP_PASSWORD:-}
+      MONGO_NOTIFICATION_PASSWORD: ${MONGO_NOTIFICATION_PASSWORD:-}
+      MONGO_LOST_AND_FOUND_PASSWORD: ${MONGO_LOST_AND_FOUND_PASSWORD:-}
+      MONGO_REPORT_PASSWORD: ${MONGO_REPORT_PASSWORD:-}
     ports:
       # For Compass or mongosh on this computer only; nothing in the stack uses it. The set
       # advertises its member as `mongo:27017`, which the host cannot resolve, so a host client
