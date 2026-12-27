@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.e2e;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import co.edu.konradlorenz.kapp.e2e.Api.Answer;
 import co.edu.konradlorenz.kapp.e2e.Api.Session;
@@ -45,12 +46,20 @@ class StaffJourneyTest {
         Answer buildings = Api.get("/api/map/buildings", staff.accessToken());
         Api.expect(buildings, 200, "listing the buildings");
         assertTrue(buildings.json().size() > 0, "The map has buildings");
-        Answer found = Api.get("/api/map/spaces/search?q=au", staff.accessToken());
-        Api.expect(found, 200, "searching the map");
-        JsonNode space = found.json().path("content").path(0);
-        assertFalse(space.path("code").asText().isEmpty(), "The search finds a space");
-        Api.expect(Api.get("/api/map/spaces/" + enc(space.path("code").asText()) + "?buildingCode="
-                + enc(space.path("buildingCode").asText()), staff.accessToken()), 200, "opening that space");
+        // A numbered room of one of those buildings, and then the step a person takes: search it and open it.
+        for (JsonNode building : buildings.json()) {
+            String code = building.path("code").asText();
+            Answer spaces = Api.get("/api/map/spaces/search?size=100&buildingCode=" + enc(code), staff.accessToken());
+            Api.expect(spaces, 200, "listing the spaces of a building");
+            for (JsonNode space : spaces.json().path("content")) {
+                String door = space.path("doorCode").asText("");
+                if (door.matches("[0-9]{3,}")) {
+                    Rooms.open(staff, code, door);
+                    return;
+                }
+            }
+        }
+        fail("No building of the map has a numbered room");
     }
 
     @Test
