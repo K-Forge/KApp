@@ -20,8 +20,9 @@ spring:
 
 kapp:
   # The proxies whose X-Forwarded-* headers are believed: IP addresses or CIDR blocks, separated by commas.
-  # Empty, so that nobody's are, unless the deployment names the proxy it put in front.
-  trusted-proxies: ${KAPP_TRUSTED_PROXIES:}
+  # Loopback by default - only a process on the same machine writes from there, which is where a
+  # host-networked server has its proxy. KAPP_TRUSTED_PROXIES set and empty believes nobody.
+  trusted-proxies: ${KAPP_TRUSTED_PROXIES:127.0.0.1,::1}
   # The API's description: each service's OpenAPI document and the Swagger page, served here for
   # development. A deployment that is not for developing turns it off.
   api-docs: ${KAPP_API_DOCS:true}

@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The running gateway, with no proxy named: what a caller writes in {@code X-Forwarded-For} counts for nothing. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"kapp.rate-limit.auth-attempts-per-minute=2", "kapp.services.auth=http://127.0.0.1:1"})
+        properties = {"kapp.trusted-proxies=", "kapp.rate-limit.auth-attempts-per-minute=2", "kapp.services.auth=http://127.0.0.1:1"})
 class ForwardedForThroughTheGatewayTest {
 
     @Value("${local.server.port}")

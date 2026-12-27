@@ -27,7 +27,7 @@ class TrustedProxyHeaderTransformerTest {
     }
 
     @Test
-    @DisplayName("with no proxy named, forwarded headers are dropped and change nothing")
+    @DisplayName("with the list empty, forwarded headers are dropped and change nothing")
     void nobodyIsBelievedByDefault() {
         ServerHttpRequest request = from(List.of(""), "127.0.0.1", "X-Forwarded-For", "6.6.6.6",
                 "X-Forwarded-Host", "caller.example", "X-Forwarded-Prefix", "/p", "Forwarded", "for=7.7.7.7");
