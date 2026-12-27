@@ -49,6 +49,21 @@ enum BarContext: Equatable {
         return place.map { "\(when) · \($0)" } ?? when
     }
 
+    /// The same, shortened to fit a narrow capsule: the time gives way ("25 min · Salón 612"), never the room.
+    var shortLine: String? {
+        guard case .lesson(_, let startsIn, let place) = self else { return nil }
+        let when = startsIn.map { Self.shortDuration($0) } ?? "Ahora"
+        return place.map { "\(when) · \($0)" } ?? when
+    }
+
+    /// "25 min", "1 h", "1 h 15 min".
+    static func shortDuration(_ minutes: Int) -> String {
+        let hours = minutes / 60
+        let rest = minutes % 60
+        if hours == 0 { return "\(rest) min" }
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+
     /// What VoiceOver reads: the whole of it, not the summary that fits.
     var spoken: String {
         switch self {
