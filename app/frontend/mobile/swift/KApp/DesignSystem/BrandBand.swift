@@ -106,6 +106,9 @@ struct BarScroll: Equatable {
     var offset: CGFloat = 0
     var content: CGFloat = 0
     var viewport: CGFloat = 0
+    /// A finger is on it, or it is coasting from one. The content settling as it loads, or the safe area changing, moves
+    /// the offset too, and that is not a person reading further down.
+    var interacting = false
 
     var scrollable: Bool { content > viewport + 1 }
     var atTop: Bool { offset <= 1 }
@@ -133,7 +136,8 @@ struct ScrollWatcher: UIViewRepresentable {
                 self?.report(BarScroll(
                     offset: scroll.contentOffset.y + inset.top,
                     content: scroll.contentSize.height,
-                    viewport: scroll.bounds.height - inset.top - inset.bottom
+                    viewport: scroll.bounds.height - inset.top - inset.bottom,
+                    interacting: scroll.isTracking || scroll.isDecelerating
                 ))
             }
             observations = [

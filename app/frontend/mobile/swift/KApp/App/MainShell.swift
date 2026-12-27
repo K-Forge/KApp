@@ -62,6 +62,11 @@ struct MainShell<Screen: View>: View {
             if !scroll.scrollable || scroll.atTop { shrink.open() }
             return
         }
+        // The offset also moves when a screen finishes loading or the safe area settles; only a finger counts.
+        guard scroll.interacting else {
+            if scroll.atTop { shrink.open() }
+            return
+        }
         shrink.scrolled(offset - last, atTop: scroll.atTop)
     }
 }
