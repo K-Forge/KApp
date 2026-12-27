@@ -1113,6 +1113,8 @@ export const ES: Record<string, string> = {
   'Language: {language} — click to change': 'Idioma: {language} — clic para cambiarlo',
   'Language: {language}': 'Idioma: {language}',
   'Sign out': 'Cerrar sesión',
+  'Your session could not be renewed. It will be tried again.': 'No se pudo renovar su sesión. Se intentará de nuevo.',
+  'Retry the renewal': 'Reintentar la renovación',
   'Sections': 'Secciones',
   '{language}, as the system': '{language}, como el sistema',
   'Gateway base URL': 'URL base del gateway',

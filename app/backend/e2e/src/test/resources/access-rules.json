@@ -1,5 +1,5 @@
 {
-  "comment": "One rule per operation of docs/api/*.openapi.yaml, written by hand and reviewed: an operation without a rule fails AccessRulesTest, and so does a rule whose roles differ from the contract's x-roles. One expected status per case; never two.",
+  "comment": "One rule per operation of docs/api/*.openapi.yaml, written by hand and reviewed: an operation without a rule fails AccessRulesTest, and so does a rule whose roles differ from the contract's x-roles. One expected status per case; never two. Every ROLES rule also says whose data it touches: OWN (the caller's, from the token), OWNED (takes an id of something with an owner), STAFF (a role that legitimately sees others') or SHARED (the same for everyone). OwnershipTest fails on a rule without it. A STAFF rule also writes in `personal` each field about a person that its role needs in a response, and why; one that shows up and is not written fails OwnershipTest.",
   "operations": [
     {
       "op": "POST /auth/microsoft",
@@ -45,7 +45,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /auth/admin/accounts/{userId}",
@@ -55,7 +57,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /auth/visitor-passes/{code}/redeem",
@@ -72,7 +76,14 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "code": "the pass the desk gives the visitor",
+        "documentNumber": "the front desk checks who the visitor is",
+        "documentType": "the front desk checks who the visitor is",
+        "visitorName": "the front desk checks who the visitor is"
+      }
     },
     {
       "op": "POST /auth/admin/visitor-passes",
@@ -83,7 +94,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /auth/admin/visitor-passes/{code}",
@@ -94,7 +107,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /auth/login",
@@ -185,7 +200,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/damage-reports/reports",
@@ -197,7 +213,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "POST /api/damage-reports/reports",
@@ -209,7 +226,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/damage-reports/reports/{reportId}",
@@ -221,7 +239,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/damage-reports/reports/{reportId}/affected",
@@ -233,7 +252,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "DELETE /api/damage-reports/reports/{reportId}/affected",
@@ -245,7 +265,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/damage-reports/me/reports",
@@ -257,7 +278,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "POST /api/damage-reports/reports/{reportId}/withdraw",
@@ -269,7 +291,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports",
@@ -279,7 +302,12 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "reportedByEmail": "maintenance may ask the reporter about the damage (contract: who reported, yes)",
+        "reportedById": "the same reporter, by id"
+      }
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}",
@@ -289,7 +317,12 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "reportedByEmail": "maintenance may ask the reporter about the damage (contract: who reported, yes)",
+        "reportedById": "the same reporter, by id"
+      }
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}/history",
@@ -299,7 +332,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/validate",
@@ -309,7 +344,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/start",
@@ -319,7 +356,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/resolve",
@@ -329,7 +368,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/dismiss",
@@ -339,7 +380,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/categories",
@@ -352,7 +395,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/lost-and-found/items",
@@ -364,7 +408,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "POST /api/lost-and-found/items",
@@ -376,7 +421,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/lost-and-found/me/handed-in",
@@ -388,7 +434,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "POST /api/lost-and-found/items/{itemId}/claims",
@@ -400,7 +447,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/lost-and-found/me/claims",
@@ -412,7 +460,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "POST /api/lost-and-found/me/claims/{claimId}/cancel",
@@ -424,7 +473,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "POST /api/lost-and-found/me/claims/{claimId}/delivery-code",
@@ -436,7 +486,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "POST /api/lost-and-found/reception/handin-codes",
@@ -446,7 +497,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/reception/items",
@@ -456,7 +509,12 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "handedInBy": "Reception knows who left the object",
+        "handedInByEmail": "Reception contacts the finder"
+      }
     },
     {
       "op": "GET /api/lost-and-found/reception/items/{itemId}/history",
@@ -466,7 +524,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/reception/claims",
@@ -476,7 +536,14 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "claimantEmail": "Reception contacts the person who claims",
+        "claimantId": "the same claimant, by id",
+        "handedInBy": "Reception knows who left the object",
+        "handedInByEmail": "Reception contacts the finder"
+      }
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/confirm",
@@ -486,7 +553,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/release",
@@ -496,7 +565,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/reject",
@@ -506,7 +577,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/deliveries",
@@ -516,7 +589,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings",
@@ -532,7 +607,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "POST /api/map/buildings",
@@ -542,7 +618,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings/{code}",
@@ -558,7 +636,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/map/buildings/{code}",
@@ -568,7 +647,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/buildings/{code}",
@@ -578,7 +659,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings/{code}/floors/{floorCode}",
@@ -594,7 +677,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "GET /api/map/buildings/{code}/vertical-cores",
@@ -610,7 +694,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "GET /api/map/directions",
@@ -626,7 +711,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/map/buildings/{code}/floors/{floorCode}/layout",
@@ -636,7 +722,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/spaces/search",
@@ -652,7 +740,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "POST /api/map/spaces",
@@ -662,7 +751,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/spaces/{code}",
@@ -678,7 +769,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/map/spaces/{code}",
@@ -688,7 +780,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/spaces/{code}",
@@ -698,7 +792,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/space-types",
@@ -714,7 +810,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "POST /api/map/space-types",
@@ -724,7 +821,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "PUT /api/map/space-types/{typeCode}",
@@ -734,7 +833,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/space-types/{typeCode}",
@@ -744,7 +845,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/campuses",
@@ -760,7 +863,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "GET /api/map/campuses/{campus}/ground",
@@ -776,7 +880,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "GET /api/map/campuses/{campus}/structures",
@@ -792,7 +897,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/map/campuses/{campus}/structures",
@@ -802,7 +908,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/campuses/{campus}/survey",
@@ -818,7 +926,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": null,
-      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it."
+      "why": "Every account holds a profile role (student, professor or staff), and this operation lists them all, so no account is outside it.",
+      "data": "SHARED"
     },
     {
       "op": "PUT /api/map/campuses/{campus}/survey",
@@ -828,7 +937,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/notifications/me",
@@ -842,7 +953,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/notifications/me/unread-count",
@@ -856,7 +968,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "PUT /api/notifications/me/items/{notificationId}/read",
@@ -870,7 +983,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "POST /api/notifications/me/read-all",
@@ -884,7 +998,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/notifications/me/preferences",
@@ -898,7 +1013,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "PUT /api/notifications/me/preferences/{topic}",
@@ -912,7 +1028,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "POST /api/notifications/me/devices",
@@ -926,7 +1043,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "DELETE /api/notifications/me/devices/{deviceId}",
@@ -940,7 +1058,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "POST /internal/notifications",
@@ -962,7 +1081,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/schedule/me/periods",
@@ -973,7 +1093,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/schedule/me/day",
@@ -984,7 +1105,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/schedule/me/week",
@@ -995,7 +1117,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/catalog/programs",
@@ -1008,7 +1131,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/catalog/programs/{programCode}",
@@ -1021,7 +1145,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/catalog/pensums",
@@ -1034,7 +1159,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/catalog/pensums/{pensumCode}",
@@ -1047,7 +1173,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/catalog/pensums/{pensumCode}/courses",
@@ -1060,7 +1187,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "GET /api/catalog/pensums/{pensumCode}/electives",
@@ -1073,7 +1201,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "SHARED"
     },
     {
       "op": "POST /api/catalog/pensums/import",
@@ -1083,7 +1212,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/semaphore/me",
@@ -1093,7 +1224,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/summary",
@@ -1103,7 +1235,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/eligible",
@@ -1113,7 +1246,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/plans",
@@ -1123,7 +1257,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "POST /api/semaphore/me/plans",
@@ -1133,7 +1268,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/semaphore/me/plans/{planId}",
@@ -1143,7 +1279,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "PATCH /api/semaphore/me/plans/{planId}",
@@ -1153,7 +1290,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "DELETE /api/semaphore/me/plans/{planId}",
@@ -1163,7 +1301,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "PUT /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}",
@@ -1173,7 +1312,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "DELETE /api/semaphore/me/plans/{planId}/placements/{pensumItemCode}",
@@ -1183,7 +1323,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWNED"
     },
     {
       "op": "GET /api/users/me",
@@ -1197,7 +1338,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "PATCH /api/users/me",
@@ -1211,7 +1353,8 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "OWN"
     },
     {
       "op": "GET /api/users",
@@ -1221,7 +1364,13 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "email": "an administrator tells accounts apart",
+        "firstName": "an administrator tells accounts apart",
+        "lastName": "an administrator tells accounts apart"
+      }
     },
     {
       "op": "GET /api/users/{userId}",
@@ -1231,7 +1380,13 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {
+        "email": "an administrator tells accounts apart",
+        "firstName": "an administrator tells accounts apart",
+        "lastName": "an administrator tells accounts apart"
+      }
     },
     {
       "op": "PATCH /api/users/{userId}/status",
@@ -1241,7 +1396,9 @@
       ],
       "withoutToken": 401,
       "badToken": 401,
-      "wrongRole": 403
+      "wrongRole": 403,
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /internal/users",

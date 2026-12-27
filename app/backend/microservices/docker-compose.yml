@@ -204,6 +204,8 @@ services:
     container_name: ${KAPP_STACK:-back}-auth-service
     profiles: ["core", "academic", "map", "full"]
     environment:
+      # How long an access token lasts. The e2e stack shortens it to measure what happens when it runs out.
+      KAPP_JWT_TTL: ${KAPP_JWT_TTL:-1h}
       SERVER_PORT: 8081
       # The whole connection string in one variable, and no default: each service reaches
       # the cluster with its OWN account, which has readWrite on its OWN database. Compose
@@ -240,8 +242,9 @@ services:
       KAPP_REQUIRE_EMAIL_VERIFICATION: ${KAPP_REQUIRE_EMAIL_VERIFICATION:-false}
       KAPP_VERIFICATION_LINK_BASE: ${KAPP_VERIFICATION_LINK_BASE:-http://localhost:8080/auth/verify}
 
-      # Leave SPRING_MAIL_HOST blank and verification e-mails are written to the log
-      # instead of sent, which is what makes the flag above safe to turn on locally.
+      # With SPRING_MAIL_HOST blank no e-mail is sent. On a developer's machine the link is written to the
+      # log instead, which is what makes the flag above safe to turn on locally; it takes KAPP_LOCAL_SIGN_IN too.
+      KAPP_LOG_VERIFICATION_LINK: ${KAPP_LOG_VERIFICATION_LINK:-true}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
@@ -298,6 +301,8 @@ services:
     container_name: ${KAPP_STACK:-back}-user-service
     profiles: ["core", "academic", "map", "full"]
     environment:
+      # Empty: everybody is the one invented student. Only the e2e stack names the second one (by e-mail).
+      KAPP_FAKE_SINU_SECOND_STUDENT: ${KAPP_FAKE_SINU_SECOND_STUDENT:-}
       SERVER_PORT: 8082
       MONGODB_URI: ${MONGO_USER_URI:?set it in .env - docs/RUN-LOCALLY.md, or docs/ATLAS-SETUP.md for the team}
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
@@ -331,6 +336,8 @@ services:
     container_name: ${KAPP_STACK:-back}-semaphore-service
     profiles: ["academic", "full"]
     environment:
+      # Empty: everybody is the one invented student. Only the e2e stack names the second one (by e-mail).
+      KAPP_FAKE_SINU_SECOND_STUDENT: ${KAPP_FAKE_SINU_SECOND_STUDENT:-}
       SERVER_PORT: 8083
       MONGODB_URI: ${MONGO_SEMAPHORE_URI:?set it in .env - docs/RUN-LOCALLY.md, or docs/ATLAS-SETUP.md for the team}
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
@@ -410,6 +417,10 @@ services:
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
       # The key one-time codes are hashed under (32 characters or more). Left empty, the service does not start.
       KAPP_LOST_AND_FOUND_CODE_SECRET: ${KAPP_LOST_AND_FOUND_CODE_SECRET:-}
+      # Empty, and then the service tells nobody about their claims: a stack that wants the notices sets the address
+      # of notification-service (and holds the same KAPP_INTERNAL_TOKEN as it).
+      KAPP_NOTIFICATION_SERVICE_URL: ${KAPP_NOTIFICATION_SERVICE_URL:-}
+      KAPP_INTERNAL_TOKEN: ${KAPP_INTERNAL_TOKEN:-}
       KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
     mem_limit: 512m
     healthcheck:
@@ -459,6 +470,8 @@ services:
     container_name: ${KAPP_STACK:-back}-schedule-service
     profiles: ["academic", "full"]
     environment:
+      # Empty: everybody is the one invented student. Only the e2e stack names the second one (by e-mail).
+      KAPP_FAKE_SINU_SECOND_STUDENT: ${KAPP_FAKE_SINU_SECOND_STUDENT:-}
       SERVER_PORT: 8084
       # No database: the timetable is read from SINU (the test SINU until it opens) and never stored.
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json

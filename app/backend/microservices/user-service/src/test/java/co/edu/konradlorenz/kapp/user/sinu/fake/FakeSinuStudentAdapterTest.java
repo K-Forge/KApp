@@ -28,12 +28,31 @@ class FakeSinuStudentAdapterTest {
     @Test
     @DisplayName("every student is the example's: Ingeniería de sistemas, pensum 1015, level 5")
     void everyStudentIsTheExample() {
-        FakeSinuStudentAdapter sinu = new FakeSinuStudentAdapter(new ObjectMapper());
+        FakeSinuStudentAdapter sinu = new FakeSinuStudentAdapter(new ObjectMapper(), "");
 
         SinuStudent expected = new SinuStudent("506", "Ingeniería de sistemas", "1015", 5);
         assertThat(sinu.student("3f8a1c2e-7b4d-4e5a-9c6f-2d1b8e0a4c73", "pepito.perez@konradlorenz.edu.co"))
                 .contains(expected);
         assertThat(sinu.student("6b2d9e40-1c3f-4a57-8e69-0d1f2a3b4c5d", "laura.munoz@konradlorenz.edu.co"))
                 .contains(expected);
+    }
+
+    @Test
+    @DisplayName("the second student's copy is docs/api/sinu/example-second.json, byte for byte")
+    void secondCopyMatchesTheDocs() throws Exception {
+        byte[] copy = new org.springframework.core.io.ClassPathResource(FakeSinuStudentAdapter.SECOND).getContentAsByteArray();
+        byte[] docs = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../../../../docs/api/sinu/example-second.json"));
+        assertThat(copy).as("copy docs/api/sinu/example-second.json to src/main/resources/sinu/").isEqualTo(docs);
+    }
+
+    @Test
+    @DisplayName("named in the property the second student is level 3 of the same pensum, and nobody else changes")
+    void secondStudentIsLevelThree() {
+        FakeSinuStudentAdapter sinu = new FakeSinuStudentAdapter(new ObjectMapper(), "Second@Konradlorenz.edu.co");
+
+        assertThat(sinu.student("u2", "second@konradlorenz.edu.co")).contains(new SinuStudent("506", "Ingeniería de sistemas", "1015", 3));
+        assertThat(sinu.student("u1", "pepito.perez@konradlorenz.edu.co")).contains(new SinuStudent("506", "Ingeniería de sistemas", "1015", 5));
+        assertThat(new FakeSinuStudentAdapter(new ObjectMapper(), "").student("u2", "second@konradlorenz.edu.co"))
+                .contains(new SinuStudent("506", "Ingeniería de sistemas", "1015", 5));
     }
 }

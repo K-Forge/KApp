@@ -81,7 +81,7 @@ jobs:
           # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
           out ios       'app/frontend/mobile/swift/|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           # The journeys read the services, the contracts, the compose file and the scripts that generate the run's secrets.
-          out e2e       'app/backend/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
+          out e2e       'app/backend/|deploy/dev-server/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
           cat "$GITHUB_OUTPUT"
 
@@ -142,6 +142,10 @@ jobs:
       KAPP_PROJECT: kapp-e2e
       # What a server runs: the password routes are closed, and answer 404. The journeys sign in with Microsoft only.
       KAPP_LOCAL_SIGN_IN: "false"
+      # Lost and found tells a person about their claim through notification-service: the ownership test waits for one.
+      KAPP_NOTIFICATION_SERVICE_URL: http://notification-service:8086
+      # A second invented student in the test SINU, so that the ownership test can tell two students' data apart.
+      KAPP_FAKE_SINU_SECOND_STUDENT: estudiante2@kforge.dev
 
     steps:
       - name: Checkout
@@ -150,6 +154,10 @@ jobs:
       # The edge's nginx.conf is generated from routes.json; the file in the repository is what is tested.
       - name: Check the edge's configuration is in step with its routes
         run: python3 app/backend/edge/generate.py --check
+
+      # kapp.sh and agent.sh against stand-ins for docker and tailscale: what they ask for, in what order, with which profiles.
+      - name: Try the dev server's scripts
+        run: bash deploy/dev-server/test-kapp.sh
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -325,6 +333,22 @@ jobs:
       - name: Check the services' logs
         if: ${{ always() }}
         run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs"
+
+      # How long a session that was already issued keeps working after its rights are taken away: its token's own
+      # expiry. auth-service is started again with a one-minute token so the wait is short, after the logs of the
+      # first run were checked, and its logs are checked again.
+      - name: Measure how long an old token lasts
+        working-directory: app/backend/microservices
+        env:
+          KAPP_JWT_TTL: 1m
+          KAPP_E2E_MEASURE_EXPIRY: "true"
+        run: |
+          docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report up -d --no-build --no-deps --wait --wait-timeout 180 auth-service
+          ./mvnw -B -ntp -f ../e2e/pom.xml test -Dtest=RevocationTest
+
+      - name: Check the services' logs after the measurement
+        if: ${{ always() }}
+        run: app/backend/e2e/collect-logs.sh "$RUNNER_TEMP/e2e-logs-after"
 
       - name: Upload the redacted logs
         if: ${{ failure() }}

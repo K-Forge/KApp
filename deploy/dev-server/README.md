@@ -47,6 +47,27 @@ what leaves it. The limits in `compose.yaml` suit a host that is lent for other 
 JVM stays small, and the kernel and the scheduler put the services last. A host with room can
 relax that in `.env`.
 
+## The public entry for the phones, off until somebody opens it
+
+Phones outside the tailnet cannot reach the gateway. The **edge** (`app/backend/edge`) is nginx with the list of routes the phones may
+call and nothing else; `kapp edge on` starts it and opens a Tailscale Funnel on **port 8443** that points to it. Port 443 (the portal) and 8080
+(the gateway, inside the tailnet) are Serve's own and are never touched.
+
+```bash
+kapp edge on         # refuses if 8443 or 127.0.0.1:18443 is taken; pulls the edge, waits until it is healthy, then opens Funnel
+kapp edge off        # closes Funnel first, then stops the edge; shows what Serve still has (443 and 8080 must be there)
+kapp edge status     # whether it is on, the container, and what Funnel and Serve say
+```
+
+- **Do not switch it on** until the access tests (b2, b3) and the limits (c) of #492 are in `develop`, and Brian has said yes.
+- `on` says "On" only after Funnel's status lists port 8443, and undoes everything (no `.edge` left) if anything fails or Funnel hangs (30 s). `off` and `stop` read Funnel's status afterwards: if 8443 is still there, or the status cannot be read, they say `NOT CLOSED`, give the command to run by hand, and exit with an error; the container is stopped anyway.
+- It follows the same rules as the extras: the agent keeps its image on the branch's, `kapp stop` closes the entry first, `kapp start`
+  opens it again if it was on. The agent never switches it off by itself.
+- `off` uses `tailscale funnel --https=8443 off`, never `funnel reset`, which clears the whole configuration.
+- The edge is read-only, has no capability and gains none; its log has the caller's address, the method, a route code, the status and the time.
+- What Funnel tells the edge about the caller's address has to be measured before any per-address limit relies on it: see `app/backend/edge/README.md`.
+- Nothing here runs by itself: the scripts are tried against stand-ins for Docker and Tailscale by `test-kapp.sh` (CI runs it).
+
 ## Users, the semaphore and the timetable, on demand
 
 The map's four services always run. The **extras** - user-service, semaphore-service and

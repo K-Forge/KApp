@@ -25,7 +25,58 @@ class FakeSinuRecordAdapterTest {
 
     private static FakeSinuRecordAdapter on(String instant) {
         return new FakeSinuRecordAdapter(Clock.fixed(Instant.parse(instant), ZoneId.of("America/Bogota")),
-                new ObjectMapper().findAndRegisterModules());
+                new ObjectMapper().findAndRegisterModules(), "");
+    }
+
+    private static final String SECOND_EMAIL = "second@konradlorenz.edu.co";
+    private static final SinuPerson SECOND = new SinuPerson("u2", SECOND_EMAIL);
+
+    private static FakeSinuRecordAdapter withSecond() {
+        return new FakeSinuRecordAdapter(Clock.fixed(Instant.parse("2027-02-10T15:00:00Z"), ZoneId.of("America/Bogota")),
+                new ObjectMapper().findAndRegisterModules(), SECOND_EMAIL);
+    }
+
+    @Test
+    @DisplayName("the second student's copy is docs/api/sinu/example-second.json, byte for byte")
+    void secondCopyMatchesTheDocs() throws Exception {
+        byte[] copy = new ClassPathResource(FakeSinuRecordAdapter.SECOND).getContentAsByteArray();
+        byte[] docs = Files.readAllBytes(Path.of("../../../../docs/api/sinu/example-second.json"));
+        assertThat(copy).as("copy docs/api/sinu/example-second.json to src/main/resources/sinu/").isEqualTo(docs);
+    }
+
+    @Test
+    @DisplayName("named in the property the second student has their own level and record, same pensum, and others keep the first one's")
+    void secondStudentHasTheirOwn() {
+        FakeSinuRecordAdapter sinu = withSecond();
+        var mine = sinu.student(SECOND).orElseThrow();
+        var first = sinu.student(ANYONE).orElseThrow();
+        assertThat(mine.currentLevel()).isEqualTo(3);
+        assertThat(first.currentLevel()).isEqualTo(5);
+        assertThat(mine.pensumCode()).isEqualTo(first.pensumCode());
+        assertThat(sinu.records(SECOND)).isNotEqualTo(sinu.records(ANYONE));
+        assertThat(sinu.records(SECOND)).anyMatch(r -> "PERDIDA".equals(r.status()));
+    }
+
+    @Test
+    @DisplayName("without the property every student is the first one, even one with the second's e-mail")
+    void withoutThePropertyNothingChanges() {
+        FakeSinuRecordAdapter sinu = on("2027-02-10T15:00:00Z");
+        assertThat(sinu.student(SECOND)).isEqualTo(sinu.student(ANYONE));
+        assertThat(sinu.records(SECOND)).isEqualTo(sinu.records(ANYONE));
+    }
+
+    @Test
+    @DisplayName("the cache keeps each person's record apart, whoever is read first")
+    void cacheKeepsPeopleApart() {
+        FakeSinuRecordAdapter sinu = withSecond();
+        var clock = Clock.fixed(Instant.parse("2027-02-10T15:00:00Z"), ZoneId.of("America/Bogota"));
+        for (boolean firstFirst : new boolean[] {true, false}) {
+            var reader = new co.edu.konradlorenz.kapp.semaphore.service.StudentRecordReader(sinu, clock, java.time.Duration.ofMinutes(5));
+            var order = firstFirst ? List.of(ANYONE, SECOND, ANYONE, SECOND) : List.of(SECOND, ANYONE, SECOND, ANYONE);
+            for (SinuPerson who : order) {
+                assertThat(reader.read(who).orElseThrow().student().currentLevel()).isEqualTo(who == ANYONE ? 5 : 3);
+            }
+        }
     }
 
     @Test

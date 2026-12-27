@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRo
 import { provideHttpClient } from '@angular/common/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authGuard, sectionGuard } from './auth.guard';
-import { AuthService } from './auth.service';
+import { AuthService, type Renewal } from './auth.service';
 import { TokenStore } from './token.store';
 
 /** A token decodeJwt reads; nothing here checks its signature. */
@@ -14,7 +14,7 @@ function token(expiresAtMs: number, roles = ['ROLE_STAFF', 'ROLE_ADMIN']): strin
 
 describe('authGuard', () => {
   let store: TokenStore;
-  const renew = vi.fn<() => Promise<boolean>>();
+  const renew = vi.fn<() => Promise<Renewal>>();
 
   const run = () =>
     TestBed.runInInjectionContext(() =>
@@ -56,7 +56,7 @@ describe('authGuard', () => {
     store.start({ accessToken: token(Date.now() - 1_000), refreshToken: 'rt_1' });
     renew.mockImplementation(async () => {
       store.start({ accessToken: token(Date.now() + 3_600_000), refreshToken: 'rt_2' });
-      return true;
+      return 'renewed';
     });
 
     expect(await run()).toBe(true);
@@ -64,7 +64,7 @@ describe('authGuard', () => {
 
   it('sends an expired session to sign in again when it cannot be renewed', async () => {
     store.start({ accessToken: token(Date.now() - 1_000), refreshToken: 'rt_1' });
-    renew.mockResolvedValue(false);
+    renew.mockResolvedValue('ended');
 
     expect(loginReason(await run())).toBe('/login?reason=expired&returnUrl=%2Fdata%2Fusers');
     expect(store.raw()).toBeNull();

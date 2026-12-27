@@ -60,6 +60,8 @@ services:
       KAPP_SEMAPHORE_SERVICE_URL: http://127.0.0.1:8083
       KAPP_SCHEDULE_SERVICE_URL: http://127.0.0.1:8084
       KAPP_MAP_SERVICE_URL: http://127.0.0.1:8085
+      # What sits in front on this host's loopback (`tailscale serve`, the edge): only their X-Forwarded-* count.
+      KAPP_TRUSTED_PROXIES: 127.0.0.1,::1
       # The portal as people open it: the gateway answers that origin only.
       KAPP_CORS_ORIGINS: ${KAPP_DEV_URL:?set KAPP_DEV_URL in .env}
       KAPP_LOG_LEVEL: INFO
@@ -100,8 +102,8 @@ services:
       KAPP_MICROSOFT_CLIENT_IDS: ${KAPP_MICROSOFT_CLIENT_IDS:-}
       KAPP_MICROSOFT_PORTAL_CLIENT_ID: ${KAPP_MICROSOFT_PORTAL_CLIENT_ID:-}
       KAPP_FIRST_ADMINS: ${KAPP_FIRST_ADMINS:-}
-      # Passwords stay on until signing in with Microsoft has been tried here; then `false`.
-      KAPP_LOCAL_SIGN_IN: ${KAPP_LOCAL_SIGN_IN:-true}
+      # Closed: members sign in with Microsoft, and the password routes answer 404.
+      KAPP_LOCAL_SIGN_IN: ${KAPP_LOCAL_SIGN_IN:-false}
       JAVA_OPTS: "-Xmx96m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=48m -XX:MaxMetaspaceSize=160m -Xss512k"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health || exit 1"]
@@ -220,3 +222,18 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  # The public edge (#492): nginx in front of the gateway with the list of routes the phones may reach
+  # (app/backend/edge). Off unless somebody switches it on - `kapp edge on` - and it only listens on this
+  # host's loopback (127.0.0.1:18443): what makes it public is a Tailscale Funnel that `kapp edge on` opens on
+  # port 8443 and `kapp edge off` closes. Read-only, no capability, nothing gained later.
+  edge:
+    <<: *kapp
+    profiles: [edge]
+    image: ${KAPP_DEV_IMAGES:-ghcr.io/k-forge/kapp}-edge:${KAPP_DEV_TAG:?set KAPP_DEV_TAG in .env}
+    container_name: kapp-edge
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp"]
+    mem_limit: 32m
+    memswap_limit: 32m

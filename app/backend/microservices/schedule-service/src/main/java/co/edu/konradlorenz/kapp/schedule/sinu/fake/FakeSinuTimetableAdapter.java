@@ -11,6 +11,7 @@ import co.edu.konradlorenz.kapp.schedule.sinu.SinuTimetablePort;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -44,18 +45,34 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
     /** The example's own copy, which a test keeps identical to docs/api/sinu/example.json. */
     static final String EXAMPLE = "sinu/example.json";
 
+    /** The second invented student, kept apart from the example: only a stack that names their e-mail serves it. */
+    static final String SECOND = "sinu/example-second.json";
+
     /** The invented professor of the example, who teaches two of its sections. */
     static final String PROFESSOR = "DOCENTE EJEMPLO UNO";
 
     private final Clock clock;
     private final Example example;
+    private final Example second;
+    private final String secondEmail;
 
-    public FakeSinuTimetableAdapter(Clock clock, ObjectMapper json) {
+    /**
+     * @param secondStudentEmail the e-mail of the second invented student, or empty, which is the default: then
+     *                           every student is the first one. Only a stack that tests two people apart sets it.
+     */
+    public FakeSinuTimetableAdapter(Clock clock, ObjectMapper json,
+                                    @Value("${kapp.sinu.fake.second-student-email:}") String secondStudentEmail) {
         this.clock = clock;
-        try (InputStream in = new ClassPathResource(EXAMPLE).getInputStream()) {
-            this.example = json.readValue(in, Example.class);
+        this.example = read(json, EXAMPLE);
+        this.secondEmail = secondStudentEmail == null ? "" : secondStudentEmail.trim();
+        this.second = this.secondEmail.isEmpty() ? null : read(json, SECOND);
+    }
+
+    private static Example read(ObjectMapper json, String resource) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
+            return json.readValue(in, Example.class);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the test SINU's timetable " + EXAMPLE, e);
+            throw new UncheckedIOException("Could not read the test SINU's timetable " + resource, e);
         }
     }
 
@@ -80,6 +97,8 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
         if (!period.equals(periodOn(LocalDate.now(clock)))) {
             return Optional.empty();
         }
+        Example example = second != null && person.role() == SinuPerson.Role.STUDENT && secondEmail.equalsIgnoreCase(person.email())
+                ? second : this.example;
         long shift = ChronoUnit.DAYS.between(firstMonday(AcademicPeriod.parse(example.timetable().period())),
                 firstMonday(period));
         List<SinuSection> sections = example.timetable().sections().stream()

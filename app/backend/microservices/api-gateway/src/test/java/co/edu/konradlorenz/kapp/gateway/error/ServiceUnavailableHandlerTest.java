@@ -4,6 +4,9 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
@@ -27,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * port nothing listens on, and map-service at a server that answers too late.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class ServiceUnavailableHandlerTest {
 
     private static final int CLOSED_PORT = closedPort();
@@ -67,6 +71,15 @@ class ServiceUnavailableHandlerTest {
                 .jsonPath("$.timestamp").isNotEmpty()
                 .consumeWith(result -> assertThat(new String(result.getResponseBodyContent()))
                         .doesNotContain("127.0.0.1").doesNotContain(String.valueOf(CLOSED_PORT)));
+    }
+
+    @Test
+    @DisplayName("the log names the route and the kind of failure, never a segment or the query of what was asked")
+    void theLogCarriesNoVariablePartOfTheAddress(CapturedOutput output) {
+        client().get().uri("/api/schedule/me/week/MARKED-CODE-7Q?code=MARKED-CODE-7Q").exchange()
+                .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+
+        assertThat(output.getAll()).contains("route schedule").doesNotContain("MARKED-CODE");
     }
 
     @Test
