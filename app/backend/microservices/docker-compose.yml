@@ -204,6 +204,8 @@ services:
     container_name: ${KAPP_STACK:-back}-auth-service
     profiles: ["core", "academic", "map", "full"]
     environment:
+      # How long an access token lasts. The e2e stack shortens it to measure what happens when it runs out.
+      KAPP_JWT_TTL: ${KAPP_JWT_TTL:-1h}
       SERVER_PORT: 8081
       # The whole connection string in one variable, and no default: each service reaches
       # the cluster with its OWN account, which has readWrite on its OWN database. Compose
