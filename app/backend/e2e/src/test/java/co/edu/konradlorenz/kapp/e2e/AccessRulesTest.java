@@ -161,19 +161,18 @@ class AccessRulesTest {
 
     @Test
     @Order(5)
-    void aPersonWithoutTheRoleIsRefusedEverywhere() {
+    void everyPersonWhoDoesNotHoldTheRoleIsRefused() {
         List<String> problems = new ArrayList<>();
+        int asked = 0;
         for (Operation operation : operations) {
             JsonNode rule = rules.get(operation.key());
             if (rule == null || "OPEN".equals(rule.path("kind").asText())) {
                 continue;
             }
-            Map.Entry<String, Session> outsider = outsiderOf(operation);
             JsonNode expected = rule.path("wrongRole");
-            if (outsider == null) {
-                if (!expected.isNull()) {
-                    problems.add(code(operation));
-                } else if (rule.path("why").asText("").isBlank()) {
+            List<Map.Entry<String, Session>> outsiders = outsidersOf(operation);
+            if (outsiders.isEmpty()) {
+                if (!expected.isNull() || rule.path("why").asText("").isBlank()) {
                     problems.add(code(operation));
                 }
                 continue;
@@ -182,16 +181,60 @@ class AccessRulesTest {
                 problems.add(code(operation));
                 continue;
             }
-            int got = call(operation, outsider.getValue().accessToken()).status();
-            if (got != expected.asInt()) {
-                problems.add(code(operation));
+            // A route that only exists in development answers 404 to everybody before any role is read, and the
+            // gateway limits the password routes per minute: one person proves it.
+            boolean oneIsEnough = "DEVELOPMENT_ONLY".equals(rule.path("kind").asText());
+            for (Map.Entry<String, Session> outsider : outsiders) {
+                asked++;
+                if (call(operation, outsider.getValue().accessToken()).status() != expected.asInt()) {
+                    problems.add(code(operation));
+                    break;
+                }
+                if (oneIsEnough) {
+                    break;
+                }
             }
         }
+        System.out.println("AccessRulesTest outsiders asked: " + asked);
         report("wrong role", problems);
     }
 
+    /** The other half: a rule that is too tight passes every test that only looks for refusals. */
     @Test
     @Order(6)
+    void everyPersonWhoHoldsTheRoleIsLetIn() {
+        List<String> problems = new ArrayList<>();
+        int asked = 0;
+        for (Operation operation : operations) {
+            JsonNode rule = rules.get(operation.key());
+            String kind = rule == null ? "" : rule.path("kind").asText();
+            if (!"ROLES".equals(kind)) {
+                continue;
+            }
+            for (Map.Entry<String, Session> person : people.byRole.entrySet()) {
+                boolean holds = false;
+                for (String role : operation.roles()) {
+                    holds |= person.getValue().has(role);
+                }
+                if (!holds) {
+                    continue;
+                }
+                asked++;
+                int got = call(operation, person.getValue().accessToken()).status();
+                // Whatever the service says about an id that does not exist or a body that is empty, it is not a
+                // refusal of the person, and it is not a crash.
+                if (got == 401 || got == 403 || got >= 500) {
+                    problems.add(code(operation));
+                    break;
+                }
+            }
+        }
+        System.out.println("AccessRulesTest role holders asked: " + asked);
+        report("role holder", problems);
+    }
+
+    @Test
+    @Order(7)
     void theOperationsOpenWithoutASessionAreTheWrittenList() {
         List<String> open = new ArrayList<>();
         for (Operation operation : operations) {
@@ -232,18 +275,19 @@ class AccessRulesTest {
         }
     }
 
-    /** The first person made whose roles share none with the operation's. */
-    private Map.Entry<String, Session> outsiderOf(Operation operation) {
+    /** Everybody who holds none of the roles the contract lists for the operation. */
+    private List<Map.Entry<String, Session>> outsidersOf(Operation operation) {
+        List<Map.Entry<String, Session>> outsiders = new ArrayList<>();
         for (Map.Entry<String, Session> person : people.byRole.entrySet()) {
             boolean shares = false;
             for (String role : operation.roles()) {
                 shares |= person.getValue().has(role);
             }
             if (!shares) {
-                return person;
+                outsiders.add(person);
             }
         }
-        return null;
+        return outsiders;
     }
 
     private static Answer call(Operation operation, String token) {
