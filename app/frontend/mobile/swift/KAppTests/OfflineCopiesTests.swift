@@ -163,6 +163,23 @@ final class OfflineCopiesTests: XCTestCase {
         XCTAssertEqual(later.plans.map(\.id), ["p1"])
     }
 
+    func testPlanearOverAKeptCopyReadsThePlansBeforeCreatingOne() async throws {
+        let stub = try stubSemaphore()
+        let server = try stub.plans.get()
+        stub.plans = .success([])
+        _ = await openSemaphore(stub)
+        stub.semaphore = .failure(.offline)
+        let model = await openSemaphore(stub)
+
+        // The network is back, with a plan the copy does not know.
+        stub.plans = .success(server)
+        await model.startPlanning(defaultName: "Mi plan")
+
+        XCTAssertEqual(model.shownPlan?.id, "p1")
+        XCTAssertEqual(stub.created, 0)
+        XCTAssertNotNil(model.staleSince, "what is drawn is still the copy")
+    }
+
     func testNoSemaforoOrARefusalTakesTheCopyAway() async throws {
         for refusal in [APIError.notFound, .forbidden] {
             let stub = try stubSemaphore()

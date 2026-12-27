@@ -299,7 +299,8 @@ final class SemaphoreModel: PlanStore {
         staleSince = kept.savedAt
         source = (kept.value.semaphore, kept.value.pensum, kept.value.eligible)
         plans = kept.value.plans
-        plansUnread = false
+        // Old plans are shown, never decided on: Planear and a new plan read them again first.
+        plansUnread = true
         redraw()
         return true
     }
