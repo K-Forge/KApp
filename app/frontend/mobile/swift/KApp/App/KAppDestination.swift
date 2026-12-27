@@ -24,38 +24,19 @@ enum KAppDestination: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// The tab's icon: the app's own line drawings, the ones of `Inicio-en-vivo.html`, except Semáforo, which is a
+    /// traffic light and not the four squares drawn there. The active tab is told apart by its pill and its name.
+    var imageName: String {
         switch self {
-        case .profile: "person"
+        case .profile: "PerfilTab"
         case .semaphore: "SemaforoTab"
-        case .home: "house"
-        case .map: "mappin.and.ellipse"
-        case .schedule: "calendar"
+        case .home: "InicioTab"
+        case .map: "MapaTab"
+        case .schedule: "HorarioTab"
         }
     }
 
-    /// Whether `symbol` is an image of the app's own: SF Symbols has no traffic light, and four squares say "menu", not
-    /// "semáforo".
-    var hasOwnIcon: Bool { self == .semaphore }
-
-    /// The tab's icon, in its idle or active form.
-    func icon(active: Bool) -> Image {
-        let name = active ? activeSymbol : symbol
-        return hasOwnIcon ? Image(name) : Image(systemName: name)
-    }
-
-    /// The icon of the active tab. Named one by one because a filled variant is not a rule of SF
-    /// Symbols: "calendar.fill" and "mappin.and.ellipse.fill" do not exist, and an unknown name
-    /// draws nothing at all.
-    var activeSymbol: String {
-        switch self {
-        case .profile: "person.fill"
-        case .semaphore: "SemaforoTabFill"
-        case .home: "house.fill"
-        case .map: "mappin.and.ellipse"
-        case .schedule: "calendar"
-        }
-    }
+    var icon: Image { Image(imageName) }
 
     var colour: Color {
         switch self {

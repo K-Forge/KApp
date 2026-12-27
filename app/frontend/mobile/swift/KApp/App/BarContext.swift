@@ -11,6 +11,7 @@ enum BarContext: Equatable {
     case findRoom
 
     static let findRoomLabel = "Buscar un salón"
+    static let findRoomDetail = "Mapa del campus"
     static let directionsLabel = "Cómo llegar"
 
     /// The context for what Inicio read, at `now`; nil when the role has no map (`hasMap` false), since the capsule
@@ -67,7 +68,7 @@ enum BarContext: Equatable {
     /// What VoiceOver reads: the whole of it, not the summary that fits.
     var spoken: String {
         switch self {
-        case .lesson(let occurrence, _, _): "\(occurrence.courseName). \(line ?? ""). \(Self.directionsLabel)"
+        case .lesson(let occurrence, _, _): "\(CourseName.shown(occurrence.courseName)). \(line ?? ""). \(Self.directionsLabel)"
         case .findRoom: Self.findRoomLabel
         }
     }

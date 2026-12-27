@@ -12,10 +12,7 @@ final class DestinationTests: XCTestCase {
 
     func testEveryTabIconExists() {
         for destination in KAppDestination.allCases {
-            for name in [destination.symbol, destination.activeSymbol] {
-                let image = destination.hasOwnIcon ? UIImage(named: name) : UIImage(systemName: name)
-                XCTAssertNotNil(image, "\(destination) \(name)")
-            }
+            XCTAssertNotNil(UIImage(named: destination.imageName), "\(destination) \(destination.imageName)")
         }
     }
 }
