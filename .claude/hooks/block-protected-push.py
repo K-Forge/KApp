@@ -4,6 +4,10 @@ Exit 0 lets the command run; exit 1 refuses it (the wrapper turns that into exit
 the shell would (shlex, one simple command at a time), so `git -C . push`, `git -c k=v push`, an env prefix,
 `+develop`, `HEAD:develop`, `refs/heads/develop`, `:develop`, `--delete develop`, `--all` and `--mirror` are all
 caught. Pushing a working branch is untouched, and so is `gh pr merge`, which merges on GitHub rather than pushing.
+
+Known false positive: a heredoc read by an interpreter or a shell (`python3 <<'E'`, `bash <<'E'`) is read as
+commands, so a script whose text spells out a push to main or develop is refused. Write that file with the
+Edit or Write tool instead of a heredoc.
 """
 import json
 import re
