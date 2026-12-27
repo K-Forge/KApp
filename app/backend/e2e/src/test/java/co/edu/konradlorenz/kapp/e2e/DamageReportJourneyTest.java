@@ -16,7 +16,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * A damage report from the person who sends it to the day it is fixed: somebody else says it affects them too, and
- * Maintenance validates, starts and resolves it.
+ * Maintenance validates, starts and resolves it. On the way, what only Maintenance may do is asked by the others,
+ * an administrator without the permission among them, and nobody rules on their own report.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -24,6 +25,7 @@ class DamageReportJourneyTest {
 
     private static final String BASE = "/api/damage-reports";
     private static final String DESK = BASE + "/maintenance/reports";
+    private static final String REASON = "{\"reason\":\"No hay nada que arreglar en ese sitio.\"}";
 
     private Session admin;
     private Session author;
@@ -64,6 +66,28 @@ class DamageReportJourneyTest {
         move(reportId, "start", "IN_PROGRESS");
         move(reportId, "resolve", "RESOLVED");
         Api.expect(Api.post(DESK + "/" + reportId + "/start", maintenance.accessToken(), null), 409, "starting a resolved report");
+    }
+
+    @Test
+    @Order(3)
+    void onlyMaintenanceWorksTheDesk() {
+        assertNotNull(reportId, "no report from the steps before");
+        for (String path : new String[] {"", "/" + reportId, "/" + reportId + "/history"}) {
+            Api.expect(Api.get(DESK + path, maintenance.accessToken()), 200, "Maintenance reading the desk");
+            Api.expect(Api.get(DESK + path, author.accessToken()), 403, "the author reading the desk");
+            Api.expect(Api.get(DESK + path, admin.accessToken()), 403, "an administrator without the permission reading the desk");
+        }
+        String fresh = report(author, "P2");
+        for (String move : new String[] {"validate", "start", "resolve", "dismiss"}) {
+            String body = move.equals("dismiss") ? REASON : null;
+            Api.expect(Api.post(DESK + "/" + fresh + "/" + move, author.accessToken(), body), 403, "the author asking to " + move);
+            Api.expect(Api.post(DESK + "/" + fresh + "/" + move, admin.accessToken(), body), 403,
+                    "an administrator without the permission asking to " + move);
+        }
+        Api.expect(Api.post(DESK + "/" + fresh + "/dismiss", maintenance.accessToken(), REASON), 200, "Maintenance dismissing it");
+        Answer mine = Api.get(BASE + "/reports/" + fresh, author.accessToken());
+        assertFalse(mine.json().path("dismissalReason").isNull(), "the author reads why");
+        Api.expect(Api.get(BASE + "/reports/" + fresh, neighbour.accessToken()), 404, "another member reading a dismissed report");
     }
 
     /** A report of `who` on a floor of its own, so that it is not taken for one already open. */
