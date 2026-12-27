@@ -75,11 +75,18 @@ class EdgeHeadersTest {
     }
 
     @Test
-    void theServiceIsToldWhatTheEdgeSawAndItsOwnHost() throws IOException {
+    void theServiceIsToldTheAddressTheProxyWroteAndItsOwnHost() throws IOException {
         JsonNode got = send("GET /api/users/me HTTP/1.1", List.of("Host: caller-wrote-this.example",
                 "X-Forwarded-For: 6.6.6.6, 7.7.7.7"), null).path("headers");
-        assertEquals("127.0.0.1", got.path("x-forwarded-for").asText(), "the address the edge saw, not the one the caller wrote");
+        // From the loopback, where only Funnel is, the header is believed, and only its last address.
+        assertEquals("7.7.7.7", got.path("x-forwarded-for").asText(), "the last address, not the ones before it");
         assertTrue(!got.path("host").asText().contains("caller-wrote-this"), "the host the caller wrote");
+    }
+
+    @Test
+    void withNoAddressNamedTheServiceIsToldTheLoopback() throws IOException {
+        JsonNode got = send("GET /api/users/me HTTP/1.1", List.of(), null).path("headers");
+        assertEquals("127.0.0.1", got.path("x-forwarded-for").asText());
     }
 
     @Test

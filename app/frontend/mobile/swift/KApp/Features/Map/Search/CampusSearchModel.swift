@@ -31,6 +31,10 @@ final class CampusSearchModel {
     private(set) var type: String?
     private(set) var state: SearchState = .idle
     private(set) var shortcuts: [SearchShortcut] = []
+    /// Counts the times something outside the field (the folded bar's "Buscar un salón") asked for it to be focused.
+    private(set) var focusRequests = 0
+
+    func askForFocus() { focusRequests += 1 }
 
     private let search: CampusSearch
     private let pause: Duration

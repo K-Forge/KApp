@@ -37,6 +37,21 @@ final class DamageReportsModelTests: XCTestCase {
         func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.badRequest(nil) }
     }
 
+    /// A map whose buildings wait until they are released.
+    private final class HeldBuildingsMap: MapService, @unchecked Sendable {
+        var gate: [CheckedContinuation<Void, Never>] = []
+        func buildings() async throws -> [Building] {
+            await withCheckedContinuation { gate.append($0) }
+            return [Building(code: "EC", name: "Edificio Central", campus: "Main", floors: [BuildingFloor(code: "P2", name: "Piso 2", level: 2)])]
+        }
+        func release() { gate.forEach { $0.resume() }; gate = [] }
+        func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.badRequest(nil) }
+        func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.badRequest(nil) }
+        func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.badRequest(nil) }
+        func spaceTypes() async throws -> [SpaceType] { [] }
+        func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.badRequest(nil) }
+    }
+
     /// A map whose floor plans wait until they are released.
     private final class SlowMap: MapService, @unchecked Sendable {
         var gate: [CheckedContinuation<Void, Never>] = []
@@ -290,5 +305,28 @@ final class DamageReportsModelTests: XCTestCase {
         XCTAssertEqual(after.map(\.id), ["space-report"])
         XCTAssertEqual(service.asked.count, 2, "start() waited for the reading instead of reading the old place or the new one again")
         XCTAssertEqual(service.asked.last?.spaceCode, "P2-BANOS")
+    }
+
+    /// The reading `open()` started ends while `start()` still waits for the buildings: `start()` must not read the same
+    /// place again. The buildings are held until the reading is over, so the order is the one that used to go wrong.
+    func testTheReadingOfOpenThatEndsWhileStartWaitsForTheBuildingsIsNotRepeated() async throws {
+        let service = Service()
+        service.lists = [.success([report("space-report")])]
+        let map = HeldBuildingsMap()
+        let m = DamageReportsModel(service: service, map: map)
+        m.open(building: "EC", floor: "P2", space: "P2-BANOS")
+        let startReading = Task { await m.start() }
+        // The buildings are being awaited when the gate holds the first continuation.
+        let deadline = Date().addingTimeInterval(10)
+        while map.gate.isEmpty, Date() < deadline { try await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertFalse(map.gate.isEmpty, "start() is waiting for the buildings")
+        // Now the space's reading ends, with the screen's start() still waiting.
+        while m.isOpening, Date() < deadline { try await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertFalse(m.isOpening, "the reading of open() is over")
+        guard case .loaded(let reports, _, _, _) = m.listing else { return XCTFail("\(m.listing)") }
+        XCTAssertEqual(reports.map(\.id), ["space-report"])
+        map.release()
+        await startReading.value
+        XCTAssertEqual(service.asked.count, 1, "the place was read once, not again by start()")
     }
 }

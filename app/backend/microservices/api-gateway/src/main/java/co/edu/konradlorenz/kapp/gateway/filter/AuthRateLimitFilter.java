@@ -1,10 +1,11 @@
 package co.edu.konradlorenz.kapp.gateway.filter;
 
+import io.netty.util.NetUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
+import org.springframework.http.server.PathContainer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -19,13 +20,26 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Throttles the credential endpoints, which are the only ones worth brute-forcing.
+ * Throttles the endpoints that take a credential.
+ *
+ * <p>Two kinds of limit. Per caller and minute, by address, or by the /64 of an IPv6 one. And, for all of them,
+ * a cap on how many are in flight at once, which frees itself as they are answered: it protects the machine
+ * without giving anybody a way to use up everybody's minute. A total per minute exists only for visitor passes,
+ * the one thing here that is a code somebody could guess.
+ *
+ * <p>A caller whose address is the loopback or unknown is one the proxy in front did not name. A limit on that
+ * address would be one limit for everybody, so there is none - except on passwords, which are guessed at and
+ * are closed wherever the public can reach - and it is logged, once a window, so it shows.
  *
  * <p>Deliberately in-memory rather than Redis-backed. Spring Cloud Gateway's
  * {@code RequestRateLimiter} only ships a Redis implementation, because it assumes
@@ -44,45 +58,98 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(AuthRateLimitFilter.class);
     private static final Duration WINDOW = Duration.ofMinutes(1);
 
-    private final int maxAttemptsPerWindow;
+    private final RateLimits limits;
     private final Map<String, Counter> counters = new ConcurrentHashMap<>();
     private final Clock clock;
     private final AtomicReference<Instant> nextSweep = new AtomicReference<>(Instant.MIN);
+    private final AtomicReference<Instant> nextUnnamedWarning = new AtomicReference<>(Instant.MIN);
+    private final AtomicInteger inFlight = new AtomicInteger();
 
     @Autowired
-    public AuthRateLimitFilter(@Value("${kapp.rate-limit.auth-attempts-per-minute:10}") int max) {
-        this(max, Clock.systemUTC());
+    public AuthRateLimitFilter(RateLimits limits) {
+        this(limits, Clock.systemUTC());
     }
 
-    AuthRateLimitFilter(int max, Clock clock) {
-        this.maxAttemptsPerWindow = max;
+    AuthRateLimitFilter(RateLimits limits, Clock clock) {
+        this.limits = limits;
         this.clock = clock;
     }
 
+    /** One count a caller is held to: what it is kept under, and how many it allows in a window. */
+    private record Allowance(String key, int max) {}
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
+        // Decoded, segment by segment and without path parameters: what the routes and the services match, so
+        // that a path written another way is counted like the one it reaches.
+        String path = decoded(exchange.getRequest());
         if (!isCredentialEndpoint(path)) {
             return chain.filter(exchange);
         }
 
         String client = clientKey(exchange.getRequest());
-        if (overLimit(client)) {
-            // A redemption's address holds the pass's code, so the route is named, not the address.
-            log.warn("Rate limit exceeded for {} on {}", client,
-                    isVisitorPassRedemption(path) ? "/auth/visitor-passes/{code}/redeem" : path);
-            return tooManyRequests(exchange);
+        Instant now = clock.instant();
+        forgetEnded(now);
+        // In this order, and stopping at the first that refuses: a request refused for its address spends
+        // nothing of the total.
+        for (Allowance allowance : allowances(path, client, now)) {
+            Counter counter = count(allowance.key(), now);
+            if (counter.hits.incrementAndGet() > allowance.max()) {
+                log.warn("Rate limit exceeded for {} on {}", client,
+                        isVisitorPassRedemption(path) ? "/auth/visitor-passes/{code}/redeem" : path);
+                return tooManyRequests(exchange, Duration.between(now, counter.windowStart.plus(WINDOW)));
+            }
         }
-        return chain.filter(exchange);
+        if (inFlight.incrementAndGet() > limits.concurrent()) {
+            inFlight.decrementAndGet();
+            log.warn("Too many credential requests at once; {} refused", client);
+            return tooManyRequests(exchange, Duration.ofSeconds(1));
+        }
+        return chain.filter(exchange).doFinally(signal -> inFlight.decrementAndGet());
+    }
+
+    private List<Allowance> allowances(String path, String client, Instant now) {
+        boolean named = isNamed(client);
+        if (!named && now.isAfter(nextUnnamedWarning.get())) {
+            nextUnnamedWarning.set(now.plus(WINDOW));
+            log.warn("A caller's address is the loopback or unknown: the proxy in front is not naming callers");
+        }
+        List<Allowance> allowances = new ArrayList<>();
+        if (isVisitorPassRedemption(path)) {
+            if (named) {
+                allowances.add(new Allowance("visitor|" + client, limits.visitorPerAddress()));
+            }
+            allowances.add(new Allowance("code|" + path.toUpperCase(Locale.ROOT), limits.visitorPerCode()));
+            allowances.add(new Allowance("visitors", limits.visitorTotal()));
+        } else if (path.equals("/auth/microsoft")) {
+            if (named) {
+                allowances.add(new Allowance("microsoft|" + client, limits.microsoftPerAddress()));
+            }
+        } else if (path.equals("/auth/refresh")) {
+            if (named) {
+                allowances.add(new Allowance("refresh|" + client, limits.refreshPerAddress()));
+            }
+        } else {
+            allowances.add(new Allowance("password|" + client, limits.authAttemptsPerMinute()));
+        }
+        return allowances;
+    }
+
+    private static String decoded(ServerHttpRequest request) {
+        StringBuilder path = new StringBuilder();
+        for (PathContainer.Element element : request.getPath().pathWithinApplication().elements()) {
+            path.append(element instanceof PathContainer.PathSegment segment ? segment.valueToMatch() : element.value());
+        }
+        return path.toString();
     }
 
     /**
-     * Not {@code /auth/refresh} or {@code /auth/logout}: a refresh token is 32 random bytes, past
-     * guessing at any rate, and a campus behind one public address renews hundreds of sessions an
-     * hour, which a per-address limit would refuse.
+     * Not {@code /auth/logout}: it only ends a session, for whoever holds its token.
      */
     private static boolean isCredentialEndpoint(String path) {
         return path.equals("/auth/microsoft")
+                // A refresh token is past guessing; what this stops is a client renewing in a loop.
+                || path.equals("/auth/refresh")
                 || path.equals("/auth/login")
                 // Replacing a password takes the current one, so it is guessed at like login.
                 || path.equals("/auth/password")
@@ -91,7 +158,7 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
                 // A visitor pass code IS the credential - there is no account behind it -
                 // so redeeming one is guessed at exactly the way a password is. The codes
                 // are eight characters from a 32-letter alphabet, which is far too many to
-                // brute-force at ten attempts a minute, and that is the point.
+                // brute-force at these rates, and that is the point.
                 || isVisitorPassRedemption(path);
     }
 
@@ -100,14 +167,13 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
         return path.startsWith("/auth/visitor-passes/") && path.endsWith("/redeem");
     }
 
-    private boolean overLimit(String client) {
-        Instant now = clock.instant();
-        forgetEnded(now);
-        Counter counter = counters.compute(client, (key, existing) ->
-                existing == null || existing.ended(now)
-                        ? new Counter(now)
-                        : existing);
-        return counter.hits.incrementAndGet() > maxAttemptsPerWindow;
+    private Counter count(String key, Instant now) {
+        return counters.compute(key, (k, existing) ->
+                existing == null || existing.ended(now) ? new Counter(now) : existing);
+    }
+
+    private static boolean isNamed(String client) {
+        return !(client.equals("unknown") || client.startsWith("127.") || client.equals("::1/64"));
     }
 
     /** Once a window, drops the callers whose window ended: every address that ever tried would stay otherwise. */
@@ -136,13 +202,36 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
         if (remote == null) {
             return "unknown";
         }
-        return remote.getAddress() != null ? remote.getAddress().getHostAddress() : remote.getHostString();
+        return perNetwork(remote.getAddress() != null ? remote.getAddress().getHostAddress() : remote.getHostString());
     }
 
-    private static Mono<Void> tooManyRequests(ServerWebExchange exchange) {
+    /** An IPv6 caller holds a whole /64 and can write any address in it, so the /64 is what is counted. */
+    private static String perNetwork(String address) {
+        byte[] bytes = address.indexOf(':') < 0 ? null : NetUtil.createByteArrayFromIpAddressString(address);
+        if (bytes == null || bytes.length != 16) {
+            return address;
+        }
+        if (isLoopback(bytes)) {
+            return "::1/64";
+        }
+        Arrays.fill(bytes, 8, 16, (byte) 0);
+        return NetUtil.bytesToIpAddress(bytes) + "/64";
+    }
+
+    private static boolean isLoopback(byte[] bytes) {
+        for (int i = 0; i < 15; i++) {
+            if (bytes[i] != 0) {
+                return false;
+            }
+        }
+        return bytes[15] == 1;
+    }
+
+    private static Mono<Void> tooManyRequests(ServerWebExchange exchange, Duration wait) {
         var response = exchange.getResponse();
         response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        response.getHeaders().set("Retry-After", String.valueOf(Math.max(1, wait.plusMillis(999).toSeconds())));
         // Matches the shared ApiError envelope the services return.
         String body = """
                 {"timestamp":"%s","status":429,"error":"Too Many Requests",\

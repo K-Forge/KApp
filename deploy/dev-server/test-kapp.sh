@@ -17,6 +17,7 @@ cat > "$work/bin/docker" <<'S'
 echo "docker[${COMPOSE_PROFILES-unset}] $*" >> "$CALLS"
 case "$*" in
   *"ps --format {{.Health}}"*) echo healthy ;;
+  *"ps --format {{.Service}} {{.Health}}"*) cat "$KAPP_DIR/.health" 2>/dev/null || true ;;
   *pull*) [[ -e "$KAPP_DIR/.pull-fails" ]] && exit 1 ;;
   *"up -d edge"*) [[ -e "$KAPP_DIR/.up-fails" ]] && exit 1 ;;
 esac
@@ -157,5 +158,20 @@ reset; touch "$KAPP_DIR/.up-fails"
 kapp edge on && fail "edge on went ahead when the container did not start"
 [[ ! -e "$KAPP_DIR/.edge" ]] || fail ".edge left behind after a failed up"
 never "tailscale funnel --bg"
+
+echo "extras: On only when every one of them is healthy"
+# No waiting: a sleep that returns at once, only for these cases (the timeout stand-in needs the real one).
+mkdir -p "$work/nosleep"; printf '#!/usr/bin/env bash\nexit 0\n' > "$work/nosleep/sleep"; chmod +x "$work/nosleep/sleep"
+printf 'MemAvailable: 8388608 kB\n' > "$work/meminfo"
+extras_with() {
+  reset; printf 'MONGO_USER_URI=x\nMONGO_SEMAPHORE_URI=x\n' >> "$KAPP_DIR/.env"
+  printf '%s\n' "$@" > "$KAPP_DIR/.health"
+  PATH="$work/nosleep:$PATH" KAPP_MEMINFO="$work/meminfo" kapp extras on
+}
+extras_with "user-service healthy" "semaphore-service healthy" "schedule-service healthy"
+grep -q "^On:" "$work/out.txt" || fail "all healthy and it did not say On"
+extras_with "user-service healthy" "semaphore-service healthy" "schedule-service starting"
+grep -q "^On:" "$work/out.txt" && fail "it said On with one of them still starting"
+grep -q "^Still starting" "$work/out.txt" || fail "it did not say it is still starting"
 
 echo "all good"
