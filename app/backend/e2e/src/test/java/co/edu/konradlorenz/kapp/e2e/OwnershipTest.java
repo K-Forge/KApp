@@ -91,8 +91,6 @@ class OwnershipTest {
         // Only an elective slot takes a placement; B is refused at the plan before the slot is looked at.
         planCourse = first(Api.get("/api/catalog/pensums/" + pensum + "/courses?isElectiveSlot=true", a.accessToken()).json())
                 .path("pensumItemCode").asText("SLOT");
-        Api.expect(Api.put("/api/notifications/me/preferences/" + unlockedTopic(), a.accessToken(), "{\"push\":false}"), 200,
-                "A turning a topic off");
 
         // An object A handed in (shared data), one B handed in that A claims, and one whose claim Reception rejects.
         handIn(reception, a);
@@ -104,6 +102,9 @@ class OwnershipTest {
         Api.expect(Api.post("/api/lost-and-found/reception/claims/" + rejected + "/reject", reception.accessToken(),
                 "{\"reason\":\"No coincide con lo guardado.\"}"), 200, "Reception rejecting a claim of A's");
         notificationId = waitForNotification();
+        // After the notice has arrived, so that turning a topic off cannot be what kept it away.
+        Api.expect(Api.put("/api/notifications/me/preferences/" + unlockedTopic(), a.accessToken(), "{\"push\":false}"), 200,
+                "A turning a topic off");
     }
 
     // ---- 1: nothing is left unsaid ----
