@@ -116,7 +116,7 @@ e2e_cleanup() {
   [ -n "$EXPORT" ] || return 0
   if [ -d "$EXPORT/app/backend/microservices" ]; then
     (cd "$EXPORT/app/backend/microservices" \
-      && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false docker compose $E2E_PROFILES down -v --remove-orphans > /dev/null 2>&1)
+      && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false KAPP_NOTIFICATION_SERVICE_URL=http://notification-service:8086 KAPP_FAKE_SINU_SECOND_STUDENT=estudiante2@kforge.dev docker compose $E2E_PROFILES down -v --remove-orphans > /dev/null 2>&1)
   fi
   rm -rf "$EXPORT"
   EXPORT=''
@@ -127,8 +127,8 @@ run_e2e() {
   export_head || return 1
   trap 'e2e_cleanup' EXIT
   trap 'e2e_cleanup; exit 130' INT TERM
-  # KAPP_LOCAL_SIGN_IN=false is what a server runs, as ci.yml sets it: the password routes answer 404.
-  inside() { (cd "$EXPORT" && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false "$@"); }
+  # KAPP_LOCAL_SIGN_IN=false is what a server runs, as ci.yml sets it (with the notice address and the second test student): the password routes answer 404.
+  inside() { (cd "$EXPORT" && KAPP_STACK=e2e KAPP_PROJECT=kapp-e2e KAPP_LOCAL_SIGN_IN=false KAPP_NOTIFICATION_SERVICE_URL=http://notification-service:8086 KAPP_FAKE_SINU_SECOND_STUDENT=estudiante2@kforge.dev "$@"); }
   rc=0
   inside bash -c 'bash scripts/generate-dev-secrets.sh --local-db e2e > app/backend/microservices/.env 2> /dev/null \
     && bash scripts/generate-jwt-keys.sh > /dev/null' || rc=1

@@ -144,6 +144,8 @@ jobs:
       KAPP_LOCAL_SIGN_IN: "false"
       # Lost and found tells a person about their claim through notification-service: the ownership test waits for one.
       KAPP_NOTIFICATION_SERVICE_URL: http://notification-service:8086
+      # A second invented student in the test SINU, so that the ownership test can tell two students' data apart.
+      KAPP_FAKE_SINU_SECOND_STUDENT: estudiante2@kforge.dev
 
     steps:
       - name: Checkout
