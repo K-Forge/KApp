@@ -83,7 +83,7 @@ final class LeaveTests: XCTestCase {
         let previous = lesson("08:00", "10:00", building: "MU")
         let target = ScheduleFixtures.occurrence(room: "405", building: "EC", start: "10:10", end: "12:00", course: "REDES")
         let warning = Leave.warnings([previous, target], walks: [Leave.key(previous, target)!: 15])[0]
-        XCTAssertEqual(warning.text, "Antes de REDES: Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: es probable que llegues tarde.")
+        XCTAssertEqual(warning.text, "Antes de Redes: Entre las dos clases hay 10 min y solo caminar hasta el otro edificio toma unos 15 min: es probable que llegues tarde.")
     }
 
     func testHorarioKnowsTodayByItsClockAcrossMidnight() async {
