@@ -275,7 +275,6 @@ class AccessRulesTest {
         }
     }
 
-    /** The first person made whose roles share none with the operation's. */
     /** Everybody who holds none of the roles the contract lists for the operation. */
     private List<Map.Entry<String, Session>> outsidersOf(Operation operation) {
         List<Map.Entry<String, Session>> outsiders = new ArrayList<>();
