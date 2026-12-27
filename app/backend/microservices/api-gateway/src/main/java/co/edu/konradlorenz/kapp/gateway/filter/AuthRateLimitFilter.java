@@ -57,7 +57,9 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
 
         String client = clientKey(exchange.getRequest());
         if (overLimit(client)) {
-            log.warn("Rate limit exceeded for {} on {}", client, path);
+            // A redemption's address holds the pass's code, so the route is named, not the address.
+            log.warn("Rate limit exceeded for {} on {}", client,
+                    isVisitorPassRedemption(path) ? "/auth/visitor-passes/{code}/redeem" : path);
             return tooManyRequests(exchange);
         }
         return chain.filter(exchange);
