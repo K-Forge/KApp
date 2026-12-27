@@ -16,7 +16,9 @@ struct BrandBand<Trailing: View>: View {
     var subtitle: String?
     @ViewBuilder var trailing: () -> Trailing
 
-    init(title: String, topInset: CGFloat, leading: AnyView? = nil, subtitle: String? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
+    init(title: String, topInset: CGFloat, leading: AnyView? = nil, subtitle: String? = nil, backdrop: BandBackdrop? = nil,
+         @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.backdrop = backdrop
         self.title = title
         self.topInset = topInset
         self.leading = leading
@@ -26,6 +28,8 @@ struct BrandBand<Trailing: View>: View {
 
     /// The band below the status bar. The first card climbs `KMetrics.cardOverlap` back into it.
     static var contentHeight: CGFloat { 80 }
+    /// Something drawn behind the band instead of its purple, which then grows by `extra`.
+    var backdrop: BandBackdrop?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -64,8 +68,21 @@ struct BrandBand<Trailing: View>: View {
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.top, topInset)
         .frame(maxWidth: .infinity, minHeight: topInset + Self.contentHeight, alignment: .top)
-        .background(KColor.brand)
+        .padding(.bottom, backdrop?.extra ?? 0)
+        .background {
+            if let backdrop {
+                GeometryReader { proxy in backdrop.view(topInset + Self.contentHeight - KMetrics.cardOverlap, proxy.size.height) }
+            } else {
+                KColor.brand
+            }
+        }
     }
+}
+
+/// What a screen puts behind its band. `view` is given the height of the band's own row and the whole height.
+struct BandBackdrop {
+    let extra: CGFloat
+    let view: (CGFloat, CGFloat) -> AnyView
 }
 
 extension BrandBand where Trailing == EmptyView {
@@ -86,18 +103,20 @@ struct BandScreen<Trailing: View, Content: View>: View {
     let onRefresh: () async -> Void
     var leading: AnyView?
     var subtitle: String?
+    var backdrop: BandBackdrop?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
     @Environment(\.barScroll) private var barScroll
 
     init(
         title: String, onRefresh: @escaping () async -> Void, leading: AnyView? = nil, subtitle: String? = nil,
-        @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder content: @escaping () -> Content
+        backdrop: BandBackdrop? = nil, @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.onRefresh = onRefresh
         self.leading = leading
         self.subtitle = subtitle
+        self.backdrop = backdrop
         self.trailing = trailing
         self.content = content
     }
@@ -106,7 +125,7 @@ struct BandScreen<Trailing: View, Content: View>: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, leading: leading, subtitle: subtitle, trailing: trailing)
+                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, leading: leading, subtitle: subtitle, backdrop: backdrop, trailing: trailing)
                     VStack(alignment: .leading, spacing: 0) {
                         content()
                     }

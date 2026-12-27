@@ -82,3 +82,56 @@ final class CampusMapTests: XCTestCase {
         XCTAssertEqual(ground.blocks.count, 1)
     }
 }
+
+/// What the map is asked to show, and when there is none.
+@MainActor
+final class CampusMapFocusTests: XCTestCase {
+    private let before = ScheduleFixtures.occurrence(building: "JAAB", start: "08:00", end: "10:00", course: "A")
+    private let next = ScheduleFixtures.occurrence(building: "EC", start: "10:30", end: "12:00", course: "B")
+
+    func testInClassItIsItsBuildingAndBeforeLeavingAlsoTheOneTheyComeFrom() {
+        let inClass = CampusMapFocus.make(.inClass(next, minutesLeft: 10, progress: 0.5, event: nil, next: nil), today: [before, next])
+        XCTAssertEqual(inClass, CampusMapFocus(target: "EC", color: next.color))
+        let leaving = CampusMapFocus.make(
+            .startingSoon(next, startsIn: 20, leaveIn: 16, walkMinutes: 4, progress: 0.3, event: nil), today: [before, next]
+        )
+        XCTAssertEqual(leaving, CampusMapFocus(target: "EC", origin: "JAAB", color: next.color))
+    }
+
+    func testWithNothingToPointAtItIsTheWholeCampus() {
+        for state in [NowState.unknown, .free(next: next, freeMinutes: 200), .doneForToday(next: nil), .noClassesToday(next: nil)] {
+            XCTAssertEqual(CampusMapFocus.make(state, today: [before, next]), CampusMapFocus())
+        }
+    }
+
+    func testAMapThatDoesNotAnswerIsNoMapAndIsAskedAgain() async {
+        let service = GroundlessMap()
+        let model = CampusMapModel(service: service)
+        await model.load()
+        XCTAssertNil(model.geometry)
+        await model.load()
+        XCTAssertEqual(service.asked, 2)
+    }
+
+    func testAtAccessibilitySizesThereIsNoMapAndWithLargeTextASmallerOne() {
+        XCTAssertNil(CampusBackdrop.extraHeight(.accessibility1))
+        XCTAssertEqual(CampusBackdrop.extraHeight(.xxLarge), 130)
+        XCTAssertEqual(CampusBackdrop.extraHeight(.large), 190)
+    }
+}
+
+/// A map service that has no buildings to give.
+private final class GroundlessMap: MapService {
+    private(set) var asked = 0
+
+    func buildings() async throws -> [Building] {
+        asked += 1
+        throw APIError.offline
+    }
+
+    func space(room: String, buildingCode: String) async throws -> SpaceDetail { throw APIError.notFound }
+    func floor(building: String, floor: String, etag: String?) async throws -> Conditional<FloorPlan> { throw APIError.notFound }
+    func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
+    func spaceTypes() async throws -> [SpaceType] { [] }
+    func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
+}

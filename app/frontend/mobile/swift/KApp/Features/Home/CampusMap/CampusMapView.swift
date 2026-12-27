@@ -13,11 +13,15 @@ struct CampusMapFocus: Equatable {
 struct CampusMapView: View {
     let geometry: CampusMapGeometry
     let focus: CampusMapFocus
+    /// The top of the view that something else is written over: the framing stays below it.
+    var covered: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let frame = geometry.frame(target: focus.target, origin: focus.origin)
-        CampusMapCanvas(geometry: geometry, focus: focus, frame: frame)
+        CampusMapCanvas(geometry: geometry, focus: focus, frame: frame, covered: covered)
+            // Inicio is drawn again each minute; the picture only when what it shows changes.
+            .equatable()
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: frame)
             .accessibilityElement()
             .accessibilityLabel(Self.spoken(geometry, focus))
@@ -34,10 +38,15 @@ struct CampusMapView: View {
 }
 
 /// The drawing. `Animatable` so the frame glides to the next one.
-struct CampusMapCanvas: View, Animatable {
+struct CampusMapCanvas: View, Animatable, Equatable {
     let geometry: CampusMapGeometry
     let focus: CampusMapFocus
     var frame: CampusFrame
+    var covered: CGFloat = 0
+
+    nonisolated static func == (a: CampusMapCanvas, b: CampusMapCanvas) -> Bool {
+        MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.geometry == b.geometry }
+    }
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
         get { AnimatablePair(frame.side, AnimatablePair(frame.x, frame.y)) }
@@ -51,6 +60,9 @@ struct CampusMapCanvas: View, Animatable {
     var body: some View {
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Self.ground))
+            // Everything is laid out in what is left below the covered top, and drawn past it.
+            context.translateBy(x: 0, y: covered)
+            let size = CGSize(width: size.width, height: max(size.height - covered, 1))
             context.fill(path(geometry.blocks, size), with: .color(Self.block))
             for shape in geometry.buildings {
                 let lit = shape.code == focus.target
@@ -92,7 +104,7 @@ struct CampusMapCanvas: View, Animatable {
         let below = frame.place(CGPoint(x: shape.bounds.midX, y: shape.bounds.maxY), in: size)
         let x = min(max(below.x - measured.width / 2, 8), size.width - measured.width - 8)
         let box = CGRect(x: x, y: below.y + 8, width: measured.width, height: measured.height)
-        context.fill(Path(roundedRect: box.insetBy(dx: -6, dy: -3), cornerRadius: 8), with: .color(Self.ground.opacity(0.88)))
+        context.fill(Path(roundedRect: box.insetBy(dx: -6, dy: -3), cornerRadius: 8), with: .color(Self.ground))
         context.draw(text, in: box)
     }
 }
