@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
 /**
- * The professor, from the sign-in to the room of a class they teach.
+ * The professor, from the sign-in to the room of a class they teach, and what is not theirs: the semáforo and the
+ * administrator's desk. Every refusal is asked next to the same request by whoever may make it, so a route
+ * written wrong cannot pass for a refused one.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ProfessorJourneyTest {
@@ -87,6 +89,25 @@ class ProfessorJourneyTest {
             }
         }
         fail("No class of that day names a room and a building");
+    }
+
+    @Test
+    void theSemaphoreIsTheStudents() {
+        for (String path : List.of("/api/semaphore/me", "/api/semaphore/me/summary", "/api/semaphore/me/plans")) {
+            Api.expect(Api.get(path, student.accessToken()), 200, "a student asking " + path);
+            Api.expect(Api.get(path, professor.accessToken()), 403, "a professor asking " + path);
+        }
+    }
+
+    @Test
+    void theAdministratorsDeskIsNotTheirs() {
+        for (String path : List.of("/api/users", "/auth/admin/visitor-passes")) {
+            Api.expect(Api.get(path, admin.accessToken()), 200, "the administrator asking " + path);
+            Api.expect(Api.get(path, professor.accessToken()), 403, "a professor asking " + path);
+        }
+        // An empty building: the administrator gets as far as being told it is not valid, and nothing is written.
+        Api.expect(Api.post("/api/map/buildings", admin.accessToken(), "{}"), 400, "the administrator sending an empty building");
+        Api.expect(Api.post("/api/map/buildings", professor.accessToken(), "{}"), 403, "a professor writing on the map");
     }
 
     private static JsonNode schedule(Session who) {
