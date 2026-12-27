@@ -1,6 +1,6 @@
 # Core State
 
-> Owner: Core. As of 2026-12-26 in the evening, `develop` at `696c18c`.
+> Owner: Core. As of 2026-12-26 at night, `develop` at `bb41996`.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and gives each worker session its next purpose. Decisions are recorded in issues, pull requests or ADRs.
@@ -46,10 +46,22 @@ opens.
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | #135 the real Microsoft sign-in with MSAL (#507). On Brian's iPhone it starts, through Microsoft Authenticator | The new bottom bar, then the live Inicio (#496) in four pieces: the model of "now", the top bar, the body, the campus map. Then what Android has and iOS does not |
-| Backend | #492 the public entrance. Every service checks a token's issuer and audience (#506); next, authorize before reading the body, and every operation against its access rule (#505) | Someone else's data and what each answer shows, then limits, the route list and the entrance itself, off by default. Then the rest of #57 |
-| Kotlin | On hold, session open. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The live Inicio, copied from iOS once it is polished; #499, #416, #469, #396, #393, #462, #465 |
+| Swift | The new bottom bar (#516, in review). The Microsoft sign-in with MSAL is in (#507, #513) and starts on Brian's iPhone through Microsoft Authenticator; it cannot finish there until the public entrance is open | The live Inicio (#496) in four pieces: the model of "now", the top bar, the body, the campus map. Then what Android has and iOS does not. Brian asks this session directly for the details he sees while trying the app |
+| Backend | #492 the public entrance, see below | Then the rest of #57 |
+| Kotlin | On hold, session open. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The bottom bar's changes and the live Inicio, copied from iOS once they are polished; #499, #416, #469, #396, #393, #462, #465 |
 | Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
+
+**The public entrance (#492)** lets the phones reach the dev server without a VPN. It is an nginx that lets through only
+the routes and headers the apps use, and it is off until Brian says so. Everything below has to be in `develop` first:
+
+| Piece | State |
+|---|---|
+| Tokens: issuer and audience checked by every service | Done (#506) |
+| The role is checked before the body is read, and every operation is tested against its access rule | Done (#512, #505) |
+| The list of routes and the nginx configuration | Done (#518) |
+| The switch on the dev server, `kapp edge on` and `off` | In review (#519) |
+| Someone else's data, forged headers and withdrawn permissions, each with its test | Next |
+| Limits on requests, connections and sign-in attempts | Last |
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
 "also affects me" and no shared engine for votes and comments yet (#397). Photos wait for the file storage.
@@ -95,7 +107,7 @@ On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #40
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
 On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476, #478 to #491,
-#493, #495, #497, #498 and #500 to #504. Issues closed: #47, #137, #417, #424, #456,
+#493, #495, #497, #498, #500 to #515, #517 and #518. Issues closed: #47, #137, #417, #424, #456,
 #459 and #494.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
@@ -113,10 +125,16 @@ On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #47
   session, goes through `lockf -k /tmp/kapp-simulator.lock xcodebuild test … -parallel-testing-enabled NO`.
 - The iOS app is registered in the test tenant since 2026-12-26, so MSAL on iOS (#135) can go on.
 
+- **Pushes to `main` and `develop` are refused on this computer** by a git hook and a Claude hook (#514), and
+  `direct-push.yml` flags a push that has no pull request (#517). Images are built only on `develop` (#517).
+- **`scripts/verify.sh` runs CI's checks locally** and publishes the `local/verify` status (#515). The backend and
+  end-to-end jobs need Docker running and have not been tried through it yet.
+- **Only Brian writes to the repository** since 2026-12-26. The rest of the team reads.
+
 ## Waiting on Brian
 
 - **The phones**: both are connected and take the app. Pending: a second Android phone to compare, and a complete
-  Microsoft sign-in with the `preview` build.
+  Microsoft sign-in, which on the iPhone waits for the public entrance.
 - **The university's word on animating the K** (#496): it is its logo.
 - **Opening the public entrance** (#492): Core tells him before anything changes on the server.
 - **Matching rooms on the plan**, once the-hive is ready: Edificio Central has 71 teaching rooms
