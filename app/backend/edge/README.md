@@ -21,4 +21,20 @@ What the configuration does, besides listing routes:
 - nginx's own errors (bad request, too slow, too large) come in the same JSON envelope, with nothing of the server in them.
 - Logs the caller's address, the method, a route code (`rNNN`, never the path: a visitor's pass code is in one), the status and the time. No query, no `Authorization`, no body.
 
-The address the edge sees behind Tailscale Funnel is Funnel's own process until the client address is measured and trusted; do not build a per-address limit on it before that.
+## The caller's address, and the limits
+
+Funnel reaches the edge from the loopback and replaces `X-Forwarded-For` with the address of the connection, so the edge takes that header from the loopback and from nowhere else.
+This comes from reading Tailscale's code (`ipn/ipnlocal/serve.go`), not from a measurement.
+
+| Limit | Value | Over it |
+|---|---|---|
+| Requests per address | 50 a second, bursts of 500 | 429 with `Retry-After` |
+| Requests in flight per address | 200 | 429 with `Retry-After` |
+| Requests in flight in all | 400 | 429 with `Retry-After` |
+
+The limits are wide because many phones share the campus's address. A caller left with the loopback address has no per-address limit: it would be one limit for everybody.
+
+**First check after turning the edge on, before anything else.** From a phone on mobile data, send one request with an invented header (`X-Forwarded-For: 203.0.113.99`) and read `docker logs kapp-edge`:
+the line must show the phone's public address, not `127.0.0.1`, not a `100.x` address and not the invented one. If it does not, turn the edge off (`kapp edge off`, or `tailscale funnel --https=8443 off`).
+
+The log therefore holds the callers' full addresses. It stays only in the container's rotated log (10 MB, three files).
