@@ -42,13 +42,15 @@ struct PrimaryButton: View {
                 } else if let systemImage {
                     Image(systemName: systemImage)
                 }
-                // Two lines at most, centred: at accessibility sizes a label is wrapped, not cut with an ellipsis.
-                Text(title).font(KType.rowTitle).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                // Three lines at most, centred: at accessibility sizes a label is wrapped, not cut with an ellipsis.
+                Text(title).font(KType.rowTitle).lineLimit(3).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(KColor.onAction)
             .padding(.horizontal, 18)
+            .padding(.vertical, 8)
             .frame(maxWidth: fullWidth ? .infinity : nil)
-            .frame(height: height)
+            // At least this high: with large text the button grows instead of cutting its label.
+            .frame(minHeight: height)
             .background(KColor.actionFill.opacity(isEnabled ? 1 : 0.55))
             .clipShape(RoundedRectangle(cornerRadius: KMetrics.buttonRadius, style: .continuous))
         }
