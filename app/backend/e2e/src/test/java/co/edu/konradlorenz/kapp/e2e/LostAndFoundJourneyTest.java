@@ -40,8 +40,10 @@ class LostAndFoundJourneyTest {
     void signIn() {
         admin = Api.signIn("administrativo");
         reception = People.given(admin, "recepcion", "ROLE_STAFF", "ROLE_RECEPTION");
-        finder = Api.signIn("estudiante");
-        owner = Api.signIn("estudiante2");
+        // Not the two students OwnershipTest watches: the desk's moves send notices to whoever is in them, some
+        // time later, and a notice that lands in the middle of that test reads there as something changed.
+        finder = Api.signIn("profesor");
+        owner = People.given(admin, "personal", "ROLE_STAFF", null);
     }
 
     @Test
@@ -92,10 +94,10 @@ class LostAndFoundJourneyTest {
         assertNotNull(claimId, "no claim from the steps before");
         for (String path : new String[] {"/reception/items", "/reception/claims", "/reception/items/" + itemId + "/history"}) {
             Api.expect(Api.get(BASE + path, reception.accessToken()), 200, "Reception asking " + path);
-            Api.expect(Api.get(BASE + path, finder.accessToken()), 403, "a student asking " + path);
+            Api.expect(Api.get(BASE + path, finder.accessToken()), 403, "the finder asking " + path);
             Api.expect(Api.get(BASE + path, admin.accessToken()), 403, "an administrator without the permission asking " + path);
         }
-        Api.expect(Api.post(BASE + "/reception/handin-codes", owner.accessToken(), null), 403, "a student making a hand-in code");
+        Api.expect(Api.post(BASE + "/reception/handin-codes", owner.accessToken(), null), 403, "the owner making a hand-in code");
         Api.expect(Api.post(BASE + "/items", finder.accessToken(), handIn(handInCode)), 403, "a hand-in code used again");
     }
 
@@ -116,7 +118,7 @@ class LostAndFoundJourneyTest {
     @Test
     @Order(6)
     void twoPeopleClaimOneObjectAndOnlyTheirOwnCodeServesEachOne() {
-        Session rival = Api.signIn("profesor");
+        Session rival = People.given(admin, "mantenimiento", "ROLE_STAFF", "ROLE_MAINTENANCE");
         Answer handedIn = Api.post(BASE + "/items", finder.accessToken(), handIn(newHandInCode()));
         Api.expect(handedIn, 201, "handing a second object in");
         String item = handedIn.json().path("id").asText();
