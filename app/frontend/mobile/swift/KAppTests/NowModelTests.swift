@@ -167,6 +167,13 @@ final class NowModelTests: XCTestCase {
         XCTAssertEqual(current, databases)
     }
 
+    func testADayWhereNoHourCanBeReadNeverSaysThereAreNoClasses() {
+        let broken = [lesson("A", "??", "10:00"), lesson("B", "", "12:00")]
+        let now = calendar.calendar.date(from: DateComponents(year: 2026, month: 9, day: 21, hour: 12))!
+        let text = NowText.make(state(12, 0, weeks(broken)), now: now, calendar: calendar) { _ in "" }
+        XCTAssertEqual(text.headline, NowText.unknownHeadline)
+    }
+
     // MARK: - Events
 
     private let fair = NowEvent(name: "Feria de clubes", startMinute: 13 * 60, endMinute: 15 * 60 + 30, place: "Edificio Central")
