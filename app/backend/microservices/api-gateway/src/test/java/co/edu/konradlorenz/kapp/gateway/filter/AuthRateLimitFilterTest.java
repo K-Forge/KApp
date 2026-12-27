@@ -11,6 +11,11 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,8 +38,9 @@ class AuthRateLimitFilterTest {
         assertThat(AuthRateLimitFilter.clientKey(login(new InetSocketAddress("127.0.0.1", 50000))))
                 .isEqualTo("127.0.0.1");
         assertThat(AuthRateLimitFilter.clientKey(MockServerHttpRequest.post("/auth/login")
-                .header("X-Forwarded-For", "100.73.35.53, 127.0.0.1").build()))
-                .isEqualTo("100.73.35.53");
+                .remoteAddress(new InetSocketAddress("127.0.0.1", 50000))
+                .header("X-Forwarded-For", "100.73.35.53").build()))
+                .isEqualTo("127.0.0.1");
     }
 
     @Test
@@ -75,5 +81,39 @@ class AuthRateLimitFilterTest {
         }
 
         assertThat(output.getAll()).contains("/auth/visitor-passes/{code}/redeem").doesNotContain("MARKED-CODE");
+    }
+
+    @Test
+    @DisplayName("a caller whose window ended is forgotten, not kept for as long as the gateway runs")
+    void endedWindowsAreForgotten() {
+        AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+        Clock clock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(10, clock);
+        for (int caller = 1; caller <= 50; caller++) {
+            attempt(filter, "10.0.0." + caller);
+        }
+        assertThat(filter.counted()).isEqualTo(50);
+        now.set(now.get().plusSeconds(61));
+        attempt(filter, "10.0.1.1");
+        assertThat(filter.counted()).isEqualTo(1);
+    }
+
+    private static void attempt(AuthRateLimitFilter filter, String from) {
+        filter.filter(MockServerWebExchange.from(login(new InetSocketAddress(from, 50000))), e -> Mono.empty()).block();
     }
 }

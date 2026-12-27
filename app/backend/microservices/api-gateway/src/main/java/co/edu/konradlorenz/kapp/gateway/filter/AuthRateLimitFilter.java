@@ -2,6 +2,7 @@ package co.edu.konradlorenz.kapp.gateway.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
@@ -15,11 +16,13 @@ import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Throttles the credential endpoints, which are the only ones worth brute-forcing.
@@ -43,9 +46,17 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
 
     private final int maxAttemptsPerWindow;
     private final Map<String, Counter> counters = new ConcurrentHashMap<>();
+    private final Clock clock;
+    private final AtomicReference<Instant> nextSweep = new AtomicReference<>(Instant.MIN);
 
+    @Autowired
     public AuthRateLimitFilter(@Value("${kapp.rate-limit.auth-attempts-per-minute:10}") int max) {
+        this(max, Clock.systemUTC());
+    }
+
+    AuthRateLimitFilter(int max, Clock clock) {
         this.maxAttemptsPerWindow = max;
+        this.clock = clock;
     }
 
     @Override
@@ -90,30 +101,37 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     }
 
     private boolean overLimit(String client) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
+        forgetEnded(now);
         Counter counter = counters.compute(client, (key, existing) ->
-                existing == null || existing.windowStart.plus(WINDOW).isBefore(now)
+                existing == null || existing.ended(now)
                         ? new Counter(now)
                         : existing);
         return counter.hits.incrementAndGet() > maxAttemptsPerWindow;
     }
 
+    /** Once a window, drops the callers whose window ended: every address that ever tried would stay otherwise. */
+    private void forgetEnded(Instant now) {
+        Instant due = nextSweep.get();
+        if (now.isAfter(due) && nextSweep.compareAndSet(due, now.plus(WINDOW))) {
+            counters.values().removeIf(counter -> counter.ended(now));
+        }
+    }
+
+    int counted() {
+        return counters.size();
+    }
+
     /**
-     * Prefers {@code X-Forwarded-For} because in any real deployment a reverse proxy
-     * terminates TLS in front of this, and the socket address would otherwise be the
-     * proxy for every caller alike.
+     * The request's remote address, and never {@code X-Forwarded-For} itself: behind a trusted proxy
+     * {@code TrustedProxyHeaderTransformer} has already put the caller there, and from anyone else the header
+     * is whatever the caller wrote.
      *
-     * <p>With {@code forward-headers-strategy: framework} that header never gets here:
-     * Spring applies it to the remote address and removes it. The address it leaves is
-     * unresolved - a host string with no {@code InetAddress} behind it - so it is read as
-     * a string. Reading its {@code InetAddress} answered every request through a proxy
-     * with a 500, the login included.
+     * <p>The address the transformer leaves is unresolved - a host string with no {@code InetAddress} behind it -
+     * so it is read as a string. Reading its {@code InetAddress} answered every request through a proxy with a
+     * 500, the login included.
      */
     static String clientKey(ServerHttpRequest request) {
-        String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
         InetSocketAddress remote = request.getRemoteAddress();
         if (remote == null) {
             return "unknown";
@@ -143,6 +161,10 @@ public class AuthRateLimitFilter implements WebFilter, Ordered {
     private record Counter(Instant windowStart, AtomicInteger hits) {
         Counter(Instant windowStart) {
             this(windowStart, new AtomicInteger());
+        }
+
+        boolean ended(Instant now) {
+            return windowStart.plus(WINDOW).isBefore(now);
         }
     }
 }
