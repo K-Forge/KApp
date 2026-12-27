@@ -90,6 +90,28 @@ class DamageReportJourneyTest {
         Api.expect(Api.get(BASE + "/reports/" + fresh, neighbour.accessToken()), 404, "another member reading a dismissed report");
     }
 
+    @Test
+    @Order(4)
+    void nobodyRulesOnTheirOwnReport() {
+        String own = report(maintenance, "P3");
+        Api.expect(Api.post(DESK + "/" + own + "/validate", maintenance.accessToken(), null), 409, "validating one's own report");
+        Api.expect(Api.post(DESK + "/" + own + "/dismiss", maintenance.accessToken(), REASON), 409, "dismissing one's own report");
+    }
+
+    @Test
+    @Order(5)
+    void onlyTheAuthorTakesAReportBackAndOnlyWhileNobodyJoined() {
+        String alone = report(author, "P4");
+        Api.expect(Api.post(BASE + "/reports/" + alone + "/withdraw", neighbour.accessToken(), null), 404,
+                "another person withdrawing it");
+        Api.expect(Api.put(BASE + "/reports/" + alone + "/affected", neighbour.accessToken(), null), 200, "somebody joining it");
+        Api.expect(Api.post(BASE + "/reports/" + alone + "/withdraw", author.accessToken(), null), 409,
+                "withdrawing what somebody joined");
+        Api.expect(Api.delete(BASE + "/reports/" + alone + "/affected", neighbour.accessToken()), 200, "leaving it again");
+        Api.expect(Api.post(BASE + "/reports/" + alone + "/withdraw", author.accessToken(), null), 200, "the author withdrawing it");
+        Api.expect(Api.get(BASE + "/reports/" + alone, neighbour.accessToken()), 404, "another member reading a withdrawn report");
+    }
+
     /** A report of `who` on a floor of its own, so that it is not taken for one already open. */
     private static String report(Session who, String floor) {
         Answer categories = Api.get(BASE + "/categories", who.accessToken());
