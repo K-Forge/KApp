@@ -1,5 +1,5 @@
 {
-  "comment": "One rule per operation of docs/api/*.openapi.yaml, written by hand and reviewed: an operation without a rule fails AccessRulesTest, and so does a rule whose roles differ from the contract's x-roles. One expected status per case; never two. Every ROLES rule also says whose data it touches: OWN (the caller's, from the token), OWNED (takes an id of something with an owner), STAFF (a role that legitimately sees others') or SHARED (the same for everyone). OwnershipTest fails on a rule without it.",
+  "comment": "One rule per operation of docs/api/*.openapi.yaml, written by hand and reviewed: an operation without a rule fails AccessRulesTest, and so does a rule whose roles differ from the contract's x-roles. One expected status per case; never two. Every ROLES rule also says whose data it touches: OWN (the caller's, from the token), OWNED (takes an id of something with an owner), STAFF (a role that legitimately sees others') or SHARED (the same for everyone). OwnershipTest fails on a rule without it. A STAFF rule also writes in `personal` each field about a person that its role needs in a response, and why; one that shows up and is not written fails OwnershipTest.",
   "operations": [
     {
       "op": "POST /auth/microsoft",
@@ -46,7 +46,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /auth/admin/accounts/{userId}",
@@ -57,7 +58,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /auth/visitor-passes/{code}/redeem",
@@ -75,7 +77,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /auth/admin/visitor-passes",
@@ -87,7 +90,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /auth/admin/visitor-passes/{code}",
@@ -99,7 +103,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /auth/login",
@@ -293,7 +298,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}",
@@ -304,7 +310,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/damage-reports/maintenance/reports/{reportId}/history",
@@ -315,7 +322,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/validate",
@@ -326,7 +334,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/start",
@@ -337,7 +346,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/resolve",
@@ -348,7 +358,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/damage-reports/maintenance/reports/{reportId}/dismiss",
@@ -359,7 +370,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/categories",
@@ -475,7 +487,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/reception/items",
@@ -486,7 +499,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/reception/items/{itemId}/history",
@@ -497,7 +511,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/lost-and-found/reception/claims",
@@ -508,7 +523,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/confirm",
@@ -519,7 +535,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/release",
@@ -530,7 +547,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/claims/{claimId}/reject",
@@ -541,7 +559,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /api/lost-and-found/reception/deliveries",
@@ -552,7 +571,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings",
@@ -580,7 +600,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings/{code}",
@@ -608,7 +629,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/buildings/{code}",
@@ -619,7 +641,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/buildings/{code}/floors/{floorCode}",
@@ -681,7 +704,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/spaces/search",
@@ -709,7 +733,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/spaces/{code}",
@@ -737,7 +762,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/spaces/{code}",
@@ -748,7 +774,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/space-types",
@@ -776,7 +803,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "PUT /api/map/space-types/{typeCode}",
@@ -787,7 +815,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "DELETE /api/map/space-types/{typeCode}",
@@ -798,7 +827,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/campuses",
@@ -860,7 +890,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/map/campuses/{campus}/survey",
@@ -888,7 +919,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/notifications/me",
@@ -1162,7 +1194,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/semaphore/me",
@@ -1313,7 +1346,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "GET /api/users/{userId}",
@@ -1324,7 +1358,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "PATCH /api/users/{userId}/status",
@@ -1335,7 +1370,8 @@
       "withoutToken": 401,
       "badToken": 401,
       "wrongRole": 403,
-      "data": "STAFF"
+      "data": "STAFF",
+      "personal": {}
     },
     {
       "op": "POST /internal/users",
