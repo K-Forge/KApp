@@ -73,8 +73,8 @@ class VisitorJourneyTest {
         JsonNode claims = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(visitor.accessToken().split("\\.")[1]));
         assertTrue(claims.path("exp").asLong() <= Instant.now().getEpochSecond() + ONE_DAY,
                 "and the token itself ends within that day");
-        // The session's own token is not a way to another one.
-        Api.expect(Api.refresh(visitor.accessToken()), 401, "renewing with the visit's access token");
+        // The session's own token is not a way to another one: it is not even the shape of a token that renews.
+        Api.expect(Api.refresh(visitor.accessToken()), 400, "renewing with the visit's access token");
     }
 
     @Test
