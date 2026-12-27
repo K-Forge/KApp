@@ -360,7 +360,7 @@ The session, in `data/session/`:
 
 ## Running against the dev server
 
-the-hive runs `develop` with the real services, at `https://kapp.example.org` (see the
+LABB runs `develop` with the real services, at `https://kapp.example.org` (see the
 [dev server's README](../../../../deploy/dev-server/README.md)). `kapp.example.org` stands for its
 address, which is not written in this public repository: Brian gives it to you privately. It is
 reachable only through the team's Tailscale network, and it signs in only with Microsoft: no fake

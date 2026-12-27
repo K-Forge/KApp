@@ -46,7 +46,7 @@ Prism mocks, so client and server progress in parallel.
 | API contract | Hand-written OpenAPI 3.1 in `docs/api/`, served as Prism mocks |
 | Testing | JUnit 5 + Testcontainers |
 | Build | Maven multi-module |
-| Deployment | Docker Compose locally; **Kubernetes** (kind locally, and in production) is backend phase 6 (#59). The dev server on the-hive follows `develop`; its images are built when a pull request merges there |
+| Deployment | Docker Compose locally; **Kubernetes** (kind locally, and in production) is backend phase 6 (#59). The dev server on LABB follows `develop`; its images are built when a pull request merges there |
 | Package manager | pnpm |
 
 ---
@@ -91,7 +91,7 @@ KApp/
 │       └── mobile/
 │           ├── kotlin/              # Android
 │           └── swift/               # iOS
-├── deploy/dev-server/               # The dev server on the-hive: compose and the agent that follows a branch
+├── deploy/dev-server/               # The dev server on LABB: compose and the agent that follows a branch
 ├── docs/
 │   ├── api/                         # OpenAPI contracts — the source of truth — and their CHANGELOG
 │   ├── adr/                         # Architecture decisions and their reasons
@@ -400,7 +400,7 @@ this summary (2026-11-18).
   Invitación redeems a visitor pass. Santiago owns the client.
 - **iOS:** paused until Android is finished.
 - **Portal:** Angular, bilingual, Microsoft sign-in, a menu by permission and the permissions editor.
-- **Dev server:** the-hive follows `develop`, reachable through Tailscale only.
+- **Dev server:** LABB follows `develop`, reachable through Tailscale only.
 - **Evaluation:** `scripts/run-locally.sh` starts everything on any computer with no account of ours (#244).
 - **Releases:** v0.2.0 (2026-10-12) on `main`; v0.3.0 follows the course's Tercera entrega (#234).
 
