@@ -6,11 +6,12 @@ cluster, like every laptop, so what is saved there shows everywhere.
 
 ## How it stays current
 
-1. **A push** that touches a service, the portal or the contracts runs
+1. **A merge into `develop`** that touches a service, the portal or the contracts runs
    [`dev-images.yml`](../../.github/workflows/dev-images.yml). It builds the images that changed,
    for amd64 and arm64, and publishes them to GHCR as
-   `ghcr.io/k-forge/kapp-<service>:<branch>` (with `/` as `-`). It also tags them
-   `sha-<commit>` so any build can be gone back to.
+   `ghcr.io/k-forge/kapp-<service>:develop`. It also tags them `sha-<commit>` so any build can be
+   gone back to. Other branches build only when somebody runs the workflow by hand on them, and
+   then the tag is the branch's name with `/` as `-`.
 2. **The server** runs [`agent.sh`](agent.sh) every two minutes (`kapp-dev-agent.timer`). It pulls
    its branch's images and, when one changed, checks that it was built from a commit on that
    branch. Then it restarts what changed.
@@ -79,8 +80,8 @@ sudo rm /opt/kapp/.stopped && sudo systemctl start kapp-dev-agent               
 ```
 
 To follow another branch, change `KAPP_DEV_BRANCH` and `KAPP_DEV_TAG` in `.env`, then start the
-agent. The branch needs one push after `dev-images.yml` reached it, or a manual run of the
-workflow on it.
+agent. The branch needs a manual run of `dev-images.yml` on it (Actions, Run workflow, pick the
+branch): only `develop` builds by itself.
 
 ## What a push can and cannot do
 
