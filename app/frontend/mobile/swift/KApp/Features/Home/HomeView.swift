@@ -9,8 +9,12 @@ struct HomeView: View {
     @State private var showingLostFound = false
     @State private var showingDamageReports = false
     @State private var topSheet: TopSheet?
-    /// The device's time the band was last drawn at, which `AppClock.at` turns into the app's. The band redraws with it.
+    /// The one instant, in the device's time (`AppClock.at` turns it into the app's), that the K, the line under the
+    /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
+    @Environment(\.scenePhase) private var scenePhase
+    /// What a row of the top sheet asked for, done once the sheet is gone.
+    @State private var afterTopSheet: (() -> Void)?
 
     private var greeting: Greeting {
         if case .loaded(let profile) = workspace.profile { return Greeting(profile) }
@@ -31,7 +35,7 @@ struct HomeView: View {
                 async let semester: Void = loadSemester()
                 _ = await (profile, day, semester)
             },
-            leading: AnyView(TimelineView(.everyMinute) { context in livingK(at: context.date) }),
+            leading: AnyView(livingK(at: tick)),
             subtitle: nowText(at: tick).short,
             trailing: {
                 HStack(spacing: 0) {
@@ -43,19 +47,17 @@ struct HomeView: View {
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
-                TimelineView(.everyMinute) { context in
-                    DayView(
-                        model: workspace.home,
-                        now: AppClock.at(context.date),
-                        onOpenClass: { workspace.schedule.open($0) },
-                        onOpenDay: { date in
-                            Task {
-                                await workspace.schedule.openDay(date)
-                                workspace.open(.schedule)
-                            }
+                DayView(
+                    model: workspace.home,
+                    now: AppClock.at(tick),
+                    onOpenClass: { workspace.schedule.open($0) },
+                    onOpenDay: { date in
+                        Task {
+                            await workspace.schedule.openDay(date)
+                            workspace.open(.schedule)
                         }
-                    )
-                }
+                    }
+                )
                 // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
                     SemesterCard(figures: figures) { workspace.open(.semaphore) }
@@ -71,13 +73,19 @@ struct HomeView: View {
         }
         .task { await loadSemester() }
         .task {
-            // The subtitle under the greeting follows the clock too.
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
                 tick = Date()
+                // To just past the next minute, when the times on screen change.
+                let second = Calendar.current.component(.second, from: tick)
+                try? await Task.sleep(for: .seconds(60 - second))
             }
         }
-        .sheet(item: $topSheet) { sheet in topSheetContent(sheet) }
+        .onChange(of: scenePhase) { if scenePhase == .active { tick = Date() } }
+        .sheet(item: $topSheet, onDismiss: {
+            let then = afterTopSheet
+            afterTopSheet = nil
+            then?()
+        }) { sheet in topSheetContent(sheet) }
         .fullScreenCover(isPresented: $showingLostFound) {
             if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
         }
@@ -170,7 +178,7 @@ struct HomeView: View {
             }
             .presentationDetents([.medium, .large])
         case .alerts:
-            AlertsSheet().presentationDetents([.fraction(0.3), .medium])
+            AlertsSheet().presentationDetents([.fraction(0.3), .medium, .large])
         case .account:
             AccountSheet(
                 name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
@@ -179,18 +187,15 @@ struct HomeView: View {
                 onLostFound: workspace.lostFound == nil ? nil : { afterSheet { showingLostFound = true } },
                 onDamageReports: workspace.damageReports == nil ? nil : { afterSheet { showingDamageReports = true } }
             )
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
     }
 
-    /// Closes the top sheet and, once it is gone, does `then`: a sheet that is dismissed and another that is presented in
-    /// the same moment is a presentation SwiftUI drops.
+    /// Closes the top sheet and leaves `then` for its `onDismiss`: a sheet that is dismissed and another that is presented
+    /// in the same moment is a presentation SwiftUI drops, and how long a dismissal takes depends on the phone.
     private func afterSheet(_ then: @escaping () -> Void) {
+        afterTopSheet = then
         topSheet = nil
-        Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            then()
-        }
     }
 
     private var accountName: String {

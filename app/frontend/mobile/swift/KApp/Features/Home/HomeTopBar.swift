@@ -12,34 +12,38 @@ struct NowSheet: View {
     var onOpenClass: (ClassOccurrence) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(text.headline)
-                .font(.system(.title, weight: .bold))
-                .foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-            if let subject = text.subject {
-                Text(subject).font(KType.subject).foregroundStyle(KColor.text)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(text.headline)
+                    .font(.system(.title, weight: .bold))
+                    .foregroundStyle(KColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                if let subject = text.subject {
+                    Text(subject).font(KType.subject).foregroundStyle(KColor.text)
+                }
+                if let place = text.place {
+                    Text(place).font(KType.body).foregroundStyle(KColor.textSoft)
+                }
+                if let after = text.after {
+                    Text(after).font(KType.body).foregroundStyle(KColor.textSoft)
+                }
+                if let target = text.target {
+                    PrimaryButton(title: "Ver la clase y cómo llegar", systemImage: "location.fill") { onOpenClass(target) }
+                        .padding(.top, 8)
+                }
+                // With an event already said above, this section would contradict it.
+                if !text.hasEvent {
+                    Text("Ahora en la universidad")
+                        .font(KType.section).foregroundStyle(KColor.text)
+                        .padding(.top, 14)
+                    // Nothing reads events yet, and the sheet does not pretend otherwise.
+                    Text("Todavía no leemos los eventos de la universidad en esta app.")
+                        .font(KType.body).foregroundStyle(KColor.textSoft)
+                }
             }
-            if let place = text.place {
-                Text(place).font(KType.body).foregroundStyle(KColor.textSoft)
-            }
-            if let after = text.after {
-                Text(after).font(KType.body).foregroundStyle(KColor.textSoft)
-            }
-            if let target = text.target {
-                PrimaryButton(title: "Ver la clase y cómo llegar", systemImage: "location.fill") { onOpenClass(target) }
-                    .padding(.top, 8)
-            }
-            Text("Ahora en la universidad")
-                .font(KType.section).foregroundStyle(KColor.text)
-                .padding(.top, 14)
-            // Nothing reads events yet, and the sheet does not pretend otherwise.
-            Text("Todavía no leemos los eventos de la universidad en esta app.")
-                .font(KType.body).foregroundStyle(KColor.textSoft)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
     }
 }
 
@@ -48,13 +52,14 @@ struct AlertsSheet: View {
     static let message = "Todavía no recibes avisos en esta app. Cuando los haya, los verás aquí."
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Avisos").font(.system(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
-            Text(Self.message).font(KType.body).foregroundStyle(KColor.textSoft)
-            Spacer(minLength: 0)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Avisos").font(.system(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                Text(Self.message).font(KType.body).foregroundStyle(KColor.textSoft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
     }
 }
 
@@ -67,19 +72,20 @@ struct AccountSheet: View {
     var onDamageReports: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(name).font(.system(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
-            if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
-            VStack(spacing: 8) {
-                row("person", "Mi perfil", "Foto y datos de tu cuenta", onProfile)
-                if let onLostFound { row("shippingbox", "Objetos perdidos", "Busca o entrega un objeto", onLostFound) }
-                if let onDamageReports { row("wrench.and.screwdriver", "Reportar un daño", "Con el lugar y qué se dañó", onDamageReports) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(name).font(.system(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
+                VStack(spacing: 8) {
+                    row("person", "Mi perfil", "Foto y datos de tu cuenta", onProfile)
+                    if let onLostFound { row("shippingbox", "Objetos perdidos", "Busca o entrega un objeto", onLostFound) }
+                    if let onDamageReports { row("wrench.and.screwdriver", "Reportar un daño", "Con el lugar y qué se dañó", onDamageReports) }
+                }
+                .padding(.top, 8)
             }
-            .padding(.top, 8)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
     }
 
     private func row(_ icon: String, _ title: String, _ subtitle: String, _ action: @escaping () -> Void) -> some View {

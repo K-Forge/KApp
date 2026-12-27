@@ -48,6 +48,11 @@ final class InicioNowScreenshots: XCTestCase {
         .frame(width: width, height: height)
         .background(KColor.background)
         .transformEnvironment(\.dynamicTypeSize) { if let typeSize { $0 = typeSize } }
+        try write(view, name, width: width, height: height, dark: dark)
+    }
+
+    private func write(_ view: some View, _ name: String, width: CGFloat, height: CGFloat, dark: Bool) throws {
+        guard let dir = ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
         let host = UIHostingController(rootView: view)
         host.safeAreaRegions = []
         host.overrideUserInterfaceStyle = dark ? .dark : .light
@@ -63,6 +68,20 @@ final class InicioNowScreenshots: XCTestCase {
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    /// "Tu cuenta" with very large text, where the rows no longer fit and the sheet has to scroll.
+    func testTheAccountWithVeryLargeText() throws {
+        let view = AccountSheet(
+            name: "Pepito Pérez", detail: "Ingeniería de Sistemas, semestre 8",
+            onProfile: {}, onLostFound: {}, onDamageReports: {}
+        )
+        .frame(width: 390, height: 700)
+        // Below the status bar, where a sheet is: under it the system blurs the top of a scroll view.
+        .padding(.top, 60)
+        .background(KColor.surface)
+        .dynamicTypeSize(.accessibility3)
+        try write(view, "inicio-cuenta-hoja-letra-grande", width: 390, height: 760, dark: false)
     }
 
     func testTheSevenStates() throws {

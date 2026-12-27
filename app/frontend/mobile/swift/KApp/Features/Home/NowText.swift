@@ -19,6 +19,8 @@ struct NowText: Equatable {
     let progress: Double?
     /// "Después, Redes II en el Salón 612", when a class follows.
     let after: String?
+    /// Whether the state carries an event, which the sheet then does not deny knowing about.
+    var hasEvent = false
 
     static let unknownHeadline = "Todavía no sabemos qué pasa ahora"
 
@@ -35,9 +37,10 @@ struct NowText: Equatable {
 
         case .inClass(let lesson, let left, let progress, let event, let next):
             return NowText(
-                headline: "Te quedan \(Clock.duration(left))", short: "Termina \(hour(lesson.endTime))",
+                headline: remaining(left), short: "Termina \(hour(lesson.endTime))",
                 subject: lesson.courseName, place: placeOf(lesson), target: lesson, progress: progress,
-                after: [event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, after(next)].compactMap { $0 }.joined(separator: ". ").nilIfEmpty
+                after: [event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, after(next)].compactMap { $0 }.joined(separator: ". ").nilIfEmpty,
+                hasEvent: event != nil
             )
 
         case .startingSoon(let lesson, let startsIn, let leaveIn, let walk, let progress, let event):
@@ -52,13 +55,13 @@ struct NowText: Equatable {
             return NowText(
                 headline: headline, short: short, subject: "\(lesson.courseName), \(hour(lesson.startTime))",
                 place: placeOf(lesson) + walking, target: lesson, progress: progress,
-                after: event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }
+                after: event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, hasEvent: event != nil
             )
 
         case .inEvent(let event, _, let progress, let next):
             return NowText(
                 headline: event.name, short: event.name, subject: "Hasta las \(hour(event.endMinute))",
-                place: event.place, target: nil, progress: progress, after: after(next)
+                place: event.place, target: nil, progress: progress, after: after(next), hasEvent: true
             )
 
         case .free(let next, let minutes):
@@ -73,6 +76,11 @@ struct NowText: Equatable {
         case .noClassesToday(let next):
             return NowText(headline: "Hoy no tienes clases", short: "Sin clases hoy", subject: tomorrow(next, now, calendar, hour), place: nil, target: nil, progress: nil, after: nil)
         }
+    }
+
+    /// "Te queda 1 minuto" and "Te queda 1 hora"; with anything else, "Te quedan".
+    private static func remaining(_ minutes: Int) -> String {
+        "Te \(minutes == 1 || minutes == 60 ? "queda" : "quedan") \(Clock.duration(minutes))"
     }
 
     /// "Mañana, Redes II a las 07:00", or the day's name when it is not tomorrow; nil when nothing was read for it.

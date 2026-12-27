@@ -67,4 +67,22 @@ final class NowTextTests: XCTestCase {
         XCTAssertNil(t.target)
         XCTAssertNil(t.progress)
     }
+
+    func testOneMinuteAndOneHourAreSaidInTheSingular() {
+        func headline(_ left: Int) -> String {
+            text(.inClass(databases, minutesLeft: left, progress: 0.5, event: nil, next: nil)).headline
+        }
+        XCTAssertEqual(headline(1), "Te queda 1 minuto")
+        XCTAssertEqual(headline(60), "Te queda 1 hora")
+        XCTAssertEqual(headline(61), "Te quedan 1 hora y 1 minuto")
+        XCTAssertEqual(headline(2), "Te quedan 2 minutos")
+    }
+
+    func testOnlyAStateWithAnEventSaysItHasOne() {
+        let fair = NowEvent(name: "Feria", startMinute: 600, endMinute: 700, place: "Plazoleta")
+        XCTAssertTrue(text(.inEvent(fair, minutesLeft: 10, progress: 0.5, next: nil)).hasEvent)
+        XCTAssertTrue(text(.inClass(databases, minutesLeft: 10, progress: 0.5, event: fair, next: nil)).hasEvent)
+        XCTAssertFalse(text(.inClass(databases, minutesLeft: 10, progress: 0.5, event: nil, next: nil)).hasEvent)
+        XCTAssertFalse(text(.unknown).hasEvent)
+    }
 }
