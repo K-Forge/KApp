@@ -79,7 +79,7 @@ struct SemesterCard: View {
                     .font(KType.meta).foregroundStyle(KColor.textSoft)
                     .accessibilityLabel(figures.accessibilityLabel)
             }
-            InicioRow(icon: "square.grid.2x2", title: "Planear el próximo semestre",
+            InicioRow(asset: KAppDestination.semaphore.imageName, title: "Planear el próximo semestre",
                       subtitle: "Semestre \(figures.level), \(figures.percent) % del plan", action: onOpen)
                 .accessibilityHint("Abre el semáforo")
                 .padding(.top, 6)
