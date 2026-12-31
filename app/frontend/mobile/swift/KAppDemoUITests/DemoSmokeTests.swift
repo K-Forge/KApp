@@ -105,7 +105,7 @@ final class DemoSmokeTests: XCTestCase {
         app.buttons["Inicio"].tap()
         let next = NSPredicate(format: "label CONTAINS[c] %@", "Desarrollo de aplicaciones")
         XCTAssertTrue(app.staticTexts.matching(next).firstMatch.waitForExistence(timeout: 20), "the next class is on Inicio")
-        let leave = NSPredicate(format: "label CONTAINS[c] %@", "Sal antes de")
+        let leave = NSPredicate(format: "label CONTAINS[c] %@", "min a pie")
         XCTAssertTrue(app.staticTexts.matching(leave).firstMatch.waitForExistence(timeout: 20), "Inicio says when to leave")
     }
 
@@ -114,9 +114,9 @@ final class DemoSmokeTests: XCTestCase {
     func testAStudentReadsTheLostAndFoundList() {
         let app = launch(profile: "student")
         signIn(app)
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Perdí algo")).firstMatch
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
-        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Objetos perdidos")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Perdí algo")
         scrollClear(app, entry)
         entry.tap()
 
@@ -318,9 +318,9 @@ final class DemoSmokeTests: XCTestCase {
     }
 
     private func openLostAndFound(_ app: XCUIApplication) {
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Objetos perdidos")).firstMatch
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Perdí algo")).firstMatch
         XCTAssertTrue(app.buttons["Inicio"].waitForExistence(timeout: 20))
-        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Objetos perdidos")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Resolver algo offers Perdí algo")
         scrollClear(app, entry)
         entry.tap()
     }

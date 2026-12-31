@@ -61,6 +61,9 @@ final class HomeModel {
     /// Where the last good reading is kept for a start without network; nil for a visitor.
     private let copies: OfflineCache.Account?
 
+    /// The map's name for a building, once the campus was read, so the K and the headline can say where.
+    @ObservationIgnored var buildingName: ((String) -> String?)?
+
     init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, copies: OfflineCache.Account? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
         self.copies = copies
         self.service = service

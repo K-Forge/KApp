@@ -30,6 +30,7 @@ struct PrimaryButton: View {
     var isLoading = false
     var fullWidth = true
     var height: CGFloat = KMetrics.buttonHeight
+    var radius: CGFloat = KMetrics.buttonRadius
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -52,7 +53,7 @@ struct PrimaryButton: View {
             // At least this high: with large text the button grows instead of cutting its label.
             .frame(minHeight: height)
             .background(KColor.actionFill.opacity(isEnabled ? 1 : 0.55))
-            .clipShape(RoundedRectangle(cornerRadius: KMetrics.buttonRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .buttonStyle(.plain)
     }

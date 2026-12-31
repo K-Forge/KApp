@@ -49,8 +49,6 @@ final class InicioNowScreenshots: XCTestCase {
     /// The top of Inicio's body: the band with the K, and "Ahora" under it, from the same words at the same instant.
     private func drawBody(_ name: String, _ state: NowState, dark: Bool, typeSize: DynamicTypeSize?) throws {
         let text = NowText.make(state, now: now, calendar: calendar) { "Salón \($0.room ?? "?") · Edificio Central" }
-        var leave: String?
-        if case .startingSoon = state { leave = "Sal antes de las 13:56: son unos 4 min a pie hasta el edificio, sin contar el trayecto adentro." }
         let height: CGFloat = typeSize == nil ? 640 : 1100
         let view = VStack(spacing: 0) {
             FloatingTopBar(
@@ -58,7 +56,7 @@ final class InicioNowScreenshots: XCTestCase {
                 initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
             )
             .padding(.top, 47)
-            NowBlock(text: text, leave: leave)
+            NowBlock(text: text, hasRoute: true, onDirections: { _ in })
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
             Spacer(minLength: 0)

@@ -34,17 +34,21 @@ struct HomeView: View {
         if workspace.destinations.contains(.map) { await workspace.campus.load() }
     }
 
-    /// The campus at the top, when the role has a map, the service drew one and the letter leaves room for it.
-    private func campusMap(at date: Date) -> ((CGFloat, CGFloat) -> AnyView)? {
-        guard workspace.destinations.contains(.map), let geometry = workspace.campus.geometry,
-              !typeSize.isAccessibilitySize else { return nil }
-        let now = AppClock.at(date)
+    /// What the map points at, and whether the person comes from another building.
+    private func focus(at now: Date) -> CampusMapFocus {
         let today: [ClassOccurrence] = if case .loaded(let weeks) = workspace.home.weeks {
             weeks.classes(on: now, calendar: workspace.home.calendar) ?? []
         } else {
             []
         }
-        let focus = CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
+        return CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
+    }
+
+    /// The campus at the top, when the role has a map, the service drew one and the letter leaves room for it.
+    private func campusMap(at date: Date) -> ((CGFloat, CGFloat) -> AnyView)? {
+        guard workspace.destinations.contains(.map), let geometry = workspace.campus.geometry,
+              !typeSize.isAccessibilitySize else { return nil }
+        let focus = focus(at: AppClock.at(date))
         return { covered, page in
             AnyView(
                 CampusBackdrop(geometry: geometry, focus: focus, header: covered) { workspace.showBuilding(focus.target) }
@@ -74,12 +78,7 @@ struct HomeView: View {
                     onOpenClass: { workspace.schedule.open($0) },
                     onDirections: workspace.destinations.contains(.map)
                         ? { workspace.act(on: .lesson($0, startsIn: nil, place: nil)) } : nil,
-                    onOpenDay: { date in
-                        Task {
-                            await workspace.schedule.openDay(date)
-                            workspace.open(.schedule)
-                        }
-                    }
+                    hasRoute: focus(at: AppClock.at(tick)).origin != nil
                 )
                 // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
@@ -94,6 +93,14 @@ struct HomeView: View {
             }
             // Outside the branches: it is the only door to these, for every role that may use them.
             if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
+            // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
+            // same page, whole, so nothing sits between the map and what is happening now.
+            if campusMap(at: tick) != nil, let credit = workspace.campus.geometry?.credit {
+                Text(credit).font(.caption2).foregroundStyle(KColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 20)
+                    .accessibilityHidden(true)
+            }
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
@@ -132,42 +139,23 @@ struct HomeView: View {
     /// "Resolver algo", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable
     /// could not be read.
     private var resolveSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Resolver algo").font(KType.section).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Resolver algo").font(.system(.title3, weight: .semibold)).foregroundStyle(KColor.text)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 6)
+            if workspace.destinations.contains(.map) {
+                InicioRow(icon: "magnifyingglass", title: BarContext.findRoomLabel, subtitle: "Por número o por nombre") { workspace.act(on: .findRoom) }
+            }
             if workspace.lostFound != nil {
-                moreRow(icon: "shippingbox", title: "Objetos perdidos", subtitle: "Busca lo que perdiste o entrega lo que encontraste") { showingLostFound = true }
+                InicioRow(icon: "shippingbox", title: "Perdí algo", subtitle: "Búscalo, o entrega lo que encontraste") { showingLostFound = true }
             }
             if workspace.damageReports != nil {
-                moreRow(icon: "wrench.and.screwdriver", title: "Reportar un daño", subtitle: "Di qué se dañó y dónde, y mira si ya lo reportaron") { showingDamageReports = true }
+                InicioRow(icon: "wrench.and.screwdriver", title: "Reportar un daño", subtitle: "Di qué se dañó y dónde") { showingDamageReports = true }
             }
         }
         .padding(.top, 22)
     }
 
-    private func moreRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(KColor.brandText)
-                    .frame(width: 40, height: 40)
-                    .background(KColor.brandText.opacity(0.12), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(KType.rowTitle).foregroundStyle(KColor.text)
-                    Text(subtitle).font(KType.body).foregroundStyle(KColor.textSoft)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .kCard(elevated: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-    }
 
     // MARK: - The K, the bell and the avatar
 
@@ -185,9 +173,12 @@ struct HomeView: View {
     @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
         switch sheet {
         case .now:
-            NowSheet(text: workspace.home.nowText(at: AppClock.at(tick))) { occurrence in
-                afterSheet { workspace.schedule.open(occurrence) }
-            }
+            NowSheet(
+                text: workspace.home.nowText(at: AppClock.at(tick)),
+                hasRoute: focus(at: AppClock.at(tick)).origin != nil,
+                onDirections: workspace.destinations.contains(.map)
+                    ? { lesson in afterSheet { workspace.act(on: .lesson(lesson, startsIn: nil, place: nil)) } } : nil
+            )
             .presentationDetents([.medium, .large])
         case .alerts:
             AlertsSheet().presentationDetents([.fraction(0.3), .medium, .large])

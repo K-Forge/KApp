@@ -32,6 +32,14 @@ struct SemesterFigures: Equatable {
     var inProgressText: String { "\(inProgress) en curso" }
     var remainingText: String { remaining == 1 ? "1 restante" : "\(remaining) restantes" }
 
+    var headline: String {
+        switch remaining {
+        case 0: "No te faltan créditos"
+        case 1: "Te falta 1 crédito"
+        default: "Te faltan \(remaining) créditos"
+        }
+    }
+
     var accessibilityLabel: String {
         "Tu semestre: semestre \(level), \(percent) % del plan. Créditos: \(passedText), \(inProgressText), \(remainingText)."
     }
@@ -53,7 +61,8 @@ final class SemesterModel {
     }
 }
 
-/// "Tu semestre": level, how far the plan is and the credits, under the day. Opens the Semáforo.
+/// What is left of the plan, under the day, as `Inicio-en-vivo.html` draws it: the credits, the bar and the way to
+/// plan the next semester. Both open the Semáforo.
 struct SemesterCard: View {
     let figures: SemesterFigures
     let onOpen: () -> Void
@@ -61,38 +70,21 @@ struct SemesterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeading(title: "Tu semestre", link: "Ver semáforo", onLink: onOpen)
-            Button(action: onOpen) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Semestre \(figures.level)").font(KType.rowTitle).foregroundStyle(KColor.text)
-                        Spacer(minLength: 8)
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text("\(figures.percent) %")
-                                .font(.title.weight(.bold))
-                                .foregroundStyle(KColor.brandText)
-                            Text("del plan").font(KType.label).foregroundStyle(KColor.textSoft)
-                        }
-                    }
-                    bar
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Créditos").font(KType.label.weight(.semibold)).foregroundStyle(KColor.textSoft)
-                        legend(figures.passedText, color(.passed))
-                        legend(figures.inProgressText, color(.inProgress))
-                        legend(figures.remainingText, KColor.border)
-                    }
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .kCard(elevated: false)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(figures.headline)
+                    .font(.system(.title3, weight: .semibold)).foregroundStyle(KColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                bar
+                Text("\(figures.passedText) · \(figures.inProgressText)")
+                    .font(KType.meta).foregroundStyle(KColor.textSoft)
+                    .accessibilityLabel(figures.accessibilityLabel)
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(figures.accessibilityLabel)
-            .accessibilityHint("Abre el semáforo")
-            .accessibilityAddTraits(.isButton)
+            InicioRow(icon: "square.grid.2x2", title: "Planear el próximo semestre",
+                      subtitle: "Semestre \(figures.level), \(figures.percent) % del plan", action: onOpen)
+                .accessibilityHint("Abre el semáforo")
+                .padding(.top, 6)
         }
-        .padding(.top, 22)
+        .padding(.top, 28)
     }
 
     private func color(_ status: DrawnStatus) -> Color {
@@ -108,14 +100,7 @@ struct SemesterCard: View {
             }
             .clipShape(Capsule())
         }
-        .frame(height: 8)
+        .frame(height: 10)
         .accessibilityHidden(true)
-    }
-
-    private func legend(_ text: String, _ swatch: Color) -> some View {
-        HStack(spacing: 8) {
-            Circle().fill(swatch).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text(text).font(KType.meta).foregroundStyle(KColor.textSoft)
-        }
     }
 }

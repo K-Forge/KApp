@@ -13,28 +13,13 @@ struct CampusBackdrop: View {
     /// words first.
     static func height(_ typeSize: DynamicTypeSize, page: CGFloat) -> CGFloat? {
         if typeSize.isAccessibilitySize { return nil }
-        return typeSize >= .xxLarge ? max(230, page * 0.34) : max(270, page * 0.46)
+        return typeSize >= .xxLarge ? max(230, page * 0.36) : max(270, page * 0.5)
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            map
-            // The licence of the city's data (CC BY 4.0) asks to be named wherever it is shown. Under the map,
-            // on the screen's own ground: it reads in both appearances and covers no building.
-            Text(geometry.credit)
-                .font(.caption2)
-                .foregroundStyle(KColor.textSoft)
-                // Whole: a credit cut short names nobody.
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, KMetrics.screenPadding)
-                .padding(.top, 2)
-                .background(KColor.background)
-                .accessibilityHidden(true)
-        }
-    }
+    var body: some View { map }
 
-    private static let bottomFade: CGFloat = 28
+    /// Deep, so the headline starts over the map's foot, as in the prototype.
+    private static let bottomFade: CGFloat = 80
 
     private var map: some View {
         GeometryReader { proxy in

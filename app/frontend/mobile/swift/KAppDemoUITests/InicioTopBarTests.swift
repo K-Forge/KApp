@@ -38,11 +38,11 @@ final class InicioTopBarTests: XCTestCase {
         k.tap()
         XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForExistence(timeout: 10))
         save(app, "inicio-k-hoja")
-        let open = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ver la clase")).firstMatch
-        XCTAssertTrue(open.exists)
+        // It is time to leave, from another building: the sheet offers the route, which opens Mapa.
+        let route = app.sheets.buttons["Ver la ruta"].exists ? app.sheets.buttons["Ver la ruta"] : app.buttons.matching(identifier: "Ver la ruta").allElementsBoundByIndex.last!
         save(app, "inicio-k-hoja")
-        open.tap()
-        XCTAssertTrue(app.buttons["Cómo llegar"].waitForExistence(timeout: 10) || app.staticTexts["Hora"].waitForExistence(timeout: 10), "the class opens")
+        route.tap()
+        XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForNonExistence(timeout: 10), "the sheet leaves for Mapa")
     }
 
     func testWithVeryLargeTextTheSameBarStandsOverTheScreensOwnGround() {
