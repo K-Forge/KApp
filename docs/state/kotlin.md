@@ -7,6 +7,34 @@
 
 ---
 
+## Handoff, 2026-12-30
+
+Newer than everything below; where they disagree, this is right. From now on the **KApp project** coordinates the
+work (before, the Core session did).
+
+- **Kotlin code:** nothing in progress, no open Kotlin pull request, nothing uncommitted. #498, #500, #501, #503,
+  #504 and #510 are merged; #494 is closed.
+- **On hold by Brian's decision:** iOS goes first until polished, then Android copies it. Do not start #496 or #416
+  without being told. On 2026-12-30 the iOS pull request of the new Inicio, #560, was open.
+- **#496 on Android, approved split** (mock-up `docs/design/mobile/Inicio-en-vivo.html`), one pull request each:
+  (1) "what is happening now" as a pure function with tests, on `dayPlan` and `barContext`; (2) the top bar: the K
+  with its progress ring, bell and avatar with their sheets (there is no inbox on Android yet, #393); (3) the body:
+  headline, "Cómo llegar", event card, day strip and rows; (4) the campus map inside Inicio, split in two if it
+  passes 400 lines. Copy whatever iOS ended up doing where it differs from the mock-up.
+- **Open area/kotlin issues:** #499, #496, #469, #465, #462, #416, #396, #393, #311, #310, #297, #251. #379 has all
+  its Android pull requests merged and is still open (a merge into `develop` closes nothing).
+- **Not verified:** a fresh Microsoft sign-in on the `preview` build (the minified app opens Microsoft's page on the
+  emulator; on the phone only a kept session was tried); the canvas controls with three-button navigation;
+  `OidcRedirectActivity` (debug only, translucent with fixed orientation) on Android 8.0.
+- **Known, minor:** on the semáforo canvas a course scrolled under the semester headings shows through the credits
+  line; the bar's capsule cuts a long class name to one line at 320 dp; the demo's profile chips are cramped at
+  320 dp with a 1.3 font.
+- **Loose on purpose:** `preview` and `demo` keep `FakeSignIn` (`DEV_TOOLS`) although not debuggable; `preview`
+  allows plain HTTP only to localhost and 10.0.2.2.
+- **Stale below:** "Waiting on Brian" (#279 is closed, #267, #274 and #286 are merged) and "Next".
+
+---
+
 ## Built and working in `develop`
 
 The last features merged were #267, #274 and #286.
