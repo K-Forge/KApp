@@ -110,6 +110,6 @@ class MapServiceIntegrationTest {
                 .toList();
 
         assertThat(indexNames).contains("uk_spaces_building_code", "ix_spaces_code", "tx_spaces_search",
-                "ix_spaces_building_floor");
+                "ix_spaces_building_floor", "ix_spaces_search_words");
     }
 }
