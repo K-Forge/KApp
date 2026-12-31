@@ -369,10 +369,11 @@ class MapBusinessRulesTest {
                 .andExpect(jsonPath("$.doorCode").doesNotExist())
                 .andExpect(jsonPath("$.baseCode").doesNotExist());
 
-        // The search matches door codes, not internal ones: typing the generated code finds nothing.
-        mockMvc.perform(get("/api/map/spaces/search").param("q", "A-P2-DEP").with(guest()))
+        // The search matches door codes, not internal ones: typing the generated code never finds this
+        // space. "dep" may well begin another space's name, such as "Depósito".
+        mockMvc.perform(get("/api/map/spaces/search").param("q", "A-P2-DEP").param("size", "100").with(guest()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(0));
+                .andExpect(jsonPath("$.content[?(@.code == 'A-P2-DEP')]").isEmpty());
         mockMvc.perform(get("/api/map/spaces/search").param("q", "revistas").with(guest()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].code").value("A-P2-DEP"));
