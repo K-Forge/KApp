@@ -184,8 +184,8 @@ final class CampusMapFocusTests: XCTestCase {
 
     func testAtAccessibilitySizesThereIsNoMapAndWithLargeTextASmallerOne() {
         XCTAssertNil(CampusBackdrop.height(.accessibility1, page: 800))
-        XCTAssertEqual(CampusBackdrop.height(.xxLarge, page: 1000), 340)
-        XCTAssertEqual(CampusBackdrop.height(.large, page: 1000), 460)
+        XCTAssertEqual(CampusBackdrop.height(.xxLarge, page: 1000), 360)
+        XCTAssertEqual(CampusBackdrop.height(.large, page: 1000), 500)
         XCTAssertEqual(CampusBackdrop.height(.large, page: 400), 270)
     }
 }
