@@ -1,6 +1,13 @@
 # Core State
 
-> Owner: Core. As of 2026-12-27 at midday, `develop` at `5c98e5b`.
+> Hand-over by Core. As of 2026-12-30 at night, `develop` at `71ff68b`.
+
+**Since 2026-12-30 the KApp project coordinates the work, in new threads.** This file is Core's hand-over. What it says
+about Core merging and deciding was Brian's word to Core; whoever coordinates now confirms its own permissions with him.
+
+**KApp is paused** until Brian is home and connects his iPhone. #560 (Inicio like the approved prototype) is reviewed
+and approved at `c5dde7b`, and is not merged on purpose. `bedf07b`, pushed later, hands over the Swift state and has not
+been reviewed.
 
 Core orchestrates. It orders the work, reviews every agent pull request (as a comment titled "Revisión de
 Docs/Chore"), and gives each worker session its next purpose. Decisions are recorded in issues, pull requests or ADRs.
@@ -37,9 +44,10 @@ Lines on the canvas: one kind only, solid, for the prerequisites printed in the 
 ## The queue
 
 **iOS goes first until it is polished, and then Android copies it** (Brian, 2026-12-26). Solving each problem once saves
-quota. His iPhone 16e and his Android phone (an LG with a 720x1520 screen and Android 10) always get the real app from
-the latest `develop`, never the demo, which is for people who look from the internet. The LG reaches the dev server
-over USB for now; the iPhone waits for the public entrance (#492).
+quota. **Since 2026-12-27 only iOS moves**: Brian reviews it page by page and writes his corrections to the Swift session
+himself; Backend and Kotlin are on hold. The corrections of one page go in one pull request, about six a day at most. His iPhone 16e and his Android phone (an LG with a 720x1520 screen and Android 10) always get the real app from
+the latest `develop`, never the demo, which is for people who look from the internet. The iPhone uses
+the public entrance (#492). The LG still has a build that goes over USB and needs one with the public address.
 
 **The server is called LABB** (renamed from the-hive on 2026-12-27). It runs KApp and its monitoring, nothing else.
 
@@ -48,38 +56,26 @@ opens.
 
 | Area | Now | Then |
 |---|---|---|
-| Swift | The bottom bar like the approved mock-up (#516, #541), the CI's screen tests (#537), normal capitals in course names (#535), and the live Inicio (#496): the model of "now" (#523), the top bar (#540), the body (#542) and the campus drawing (#543). The map behind Inicio is in review (#546). The Microsoft sign-in (#507, #513) starts on Brian's iPhone and cannot finish until the public entrance is open | What Android has and iOS does not (#468, #469), then letting each person choose the bar's shortcuts. Brian asks this session directly for the details he sees while trying the app |
-| Backend | #492 the public entrance, see below: the code is complete. Now: `kapp edge` must not wait forever for Tailscale. The campus ground may be kept by the phone (#545, in review) | Then the rest of #57 |
-| Kotlin | On hold, session open. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The bottom bar's changes and the live Inicio, copied from iOS once they are polished; #499, #416, #469, #396, #393, #462, #465 |
-| Portal (area Backend) | The Backend session has it. #415 maintenance's desk: the queue and one report are in (#481). Now: the four moves. #381 Reception's desk is complete | The history of a report and an end-to-end journey |
+| Swift | #560, Inicio like the prototype, approved and waiting for the iPhone. Offline copies of the timetable, the profile and the semáforo are in (#549, #556, #563) | Brian's corrections, page by page, starting with Inicio |
+| Backend | On hold. Last: the map search while a name is still being typed (#562, map 3.11.0) and the maven updates (#564) | A2, below; the events of "Hoy en la universidad"; tidying #397 and #492 |
+| Kotlin | On hold. Last: portrait only, the active tab's name at 320 dp and a real traffic light for Semáforo (#510) | The bar and the live Inicio, copied from iOS once polished; #499, #416, #469, #396, #393, #462, #465 |
+| Portal (area Backend) | Reception's and maintenance's desks are complete (#381, #415) | Nothing queued |
 
-**The public entrance (#492)** lets the phones reach the dev server without a VPN. It is an nginx that lets through only
-the routes and headers the apps use, and it is off until Brian says so. Everything below has to be in `develop` first:
+Inicio lacks what has no source or screen yet: events, the count of notices, "Mis objetos y reportes" and
+"Personalizar la barra" (#499; a mock-up first).
 
-| Piece | State |
-|---|---|
-| Tokens: issuer and audience checked by every service | Done (#506) |
-| The role is checked before the body is read, and every operation is tested against its access rule | Done (#512, #505) |
-| The list of routes and the nginx configuration | Done (#518) |
-| The switch on the dev server, `kapp edge on` and `off` | Done, off (#519) |
-| Every person with and without the role on each operation, and other people's data | Done (#521, #522, #524) |
-| Forged headers, odd addresses, and each service asked directly | Done (#528, #529) |
-| How long a session outlives its revocation | Measured (#525): the access token works until it expires, up to about an hour; renewal is cut at once |
-| Nothing private in the logs | Done (#526, #527) |
-| Limits at the edge, on sign-in and passes, and per session | Done (#532, #533, #534) |
-| The campus ground reaches the phones, compressed | Done (#544) |
-| Reinstalling the server's compose | Done on 2026-12-27, from `55759af` |
-| Switching it on | Waits for Brian to allow Tailscale Funnel for the server |
+**The public entrance (#492) is open since 2026-12-27.** It is an nginx that lets through only the routes and headers the
+apps use, behind Tailscale Funnel. The Microsoft sign-in works through it on the iPhone and on the portal. `kapp edge off`
+closes it. The access rules, the limits and the tests behind it are #505 to #534; how it works is in
+`app/backend/edge/README.md`.
 
-The first `kapp edge on` failed because Funnel is not allowed for the server's tag, and its undo waited forever on
-Tailscale. The entrance is closed.
-
-The first check once it is on is that the edge's log shows a phone's real public address (`app/backend/edge/README.md`).
-The limits rely on it, and it is known only from reading Tailscale's code. If it fails, the entrance goes off.
+Still open from it: **A2**, refusing tokens without an audience, can be done now, because the tokens from before the
+change have expired; it changes the server, so it needs Brian's yes. The copy of the Tailscale policy kept outside this
+repository does not match the live one.
 
 **A shorter access token (15 minutes instead of an hour)** can now be decided. What it needed is in: the portal renews
-before giving up (#531) and a renewal whose answer was lost is forgiven for 30 seconds (#534). Brian decides, after the
-public entrance has been tried.
+before giving up (#531) and a renewal whose answer was lost is forgiven for 30 seconds (#534). Brian decides; he has
+not been asked yet.
 
 **Community (#61)** goes in this order: lost-and-found, damage reports, voice, points. Damage reports have
 "also affects me" and no shared engine for votes and comments yet (#397). Photos wait for the file storage.
@@ -125,7 +121,9 @@ On 2026-12-25: #364 to #368, #370 to #378, #382 to #391, #394, #395, #398 to #40
 #131, #194, #197, #296, #301, #314, #369, #380, #381, #409 and #392 (one name per central lift on every floor).
 
 On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #470 to #476, #478 to #491,
-#493, #495, #497, #498, #500 to #515, #517 and #518. On 2026-12-27: #516 and #519 to #544. Issues closed on the 26th: #47, #137, #417, #424, #456,
+#493, #495, #497, #498, #500 to #515, #517 and #518. On 2026-12-27: #516 and #519 to #544.
+From then to 2026-12-30: #545 to #549, #551, #553, #554, #556, #557, #559, #561 to #564; #558 was closed, contained in
+#560. Issues #57, #415 and #555 are closed. Issues closed on the 26th: #47, #137, #417, #424, #456,
 #459 and #494.
 
 - **A code that goes into a URL path is checked first.** Feign does not encode a slash in a path variable, so a place
@@ -154,17 +152,35 @@ On 2026-12-26: #449 to #455, #457, #458, #460, #461, #463, #464, #466, #467, #47
   end-to-end jobs need Docker running and have not been tried through it yet.
 - **Only Brian writes to the repository** since 2026-12-26. The rest of the team reads.
 
+## Ways of working (2026-12-30)
+
+An analysis of 2026-12-24 to 27 found 243 pull requests in four days and 56 % of the Mac minutes spent on cancelled
+runs. Hence: fewer and bigger pull requests, and the state files inside a feature's pull request when there is one.
+
+**Heat, measured on Brian's Mac** at `c5dde7b`, with one simulator and no clones:
+
+| | Time | Chip before | Chip at most | macOS warnings |
+|---|---|---|---|---|
+| Tests of a pull request (both builds, `KApp` and `KAppDemoTests`) | 2 min 17 s | 41 °C | 49 °C | None |
+| The demo's screen tests | 13 min 27 s | 42 °C | 49 °C | None |
+
+One run at a time is fine. Not measured: Android tests, or a run next to other heavy work. A private repository is
+therefore possible: iOS tested on that Mac and the rest on GitHub, for an estimated 9 dollars a month. Core recommends
+doing it after Inicio is on the iPhone. Every step needs Brian's yes: the server's read access, the public demo
+repository, the change of visibility, and removing the Vercel project.
+
+The iOS job's path filter does not include `docs/design/map-style.json`, which the tests read. A small fix, to bundle.
+
 ## Waiting on Brian
 
-- **The phones**: both are connected and take the app. Pending: a second Android phone to compare, and a complete
-  Microsoft sign-in, which on the iPhone waits for the public entrance.
+- **Connecting the iPhone**, to merge #560 and install it. He has to sign in once more: #554 closes the old session.
+- **Public or private repository.** See "Ways of working" below. Asked, not answered.
+- **The LG**: a build with the public address, and a second Android phone to compare.
 - **The university's word on animating the K** (#496): it is its logo.
-- **Opening the public entrance** (#492): he said yes. He has to allow Funnel for the server in Tailscale.
-- **The portal's Microsoft sign-in**: its new address has to be added as a redirect in Entra. The phones do not need it.
 - **Matching rooms on the plan**, on the server: Edificio Central has 71 teaching rooms
   with no place. It is the one piece no agent can do.
-- **A release to `main`**, after he tries the phones: GitHub's three dependency alerts (one critical) are on `main` and
-  close with it.
+- **A release to `main`**, after he tries the phones: GitHub's five dependency alerts (one critical) are on `main`,
+  in the portal's development tools. `develop` already has the fixed versions, so the release closes them.
 - **The profile photo on a real Android phone** (#296, fixed in #389): the original failure was not reproduced.
 - **CPC1's P1 stairs:** "Escalera principal" and "de emergencia" are swapped against the other floors. Which names are
   right has to be seen in the building. Until then they carry no `verticalCode`.
@@ -221,9 +237,10 @@ Cloud sessions cannot read these. Ask a local session, or ask Brian to attach th
 
 ---
 
-## Next for Core
+## Next
 
-1. Review each pull request a worker opens, post "Revisión de Docs/Chore", and merge it when it is approved and green.
-2. Give each worker its next purpose from the queue above when it finishes one. The sessions are fixed.
-3. Keep this folder current after each batch of merges, and close the issues by hand.
-4. Stay: Core no longer rotates. After a compaction, read this file first.
+1. When Brian connects the iPhone: review `bedf07b` or whatever #560's head is, merge it when green, build `develop`
+   and install it.
+2. Then his corrections of Inicio go to the Swift session, one pull request for the page.
+3. Ask him about the repository, A2 and the 15-minute token.
+4. Close issues by hand after merging into `develop`, and refresh this folder.
