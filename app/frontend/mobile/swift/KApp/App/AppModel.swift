@@ -249,7 +249,7 @@ final class Workspace {
         let rooms = RoomNames(map: services.map)
         schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms, copies: copies)
         home = HomeModel(service: services.schedule, walks: walks, rooms: rooms, copies: copies)
-        semaphore = SemaphoreModel(service: services.semaphore)
+        semaphore = SemaphoreModel(service: services.semaphore, copies: copies)
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)
         campus = CampusMapModel(service: services.map)

@@ -23,7 +23,7 @@ struct ProfileView: View {
             switch workspace.profile {
             case .loaded(let profile):
                 if let readAt = workspace.profileSavedAt {
-                    InlineMessage(kind: .info, text: StaleNote.text(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar))
+                    StaleBanner(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar)
                         .padding(.bottom, 12)
                 }
                 ProfileCard(profile: profile, role: workspace.session.profileRole, photo: workspace.photo) { editingPhoto = true }

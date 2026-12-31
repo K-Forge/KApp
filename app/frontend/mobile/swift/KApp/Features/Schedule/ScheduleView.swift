@@ -28,7 +28,7 @@ struct ScheduleView: View {
                 FailureCard(error: error) { Task { await model.load() } }
             case .loaded:
                 if let readAt = model.staleSince {
-                    InlineMessage(kind: .info, text: StaleNote.text(readAt: readAt, today: model.today, calendar: model.calendar))
+                    StaleBanner(readAt: readAt, today: model.today, calendar: model.calendar)
                         .padding(.bottom, 12)
                 }
                 WeekCard(model: model)
