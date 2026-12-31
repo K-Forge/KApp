@@ -174,15 +174,16 @@ final class ScheduleModel {
         // The person may have moved on to another week while this one was coming.
         guard calendar.startOfWeek(anchor) == asked else { return }
         if case .loaded(let agenda) = result { weeks[key] = agenda }
-        (week, weekSavedAt) = keeping(result, as: WeekAgenda.copyName(key))
+        // A week that is over is shown but not kept.
+        (week, weekSavedAt) = keeping(result, as: WeekAgenda.copyName(key), saves: asked >= calendar.startOfWeek(today))
     }
 
     /// Keeps a good answer and gives the kept one when there is no network. A `404` or a `403` is an answer: the
     /// copy goes and is never shown.
-    private func keeping<Value: Codable & Equatable>(_ result: Loadable<Value>, as name: String) -> (Loadable<Value>, Date?) {
+    private func keeping<Value: Codable & Equatable>(_ result: Loadable<Value>, as name: String, saves: Bool = true) -> (Loadable<Value>, Date?) {
         switch result {
         case .loaded(let value):
-            copies?.save(value, as: name)
+            if saves { copies?.save(value, as: name) }
         case .none, .failed(.forbidden):
             copies?.remove(name)
         case .failed(.offline):

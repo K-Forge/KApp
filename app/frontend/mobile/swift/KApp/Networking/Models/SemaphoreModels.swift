@@ -5,7 +5,7 @@ import Foundation
 // code a person sees is `sinuCode`, or the name where it is null.
 
 /// `Pensum`: the whole degree plan the semáforo is drawn from.
-struct Pensum: Decodable, Equatable {
+struct Pensum: Codable, Equatable {
     let pensumCode: String
     let programCode: String
     let programName: String
@@ -17,7 +17,7 @@ struct Pensum: Decodable, Equatable {
 }
 
 /// `PensumArea`: a knowledge area. `color` tints its items, as `#RRGGBB`.
-struct PensumArea: Decodable, Equatable {
+struct PensumArea: Codable, Equatable {
     let code: String
     let name: String
     let color: String
@@ -25,7 +25,7 @@ struct PensumArea: Decodable, Equatable {
 }
 
 /// `PensumCourse`: a fixed course or an elective slot.
-struct PensumCourse: Decodable, Equatable, Identifiable {
+struct PensumCourse: Codable, Equatable, Identifiable {
     let pensumItemCode: String
     let sinuCode: String?
     let name: String
@@ -44,7 +44,7 @@ struct PensumCourse: Decodable, Equatable, Identifiable {
 
 /// `StudentSemaphore`: the student's semáforo as SINU has it. `source` is `SINU`, or `TEST` while
 /// the university has not opened SINU, and then the app says the data is not real.
-struct StudentSemaphore: Decodable, Equatable {
+struct StudentSemaphore: Codable, Equatable {
     let programCode: String
     let pensumCode: String
     let currentLevel: Int
@@ -60,7 +60,7 @@ struct StudentSemaphore: Decodable, Equatable {
 /// `status` stays the string the API sends, so a value this build does not know, which the
 /// contract expects SINU to have some of, shows through `sinuStatus` instead of failing the whole
 /// semáforo. `CourseStatus(rawStatus:)` reads it.
-struct StudentProgressCourse: Decodable, Equatable {
+struct StudentProgressCourse: Codable, Equatable {
     let pensumItemCode: String
     let status: String
     let sinuStatus: String?
@@ -114,7 +114,7 @@ struct ElectiveOffering: Decodable, Equatable, Identifiable {
 
 /// `AcademicPlan`: the student's own arrangement of the pensum, the one thing they write. Only the
 /// courses that moved are in `placements`; the rest sit where the pensum puts them.
-struct AcademicPlan: Decodable, Equatable, Identifiable {
+struct AcademicPlan: Codable, Equatable, Identifiable {
     let id: String
     let name: String
     let pensumCode: String
@@ -123,7 +123,7 @@ struct AcademicPlan: Decodable, Equatable, Identifiable {
 }
 
 /// `Placement`: an item at another level, or an elective slot with a course chosen for it.
-struct Placement: Decodable, Equatable {
+struct Placement: Codable, Equatable {
     let pensumItemCode: String
     let plannedLevel: Int
     let electiveSinuCode: String?

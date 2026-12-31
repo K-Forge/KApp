@@ -145,9 +145,15 @@ private struct AxisDays: View {
                 .padding(.top, 8)
             }
             .padding(.top, 12)
-            .onAppear { proxy.scrollTo("focus", anchor: .top) }
-            .onChange(of: model.selectedDay) { _, _ in proxy.scrollTo("focus", anchor: .top) }
+            .onAppear { openAtFocus(proxy) }
+            .onChange(of: model.selectedDay) { _, _ in openAtFocus(proxy) }
         }
+    }
+
+    /// Scrolls the page to where the day is. Not over a kept copy: that would push the note that says so off screen.
+    private func openAtFocus(_ proxy: ScrollViewProxy) {
+        guard model.staleSince == nil else { return }
+        proxy.scrollTo("focus", anchor: .top)
     }
 
     private var grid: some View {

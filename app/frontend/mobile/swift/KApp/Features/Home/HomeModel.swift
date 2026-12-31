@@ -97,6 +97,8 @@ final class HomeModel {
             if Task.isCancelled { return }
             weeks = .loaded(HomeWeeks(today: current, following: following, readAt: now))
             isStale = false
+            // A week that is over is never shown again: its copy goes.
+            copies?.remove(prefixed: WeekAgenda.copyPrefix, before: WeekAgenda.copyName(calendar.text(calendar.startOfWeek(today))))
             copies?.save(current, as: WeekAgenda.copyName(current.weekStart))
             if let following { copies?.save(following, as: WeekAgenda.copyName(following.weekStart)) }
         } catch APIError.notFound {

@@ -1,6 +1,16 @@
 import Foundation
 import Observation
 
+/// What is kept of the semáforo for a start without network. The same as Android's `SemaphoreData`.
+struct SemaphoreCopy: Codable, Equatable {
+    static let name = "semaphore"
+
+    let semaphore: StudentSemaphore
+    let pensum: Pensum
+    let eligible: Set<String>
+    let plans: [AcademicPlan]
+}
+
 /// Everything the semáforo screen draws, joined once: the pensum, the student's statuses, the
 /// levels, the lanes and the semester each course is taken in.
 struct SemaphoreData: Equatable {
@@ -166,7 +176,11 @@ final class SemaphoreModel: PlanStore {
     /// Where the student was on the canvas, kept for the next time the tab opens.
     var memory: CanvasMemory?
 
-    private(set) var plans: [AcademicPlan] = []
+    private(set) var plans: [AcademicPlan] = [] {
+        didSet { keep() }
+    }
+    /// When what is drawn is the kept copy, from when it is.
+    private(set) var staleSince: Date?
     /// The plans could not be read: not the same as having none. The original semáforo stays, and
     /// Planear reads them again instead of creating one over plans it has not seen.
     private(set) var plansUnread = false
@@ -190,10 +204,12 @@ final class SemaphoreModel: PlanStore {
 
     private var source: (semaphore: StudentSemaphore, pensum: Pensum, eligible: Set<String>)?
     private let service: SemaphoreService
+    private let copies: OfflineCache.Account?
     private var painter: PlanPainter!
 
-    init(service: SemaphoreService) {
+    init(service: SemaphoreService, copies: OfflineCache.Account? = nil) {
         self.service = service
+        self.copies = copies
         painter = PlanPainter(store: self)
     }
 
@@ -203,8 +219,9 @@ final class SemaphoreModel: PlanStore {
     }
 
     func load() async {
-        if case .loaded = state { return }
-        await read()
+        // The kept copy is read again, in case the network is back.
+        if case .loaded = state, staleSince == nil { return }
+        await read(keepingWhatIsShown: staleSince != nil)
     }
 
     /// Pull to refresh or a retry. What is drawn stays when the new read fails.
@@ -225,15 +242,21 @@ final class SemaphoreModel: PlanStore {
                 // The pensum or the eligible list missing is a failure that can be retried, not "no semáforo".
                 throw APIError.server(status: 404)
             }
+            staleSince = nil
             await readPlans()
             if case .plan(let id) = selection, !plans.contains(where: { $0.id == id }) { selection = .standard }
             redraw()
             // What was tapped may not be in what was just read.
             if let selected, case .loaded(let data) = state, data.item(selected) == nil { self.selected = nil }
         } catch APIError.notFound {
+            copies?.remove(SemaphoreCopy.name)
             state = .none
         } catch let error as APIError {
-            if keepingWhatIsShown, case .loaded = state { return }
+            // A refusal is an answer: the copy goes and nothing of it stays drawn.
+            if error == .forbidden { copies?.remove(SemaphoreCopy.name) }
+            if keepingWhatIsShown, case .loaded = state, error != .forbidden { return }
+            // A cancelled read comes back as `offline`: it says nothing about the network.
+            if error == .offline, !Task.isCancelled, showKept() { return }
             state = .failed(error)
         } catch {
             if keepingWhatIsShown, case .loaded = state { return }
@@ -245,11 +268,41 @@ final class SemaphoreModel: PlanStore {
     /// only the 404 of the semáforo itself means there is no semáforo.
     private func readPlans() async {
         do {
-            plans = try await service.myPlans()
+            let read = try await service.myPlans()
             plansUnread = false
+            plans = read
         } catch {
             plansUnread = true
+            keep()
         }
+    }
+
+    /// Keeps what was just read. Plans that were not read never replace the kept ones: with no network later the
+    /// student would lose sight of them. With another pensum, or nothing kept, nothing is saved.
+    private func keep() {
+        guard let copies, let source, staleSince == nil else { return }
+        var kept = plans
+        if plansUnread {
+            guard let before = copies.read(SemaphoreCopy.self, from: SemaphoreCopy.name)?.value,
+                  before.pensum.pensumCode == source.pensum.pensumCode else { return }
+            kept = before.plans
+        }
+        copies.save(
+            SemaphoreCopy(semaphore: source.semaphore, pensum: source.pensum, eligible: source.eligible, plans: kept),
+            as: SemaphoreCopy.name
+        )
+    }
+
+    private func showKept() -> Bool {
+        guard let kept = copies?.read(SemaphoreCopy.self, from: SemaphoreCopy.name) else { return false }
+        // First, so that drawing the copy does not save it again as if it had just been read.
+        staleSince = kept.savedAt
+        source = (kept.value.semaphore, kept.value.pensum, kept.value.eligible)
+        plans = kept.value.plans
+        // Old plans are shown, never decided on: Planear and a new plan read them again first.
+        plansUnread = true
+        redraw()
+        return true
     }
 
     // MARK: Which plan

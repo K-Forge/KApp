@@ -42,6 +42,9 @@ final class OfflineCache: @unchecked Sendable {
 
         /// The server no longer gives this answer: the copy of it goes.
         func remove(_ name: String) { cache.remove(name, for: self) }
+
+        /// Takes away the copies whose name starts with `prefix` and sorts before `name`: with dated names, the old ones.
+        func remove(prefixed prefix: String, before name: String) { cache.remove(prefixed: prefix, before: name, for: self) }
     }
 
     private let folder: URL
@@ -132,6 +135,16 @@ final class OfflineCache: @unchecked Sendable {
         lock.withLock {
             guard account.generation == generation else { return }
             try? FileManager.default.removeItem(at: file(name))
+        }
+    }
+
+    private func remove(prefixed prefix: String, before name: String, for account: Account) {
+        lock.withLock {
+            guard account.generation == generation else { return }
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            for entry in files where entry.hasPrefix(prefix) && (entry as NSString).deletingPathExtension < name {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(entry))
+            }
         }
     }
 

@@ -80,7 +80,8 @@ struct WeekAgenda: Codable, Equatable {
     }
 
     /// The name of the offline copy of the week that starts on `monday`.
-    static func copyName(_ monday: String) -> String { "week-\(monday)" }
+    static func copyName(_ monday: String) -> String { copyPrefix + monday }
+    static let copyPrefix = "week-"
 
     static let dayKeys = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
 }
