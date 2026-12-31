@@ -2,39 +2,37 @@ import CryptoKit
 import XCTest
 @testable import KApp
 
-final class OfflineCacheTests: XCTestCase {
-    private final class Keys: OfflineKeyStore {
-        var key: SymmetricKey?
-        var locked = false
+/// The key kept in memory, which can be made to answer as a locked phone does.
+final class MemoryOfflineKeys: OfflineKeyStore {
+    var key: SymmetricKey?
+    var locked = false
 
-        func read() throws -> SymmetricKey? {
-            if locked { throw KeychainFailure(status: errSecInteractionNotAllowed) }
-            return key
-        }
-        func save(_ key: SymmetricKey) throws { self.key = key }
-        func delete() { key = nil }
+    func read() throws -> SymmetricKey? {
+        if locked { throw KeychainFailure(status: errSecInteractionNotAllowed) }
+        return key
     }
+    func save(_ key: SymmetricKey) throws { self.key = key }
+    func delete() { key = nil }
+}
 
+final class OfflineCacheTests: XCTestCase {
     private var folder: URL!
-    private var defaults: UserDefaults!
-    private var keys: Keys!
+    private var keys: MemoryOfflineKeys!
     private let suite = "offline-\(UUID().uuidString)"
     private let saved = Date(timeIntervalSince1970: 1_790_000_000)
 
     override func setUp() {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("offline-\(UUID().uuidString)", isDirectory: true)
-        defaults = UserDefaults(suiteName: suite)
-        keys = Keys()
+        keys = MemoryOfflineKeys()
     }
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: folder)
-        defaults.removePersistentDomain(forName: suite)
     }
 
     private func cache() -> OfflineCache {
         let date = saved
-        return OfflineCache(folder: folder, keys: keys, defaults: defaults, now: { date })
+        return OfflineCache(folder: folder, keys: keys, now: { date })
     }
 
     private var file: URL { folder.appendingPathComponent("week.sealed") }
@@ -123,14 +121,22 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertEqual(session.read(Int.self, from: "week")?.value, 1)
     }
 
-    func testTheFirstLaunchAfterAnInstallDeletesTheKeyAnEarlierOneLeft() {
-        keys.key = SymmetricKey(size: .bits256)
-        _ = cache()
-        XCTAssertNil(keys.key)
+    func testASaveWithThePhoneLockedKeepsTheCopyBefore() {
+        let session = cache().account("user-a")
+        session.save(1, as: "week")
 
-        cache().account("user-a").save(1, as: "week")
-        _ = cache()
-        XCTAssertNotNil(keys.key, "only the first launch")
+        keys.locked = true
+        session.save(2, as: "week")
+        keys.locked = false
+
+        XCTAssertEqual(session.read(Int.self, from: "week")?.value, 1)
+    }
+
+    func testARemovedCopyIsGone() {
+        let session = cache().account("user-a")
+        session.save(1, as: "week")
+        session.remove("week")
+        XCTAssertNil(session.read(Int.self, from: "week"))
     }
 
     func testTheKeychainKeepsTheKeyAndForgetsIt() throws {

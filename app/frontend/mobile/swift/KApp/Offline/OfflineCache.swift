@@ -39,9 +39,10 @@ final class OfflineCache: @unchecked Sendable {
         func read<Value: Decodable>(_ type: Value.Type, from name: String) -> Cached<Value>? {
             cache.read(type, from: name, for: self)
         }
-    }
 
-    private static let installedKey = "KAppOfflineInstalled"
+        /// The server no longer gives this answer: the copy of it goes.
+        func remove(_ name: String) { cache.remove(name, for: self) }
+    }
 
     private let folder: URL
     private let keys: OfflineKeyStore
@@ -51,26 +52,23 @@ final class OfflineCache: @unchecked Sendable {
     private var generation = 0
     private var owner: String?
 
-    /// The Keychain outlives the app: on the first launch after an install, what an earlier one left is deleted.
-    init(folder: URL, keys: OfflineKeyStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init) {
+    /// The Keychain outlives the app: `InstallMark` has `clear()` called on the first launch after an install.
+    init(folder: URL, keys: OfflineKeyStore, now: @escaping () -> Date = Date.init) {
         self.folder = folder
         self.keys = keys
         self.now = now
-        if !defaults.bool(forKey: Self.installedKey) {
-            delete()
-            defaults.set(true, forKey: Self.installedKey)
-        }
     }
 
     static func standard() -> OfflineCache {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return OfflineCache(
             folder: base.appendingPathComponent("offline", isDirectory: true),
-            keys: KeychainOfflineKeyStore(), defaults: .standard
+            keys: KeychainOfflineKeyStore()
         )
     }
 
-    /// The handle for `userId`'s session. Copies of another account are deleted here.
+    /// The handle for `userId`'s session. Another account that had one in this launch loses its copies here; across
+    /// launches nothing is remembered, so the app calls `clear()` when it opens without a session and before a new one.
     func account(_ userId: String) -> Account {
         lock.withLock {
             if let owner, owner != userId {
@@ -94,8 +92,10 @@ final class OfflineCache: @unchecked Sendable {
     private func save<Value: Encodable>(_ value: Value, as name: String, for account: Account) {
         lock.withLock {
             guard account.generation == generation else { return }
+            // A key that cannot be read just now (a locked phone) leaves the last copy: it still says from when.
+            let key: SymmetricKey
+            do { key = try keys.read() ?? newKey() } catch { return }
             do {
-                let key = try keys.read() ?? newKey()
                 let plain = try JSONEncoder().encode(
                     Envelope(owner: account.owner, savedAt: now(), value: value)
                 )
@@ -125,6 +125,13 @@ final class OfflineCache: @unchecked Sendable {
                 return nil
             }
             return Cached(value: saved.value, savedAt: saved.savedAt)
+        }
+    }
+
+    private func remove(_ name: String, for account: Account) {
+        lock.withLock {
+            guard account.generation == generation else { return }
+            try? FileManager.default.removeItem(at: file(name))
         }
     }
 

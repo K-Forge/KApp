@@ -22,6 +22,8 @@ final class AppModel {
     let microsoft: MicrosoftSignIn
     let sessions: SessionManager
     private let defaults: UserDefaults
+    /// The offline copies; nil where a test gives none.
+    private let offline: OfflineCache?
 
     private static let mockProfileKey = "KAppMockProfile"
 
@@ -30,8 +32,10 @@ final class AppModel {
         services: Services,
         microsoft: MicrosoftSignIn,
         sessions: SessionManager,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        offline: OfflineCache? = nil
     ) {
+        self.offline = offline
         self.environment = environment
         self.services = services
         self.microsoft = microsoft
@@ -45,6 +49,8 @@ final class AppModel {
             self.close(notice: expired ? (visitor ? Self.passOverNotice : APIError.unauthorized.userMessage) : nil)
         }
         if sessions.passEndedWhileClosed { signedOutNotice = Self.passOverNotice }
+        // Whoever left the copies is not signed in any more.
+        if sessions.session == nil { offline?.clear() }
         // A session kept from an earlier launch opens straight into its tabs; the profile is read
         // again behind them, now, not when Perfil happens to open. A read already under way is
         // shared, so opening Perfil meanwhile does not ask twice.
@@ -82,6 +88,12 @@ final class AppModel {
             avatar: LocalAvatar.standard()
         )
         let store = KeychainSessionStore()
+        // Before the session is read: what an earlier install left in the Keychain is not anybody's here.
+        let offline = OfflineCache.standard()
+        InstallMark.standard.check {
+            offline.clear()
+            return store.delete()
+        }
         // `-KAppResetSession YES` in the scheme's arguments starts at the login.
         if UserDefaults.standard.bool(forKey: "KAppResetSession") {
             store.clear()
@@ -92,7 +104,8 @@ final class AppModel {
             environment: environment,
             services: services,
             microsoft: microsoft ?? MicrosoftSignInChoice.forLaunch(environment),
-            sessions: sessions
+            sessions: sessions,
+            offline: offline
         )
         model = app
         return app
@@ -118,6 +131,8 @@ final class AppModel {
     /// token's roles stand in and Perfil offers to try again: refusing entry over the profile would
     /// be worse than showing the tabs the token says. A visitor has no profile to ask for.
     func start(_ token: TokenResponse) async {
+        // A new sign-in, or a visitor's pass, starts with no copy of anybody.
+        offline?.clear()
         let session = sessions.start(token)
         var profile = Workspace.ProfileState.none
         if !session.isVisitor {
@@ -152,6 +167,7 @@ final class AppModel {
     }
 
     private func close(notice: String?) {
+        offline?.clear()
         guard workspace != nil else { return }
         signedOutNotice = notice
         workspace = nil
@@ -161,7 +177,9 @@ final class AppModel {
         // A read that outlives its workspace (sign-out, then another account) must not write its
         // roles into the session that replaced it.
         weak var made: Workspace?
-        let workspace = Workspace(session: session, profile: profile, services: services) { [weak self] roles in
+        // A visitor keeps nothing.
+        let copies = session.isVisitor ? nil : offline?.account(session.userId)
+        let workspace = Workspace(session: session, profile: profile, services: services, copies: copies) { [weak self] roles in
             guard let made, self?.workspace === made else { return }
             self?.sessions.setProfileRoles(roles)
         }
@@ -211,21 +229,26 @@ final class Workspace {
     }
 
     private let services: Services
+    private let copies: OfflineCache.Account?
+    /// When the profile on screen was saved; nil when it came from the server.
+    private(set) var profileSavedAt: Date?
     private let onProfileRoles: ([String]) -> Void
 
     init(
         session: Session,
         profile: ProfileState,
         services: Services,
+        copies: OfflineCache.Account? = nil,
         onProfileRoles: @escaping ([String]) -> Void = { _ in }
     ) {
+        self.copies = copies
         self.session = session
         self.services = services
         self.profile = profile
         let walks = Walks(map: services.map)
         let rooms = RoomNames(map: services.map)
-        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms)
-        home = HomeModel(service: services.schedule, walks: walks, rooms: rooms)
+        schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms, copies: copies)
+        home = HomeModel(service: services.schedule, walks: walks, rooms: rooms, copies: copies)
         semaphore = SemaphoreModel(service: services.semaphore)
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)
@@ -233,7 +256,10 @@ final class Workspace {
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
         photo = session.isVisitor ? nil : services.avatar.map { ProfilePhotoModel(store: $0) }
-        if case .loaded(let loaded) = profile { photo?.useAccount(loaded.id) }
+        if case .loaded(let loaded) = profile {
+            photo?.useAccount(loaded.id)
+            copies?.save(loaded, as: "profile")
+        }
         self.onProfileRoles = onProfileRoles
         selectedTab = KAppDestination.visible(to: session.profileRole).contains(.home) ? .home : .map
     }
@@ -315,13 +341,24 @@ final class Workspace {
         do {
             let loaded = try await services.profile.myProfile()
             profile = .loaded(loaded)
+            profileSavedAt = nil
+            copies?.save(loaded, as: "profile")
             photo?.useAccount(loaded.id)
             session.profileRoles = loaded.roles
             onProfileRoles(loaded.roles)
             if !destinations.contains(selectedTab) { selectedTab = destinations.first ?? .map }
         } catch {
+            let failure = error as? APIError ?? .unreadableResponse
+            if failure == .forbidden || failure == .notFound { copies?.remove("profile") }
             if case .loaded = profile { return }
-            profile = .failed(error as? APIError ?? .unreadableResponse)
+            // A copy changes no roles: the session keeps the ones it has.
+            if failure == .offline, let kept = copies?.read(UserProfile.self, from: "profile") {
+                profile = .loaded(kept.value)
+                profileSavedAt = kept.savedAt
+                photo?.useAccount(kept.value.id)
+                return
+            }
+            profile = .failed(failure)
         }
     }
 }

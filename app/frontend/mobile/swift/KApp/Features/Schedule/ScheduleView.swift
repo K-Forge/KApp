@@ -27,6 +27,10 @@ struct ScheduleView: View {
             case .failed(let error):
                 FailureCard(error: error) { Task { await model.load() } }
             case .loaded:
+                if let readAt = model.staleSince {
+                    InlineMessage(kind: .info, text: StaleNote.text(readAt: readAt, today: model.today, calendar: model.calendar))
+                        .padding(.bottom, 12)
+                }
                 WeekCard(model: model)
                 if case .loaded(let whole) = model.schedule, whole.isTest {
                     InlineMessage(kind: .info, text: "Horario de prueba: aún no está conectado a SINU.")

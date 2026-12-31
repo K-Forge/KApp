@@ -232,6 +232,48 @@ final class CampusMapLabelsTests: XCTestCase {
     }
 }
 
+final class CampusMapLabelsTests: XCTestCase {
+    private let bounds = CGRect(x: 0, y: 0, width: 390, height: 200)
+    private let text = CGSize(width: 90, height: 14)
+    private let roof = CGRect(x: 170, y: 80, width: 50, height: 40)
+
+    func testTheSideIsTheOneTheOtherPointMostlyLiesOn() {
+        let from = CGPoint(x: 100, y: 100)
+        XCTAssertEqual(CampusMapLabels.side(of: CGPoint(x: 110, y: 160), from: from), .below)
+        XCTAssertEqual(CampusMapLabels.side(of: CGPoint(x: 90, y: 40), from: from), .above)
+        XCTAssertEqual(CampusMapLabels.side(of: CGPoint(x: 180, y: 120), from: from), .right)
+        XCTAssertEqual(CampusMapLabels.side(of: CGPoint(x: 20, y: 80), from: from), .left)
+    }
+
+    func testEachSideKeepsItsChipClearOfTheAnchor() {
+        for side in CampusMapLabels.Side.allCases {
+            let box = CampusMapLabels.box(text, beside: roof, sides: [side], in: bounds, avoiding: [])
+            XCTAssertNotNil(box, "\(side)")
+            XCTAssertFalse(CampusMapLabels.chip(box ?? roof).intersects(roof), "\(side)")
+        }
+    }
+
+    func testTheNextSideIsTakenWhenOneCollidesOrDoesNotFit() {
+        let top = CGRect(x: 170, y: 4, width: 50, height: 40)
+        let box = CampusMapLabels.box(text, beside: top, sides: [.above, .below], in: bounds, avoiding: [])
+        XCTAssertGreaterThan(box?.minY ?? 0, top.maxY)
+
+        let taken = CGRect(x: 0, y: 122, width: 390, height: 40)
+        let other = CampusMapLabels.box(text, beside: roof, sides: [.below, .above], in: bounds, avoiding: [taken])
+        XCTAssertLessThan(other?.maxY ?? 999, roof.minY)
+    }
+
+    func testThereIsNoBoxWhenNothingFits() {
+        XCTAssertNil(CampusMapLabels.box(text, beside: roof, sides: CampusMapLabels.Side.allCases, in: bounds, avoiding: [bounds]))
+    }
+
+    func testASideBoxSlidesToStayInTheView() {
+        let edge = CGRect(x: 2, y: 80, width: 30, height: 30)
+        let box = CampusMapLabels.box(text, beside: edge, sides: [.below], in: bounds, avoiding: [])
+        XCTAssertEqual(box?.minX, CampusMapLabels.padding.width)
+    }
+}
+
 /// A map service with one square building, whose answers each test sets.
 private final class CampusService: MapService {
     static let one = [Building(code: "A", name: "A", campus: "Sede", footprint: [
