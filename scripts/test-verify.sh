@@ -22,6 +22,7 @@ check "the portal"                "$(plan app/frontend/web-admin/src/app/app.ts)
 check "android"                   "$(plan app/frontend/mobile/kotlin/app/build.gradle.kts)" "android"
 check "ios"                       "$(plan app/frontend/mobile/swift/KApp/App.swift)" "ios"
 check "a pensum transcription"    "$(plan docs/pensums/transcriptions/x.yaml)" "pensums"
+check "the shared map style"      "$(plan docs/design/map-style.json)" "portal android ios"
 check "ci.yml calls for all"      "$(plan .github/workflows/ci.yml)" "openapi pensums portal backend e2e android ios"
 check "two areas"                 "$(plan docs/RUNBOOK.md app/frontend/web-admin/x.ts app/frontend/mobile/swift/y.swift)" "portal ios"
 
