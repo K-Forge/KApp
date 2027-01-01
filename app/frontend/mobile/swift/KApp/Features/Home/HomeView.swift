@@ -13,6 +13,8 @@ struct HomeView: View {
     /// The one instant, in the device's time (`AppClock.at` turns it into the app's), that the K, the line under the
     /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
+    /// The minute of today the finger asks about on "Tu día"; nil is the present.
+    @State private var scrubbed: Int?
     @Environment(\.scenePhase) private var scenePhase
     /// False while another screen is over Inicio, so that the K stops.
     @State private var onScreen = false
@@ -44,15 +46,24 @@ struct HomeView: View {
         return CampusMapFocus.make(workspace.home.nowState(at: now), today: today)
     }
 
+    /// The instant the page is drawn at: the present, or the time of today held on "Tu día".
+    private var instant: Date {
+        let now = AppClock.at(tick)
+        guard let scrubbed else { return now }
+        let calendar = workspace.home.calendar.calendar
+        return calendar.date(byAdding: .minute, value: scrubbed, to: calendar.startOfDay(for: now)) ?? now
+    }
+
     /// The campus at the top, when the role has a map, the service drew one and the letter leaves room for it.
-    private func campusMap(at date: Date) -> ((CGFloat, CGFloat) -> AnyView)? {
+    private func campusMap(at now: Date) -> ((CGFloat, CGFloat) -> AnyView)? {
         guard workspace.destinations.contains(.map), let geometry = workspace.campus.geometry,
               !typeSize.isAccessibilitySize else { return nil }
-        let focus = focus(at: AppClock.at(date))
+        let focus = focus(at: now)
         return { covered, page in
             AnyView(
                 CampusBackdrop(geometry: geometry, focus: focus, header: covered) { workspace.showBuilding(focus.target) }
                     .frame(height: CampusBackdrop.height(typeSize, page: page))
+                    .modifier(BackdropParallax())
             )
         }
     }
@@ -66,19 +77,21 @@ struct HomeView: View {
                 async let campus: Void = loadCampus()
                 _ = await (profile, day, semester, campus)
             },
-            map: campusMap(at: tick),
-            topBar: { down in topBar(at: tick, down: down) }
+            map: campusMap(at: instant),
+            topBar: { down in topBar(at: instant, down: down) }
         ) {
             if workspace.session.profileRole == .unassigned {
                 NoRoleCard()
             } else if workspace.destinations.contains(.schedule) {
                 DayView(
                     model: workspace.home,
-                    now: AppClock.at(tick),
+                    now: instant,
                     onOpenClass: { workspace.schedule.open($0) },
                     onDirections: workspace.destinations.contains(.map)
                         ? { workspace.act(on: .lesson($0, startsIn: nil, place: nil)) } : nil,
-                    hasRoute: focus(at: AppClock.at(tick)).origin != nil
+                    hasRoute: focus(at: instant).origin != nil,
+                    scrubbed: scrubbed,
+                    onScrub: { scrubbed = $0 }
                 )
                 // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
@@ -104,7 +117,7 @@ struct HomeView: View {
             if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
             // same page, whole, so nothing sits between the map and what is happening now.
-            if campusMap(at: tick) != nil, let credit = workspace.campus.geometry?.credit {
+            if campusMap(at: instant) != nil, let credit = workspace.campus.geometry?.credit {
                 Text(credit).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 20)
@@ -169,8 +182,8 @@ struct HomeView: View {
     // MARK: - The K, the bell and the avatar
 
     private func topBar(at date: Date, down: Bool) -> FloatingTopBar {
-        let state = workspace.home.nowState(at: AppClock.at(date))
-        let text = workspace.home.nowText(at: AppClock.at(date))
+        let state = workspace.home.nowState(at: date)
+        let text = workspace.home.nowText(at: date)
         return FloatingTopBar(
             down: down, progress: text.progress, mood: KMood(state),
             moving: onScreen && scenePhase == .active && topSheet == nil, short: text.short, headline: text.headline,
@@ -241,5 +254,20 @@ struct NoRoleCard: View {
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 168)
         .kCard(elevated: true)
+    }
+}
+
+/// The campus moves a little slower than the page and grows slightly as the page is read down. Still with "reduce motion".
+private struct BackdropParallax: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let still = reduceMotion
+        content.visualEffect { view, proxy in
+            let read = still ? 0 : max(0, -proxy.frame(in: .scrollView).minY)
+            return view
+                .scaleEffect(1 + min(read, 300) / 1500)
+                .offset(y: min(read, 300) * 0.15)
+        }
     }
 }

@@ -40,7 +40,7 @@ struct InicioRow: View {
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) { KColor.border.frame(height: 1) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }

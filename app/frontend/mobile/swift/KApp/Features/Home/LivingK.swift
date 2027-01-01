@@ -40,7 +40,7 @@ struct LivingK: View {
             .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(label)
         .accessibilityHint("Abre lo que pasa ahora")
     }

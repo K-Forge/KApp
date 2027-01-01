@@ -12,6 +12,10 @@ struct TodayStripLayout: Equatable {
     let width: CGFloat
     /// Where the line of the present goes; nil before the first class and after the last.
     let nowX: CGFloat?
+    /// The first and last minute of the day's classes, and how many points a minute takes.
+    let first: Int
+    let last: Int
+    let scale: CGFloat
 
     /// A point per minute, at least: an hour's class is wide enough to hold two lines of its name.
     static let minPointsPerMinute: CGFloat = 1.2
@@ -23,14 +27,28 @@ struct TodayStripLayout: Equatable {
             blocks = []
             width = available
             nowX = nil
+            self.first = 0
+            self.last = 0
+            scale = 0
             return
         }
         let scale = max(available / CGFloat(last - first), Self.minPointsPerMinute)
+        self.first = first
+        self.last = last
+        self.scale = scale
         blocks = spans.enumerated().map { index, span in
             Block(id: index, x: CGFloat(span.start - first) * scale, width: max(CGFloat(span.end - span.start) * scale, 0))
         }
         width = CGFloat(last - first) * scale
         nowX = (first...last).contains(minute) ? CGFloat(minute - first) * scale : nil
+    }
+
+    /// The time under a point of the strip, in steps of five minutes and inside the day's classes; nil without classes.
+    func minute(atX x: CGFloat) -> Int? {
+        guard scale > 0 else { return nil }
+        let exact = CGFloat(first) + x / scale
+        let stepped = Int((exact / 5).rounded()) * 5
+        return min(max(stepped, first), last)
     }
 }
 
@@ -45,6 +63,15 @@ struct TodayStrip: View {
     let minute: Int
     let place: (ClassOccurrence) -> String
     let onOpen: (ClassOccurrence) -> Void
+    /// The finger held on the strip asks how the day looks at another time; nil when it lets go.
+    var onScrub: (Int?) -> Void = { _ in }
+
+    /// Where the held finger is. It goes back to nil also when the system cancels the gesture.
+    @GestureState private var scrubX: CGFloat?
+    /// True for a moment after scrubbing, so that lifting the finger over a class does not open it.
+    @State private var scrubbed = false
+
+    private static let space = "today-strip"
 
     private var ordered: [ClassOccurrence] {
         classes.sorted { (Clock.minutes($0.startTime) ?? 0) < (Clock.minutes($1.startTime) ?? 0) }
@@ -78,7 +105,31 @@ struct TodayStrip: View {
                     }
                     .padding(.top, 4)
                     .frame(width: max(layout.width, proxy.size.width), alignment: .leading)
+                    .contentShape(Rectangle())
+                    .coordinateSpace(.named(Self.space))
+                    // Held first, so that a swipe still scrolls the strip and the page.
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.25)
+                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
+                            .updating($scrubX) { value, x, _ in
+                                if case .second(true, let drag?) = value { x = drag.location.x }
+                            }
+                    )
                 }
+                .onChange(of: scrubX) { _, x in
+                    onScrub(x.flatMap { layout.minute(atX: $0) })
+                    if x != nil {
+                        scrubbed = true
+                    } else {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(300))
+                            scrubbed = false
+                        }
+                    }
+                }
+                // A tick under the finger each time it crosses into another quarter of an hour.
+                .sensoryFeedback(.selection, trigger: scrubX.flatMap { layout.minute(atX: $0) }.map { $0 / 15 })
+                .onDisappear { onScrub(nil) }
                 .onAppear {
                     // The class under way or coming, when the day does not fit.
                     if let index = lessons.firstIndex(where: { (Clock.minutes($0.endTime) ?? 0) > minute }) {
@@ -92,7 +143,7 @@ struct TodayStrip: View {
 
     private func column(_ lesson: ClassOccurrence, width: CGFloat) -> some View {
         let finished = (Clock.minutes(lesson.endTime) ?? 0) <= minute
-        return Button { onOpen(lesson) } label: {
+        return Button { if !scrubbed { onOpen(lesson) } } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(CourseName.shown(lesson.courseName))
                     .font(KFont.text(.caption, weight: .semibold))
@@ -107,7 +158,7 @@ struct TodayStrip: View {
             .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel("\(CourseName.shown(lesson.courseName)), \(lesson.startTime) a \(lesson.endTime), \(place(lesson))\(finished ? ", ya terminó" : "")")
         .accessibilityHint("Abre el detalle de la clase")
     }
