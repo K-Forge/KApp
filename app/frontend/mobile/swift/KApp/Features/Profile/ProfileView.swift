@@ -46,6 +46,14 @@ struct ProfileView: View {
                 EmptyView()
             }
 
+            // With three screens or fewer there is nothing to take out, but the order can still change.
+            if workspace.destinations.count > 1 {
+                SecondaryButton(title: "Personalizar la barra", systemImage: "slider.horizontal.3") {
+                    workspace.editingBar = true
+                }
+                .padding(.top, 16)
+            }
+
             SecondaryButton(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right") {
                 confirmingSignOut = true
             }

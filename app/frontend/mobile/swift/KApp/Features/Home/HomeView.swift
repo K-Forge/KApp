@@ -91,6 +91,15 @@ struct HomeView: View {
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
             }
+            // What was taken out of the bar stays one tap away (#499).
+            if !workspace.bar.removed.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(workspace.bar.removed) { tab in
+                        InicioRow(icon: "arrow.up.forward", title: tab.title, subtitle: "No está en tu barra") { workspace.open(tab) }
+                    }
+                }
+                .padding(.top, 22)
+            }
             // Outside the branches: it is the only door to these, for every role that may use them.
             if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
