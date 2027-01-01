@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Light, dark, or whatever the phone is set to. Kept on this phone and chosen in Perfil.
 enum Appearance: String, CaseIterable, Identifiable {
@@ -16,12 +17,20 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Nil follows the phone.
-    var scheme: ColorScheme? {
+    /// Unspecified follows the phone.
+    var style: UIUserInterfaceStyle {
         switch self {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
         }
+    }
+
+    /// Set on the windows, not with `preferredColorScheme`: that one can keep the last forced scheme when it goes back
+    /// to nil, above all on a sheet already open.
+    @MainActor
+    func apply(to windows: [UIWindow]? = nil) {
+        let all = windows ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        for window in all { window.overrideUserInterfaceStyle = style }
     }
 }

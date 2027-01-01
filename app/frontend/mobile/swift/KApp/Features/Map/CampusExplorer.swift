@@ -69,6 +69,9 @@ struct CampusExplorer: View {
     /// The frame as it was when a drag or a pinch began: each keeps its own, as both can happen at once.
     @State private var dragStart: CampusFrame?
     @State private var pinchStart: CampusFrame?
+    /// False again also when the system cancels the gesture, which `onEnded` does not hear of.
+    @GestureState private var dragging = false
+    @GestureState private var pinching = false
     @State private var chosen: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -86,26 +89,29 @@ struct CampusExplorer: View {
                 }
                 .gesture(
                     DragGesture(minimumDistance: 6)
+                        .updating($dragging) { _, held, _ in held = true }
                         .onChanged { drag in
                             let start = dragStart ?? shown
                             dragStart = start
                             let from = CampusFrame(x: start.x, y: start.y, side: shown.side)
                             frame = viewport.panned(from, by: drag.translation, in: proxy.size)
                         }
-                        .onEnded { _ in dragStart = nil }
                 )
                 .simultaneousGesture(
                     MagnifyGesture()
+                        .updating($pinching) { _, held, _ in held = true }
                         .onChanged { pinch in
                             let start = pinchStart ?? shown
                             pinchStart = start
                             let from = CampusFrame(x: shown.x, y: shown.y, side: start.side)
                             frame = viewport.zoomed(from, by: pinch.magnification)
                         }
-                        .onEnded { _ in pinchStart = nil }
                 )
+                .onChange(of: dragging) { _, held in if !held { dragStart = nil } }
+                .onChange(of: pinching) { _, held in if !held { pinchStart = nil } }
                 .accessibilityElement()
                 .accessibilityLabel("Mapa del campus")
+                .accessibilityHint("Elige un edificio en los botones de arriba")
                 .accessibilityAddTraits(.isImage)
         }
         .clipped()
