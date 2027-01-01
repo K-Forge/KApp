@@ -26,20 +26,32 @@ concurrency:
 jobs:
   # Which parts of the repository a change touches, so a docs pull request does not rebuild the backend,
   # the Android client and the portal. A job that is skipped counts as passed for the rulesets' required
-  # checks, so skipping is safe. Every push to main or develop still runs everything, and so does any
-  # change to this file. If this job itself fails, every job runs: a broken filter must never skip a build.
+  # checks, so skipping is safe. A push to develop skips a job only when that job already passed with exactly
+  # the same files, which is what the pull request leaves behind when develop did not move under it
+  # (scripts/ci-inputs.sh). A push to main runs everything, and so does any change to this file. If this job
+  # itself fails, every job runs: a broken filter must never skip a build.
   changes:
     name: Which parts changed
     runs-on: ubuntu-latest
+    # actions: read is to look up the artifacts that say a job already passed.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       backend: ${{ steps.paths.outputs.backend }}
       contracts: ${{ steps.paths.outputs.contracts }}
-      pensums: ${{ steps.paths.outputs.pensums }}
-      demomap: ${{ steps.paths.outputs.demomap }}
+      seed: ${{ steps.paths.outputs.seed }}
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
       portal: ${{ steps.paths.outputs.portal }}
       e2e: ${{ steps.paths.outputs.e2e }}
+      backend_key: ${{ steps.paths.outputs.backend_key }}
+      contracts_key: ${{ steps.paths.outputs.contracts_key }}
+      seed_key: ${{ steps.paths.outputs.seed_key }}
+      android_key: ${{ steps.paths.outputs.android_key }}
+      ios_key: ${{ steps.paths.outputs.ios_key }}
+      portal_key: ${{ steps.paths.outputs.portal_key }}
+      e2e_key: ${{ steps.paths.outputs.e2e_key }}
 
     steps:
       # Full history but no file contents: enough for git diff --name-only, in seconds.
@@ -57,27 +69,38 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
           QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           case $EVENT in
-            pull_request) files=$(git diff --name-only "$PR_BASE...$PR_HEAD") ;;
-            merge_group) files=$(git diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD") ;;
+            pull_request) files=$(git -c core.quotePath=false diff --name-only "$PR_BASE...$PR_HEAD") ;;
+            merge_group) files=$(git -c core.quotePath=false diff --name-only "$QUEUE_BASE" "$QUEUE_HEAD") ;;
             *) files='' ;;
           esac
           printf '%s\n' "$files" | sed 's/^/changed: /'
 
           # Each job and the paths it reads. The backend's tests and the portal's build both read the
-          # contracts in docs/api, so a contract change runs them too.
-          touched() {
-            [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ] || return 0
-            printf '%s\n' "$files" | grep -qE "^(\.github/workflows/ci\.yml|$1)" && return 0
-            return 1
+          # contracts in docs/api, so a contract change runs them too. A push to develop relies on these
+          # lists being complete: a file a job reads and its list does not name would go untested there.
+          out() { # <job> <paths>
+            local regex="^(\.github/workflows/ci\.yml|scripts/ci-inputs\.sh|$2)" key run=true
+            key=$(bash scripts/ci-inputs.sh key "$regex") || key=''
+            case $EVENT in
+              pull_request | merge_group) printf '%s\n' "$files" | grep -qE "$regex" || run=false ;;
+              push)
+                if [ "$REF" = refs/heads/develop ] && bash scripts/ci-inputs.sh passed "$1" "$key"; then
+                  echo "$1 already passed with these files"
+                  run=false
+                fi ;;
+            esac
+            { echo "$1=$run"; echo "$1_key=$key"; } >> "$GITHUB_OUTPUT"
           }
-          out() { if touched "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
           out backend   'app/backend/|docs/api/'
           out contracts 'docs/api/'
-          out pensums   'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/'
-          # The campus of the mobile demos is generated from what map-service loads.
-          out demomap   'scripts/export-demo-map\.py|app/backend/microservices/map-service/src/main/resources/db/(seed/map|ground)/|app/frontend/mobile/kotlin/app/src/demo/assets/demo/get/api/map/'
+          # Two checks in one job: the pensum seed, and the campus of the mobile demos, generated from what
+          # map-service loads.
+          out seed      'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/|scripts/export-demo-map\.py|app/backend/microservices/map-service/src/main/resources/db/(seed/map|ground)/|app/frontend/mobile/kotlin/app/src/demo/assets/demo/get/api/map/'
           # Both mobile clients test that their copy of the map's style matches docs/design/map-style.json.
           out android   'app/frontend/mobile/kotlin/|docs/design/map-style\.json'
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
@@ -127,6 +150,17 @@ jobs:
           path: app/backend/microservices/**/target/surefire-reports/**
           retention-days: 7
           if-no-files-found: ignore
+
+      # What lets a push to develop skip this job: see scripts/ci-inputs.sh. Only reached when every step passed.
+      - name: Record that these files passed
+        if: needs.changes.outputs.backend_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-backend-${{ needs.changes.outputs.backend_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
 
   # ---------------------------------------------------------------------------------
   # End-to-end journeys (#57): the real stack (local MongoDB, the test OIDC server, the test SINU) built from this
@@ -399,6 +433,16 @@ jobs:
           pkill -f 'edge/test/echo.py' || true
           docker compose --profile local-db --profile academic --profile map --profile notification --profile lost-and-found --profile report down -v --remove-orphans
 
+      - name: Record that these files passed
+        if: needs.changes.outputs.e2e_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-e2e-${{ needs.changes.outputs.e2e_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
+
   openapi:
     name: Lint OpenAPI contracts
     needs: changes
@@ -422,10 +466,20 @@ jobs:
       - name: Lint specs
         run: npx --package=@redocly/cli@latest redocly lint docs/api/*.yaml
 
+      - name: Record that these files passed
+        if: needs.changes.outputs.contracts_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-contracts-${{ needs.changes.outputs.contracts_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
+
   pensum-seed:
     name: Pensum seed matches its transcriptions
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.pensums == 'true' || needs.changes.outputs.demomap == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.seed == 'true') }}
     runs-on: ubuntu-latest
 
     # The seed under db/seed/pensums/ is generated from docs/pensums/transcriptions/. Editing a
@@ -447,6 +501,16 @@ jobs:
       # The other generated data, in the same job so the same required check covers it.
       - name: Check the demo map against the map seeds
         run: python3 scripts/export-demo-map.py --check
+
+      - name: Record that these files passed
+        if: needs.changes.outputs.seed_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-seed-${{ needs.changes.outputs.seed_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
 
   android:
     name: Build and test the android client (JDK 25)
@@ -490,6 +554,16 @@ jobs:
           path: app/frontend/mobile/kotlin/app/build/reports/**
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Record that these files passed
+        if: needs.changes.outputs.android_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-android-${{ needs.changes.outputs.android_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
 
   ios-client:
     name: Build and test the iOS client (Xcode 27.3)
@@ -539,6 +613,16 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Record that these files passed
+        if: needs.changes.outputs.ios_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-ios-${{ needs.changes.outputs.ios_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true
+
   portal:
     name: Build and test the admin portal
     needs: changes
@@ -585,3 +669,13 @@ jobs:
       - name: Build
         working-directory: app/frontend/web-admin
         run: pnpm build
+
+      - name: Record that these files passed
+        if: needs.changes.outputs.portal_key != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-portal-${{ needs.changes.outputs.portal_key }}
+          path: LICENSE
+          retention-days: 30
+          overwrite: true

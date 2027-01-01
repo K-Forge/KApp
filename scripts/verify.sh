@@ -6,7 +6,7 @@
 #
 #   scripts/verify.sh             # what the branch changed against its base, then the status
 #   scripts/verify.sh --dry-run   # only say what it would run
-#   scripts/verify.sh --all       # every job, as a push to develop does
+#   scripts/verify.sh --all       # every job, as a push to main does
 #   scripts/verify.sh --only backend,portal   # some jobs; never publishes
 #   scripts/verify.sh --no-status # run, publish nothing
 #   scripts/verify.sh --base REF  # compare with REF (default: the pull request's base, or origin/develop)
