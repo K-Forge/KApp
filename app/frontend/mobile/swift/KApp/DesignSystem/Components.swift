@@ -55,7 +55,7 @@ struct PrimaryButton: View {
             .background(KColor.actionFill.opacity(isEnabled ? 1 : 0.55))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 }
 
@@ -84,7 +84,7 @@ struct SecondaryButton: View {
                     .stroke(tint, lineWidth: 1.5)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 }
 

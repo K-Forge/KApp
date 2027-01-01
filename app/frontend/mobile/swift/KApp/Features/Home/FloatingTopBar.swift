@@ -48,7 +48,7 @@ struct FloatingTopBar: View {
                 .background(KColor.surface, in: Circle())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel("Tu cuenta")
         .accessibilityValue(photo != nil ? "con tu foto" : "")
     }

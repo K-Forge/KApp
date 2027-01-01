@@ -11,6 +11,9 @@ struct DayView: View {
     var onDirections: ((ClassOccurrence) -> Void)?
     /// The person comes from another building, so what is offered is the route from it.
     var hasRoute = false
+    /// The minute of the day the finger asks about on "Tu día"; nil shows the present.
+    var scrubbed: Int?
+    var onScrub: (Int?) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: ScheduleCalendar { model.calendar }
@@ -64,12 +67,22 @@ struct DayView: View {
             }
             NowBlock(text: model.nowText(at: now), hasRoute: hasRoute, onOpenClass: onOpenClass, onDirections: onDirections)
             if !plan.items.isEmpty || !plan.untimed.isEmpty {
-                Text("Tu día")
-                    .font(KFont.text(.title3, weight: .semibold))
-                    .foregroundStyle(KColor.text)
-                    .padding(.top, 28)
-                    .padding(.bottom, 8)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Tu día")
+                        .font(KFont.text(.title3, weight: .semibold))
+                        .foregroundStyle(KColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    // Only where the strip is drawn. Says what is being looked at, so it is never taken for the present.
+                    if typeSize < .xxLarge, !plan.items.isEmpty {
+                        Text(scrubbed.map { "Así se ve a las \(DayView.time($0))" } ?? "Mantén y desliza")
+                            .font(KFont.text(.caption, weight: .semibold))
+                            .foregroundStyle(scrubbed == nil ? KColor.textSoft : KColor.action)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.top, 28)
+                .padding(.bottom, 8)
                 // From this size on a block cannot hold a name: the day is a list again.
                 if typeSize >= .xxLarge {
                     VStack(spacing: 0) {
@@ -78,13 +91,18 @@ struct DayView: View {
                         }
                     }
                 } else if !plan.items.isEmpty {
-                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass)
+                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass, onScrub: onScrub)
                 }
                 ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
                     UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
                 }
             }
         }
+    }
+
+    /// A minute of the day as the clock of the app says it, in 24 hours.
+    static func time(_ minute: Int) -> String {
+        String(format: "%02d:%02d", minute / 60, minute % 60)
     }
 
     /// The pairs of today that need a walk, as one string: the walks are asked again only when it changes.
