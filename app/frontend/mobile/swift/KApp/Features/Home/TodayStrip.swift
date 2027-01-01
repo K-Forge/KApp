@@ -95,7 +95,7 @@ struct TodayStrip: View {
         return Button { onOpen(lesson) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(CourseName.shown(lesson.courseName))
-                    .font(.system(.caption, weight: .semibold))
+                    .font(KFont.text(.caption, weight: .semibold))
                     .foregroundStyle(finished ? KColor.text : Color.ink(onApiHex: lesson.color))
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)

@@ -44,7 +44,7 @@ struct DirectionsSection: View {
                 if let address = directions.destination.address { place("Dirección", address) }
                 ForEach(Array(lines.steps.enumerated()), id: \.offset) { index, text in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(index + 1).").font(KType.body.weight(.bold)).frame(minWidth: 24, alignment: .leading)
+                        Text("\(index + 1).").font(KFont.text(.subheadline, weight: .bold)).frame(minWidth: 24, alignment: .leading)
                         Text(text).font(KType.body).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityElement(children: .combine)
@@ -66,7 +66,7 @@ struct DirectionsSection: View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(KType.body).foregroundStyle(KColor.textSoft)
             Spacer(minLength: 16)
-            Text(value).font(KType.body.weight(.medium)).foregroundStyle(KColor.text).multilineTextAlignment(.trailing)
+            Text(value).font(KFont.text(.subheadline, weight: .medium)).foregroundStyle(KColor.text).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
     }

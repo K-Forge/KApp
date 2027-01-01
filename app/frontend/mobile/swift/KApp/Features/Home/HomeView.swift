@@ -96,7 +96,7 @@ struct HomeView: View {
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
             // same page, whole, so nothing sits between the map and what is happening now.
             if campusMap(at: tick) != nil, let credit = workspace.campus.geometry?.credit {
-                Text(credit).font(.caption2).foregroundStyle(KColor.textSoft)
+                Text(credit).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 20)
                     .accessibilityHidden(true)
@@ -140,7 +140,7 @@ struct HomeView: View {
     /// could not be read.
     private var resolveSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Resolver algo").font(.system(.title3, weight: .semibold)).foregroundStyle(KColor.text)
+            Text("Resolver algo").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 6)
             if workspace.destinations.contains(.map) {

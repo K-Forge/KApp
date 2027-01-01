@@ -16,7 +16,7 @@ struct NowBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(text.headline)
-                .font(.system(size: headlineSize, weight: .bold))
+                .font(KFont.fixed(headlineSize, weight: .bold))
                 .tracking(-1)
                 .foregroundStyle(KColor.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -43,14 +43,14 @@ struct NowBlock: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let subject = text.subject {
-                Text(subject).font(.system(.title2, weight: .semibold)).foregroundStyle(KColor.text)
+                Text(subject).font(KFont.text(.title2, weight: .semibold)).foregroundStyle(KColor.text)
             }
             if let place = text.place {
-                Text(place).font(.callout).foregroundStyle(KColor.textSoft)
+                Text(place).font(KFont.text(.callout)).foregroundStyle(KColor.textSoft)
             }
             // What follows is said in the K's sheet and in "Tu día"; here only when an event is on.
             if text.hasEvent, let after = text.after {
-                Text(after).font(.callout).foregroundStyle(KColor.textSoft)
+                Text(after).font(KFont.text(.callout)).foregroundStyle(KColor.textSoft)
             }
         }
         .multilineTextAlignment(.leading)

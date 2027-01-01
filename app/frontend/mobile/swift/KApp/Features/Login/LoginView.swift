@@ -52,7 +52,7 @@ struct LoginView: View {
 
             VStack(spacing: 4) {
                 Text("KApp")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(KFont.fixed(34, weight: .bold))
                     .foregroundStyle(.white)
                 Text("Fundación Universitaria Konrad Lorenz")
                     .font(KType.body)
@@ -101,7 +101,7 @@ struct LoginView: View {
                             .font(KType.body)
                             .foregroundStyle(KColor.textSoft)
                         Button { visitorForm = app.visitorPassModel() } label: {
-                            Text(LoginText.visitorAction).font(KType.link.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(LoginText.visitorAction).font(KFont.text(.subheadline, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .tint(KColor.action)
                         .disabled(model.signingIn)
@@ -119,7 +119,7 @@ struct LoginView: View {
             Spacer(minLength: 32)
 
             Text("© 2026 Fundación Universitaria Konrad Lorenz")
-                .font(.system(size: 11))
+                .font(KFont.fixed(11))
                 .foregroundStyle(KColor.placeholder)
                 .padding(.bottom, 24)
         }

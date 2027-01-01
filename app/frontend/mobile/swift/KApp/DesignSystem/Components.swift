@@ -145,7 +145,7 @@ struct NoticeCard: View {
             if let actionTitle {
                 if actionIsLink {
                     Button(actionTitle, action: action)
-                        .font(KType.body.weight(.medium))
+                        .font(KFont.text(.subheadline, weight: .medium))
                         .tint(KColor.action)
                         .frame(minHeight: KMetrics.buttonHeight)
                 } else {

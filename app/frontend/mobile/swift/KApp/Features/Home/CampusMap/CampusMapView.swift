@@ -137,7 +137,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     }
 
     private func resolve(_ name: String, in context: GraphicsContext, size: CGSize) -> (text: GraphicsContext.ResolvedText, size: CGSize) {
-        let text = context.resolve(Text(name).font(.system(size: 11, weight: .semibold)).foregroundStyle(KColor.text))
+        let text = context.resolve(Text(name).font(KFont.fixed(11, weight: .semibold)).foregroundStyle(KColor.text))
         return (text, text.measure(in: CGSize(width: size.width * 0.7, height: 60)))
     }
 
