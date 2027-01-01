@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lets a push to develop skip a CI job whose inputs already passed it, on the pull request or on an earlier push.
+# Lets the merge queue and a push to develop skip a CI job whose inputs already passed it, on the pull request or on an earlier push.
 # ci.yml (job `changes`) is the caller; every job that passes leaves an artifact named passed-<job>-<key>.
 #
 #   scripts/ci-inputs.sh key <regex>          a hash of the files in HEAD whose path matches; nothing if none does

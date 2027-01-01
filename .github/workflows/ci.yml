@@ -26,9 +26,9 @@ concurrency:
 jobs:
   # Which parts of the repository a change touches, so a docs pull request does not rebuild the backend,
   # the Android client and the portal. A job that is skipped counts as passed for the rulesets' required
-  # checks, so skipping is safe. A push to develop skips a job only when that job already passed with exactly
-  # the same files, which is what the pull request leaves behind when develop did not move under it
-  # (scripts/ci-inputs.sh). A push to main runs everything, and so does any change to this file. If this job
+  # checks, so skipping is safe. The merge queue and a push to develop also skip a job that already passed
+  # with exactly the same files, which is what the pull request leaves behind when develop did not move under
+  # it (scripts/ci-inputs.sh). A push to main runs everything, and so does any change to this file. If this job
   # itself fails, every job runs: a broken filter must never skip a build.
   changes:
     name: Which parts changed
@@ -88,12 +88,13 @@ jobs:
             key=$(bash scripts/ci-inputs.sh key "$regex") || key=''
             case $EVENT in
               pull_request | merge_group) printf '%s\n' "$files" | grep -qE "$regex" || run=false ;;
-              push)
-                if [ "$REF" = refs/heads/develop ] && bash scripts/ci-inputs.sh passed "$1" "$key"; then
-                  echo "$1 already passed with these files"
-                  run=false
-                fi ;;
             esac
+            # Not on a pull request, which is where a job is tried, nor on main, which runs everything.
+            if [ "$run" = true ] && { [ "$EVENT" = merge_group ] || [ "$REF" = refs/heads/develop ]; } \
+              && bash scripts/ci-inputs.sh passed "$1" "$key"; then
+              echo "$1 already passed with these files"
+              run=false
+            fi
             { echo "$1=$run"; echo "$1_key=$key"; } >> "$GITHUB_OUTPUT"
           }
           out backend   'app/backend/|docs/api/'
