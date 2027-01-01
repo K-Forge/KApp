@@ -45,6 +45,7 @@ struct DayArea: View {
                     .padding(.top, 18)
             }
         }
+        .settlesIn(on: model.selectedDay)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         // A swipe to either side moves a day. It only counts when it is mostly sideways, so scrolling is left alone.
@@ -281,7 +282,7 @@ private struct LessonBlock: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(KColor.border, lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(CourseName.shown(occurrence.courseName)), \(occurrence.startTime) a \(occurrence.endTime), \(model.roomLine(of: occurrence, compact: true))")
         .accessibilityAddTraits(.isButton)
