@@ -67,7 +67,7 @@ private struct SignedInView: View {
             case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
             case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
             case .semaphore: SemaphoreView(model: workspace.semaphore)
-            case .map: MapView(model: workspace.map, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
+            case .map: MapView(model: workspace.map, campus: workspace.campus, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
             }
         }
         .overlay {

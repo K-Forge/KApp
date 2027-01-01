@@ -5,6 +5,8 @@ import SwiftUI
 /// that it is empty, and a space that is not on the plan says so.
 struct MapView: View {
     @Bindable var model: MapModel
+    /// The whole campus, when the service drew one: the same as Inicio's.
+    var campus: CampusMapModel?
     /// Nil for a role that cannot report: the space's card then offers no report.
     var damageReports: DamageReportsModel?
     /// A visitor's pass says when it ends; nil for everyone else.
@@ -51,6 +53,8 @@ struct MapView: View {
             Text(MapView.leaveWarning)
         }
         .task { await model.appeared() }
+        // Apart: the floors never wait for the campus.
+        .task { await campus?.load() }
     }
 
     @ViewBuilder
@@ -69,7 +73,14 @@ struct MapView: View {
                     if let passEnd { InlineMessage(kind: .info, text: "Tu pase de visitante termina \(passEnd.tomorrow ? "mañana" : "hoy") a las \(passEnd.time).").padding(.horizontal, KMetrics.screenPadding) }
                     if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding) }
                     pickers
-                    floor
+                    if model.showsCampus, let geometry = campus?.geometry {
+                        CampusExplorer(geometry: geometry, bottomInset: bottomInset) { code in
+                            model.showsCampus = false
+                            if code != model.buildingCode { Task { await model.choose(building: code) } }
+                        }
+                    } else {
+                        floor
+                    }
                 } else {
                     CampusSearchResults(model: model, bottomInset: bottomInset)
                 }
@@ -93,15 +104,23 @@ struct MapView: View {
                 }
                 ChipRow(
                     title: "Edificio",
-                    chips: all.map { ChipRow.Chip(id: $0.code, title: $0.name, spoken: BuildingText.menuTitle($0)) },
-                    selected: model.buildingCode
-                ) { code in if code != model.buildingCode { Task { await model.choose(building: code) } } }
-                if let building = model.building {
+                    chips: (campus?.geometry == nil ? [] : [ChipRow.Chip(id: MapView.campusChip, title: "Campus")])
+                        + all.map { ChipRow.Chip(id: $0.code, title: $0.name, spoken: BuildingText.menuTitle($0)) },
+                    selected: showsCampus ? MapView.campusChip : model.buildingCode
+                ) { code in
+                    if code == MapView.campusChip {
+                        model.showsCampus = true
+                    } else {
+                        model.showsCampus = false
+                        if code != model.buildingCode { Task { await model.choose(building: code) } }
+                    }
+                }
+                if !showsCampus, let building = model.building {
                     Text(BuildingText.detailLines(building).joined(separator: " · "))
                         .font(KType.meta).foregroundStyle(KColor.textSoft)
                         .padding(.horizontal, KMetrics.screenPadding)
                 }
-                if !model.floors.isEmpty {
+                if !showsCampus, !model.floors.isEmpty {
                     ChipRow(
                         title: "Piso",
                         chips: model.floors.map { ChipRow.Chip(id: $0.code, title: $0.name) },
@@ -114,6 +133,10 @@ struct MapView: View {
         .padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    private static let campusChip = "__campus"
+
+    private var showsCampus: Bool { model.showsCampus && campus?.geometry != nil }
 
     // MARK: The floor
 
