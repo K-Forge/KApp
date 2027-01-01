@@ -245,7 +245,7 @@ enum LessonLines {
     }
 }
 
-/// One class on the axis: its colour on a rail, its name and its room.
+/// One class on the axis: a block of its colour with its name and its room.
 private struct LessonBlock: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
@@ -258,29 +258,25 @@ private struct LessonBlock: View {
 
     var body: some View {
         Button { model.open(occurrence) } label: {
-            HStack(spacing: 0) {
-                Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 4)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(CourseName.shown(occurrence.courseName))
-                        .font(narrow ? KFont.text(.caption, weight: .semibold) : KType.rowTitle)
-                        .foregroundStyle(KColor.text)
-                        .lineLimit(LessonLines.nameLines(cardHeight: height, nameLine: narrow ? smallLine : titleLine, roomLine: smallLine))
-                        // A word wider than the column shrinks a little before it is cut.
-                        .minimumScaleFactor(0.8)
-                        .multilineTextAlignment(.leading)
-                    Text(model.roomLine(of: occurrence, compact: true))
-                        .font(KType.label)
-                        .italic(occurrence.room == nil)
-                        .foregroundStyle(KColor.textSoft)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // The whole block in its subject's colour, with the ink that reads on it.
+            VStack(alignment: .leading, spacing: 1) {
+                Text(CourseName.shown(occurrence.courseName))
+                    .font(narrow ? KFont.text(.caption, weight: .semibold) : KType.rowTitle)
+                    .lineLimit(LessonLines.nameLines(cardHeight: height, nameLine: narrow ? smallLine : titleLine, roomLine: smallLine))
+                    // A word wider than the column shrinks a little before it is cut.
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.leading)
+                Text(model.roomLine(of: occurrence, compact: true))
+                    .font(KType.label)
+                    .italic(occurrence.room == nil)
+                    .lineLimit(1)
             }
-            .background(KColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(KColor.border, lineWidth: 1))
+            .foregroundStyle(Color.ink(onApiHex: occurrence.color))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(apiHex: occurrence.color))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
