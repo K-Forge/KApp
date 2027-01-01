@@ -85,7 +85,8 @@ public abstract class AbstractReportTest {
 
     /** Empties what a test wrote, keeping the collections and their indexes. */
     protected void cleanData() {
-        for (String name : List.of("reports", "reportEvents", "reportQuota", "reportAffected", "reportAffectedChanges", "reportOutbox")) {
+        for (String name : List.of("reports", "reportEvents", "reportQuota", "reportAffected", "reportAffectedChanges", "reportOutbox",
+                "notificationOutbox")) {
             mongoTemplate.getCollection(name).deleteMany(new org.bson.Document());
         }
     }

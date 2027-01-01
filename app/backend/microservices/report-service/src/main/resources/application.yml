@@ -30,9 +30,17 @@ spring:
             read-timeout: 2500
 
 kapp:
+  internal:
+    token: ${KAPP_INTERNAL_TOKEN:}
   report:
     # map-service's address, by name, as schedule-service does.
     map-service-url: ${KAPP_MAP_SERVICE_URL:http://map-service:8085}
+    # Where notification-service answers. EMPTY by default, and then nothing is written to the notices' outbox and
+    # nothing is sent. Set it (and KAPP_INTERNAL_TOKEN, the same value that notification-service holds) to tell
+    # authors what happens to their reports.
+    notification-service-url: ${KAPP_NOTIFICATION_SERVICE_URL:}
+    outbox:
+      poll: ${KAPP_OUTBOX_POLL:5s}
 
 mongock:
   migration-scan-package: co.edu.konradlorenz.kapp.report.migration
