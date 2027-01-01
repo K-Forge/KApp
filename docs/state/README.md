@@ -23,7 +23,7 @@ It complements, and does not replace:
 
 | File | Owner | Holds |
 |---|---|---|
-| [`core.md`](core.md) | Core | The sessions and their roles, open pull requests, decisions waiting on Brian, housekeeping, and what exists only on Brian's Mac |
+| [`core.md`](core.md) | The coordinator | Open pull requests, decisions waiting on Brian, housekeeping, and what exists only on Brian's Mac |
 | [`backend.md`](backend.md) | Backend | Services and contract versions, infrastructure, the backend phases, debt, next steps |
 | [`kotlin.md`](kotlin.md) | Kotlin | Screens and what each was tested against, build variants, debt, next steps |
 | [`swift.md`](swift.md) | Swift | The iOS client as built on the current contracts, and its next steps |
@@ -33,75 +33,23 @@ should be checked against GitHub before acting on it.
 
 ---
 
-## Sessions
+## Who coordinates
 
-KApp is worked on from **local sessions on Brian's Mac**. A cloud session is the exception, for a long task while the
-Mac is off. Since 2026-12-18 every session runs on **Sonnet 5.5, medium effort, standard context** (not the 1M one),
-with Remote Control on, to spend fewer tokens. None of them changes model on its own (see "Needs Opus" below).
+**Since 2026-12-30 the KApp project coordinates the work, not the Core session.** The project is a Claude project in
+the cloud: its coordinator plans, hands out the work and keeps this folder current, and each piece of work gets its
+own thread. The former sessions on Brian's Mac (Core, Backend, Swift and Kotlin) hand over through this folder and
+are no longer given new work. Where a file here still says "Core", read "the project's coordinator".
 
-| Session | Role | Works on |
-|---|---|---|
-| Core | **Coordinates.** Plans, keeps this folder current, reviews every agent pull request, tells Brian what to merge, writes issues, and gives each worker its next purpose. Does not write feature code | `docs/`, `.github/`, `README.md`, `AGENTS.md`, `scripts/` for the repository |
-| Backend | **Works**, one purpose at a time | `app/backend/`, `app/frontend/web-admin/`, `docs/api/`, `docs/map/`, `docs/pensums/` |
-| Kotlin | **Works**, one purpose at a time. The only one that runs the Android emulator on Brian's Mac, and turns it off when done | `app/frontend/mobile/kotlin/` |
-| Swift | **Works**, one purpose at a time. Runs the iOS simulator, and shuts it down when done | `app/frontend/mobile/swift/` |
+| Who | Does |
+|---|---|
+| Coordinator | Plans, opens a thread per piece of work, tells Brian what needs him, merges into `develop` |
+| Thread | One purpose. Reads this folder first, and updates the area's file before it ends |
 
-**The three workers may work at the same time.** Heavy local work still takes turns: one iOS simulator run at a time.
+A cloud thread cannot reach Brian's Mac: no iOS simulator, Android emulator, Tailscale or local files. What needs
+them runs in a session on that Mac, one heavy run at a time.
 
-The Mac-only files (survey sketches, renders, the thesis proposal draft, `.env` files) are listed in `core.md`.
-
----
-
-## Fixed sessions
-
-Core, Backend, Kotlin and Swift are permanent (Brian, 2026-12-26). They are not archived when a purpose ends or when
-the conversation grows: Claude Code compacts the context by itself. This replaces the rule of one session per purpose,
-and Core's own rotation past 200 thousand tokens.
-
-**One purpose at a time still holds.** A worker takes one issue or one pull request, reports to Core (format below),
-and gets the next one in the same session.
-
-**A compaction keeps a summary, not the history.** So the knowledge still lives in this folder, in the issues and in
-the pull requests. A worker commits and pushes often, and updates its area's file when it ends a piece of work: what
-is in flight, what waits on Brian, the pending decisions and the exact next step.
-
-**Extra hands:** Core may open a temporary session under one of the four when the work needs it, with one purpose and
-its own worktree. Core archives it when that purpose is done, once everything is pushed.
-
-### Needs Opus
-
-A worker stops and reports to Core **"necesita Opus"**, with the reason, when:
-
-- a task fails twice for the same cause; or
-- the task touches API contracts, security or architecture.
-
-Core asks Brian, and Brian decides. No session changes model on its own.
-
-### The report to Core
-
-When a worker finishes its purpose, or stops, it sends Core exactly this, with no other text:
-
-```
-PR: number and title, or "ninguno"
-Cambia: at most 25 words
-CI: verde, rojo or corriendo
-Me toca: what it needs from Brian, or "nada"
-Sigue: the next step, at most 15 words
-```
-
-Core passes that report to Brian as it is, without rewriting it.
-
----
-
-## How sessions talk
-
-| From | To | Channel |
-|---|---|---|
-| a local session | another local session, Core included | `ListAgents`, then `SendMessage` to the session's name ("Core", "Backend", "Kotlin", "Swift") or its id |
-| a worker session | Core | `SendMessage` to "Core" with the report above |
-| any session | everyone, durably | A GitHub issue or pull request comment. A closed session receives nothing, so anything that must survive goes to GitHub |
-
-A session's usage limit can stop it mid-task. That is one more reason to push work and write state often.
+Brian allowed the project to merge into `develop`. `main`, the server and any other infrastructure, spending,
+permissions, visibility and Vercel still need his yes, each time.
 
 ---
 
@@ -126,14 +74,13 @@ These are the rules agents most often get wrong. `AGENTS.md` and `CONTRIBUTING.m
    repository docs are in English.
 6. **Never print or edit `.env` files**, not even masked lines. To learn something about them, ask Brian a yes or no
    question.
-7. **Brian merges.** He uses "Squash and merge" with the bypass box. Never use "Enable auto-merge": with the current
-   rulesets it waits forever. A pull request into `develop` does not close its issue; close it by hand after the
-   merge.
+7. **Merging into `develop`** is the coordinator's, with "Squash and merge" (see above). Never use "Enable
+   auto-merge": with the current rulesets it waits forever. A pull request into `develop` does not close its issue;
+   close it by hand after the merge.
 8. **Brian does not see the text written before a question**, only the question itself. Put everything he needs to
    decide inside the question.
-9. **Workers report to Core, not to Brian,** in the report format above. Core reviews the pull request, posts
-   "Revisión de Docs/Chore" and tells Brian what to merge. A worker asks Brian directly only for something only he
-   can do on the emulator, the simulator or in the admin portal.
+9. **A thread reports in its own thread of the project:** the pull request, what changes, whether CI is green, what
+   it needs from Brian and the next step.
 10. **Development runs on Atlas, with Microsoft sign-in against the test tenant.** The `local-db` profile, the fake
     OIDC server and `scripts/run-locally.sh` are only for evaluators who have none of our accounts (ADR 0010). Never
     develop against them, and never point fake sign-in at Atlas.
@@ -146,7 +93,7 @@ These are the rules agents most often get wrong. `AGENTS.md` and `CONTRIBUTING.m
   That is the one exception to "a chat never touches another chat's worktree".
 - **Update your file when** a pull request of yours opens, merges or changes direction, when something starts
   waiting on someone, and before a session ends or nears its usage limit.
-- **Core owns `core.md` and this README**, and refreshes all four files in a pull request of its own when they
+- **The coordinator owns `core.md` and this README**, and refreshes all four files in a pull request of its own when they
   drift, for example after a batch of merges.
 - **Write facts and pointers**: what is true now, with issue and pull request numbers. Keep the history in git.
   Delete a line once it stops being true.
