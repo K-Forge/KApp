@@ -11,6 +11,8 @@ import co.edu.konradlorenz.kapp.report.domain.OutboxMessage;
 import co.edu.konradlorenz.kapp.report.domain.ReportStatus;
 import co.edu.konradlorenz.kapp.report.domain.StoredReport;
 import co.edu.konradlorenz.kapp.report.domain.StoredReportEvent;
+import co.edu.konradlorenz.kapp.report.notice.NotificationOutbox;
+import co.edu.konradlorenz.kapp.report.notice.Notices;
 import co.edu.konradlorenz.kapp.report.web.dto.MaintenanceReportDto;
 import co.edu.konradlorenz.kapp.report.web.dto.PlaceDto;
 import co.edu.konradlorenz.kapp.report.web.dto.ReportDto;
@@ -46,6 +48,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
  *       that raced with this move is aborted and retried against the closed report: a {@code 409} if it was resolved, and
  *       a {@code 404} if it was withdrawn or dismissed, which nobody but its author can see.</li>
  * </ol>
+ * The notice the move owes its author is saved in that same transaction.
  * Nothing here logs a text, a reason or an e-mail.
  */
 @Service
@@ -58,8 +61,11 @@ public class ReportMoves {
     private final MongoTemplate mongo;
     private final TransactionRunner transaction;
     private final Clock clock;
+    private final NotificationOutbox notices;
 
-    public ReportMoves(MongoTemplate mongo, TransactionRunner transaction, Clock reportClock) {
+    public ReportMoves(MongoTemplate mongo, TransactionRunner transaction, Clock reportClock,
+                       NotificationOutbox notices) {
+        this.notices = notices;
         this.mongo = mongo;
         this.transaction = transaction;
         this.clock = reportClock;
@@ -167,6 +173,8 @@ public class ReportMoves {
             mongo.insert(new StoredReportEvent(eventId, reportId, m.type(), now, actor, report.status(), m.to(),
                     m.reason()));
             m.alsoWrite().accept(moved);
+            Notices.forMove(m.type(), moved)
+                    .ifPresent(notice -> notices.add(eventId, moved.reportedBy(), notice));
             return moved;
         }, AffectedService.ATTEMPTS);
     }

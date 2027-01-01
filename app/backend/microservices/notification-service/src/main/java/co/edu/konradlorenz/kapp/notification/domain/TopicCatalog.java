@@ -23,6 +23,7 @@ public class TopicCatalog {
 
     public static final String ACCOUNT = "ACCOUNT";
     public static final String LOST_AND_FOUND = "LOST_AND_FOUND";
+    public static final String DAMAGE_REPORTS = "DAMAGE_REPORTS";
 
     private final List<Topic> topics;
     private final Map<String, Topic> byType;
@@ -32,7 +33,10 @@ public class TopicCatalog {
                 new Topic(ACCOUNT, true, List.of("ROLE_CHANGED", "PERMISSIONS_CHANGED")),
                 // Lost objects (#61). Not locked: a person may silence the push; the inbox keeps the notice anyway.
                 new Topic(LOST_AND_FOUND, false,
-                        List.of("CLAIM_CONFIRMED", "CLAIM_REJECTED", "CLAIM_CANCELLED", "HANDED_IN_DELIVERED"))));
+                        List.of("CLAIM_CONFIRMED", "CLAIM_REJECTED", "CLAIM_CANCELLED", "HANDED_IN_DELIVERED")),
+                // Damage reports (#397). Not locked, for the same reason.
+                new Topic(DAMAGE_REPORTS, false,
+                        List.of("REPORT_VALIDATED", "REPORT_STARTED", "REPORT_RESOLVED", "REPORT_DISMISSED"))));
     }
 
     /** For a test that needs a topic that is not locked. */

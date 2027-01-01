@@ -452,6 +452,10 @@ services:
       # fails loudly.
       MONGODB_URI: ${MONGO_REPORT_URI:-mongodb://set-MONGO_REPORT_URI-in-dot-env.invalid/kapp_report}
       KAPP_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+      # Empty, and then the service tells nobody about their reports: a stack that wants the notices sets the address
+      # of notification-service (and holds the same KAPP_INTERNAL_TOKEN as it).
+      KAPP_NOTIFICATION_SERVICE_URL: ${KAPP_NOTIFICATION_SERVICE_URL:-}
+      KAPP_INTERNAL_TOKEN: ${KAPP_INTERNAL_TOKEN:-}
       KAPP_LOG_LEVEL: ${KAPP_LOG_LEVEL:-INFO}
     mem_limit: 512m
     healthcheck:
