@@ -22,7 +22,7 @@ struct SemaphoreView: View {
                 case .none:
                     notice {
                         NoticeCard(
-                            systemImage: "square.grid.2x2", title: "Todavía no tienes semáforo",
+                            asset: KAppDestination.semaphore.imageName, title: "Todavía no tienes semáforo",
                             message: "SINU no tiene tu avance en el pensum. Cuando lo tenga, aparecerá aquí solo."
                         )
                     }
