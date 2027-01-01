@@ -133,17 +133,26 @@ private struct AxisDays: View {
                         }
                     }
                 }
-                ZStack(alignment: .topLeading) {
-                    grid
-                    columns
-                    nowLine
-                    // An invisible mark the view scrolls to.
-                    Color.clear.frame(width: 1, height: 1)
-                        .offset(y: max(CGFloat(focusMinute) * scale - 48, 0))
-                        .id("focus")
+                // The hours scroll by themselves, so that opening at the current one leaves the title, the views and the
+                // days of the week where they are.
+                ScrollView {
+                    ZStack(alignment: .topLeading) {
+                        grid
+                        columns
+                        nowLine
+                        // Invisible marks; the one at the day's focus is scrolled to.
+                        VStack(spacing: 0) {
+                            Color.clear.frame(width: 1, height: max(CGFloat(focusMinute) * scale - 12, 0))
+                            Color.clear.frame(width: 1, height: 1).id("focus")
+                        }
+                        .accessibilityHidden(true)
+                    }
+                    .frame(height: CGFloat(axis.length) * scale, alignment: .top)
+                    .padding(.vertical, 8)
                 }
-                .frame(height: CGFloat(axis.length) * scale)
-                .padding(.top, 8)
+                .containerRelativeFrame(.vertical) { page, _ in
+                    min(CGFloat(axis.length) * scale + 16, max(page * 0.5, 320))
+                }
             }
             .padding(.top, 12)
             .onAppear { openAtFocus(proxy) }
@@ -151,9 +160,7 @@ private struct AxisDays: View {
         }
     }
 
-    /// Scrolls the page to where the day is. Not over a kept copy: that would push the note that says so off screen.
     private func openAtFocus(_ proxy: ScrollViewProxy) {
-        guard model.staleSince == nil else { return }
         proxy.scrollTo("focus", anchor: .top)
     }
 

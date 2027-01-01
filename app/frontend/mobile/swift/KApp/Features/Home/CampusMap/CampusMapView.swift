@@ -46,9 +46,11 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     var frame: CampusFrame
     var covered: CGFloat = 0
     var fades = EdgeInsets()
+    /// Mapa's campus: the university's buildings stand out and carry their names. Inicio lights only the one that matters.
+    var named = false
 
     nonisolated static func == (a: CampusMapCanvas, b: CampusMapCanvas) -> Bool {
-        MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.fades == b.fades && a.geometry == b.geometry }
+        MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.fades == b.fades && a.named == b.named && a.geometry == b.geometry }
     }
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
@@ -59,6 +61,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     static let ground = KColor.dynamic(light: 0xE9E1EE, dark: 0x1D1424)
     private static let block = KColor.dynamic(light: 0xDBD0E2, dark: 0x2B1D35)
     private static let building = KColor.dynamic(light: 0xB9A6C6, dark: 0x513A60)
+    private static let university = KColor.dynamic(light: 0x6E3F85, dark: 0xA97BC0)
 
     var body: some View {
         Canvas { context, size in
@@ -69,11 +72,13 @@ struct CampusMapCanvas: View, Animatable, Equatable {
             context.fill(path(geometry.blocks, size), with: .color(Self.block))
             for shape in geometry.buildings {
                 let lit = shape.code == focus.target
-                context.fill(path(shape.rings, size), with: .color(lit ? Color(apiHex: focus.color) : Self.building))
+                context.fill(path(shape.rings, size), with: .color(lit ? Color(apiHex: focus.color) : named ? Self.university : Self.building))
                 // An outline in the text ink: a pale course colour would otherwise melt into the ground.
                 if lit { context.stroke(path(shape.rings, size), with: .color(KColor.text.opacity(0.55)), lineWidth: 1) }
             }
-            if let target = geometry.building(focus.target) {
+            if named {
+                names(in: &context, size: size)
+            } else if let target = geometry.building(focus.target) {
                 let end = frame.place(CGPoint(x: target.bounds.midX, y: target.bounds.midY), in: size)
                 let origin = geometry.building(focus.origin)
                 if let origin {
@@ -128,6 +133,27 @@ struct CampusMapCanvas: View, Animatable, Equatable {
             avoiding: [roof, CampusMapLabels.chip(box)]
         ) {
             draw(from.text, in: other, &context)
+        }
+    }
+
+    /// Every building's name that finds room, the chosen one's first and then the biggest roofs'. One that finds none
+    /// is left out: the chips above list them all, and zooming in makes room.
+    private func names(in context: inout GraphicsContext, size: CGSize) {
+        let bounds = CGRect(x: 2, y: fades.top + 2, width: size.width - 4, height: max(size.height - fades.top - fades.bottom - 4, 1))
+        let roofs = geometry.buildings.map { (shape: $0, roof: screen($0, size)) }.sorted {
+            let first = $0.shape.code == focus.target, second = $1.shape.code == focus.target
+            return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
+        }
+        var chips: [CGRect] = []
+        for (shape, roof) in roofs where bounds.intersects(roof) {
+            let name = resolve(shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height))
+            let sides: [CampusMapLabels.Side] = [.below, .above, .right, .left]
+            let others = roofs.filter { $0.shape.code != shape.code }.map(\.roof)
+            guard let box = CampusMapLabels.box(name.size, beside: roof, sides: sides, in: bounds, avoiding: chips + others)
+                ?? CampusMapLabels.box(name.size, beside: roof, sides: sides, in: bounds, avoiding: chips)
+            else { continue }
+            draw(name.text, in: box, &context)
+            chips.append(CampusMapLabels.chip(box))
         }
     }
 
