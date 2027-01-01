@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The body of Inicio: what is happening now, "Tu día" and "Mañana". `now` comes from a timeline that ticks
+/// The body of Inicio: what is happening now and "Tu día". `now` comes from a timeline that ticks
 /// every minute, so "En 40 minutos" counts down while the screen is open.
 struct DayView: View {
     let model: HomeModel
@@ -9,8 +9,8 @@ struct DayView: View {
     var onOpenClass: (ClassOccurrence) -> Void = { _ in }
     /// "Cómo llegar" was tapped; nil for a role with no map, which is then not offered.
     var onDirections: ((ClassOccurrence) -> Void)?
-    /// "Mañana" was tapped: Horario opens on that day.
-    var onOpenDay: (Date) -> Void = { _ in }
+    /// The person comes from another building, so what is offered is the route from it.
+    var hasRoute = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: ScheduleCalendar { model.calendar }
@@ -44,7 +44,7 @@ struct DayView: View {
         // The week of today was not read (the app stayed open past midnight into a new week, or the
         // reading is old and the refresh failed): what today holds is not known, so it is not said.
         if let todays = weeks.classes(on: today, calendar: calendar) {
-            content(weeks, DayPlan(classes: todays, minute: minuteOfDay), todays)
+            content(DayPlan(classes: todays, minute: minuteOfDay), todays, readAt: weeks.readAt)
                 .task(id: walkKey(todays)) { await model.walks?.ensure(day: todays) }
                 .task(id: RoomNames.askKey(todays)) { await model.rooms?.ensure(day: todays) }
         } else if model.isStale {
@@ -56,18 +56,18 @@ struct DayView: View {
         }
     }
 
-    private func content(_ weeks: HomeWeeks, _ plan: DayPlan, _ todays: [ClassOccurrence]) -> some View {
+    private func content(_ plan: DayPlan, _ todays: [ClassOccurrence], readAt: Date) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if model.isStale {
-                InlineMessage(kind: .info, text: StaleNote.text(readAt: weeks.readAt, today: today, calendar: calendar))
+                InlineMessage(kind: .info, text: StaleNote.text(readAt: readAt, today: today, calendar: calendar))
                     .padding(.bottom, 12)
             }
-            NowBlock(text: model.nowText(at: now), leave: leaveLine(plan.focus, todays), onOpenClass: onOpenClass, onDirections: onDirections ?? { _ in }, offersDirections: onDirections != nil)
+            NowBlock(text: model.nowText(at: now), hasRoute: hasRoute, onOpenClass: onOpenClass, onDirections: onDirections)
             if !plan.items.isEmpty || !plan.untimed.isEmpty {
                 Text("Tu día")
-                    .font(KType.section)
+                    .font(.system(.title3, weight: .semibold))
                     .foregroundStyle(KColor.text)
-                    .padding(.top, 26)
+                    .padding(.top, 28)
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
                 // From this size on a block cannot hold a name: the day is a list again.
@@ -84,12 +84,6 @@ struct DayView: View {
                     UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
                 }
             }
-            // Only what is known: a day with classes, or a next week that was read and is empty.
-            // Never "nothing coming up" because a week was not read.
-            if weeks.upcoming(after: today, calendar: calendar) != nil || weeks.knowsNextWeek(after: today, calendar: calendar) {
-                UpcomingCard(upcoming: weeks.upcoming(after: today, calendar: calendar), today: today, calendar: calendar, onOpen: onOpenDay)
-                    .padding(.top, 22)
-            }
         }
     }
 
@@ -98,17 +92,6 @@ struct DayView: View {
         todays.compactMap { target in
             Leave.previousInOtherBuilding(todays, target).flatMap { Leave.key($0, target) }
         }.joined(separator: ",")
-    }
-
-    /// "Sal antes de las…", for the class coming and only when the map gave the walk. It says what the K does not: that
-    /// the way inside the building is not counted.
-    private func leaveLine(_ focus: DayPlan.Focus, _ todays: [ClassOccurrence]) -> String? {
-        guard case .upcoming(let target, _) = focus,
-              let previous = Leave.previousInOtherBuilding(todays, target),
-              let key = Leave.key(previous, target), let walk = model.walks?.minutes[key],
-              case .at? = Leave.advice(previous: previous, target: target, walkMinutes: walk, nowMinute: minuteOfDay)
-        else { return nil }
-        return Leave.advice(previous: previous, target: target, walkMinutes: walk, nowMinute: minuteOfDay).map(Leave.text)
     }
 
     private var minuteOfDay: Int {
@@ -198,50 +181,5 @@ private struct DayRow: View {
         case .current: "Ahora, hasta las \(occurrence.endTime) · \(place(occurrence))"
         case .upcoming: "\(occurrence.startTime) a \(occurrence.endTime) · \(place(occurrence))"
         }
-    }
-}
-
-/// "Mañana", or the next day with classes: when it starts and how many there are.
-private struct UpcomingCard: View {
-    let upcoming: UpcomingDay?
-    let today: Date
-    let calendar: ScheduleCalendar
-    let onOpen: (Date) -> Void
-
-    var body: some View {
-        Button { if let upcoming { onOpen(upcoming.date) } } label: { card }
-            .buttonStyle(.plain)
-            .disabled(upcoming == nil)
-            .accessibilityHint(upcoming == nil ? "" : "Abre ese día en Horario")
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(KType.section)
-                .foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-            Text(summary)
-                .font(KType.body)
-                .foregroundStyle(KColor.textSoft)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .kCard(radius: KMetrics.rowRadius)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var title: String {
-        guard let upcoming else { return "Próximos días" }
-        if calendar.isSameDay(upcoming.date, calendar.adding(days: 1, to: today)) { return "Mañana" }
-        return "\(ScheduleText.weekdays[calendar.weekdayIndex(upcoming.date)]) \(calendar.dayOfMonth(upcoming.date))"
-    }
-
-    private var summary: String {
-        guard let upcoming else { return "No tienes clases esta semana ni la próxima." }
-        let first = upcoming.classes.compactMap { Clock.minutes($0.startTime) == nil ? nil : $0.startTime }.min()
-        let start = first.map { "Primera clase a las \($0)" } ?? "Con clases"
-        let count = upcoming.classes.count
-        return count > 1 ? "\(start) · \(count) clases" : start
     }
 }

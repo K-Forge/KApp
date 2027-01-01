@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -408,7 +409,8 @@ class OwnershipTest {
     private String withRequired(Operation operation) {
         // A day with classes for both students: the fifth Monday of the period, whatever the date the test runs on.
         if (operation.path().endsWith("/day") || operation.path().endsWith("/week")) {
-            LocalDate today = LocalDate.now();
+            // Today by the university's clock, as the services decide the period: a runner in UTC is a day ahead every evening.
+            LocalDate today = LocalDate.now(ZoneId.of("America/Bogota"));
             LocalDate from = today.getMonthValue() <= 6 ? LocalDate.of(today.getYear(), 2, 1) : LocalDate.of(today.getYear(), 7, 25);
             return operation.path() + "?date=" + from.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).plusWeeks(4);
         }

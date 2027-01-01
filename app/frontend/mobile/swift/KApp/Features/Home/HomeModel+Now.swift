@@ -15,7 +15,7 @@ extension HomeModel {
     /// `nowState` in words, with the room's name from the map when it arrived.
     func nowText(at now: Date) -> NowText {
         NowText.make(nowState(at: now), now: now, calendar: calendar) { occurrence in
-            RoomText.text(room: occurrence.room, name: rooms?.name(for: occurrence), place: nil)
+            RoomText.text(room: occurrence.room, name: rooms?.name(for: occurrence), place: occurrence.buildingCode.flatMap { buildingName?($0) })
         }
     }
 }
