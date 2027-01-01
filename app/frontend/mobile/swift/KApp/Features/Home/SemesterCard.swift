@@ -72,7 +72,7 @@ struct SemesterCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(figures.headline)
-                    .font(.system(.title3, weight: .semibold)).foregroundStyle(KColor.text)
+                    .font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                     .accessibilityAddTraits(.isHeader)
                 bar
                 Text("\(figures.passedText) · \(figures.inProgressText)")

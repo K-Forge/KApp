@@ -2,33 +2,33 @@ import SwiftUI
 
 /// The type scale of the mockups.
 ///
-/// The same on iOS and Android; only the family changes (SF Pro here, Roboto there). At the default
+/// The same on iOS and Android; only the family changes (`KFont` here, Roboto there). At the default
 /// text size each style is the size of the mockup, to the point, but it is a text style, so it grows
 /// with the person's Dynamic Type setting. Two are fixed on purpose, because their container has a
 /// fixed height: the band title and the tab labels.
 enum KType {
     /// 26 / 700 - the title on the band: "Hola, Pepe", "Horario".
-    static let bandTitle = Font.system(size: 26, weight: .bold)
+    static let bandTitle = KFont.fixed(26, weight: .bold)
     /// 20 / 600 - a course name at the top of a card.
-    static let subject = Font.system(.title3, weight: .semibold)
+    static let subject = KFont.text(.title3, weight: .semibold)
     /// 17 / 600 - a section heading.
-    static let section = Font.system(.headline)
+    static let section = KFont.text(.headline)
     /// 15 / 600 - a row title, a field label's value, a button.
-    static let rowTitle = Font.system(.subheadline, weight: .semibold)
+    static let rowTitle = KFont.text(.subheadline, weight: .semibold)
     /// 15 / 400 - body.
-    static let body = Font.system(.subheadline)
+    static let body = KFont.text(.subheadline)
     /// 14 / 500 - links and secondary data.
-    static let link = Font.system(.subheadline, weight: .medium)
+    static let link = KFont.text(.subheadline, weight: .medium)
     /// 13 / 400 - metadata.
-    static let meta = Font.system(.footnote)
+    static let meta = KFont.text(.footnote)
     /// 13 / 600 - a field label.
-    static let fieldLabel = Font.system(.footnote, weight: .semibold)
+    static let fieldLabel = KFont.text(.footnote, weight: .semibold)
     /// 12 / 400 - labels.
-    static let label = Font.system(.caption)
+    static let label = KFont.text(.caption)
     /// 11 / 600, tracked - the one small-caps line in the app.
-    static let eyebrow = Font.system(.caption2, weight: .semibold)
+    static let eyebrow = KFont.text(.caption2, weight: .semibold)
     /// 10 / 600 - the tab labels.
-    static let tab = Font.system(size: 10, weight: .semibold)
+    static let tab = KFont.fixed(10, weight: .semibold)
 }
 
 /// Radii, heights and spacing. Also shared with Android.

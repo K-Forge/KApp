@@ -139,7 +139,7 @@ private struct ZoomButton: View {
             Image(systemName: symbol)
                 // The glyph keeps its size: the button is 44 points whatever the text size, and a
                 // larger glyph would spill out of it.
-                .font(.system(size: 20, weight: .bold))
+                .font(KFont.fixed(20, weight: .bold))
                 .foregroundStyle(.primary)
                 .frame(width: 44, height: 44)
                 .background(.regularMaterial, in: Circle())

@@ -15,7 +15,7 @@ struct ProfileAvatar: View {
             } else if initials.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.45))
             } else {
-                Text(initials).font(.system(size: size * 0.38, weight: .semibold))
+                Text(initials).font(KFont.fixed(size * 0.38, weight: .semibold))
             }
         }
         .foregroundStyle(onBand ? Color.white : KColor.brandText)

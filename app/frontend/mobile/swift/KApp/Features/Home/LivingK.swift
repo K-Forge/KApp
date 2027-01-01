@@ -24,7 +24,7 @@ struct LivingK: View {
                 mark.frame(width: height - 10, height: height - 10)
                 if open, !short.isEmpty {
                     Text(short)
-                        .font(.system(.callout, weight: .semibold))
+                        .font(KFont.text(.callout, weight: .semibold))
                         .foregroundStyle(Self.ink)
                         .lineLimit(1)
                         .frame(maxWidth: 190)

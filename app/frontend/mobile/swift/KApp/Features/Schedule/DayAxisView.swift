@@ -261,7 +261,7 @@ private struct LessonBlock: View {
                 Rectangle().fill(Color(apiHex: occurrence.color)).frame(width: 4)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(CourseName.shown(occurrence.courseName))
-                        .font(narrow ? KType.label.weight(.semibold) : KType.rowTitle)
+                        .font(narrow ? KFont.text(.caption, weight: .semibold) : KType.rowTitle)
                         .foregroundStyle(KColor.text)
                         .lineLimit(LessonLines.nameLines(cardHeight: height, nameLine: narrow ? smallLine : titleLine, roomLine: smallLine))
                         // A word wider than the column shrinks a little before it is cut.

@@ -19,6 +19,8 @@ struct RootView: View {
                 LoginView(app: app, model: login)
             }
         }
+        // Text with no font of its own is the app's typeface too.
+        .environment(\.font, KFont.text(.body))
         .animation(.default, value: app.workspace == nil)
     }
 }

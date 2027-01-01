@@ -258,10 +258,10 @@ private struct ClassRow: View {
                     .frame(width: 5)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(occurrence.startTime) – \(occurrence.endTime)")
-                        .font(KType.label.weight(.semibold))
+                        .font(KFont.text(.caption, weight: .semibold))
                         .foregroundStyle(KColor.textSoft)
                     Text(CourseName.shown(occurrence.courseName))
-                        .font(compact ? .system(size: 13, weight: .semibold) : KType.rowTitle)
+                        .font(compact ? KFont.fixed(13, weight: .semibold) : KType.rowTitle)
                         .foregroundStyle(KColor.text)
                         .lineLimit(compact ? 3 : 2)
                         .multilineTextAlignment(.leading)
@@ -338,7 +338,7 @@ private struct MonthCalendar: View {
         return Button { Task { await model.openDay(date) } } label: {
             VStack(spacing: 3) {
                 Text("\(day)")
-                    .font(KType.body.weight(classes > 0 || isToday ? .semibold : .regular))
+                    .font(KFont.text(.subheadline, weight: classes > 0 || isToday ? .semibold : .regular))
                     .foregroundStyle(isToday ? Color.white : KColor.text)
                 HStack(spacing: 3) {
                     ForEach(0..<min(classes, 3), id: \.self) { _ in
@@ -439,7 +439,7 @@ struct ClassSheet: View {
             Text(label).font(KType.body).foregroundStyle(KColor.textSoft)
             Spacer(minLength: 16)
             Text(value)
-                .font(KType.body.weight(.medium))
+                .font(KFont.text(.subheadline, weight: .medium))
                 .foregroundStyle(KColor.text)
                 .multilineTextAlignment(.trailing)
         }

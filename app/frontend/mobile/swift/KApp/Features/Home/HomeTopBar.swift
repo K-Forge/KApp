@@ -17,7 +17,7 @@ struct NowSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(text.headline)
-                    .font(.system(.title, weight: .bold))
+                    .font(KFont.text(.title, weight: .bold))
                     .foregroundStyle(KColor.text)
                     .accessibilityAddTraits(.isHeader)
                 if let subject = text.subject {
@@ -56,7 +56,7 @@ struct AlertsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Avisos").font(.system(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                Text("Avisos").font(KFont.text(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
                 Text(Self.message).font(KType.body).foregroundStyle(KColor.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -76,7 +76,7 @@ struct AccountSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(name).font(.system(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                Text(name).font(KFont.text(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
                 if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
                 VStack(spacing: 0) {
                     InicioRow(icon: "person", title: "Mi perfil", subtitle: "Foto y datos de tu cuenta", action: onProfile)

@@ -178,7 +178,7 @@ struct KTabBar: View {
     private func sizing(for width: CGFloat) -> TabSizing {
         let title = selection.title as NSString
         return TabSizing.fit(width: width, tabs: destinations.count) { factor in
-            title.size(withAttributes: [.font: UIFont.systemFont(ofSize: labelSize * factor, weight: .semibold)]).width
+            title.size(withAttributes: [.font: KFont.uiFont(size: labelSize * factor, weight: .semibold)]).width
         }
     }
 
@@ -204,7 +204,7 @@ struct KTabBar: View {
                     .frame(width: TabSizing.icon, height: TabSizing.icon)
                 if active {
                     Text(tab.title)
-                        .font(.system(size: labelSize * sizing.factor, weight: .semibold))
+                        .font(KFont.fixed(labelSize * sizing.factor, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -263,7 +263,7 @@ private struct ContextCapsule: View {
 
     @ViewBuilder private func capsuleLine(_ text: String, fixed: Bool = true) -> some View {
         let label = Text(text)
-            .font(.system(size: 14, weight: .medium))
+            .font(KFont.fixed(14, weight: .medium))
             .foregroundStyle(KColor.text)
             .lineLimit(1)
         if fixed {
@@ -289,7 +289,7 @@ private struct ContextCapsule: View {
                     VStack(alignment: .leading, spacing: 1) {
                         // A long name takes a second line, and then shrinks, before it is cut.
                         Text(CourseName.shown(occurrence.courseName))
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(KFont.fixed(16, weight: .semibold))
                             .foregroundStyle(KColor.text)
                             .lineLimit(2)
                             .minimumScaleFactor(0.75)
@@ -308,7 +308,7 @@ private struct ContextCapsule: View {
                 case .findRoom:
                     VStack(alignment: .leading, spacing: 1) {
                         Text(BarContext.findRoomLabel)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(KFont.fixed(16, weight: .semibold))
                             .foregroundStyle(KColor.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)

@@ -29,7 +29,7 @@ struct InicioRow: View {
                     .frame(width: iconWidth)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(.body, weight: .bold)).foregroundStyle(KColor.text)
+                    Text(title).font(KFont.text(.body, weight: .bold)).foregroundStyle(KColor.text)
                     if let subtitle { Text(subtitle).font(KType.body).foregroundStyle(KColor.textSoft) }
                 }
                 Spacer(minLength: 0)

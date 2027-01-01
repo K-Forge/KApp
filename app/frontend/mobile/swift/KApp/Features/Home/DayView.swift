@@ -65,7 +65,7 @@ struct DayView: View {
             NowBlock(text: model.nowText(at: now), hasRoute: hasRoute, onOpenClass: onOpenClass, onDirections: onDirections)
             if !plan.items.isEmpty || !plan.untimed.isEmpty {
                 Text("Tu día")
-                    .font(.system(.title3, weight: .semibold))
+                    .font(KFont.text(.title3, weight: .semibold))
                     .foregroundStyle(KColor.text)
                     .padding(.top, 28)
                     .padding(.bottom, 8)

@@ -106,7 +106,7 @@ enum FloorPainter {
     private static func placeMarks(
         _ plan: FloorPlan, style: MapStyle, view: FloorViewport, size: CGSize, textScale: Double, in context: GraphicsContext
     ) -> [LabelCandidate<Mark>] {
-        let font = Font.system(size: FloorLabels.size(zoom: view.zoom, style: style.labels) * textScale, weight: .medium)
+        let font = KFont.fixed(FloorLabels.size(zoom: view.zoom, style: style.labels) * textScale, weight: .medium)
         let iconSize = style.icons.sizeDp
         let candidates: [LabelCandidate<Mark>] = plan.placed.compactMap { space in
             guard let anchor = FloorLabels.anchor(space), let box = space.box else { return nil }
