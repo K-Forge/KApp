@@ -85,52 +85,34 @@ struct MapView: View {
     // MARK: Choosing
 
     private var pickers: some View {
-        // Side by side to leave the plano its height; stacked only at accessibility sizes, where a
-        // name wrapped in half a row would not fit.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        return VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             if case .loaded(let all) = model.buildings {
                 if model.buildingsStale {
                     InlineMessage(kind: .error, text: "No pudimos actualizar los edificios. Mostramos los que ya habíamos leído.")
+                        .padding(.horizontal, KMetrics.screenPadding)
                 }
-                layout {
-                    Menu {
-                        Picker("Edificio", selection: Binding(get: { model.buildingCode ?? "" }, set: { code in Task { await model.choose(building: code) } })) {
-                            ForEach(all) { Text(BuildingText.menuTitle($0)).tag($0.code) }
-                        }
-                    } label: { chooser("Edificio", model.building?.name ?? "", details: model.building.map(BuildingText.detailLines) ?? []) }
-                    if !model.floors.isEmpty {
-                        Menu {
-                            Picker("Piso", selection: Binding(get: { model.floorCode ?? "" }, set: { code in Task { await model.choose(floor: code) } })) {
-                                ForEach(model.floors) { Text($0.name).tag($0.code) }
-                            }
-                        } label: { chooser("Piso", model.floors.first { $0.code == model.floorCode }?.name ?? "") }
-                    }
+                ChipRow(
+                    title: "Edificio",
+                    chips: all.map { ChipRow.Chip(id: $0.code, title: $0.name, spoken: BuildingText.menuTitle($0)) },
+                    selected: model.buildingCode
+                ) { code in if code != model.buildingCode { Task { await model.choose(building: code) } } }
+                if let building = model.building {
+                    Text(BuildingText.detailLines(building).joined(separator: " · "))
+                        .font(KType.meta).foregroundStyle(KColor.textSoft)
+                        .padding(.horizontal, KMetrics.screenPadding)
+                }
+                if !model.floors.isEmpty {
+                    ChipRow(
+                        title: "Piso",
+                        chips: model.floors.map { ChipRow.Chip(id: $0.code, title: $0.name) },
+                        selected: model.floorCode
+                    ) { code in if code != model.floorCode { Task { await model.choose(floor: code) } } }
                 }
             }
         }
-        .padding(.horizontal, KMetrics.screenPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func chooser(_ title: String, _ value: String, details: [String] = []) -> some View {
-        HStack {
-            // Stacked, so with large text the name wraps on whole words instead of breaking inside one.
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(KType.meta).foregroundStyle(KColor.textSoft)
-                Text(value).font(KType.rowTitle).foregroundStyle(KColor.text).multilineTextAlignment(.leading)
-                ForEach(details, id: \.self) { Text($0).font(KType.meta).foregroundStyle(KColor.textSoft).multilineTextAlignment(.leading) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.up.chevron.down").foregroundStyle(KColor.textSoft).accessibilityHidden(true)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .frame(minHeight: 44)
-        .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(details.isEmpty ? "\(title): \(value)" : "\(title): \(value). \(details.joined(separator: ", "))")
     }
 
     // MARK: The floor
