@@ -614,6 +614,17 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # The demo's made-up data only: what each screen looks like at this commit.
+      - name: Upload the screenshots of the demo
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/ios/shots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Record that these files passed
         if: needs.changes.outputs.ios_key != ''
         continue-on-error: true
