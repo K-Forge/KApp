@@ -195,3 +195,15 @@ extension EnvironmentValues {
         set { self[BarScrollAction.self] = newValue }
     }
 }
+
+private struct BarClearanceKey: EnvironmentKey {
+    static let defaultValue = KMetrics.tabBarHeight + KMetrics.tabBarBottom
+}
+
+extension EnvironmentValues {
+    /// Set by the shell: how much of a screen, above its safe area, the floating bar covers.
+    var barClearance: CGFloat {
+        get { self[BarClearanceKey.self] }
+        set { self[BarClearanceKey.self] = newValue }
+    }
+}

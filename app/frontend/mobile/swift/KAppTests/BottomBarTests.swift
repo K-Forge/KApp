@@ -6,6 +6,18 @@ import XCTest
 @MainActor
 final class BottomBarTests: XCTestCase {
 
+    // MARK: - Where it sits
+
+    func testItSitsJustOverTheHomeIndicatorAndNotOverTheWholeSafeArea() {
+        XCTAssertEqual(KTabBar.bottomGap(safeArea: 34), 20)
+        XCTAssertEqual(KTabBar.clearance(safeArea: 34), 48)
+    }
+
+    func testWithNoHomeIndicatorItKeepsTheMockUpsGap() {
+        XCTAssertEqual(KTabBar.bottomGap(safeArea: 0), 14)
+        XCTAssertEqual(KTabBar.clearance(safeArea: 0), 76)
+    }
+
     // MARK: - Folding
 
     func testScrollingDownFoldsItAndScrollingBackUpOpensItSooner() {
