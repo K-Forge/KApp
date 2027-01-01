@@ -27,6 +27,7 @@ struct ProfileView: View {
                         .padding(.bottom, 12)
                 }
                 ProfileCard(profile: profile, role: workspace.session.profileRole, photo: workspace.photo) { editingPhoto = true }
+                    .risesIn()
                 Text(Self.whereFrom(hasAcademic: profile.academic != nil))
                     .font(KType.meta)
                     .foregroundStyle(KColor.textSoft)
@@ -48,6 +49,7 @@ struct ProfileView: View {
 
             AppearanceCard()
                 .padding(.top, 16)
+                .risesIn(1)
 
             // With three screens or fewer there is nothing to take out, but the order can still change.
             if workspace.destinations.count > 1 {

@@ -96,6 +96,7 @@ struct HomeView: View {
                 // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
                 if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
                     SemesterCard(figures: figures) { workspace.open(.semaphore) }
+                        .risesIn(1)
                 }
             } else {
                 NoticeCard(
@@ -114,7 +115,7 @@ struct HomeView: View {
                 .padding(.top, 22)
             }
             // Outside the branches: it is the only door to these, for every role that may use them.
-            if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection }
+            if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection.risesIn(2) }
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
             // same page, whole, so nothing sits between the map and what is happening now.
             if campusMap(at: instant) != nil, let credit = workspace.campus.geometry?.credit {
