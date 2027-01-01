@@ -69,7 +69,7 @@ struct FloorListView: View {
             } label: {
                 FloorRow(row: row, floor: plan.name, selected: selected == row.id)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
         }
     }
 }

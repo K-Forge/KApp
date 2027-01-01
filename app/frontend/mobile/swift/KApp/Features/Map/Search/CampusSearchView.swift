@@ -38,7 +38,7 @@ struct CampusSearchField: View {
                                     .foregroundStyle(on ? Color.white : KColor.text)
                                     .background(on ? KColor.actionFill : KColor.surface, in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle())
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
@@ -77,7 +77,7 @@ struct CampusSearchResults: View {
                 SwiftUI.Section {
                     ForEach(items) { item in
                         Button { search.clear(); Task { await model.open(item) } } label: { ResultRow(result: item) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle())
                             .onAppear { if item.id == items.last?.id, hasMore { search.loadMore() } }
                     }
                     if loadingMore { ProgressView().frame(maxWidth: .infinity) }

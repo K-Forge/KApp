@@ -81,7 +81,10 @@ final class InicioTopBarTests: XCTestCase {
         let mapa = app.buttons["Mapa"]
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: mapa)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed)
-        XCTAssertTrue(app.staticTexts["Edificio Central"].firstMatch.waitForExistence(timeout: 10))
+        // Mapa's buildings are chips, each said with its levels; the one opened is the chosen one.
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Edificio Central ·")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertTrue(chip.isSelected)
     }
 
     func testTheBellSaysThereAreNoNoticesYet() {
