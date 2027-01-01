@@ -78,11 +78,12 @@ jobs:
           out pensums   'docs/pensums/|app/backend/microservices/semaphore-service/src/main/resources/db/seed/pensums/'
           # The campus of the mobile demos is generated from what map-service loads.
           out demomap   'scripts/export-demo-map\.py|app/backend/microservices/map-service/src/main/resources/db/(seed/map|ground)/|app/frontend/mobile/kotlin/app/src/demo/assets/demo/get/api/map/'
-          out android   'app/frontend/mobile/kotlin/'
+          # Both mobile clients test that their copy of the map's style matches docs/design/map-style.json.
+          out android   'app/frontend/mobile/kotlin/|docs/design/map-style\.json'
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
           # client decodes are watched too: a change there is the one a client has to notice.
           # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
-          out ios       'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
+          out ios       'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/design/map-style\.json|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           # The journeys read the services, the contracts, the compose file and the scripts that generate the run's secrets.
           out e2e       'app/backend/|deploy/dev-server/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'
