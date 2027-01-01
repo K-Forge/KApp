@@ -13,13 +13,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../app/backend/microservices"
+# The file to write to: the stack's .env unless another is named (scripts/k8s-up.sh names its own).
+ENV_FILE="${1:-.env}"
 
-if [ ! -f .env ]; then
+if [ ! -f "$ENV_FILE" ]; then
   echo "No .env here. Generate one first: ../../../scripts/generate-dev-secrets.sh > .env" >&2
   exit 1
 fi
 
-if grep -q '^KAPP_JWT_PRIVATE_KEY=..' .env; then
+if grep -q '^KAPP_JWT_PRIVATE_KEY=..' "$ENV_FILE"; then
   echo ".env already carries a signing key. Delete both KAPP_JWT_* lines to replace it."
   echo "Replacing it invalidates every token already issued, so everyone signs in again."
   exit 0
@@ -42,7 +44,7 @@ openssl rsa -in "$tmp/private.pem" -pubout -out "$tmp/public.pem" 2>/dev/null
   echo "# and every token issued before the restart stops being accepted."
   echo "KAPP_JWT_PRIVATE_KEY='$(base64 < "$tmp/private.pem" | tr -d '\n')'"
   echo "KAPP_JWT_PUBLIC_KEY='$(base64 < "$tmp/public.pem" | tr -d '\n')'"
-} >> .env
+} >> "$ENV_FILE"
 
 echo "Wrote KAPP_JWT_PRIVATE_KEY and KAPP_JWT_PUBLIC_KEY to app/backend/microservices/.env"
 echo "Restart auth-service once more for it to pick them up; after that, restarts stop"

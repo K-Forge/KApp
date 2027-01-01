@@ -92,6 +92,7 @@ KApp/
 │           ├── kotlin/              # Android
 │           └── swift/               # iOS
 ├── deploy/dev-server/               # The dev server on LABB: compose and the agent that follows a branch
+├── deploy/k8s/                      # The whole stack on a local Kubernetes cluster: scripts/k8s-up.sh
 ├── docs/
 │   ├── api/                         # OpenAPI contracts — the source of truth — and their CHANGELOG
 │   ├── adr/                         # Architecture decisions and their reasons

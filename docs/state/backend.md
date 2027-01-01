@@ -382,7 +382,8 @@ The pull requests this list used to hold (#266 to #289, and #327 to #335) are al
 
 ### Other
 
-- `feature/kubernetes-kind` (#59) is stale: one commit from 2026-09-23, from before Eureka was removed.
+- Kubernetes (#59): the local cluster is in `deploy/k8s/` (`scripts/k8s-up.sh`), checked by the `Kubernetes` workflow.
+  `feature/kubernetes-kind` is superseded and can be deleted. Production still waits on IT's server decision.
 
 ---
 
@@ -394,7 +395,7 @@ The pull requests this list used to hold (#266 to #289, and #327 to #335) are al
 | 3 · Microsoft sign-in, refresh tokens, roles and permissions | #56 | Done and closed (#141, #142, #169, #172, #179, #148, #156) |
 | 4 · End-to-end journeys per profile | #57 | Done: the journeys run in CI (not yet a required check) |
 | 5 · EC floors faithful to reality | #58 | P1 done (#183, #193; auditorium from its plan in #218). P2 to P8 wait for Brian's sketches |
-| 6 · Kubernetes with kind, and production | #59 | Branch stale. Production waits on IT's server decision |
+| 6 · Kubernetes with kind, and production | #59 | Local cluster done (`deploy/k8s/`). Production waits on IT's server decision |
 | 7 · notification-service | #60 | Built and off. Needs Firebase, and APNs needs the Apple account |
 | 8 · Points, voice, damage reports, lost and found | #61 | Lost and found and damage reports: services built; portal desks done; Kotlin lost objects in #379. Points and voice not started |
 
