@@ -66,4 +66,6 @@ build KApp
 run_tests app KApp
 build 'KApp Demo'
 run_tests demo-unit 'KApp Demo' -only-testing:KAppDemoTests
-run_tests demo-screens 'KApp Demo' -only-testing:KAppDemoUITests
+# The screens' tests leave a picture of each screen beside the results: how the app looks is seen without a Mac.
+mkdir -p "$results/shots"
+TEST_RUNNER_DEMO_SHOTS_DIR="$(cd "$results/shots" && pwd)" run_tests demo-screens 'KApp Demo' -only-testing:KAppDemoUITests
