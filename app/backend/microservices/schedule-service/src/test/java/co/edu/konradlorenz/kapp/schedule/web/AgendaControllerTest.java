@@ -125,6 +125,20 @@ class AgendaControllerTest extends AbstractScheduleServiceTest {
     }
 
     @Test
+    @DisplayName("a week that starts in the semester that ended reads the timetable of the date asked for")
+    void week_acrossTwoSemesters() throws Exception {
+        // Wednesday 1 July 2026 is in 2026-2, its Monday in 2026-1, which the test SINU no longer has.
+        mockMvc.perform(get("/api/schedule/me/week").param("date", "2026-07-01").with(student(STUDENT_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekStart").value("2026-06-29"))
+                .andExpect(jsonPath("$.weekEnd").value("2026-07-05"));
+        // The phone asks for a week with its Monday, which must answer too.
+        mockMvc.perform(get("/api/schedule/me/week").param("date", "2026-06-29").with(student(STUDENT_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekStart").value("2026-06-29"));
+    }
+
+    @Test
     @DisplayName("a week reads the student's pensum from semaphore-service once, not once per class")
     void week_readsThePensumOnce() throws Exception {
         mockMvc.perform(get("/api/schedule/me/week").param("date", "2026-10-08").with(student(STUDENT_ID)))
