@@ -7,6 +7,14 @@ The contracts are the source of truth: the mocks serve them as soon as they merg
 (`app/backend/microservices/mock/README.md`), and the services implement them in the pull requests
 that follow. Until a service has caught up, its contract describes where it is going, not where it is.
 
+## January 2027: notification 1.0.2 (additive, #397)
+
+- **A topic for damage reports, `DAMAGE_REPORTS`**, not locked, with the types `REPORT_VALIDATED`, `REPORT_STARTED`,
+  `REPORT_RESOLVED` and `REPORT_DISMISSED`, and the target kind `REPORT` (the report's id). Only the author of the
+  report is told; the text carries the category and the place, never the description or the reason of a dismissal.
+
+**Migrating a client:** nothing to do. A client that tolerates unknown values, as the contract asks, shows them already.
+
 ## December 2026: damage-reports 1.0.0 (new contract, #397)
 
 - **New contract, `damage-reports.openapi.yaml`**, for `report-service`: anyone at the university says what is
