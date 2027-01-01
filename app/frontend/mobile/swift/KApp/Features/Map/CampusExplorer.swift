@@ -79,7 +79,11 @@ struct CampusExplorer: View {
         let viewport = CampusViewport(geometry)
         let shown = frame ?? viewport.home
         GeometryReader { proxy in
-            CampusMapCanvas(geometry: geometry, focus: CampusMapFocus(target: chosen, color: "#522567"), frame: shown)
+            // No name goes under the credit and the bar at the foot.
+            CampusMapCanvas(
+                geometry: geometry, focus: CampusMapFocus(target: chosen, color: "#D51A65"), frame: shown,
+                fades: EdgeInsets(top: 0, leading: 0, bottom: bottomInset + 56, trailing: 0), named: true
+            )
                 .equatable()
                 .contentShape(Rectangle())
                 .onTapGesture { point in

@@ -109,6 +109,18 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(leave).firstMatch.waitForExistence(timeout: 20), "Inicio says when to leave")
     }
 
+    /// Horario opens at the current hour without taking its views off the screen.
+    func testHorarioOpensWithItsViewsInSight() {
+        let app = launch(profile: "student")
+        signIn(app)
+        XCTAssertTrue(app.buttons["Horario"].waitForExistence(timeout: 20))
+        app.buttons["Horario"].tap()
+        let week = app.buttons["Semana"]
+        XCTAssertTrue(week.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(week.isHittable, "the views stay on screen")
+    }
+
     /// Inicio, Resolver algo, Objetos perdidos: the list shows objects, "Ver más" brings the third, and Volver returns.
     /// The demo cuts the list in pages of two, so the third is only there after the tap.
     func testAStudentReadsTheLostAndFoundList() {

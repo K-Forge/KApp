@@ -60,9 +60,9 @@ struct TopVeil: View {
     let inset: CGFloat
 
     var body: some View {
-        // Solid to past the middle of the small K, then fading: what scrolls under the bar does not show through it.
-        let solid = inset + FloatingTopBar.top + FloatingTopBar.smallK * 0.75
-        let height = inset + FloatingTopBar.top + FloatingTopBar.largeK + 14
+        // Solid down to under the pill, then a short fade: half a button showing through behind it reads as a fault.
+        let solid = inset + FloatingTopBar.top + FloatingTopBar.smallK + 6
+        let height = solid + 20
         LinearGradient(
             stops: [
                 .init(color: KColor.background, location: 0),
