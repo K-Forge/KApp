@@ -408,7 +408,9 @@ class OwnershipTest {
     private String withRequired(Operation operation) {
         // A day with classes for both students: the fifth Monday of the period, whatever the date the test runs on.
         if (operation.path().endsWith("/day") || operation.path().endsWith("/week")) {
-            LocalDate today = LocalDate.now();
+            // The university's date, as schedule-service reads it: the runner is on UTC, a day ahead from 7 p.m. in
+            // Bogotá, and on 30 June and 31 December that is already the next period, with no timetable.
+            LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Bogota"));
             LocalDate from = today.getMonthValue() <= 6 ? LocalDate.of(today.getYear(), 2, 1) : LocalDate.of(today.getYear(), 7, 25);
             return operation.path() + "?date=" + from.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY)).plusWeeks(4);
         }
