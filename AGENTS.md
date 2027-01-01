@@ -288,7 +288,9 @@ Rules specific to KApp:
 - **`develop` only takes squash merges, through the merge queue.** The ruleset offers no other method, so the
   pull request title becomes the one commit on `develop`. Merge with "Merge when ready": the queue tests each
   pull request on top of the ones queued before it and merges them in order. CI runs only the jobs whose paths a
-  pull request touches (`.github/workflows/ci.yml`, job `changes`); a skipped job counts as passed.
+  pull request touches (`.github/workflows/ci.yml`, job `changes`); a skipped job counts as passed. The queue and
+  a push to `develop` also skip a job that already passed with the same files (`scripts/ci-inputs.sh`), so a job's list of paths
+  must name every file it reads.
 - **Releases are prepared on `develop`**, so nothing ever has to come back from `main`. First a pull request such
   as `chore/prepare-release-0-3-0`, titled `release: prepare version 0.3.0`, bumps `package.json` and writes
   `CHANGELOG.md`. Then `release/0.3.0` is cut from `develop` with no commits of its own, merged into `main` with a
