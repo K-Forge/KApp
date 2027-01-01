@@ -22,7 +22,8 @@ struct RootView: View {
         }
         // Text with no font of its own is the app's typeface too.
         .environment(\.font, KFont.text(.body))
-        .preferredColorScheme(appearance.scheme)
+        .onAppear { appearance.apply() }
+        .onChange(of: appearance) { _, chosen in chosen.apply() }
         .animation(.default, value: app.workspace == nil)
     }
 }
