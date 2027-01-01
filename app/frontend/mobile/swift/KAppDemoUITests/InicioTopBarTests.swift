@@ -5,9 +5,10 @@ final class InicioTopBarTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    private func launch() -> XCUIApplication {
+    private func launch(textSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-KAppMockProfile", "student", "-KAppResetSession", "YES"]
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         let button = app.buttons["Ingresar con Microsoft"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
@@ -37,14 +38,41 @@ final class InicioTopBarTests: XCTestCase {
         k.tap()
         XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForExistence(timeout: 10))
         save(app, "inicio-k-hoja")
-        let open = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ver la clase")).firstMatch
-        XCTAssertTrue(open.exists)
+        // It is time to leave, from another building: the sheet offers the route, which opens Mapa.
+        let route = app.sheets.buttons["Ver la ruta"].exists ? app.sheets.buttons["Ver la ruta"] : app.buttons.matching(identifier: "Ver la ruta").allElementsBoundByIndex.last!
         save(app, "inicio-k-hoja")
-        open.tap()
-        XCTAssertTrue(app.buttons["Cómo llegar"].waitForExistence(timeout: 10) || app.staticTexts["Hora"].waitForExistence(timeout: 10), "the class opens")
+        route.tap()
+        XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForNonExistence(timeout: 10), "the sheet leaves for Mapa")
     }
 
-    func testTheMapBehindTheBandOpensMapaOnThatBuilding() {
+    func testWithVeryLargeTextTheSameBarStandsOverTheScreensOwnGround() {
+        let app = launch(textSize: "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(kButton(app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Avisos"].exists)
+        XCTAssertTrue(app.buttons["Tu cuenta"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus")).firstMatch.exists)
+        save(app, "inicio-sin-mapa")
+    }
+
+    func testReadingDownMakesTheKSmallAndGoingBackRestoresIt() {
+        let app = launch()
+        let k = kButton(app)
+        XCTAssertTrue(k.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus")).firstMatch.waitForExistence(timeout: 20))
+        save(app, "inicio-arriba")
+        let large = k.frame.height
+
+        app.swipeUp(velocity: .slow)
+        let small = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in k.frame.height < large - 10 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [small], timeout: 10), .completed)
+        save(app, "inicio-desplazado")
+
+        app.swipeDown()
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in k.frame.height > large - 2 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 10), .completed)
+    }
+
+    func testTheMapAtTheTopOpensMapaOnThatBuilding() {
         let app = launch()
         let campus = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus: Edificio Central")).firstMatch
         XCTAssertTrue(campus.waitForExistence(timeout: 20))

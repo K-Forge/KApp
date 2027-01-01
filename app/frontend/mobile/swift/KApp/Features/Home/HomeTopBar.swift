@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the three things on Inicio's band open (#496): the K, the bell and the avatar.
+/// What the three things on Inicio's top open (#496): the K, the bell and the avatar.
 enum TopSheet: String, Identifiable {
     case now, alerts, account
     var id: String { rawValue }
@@ -9,7 +9,9 @@ enum TopSheet: String, Identifiable {
 /// The K's sheet: what is happening now, said in full, and the way to the class when there is one.
 struct NowSheet: View {
     let text: NowText
-    var onOpenClass: (ClassOccurrence) -> Void = { _ in }
+    var hasRoute = false
+    /// Nil for a role with no map.
+    var onDirections: ((ClassOccurrence) -> Void)?
 
     var body: some View {
         ScrollView {
@@ -27,8 +29,8 @@ struct NowSheet: View {
                 if let after = text.after {
                     Text(after).font(KType.body).foregroundStyle(KColor.textSoft)
                 }
-                if let target = text.target {
-                    PrimaryButton(title: "Ver la clase y cómo llegar", systemImage: "location.fill") { onOpenClass(target) }
+                if text.goes, let target = text.target, let onDirections {
+                    PrimaryButton(title: NowBlock.directionsTitle(hasRoute: hasRoute), systemImage: "location.fill", height: 54, radius: 27) { onDirections(target) }
                         .padding(.top, 8)
                 }
                 // With an event already said above, this section would contradict it.
@@ -76,12 +78,9 @@ struct AccountSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(name).font(.system(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
                 if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
-                VStack(spacing: 8) {
-                    row("person", "Mi perfil", "Foto y datos de tu cuenta", onProfile)
-                }
-                .padding(.top, 8)
-                SecondaryButton(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right") {
-                    confirmingSignOut = true
+                VStack(spacing: 0) {
+                    InicioRow(icon: "person", title: "Mi perfil", subtitle: "Foto y datos de tu cuenta", action: onProfile)
+                    InicioRow(icon: "rectangle.portrait.and.arrow.right", title: "Cerrar sesión") { confirmingSignOut = true }
                 }
                 .padding(.top, 8)
             }
@@ -90,32 +89,9 @@ struct AccountSheet: View {
         }
         .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
     }
-
-    private func row(_ icon: String, _ title: String, _ subtitle: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18)).foregroundStyle(KColor.brandText)
-                    .frame(width: 40, height: 40).background(KColor.brandText.opacity(0.12), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(KType.rowTitle).foregroundStyle(KColor.text)
-                    Text(subtitle).font(KType.body).foregroundStyle(KColor.textSoft)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(KType.label).foregroundStyle(KColor.textSoft).accessibilityHidden(true)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .kCard(elevated: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-    }
 }
 
-/// The bell in the band: a button with no badge, because nothing counts notices yet.
+/// The bell of Inicio's top: a button with no badge, because nothing counts notices yet.
 struct BellButton: View {
     let action: () -> Void
 
@@ -123,9 +99,11 @@ struct BellButton: View {
         Button(action: action) {
             Image(systemName: "bell")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .foregroundStyle(KColor.text)
+                .frame(width: 48, height: 48)
+                .background(KColor.surface, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Avisos")

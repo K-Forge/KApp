@@ -1,6 +1,40 @@
 # Swift State
 
-> Owner: Swift. As of 2026-12-25. The iOS stack is in `develop`; what is built and what is next are below.
+> Owner: Swift. As of 2026-12-30. Start with "Handover"; the sections below it are the history up to 2026-12-25 and
+> parts of them are out of date (sign-in, CI, "Next").
+
+---
+
+## Handover (2026-12-30)
+
+The KApp project coordinates the work from this date. iOS is paused until Brian is home with their iPhone connected.
+
+**Open:** PR #560 (`feature/swift-living-k`), ready, not merged. It carries #558 (floating bell, K and avatar) and
+brings Inicio in line with `docs/design/mobile/Inicio-en-vivo.html`, with the K acting out the state. Core approved
+`c5dde7b`; the only commit after it is this note. #553, #556, #562 and #563 are in `develop`.
+
+**Checked:** all 863 unit tests and 28 demo UI tests passed before the last change (after adjusting two map height
+expectations and re-running them); after it, 78 affected unit tests (one skipped) and the Inicio captures. GitHub's
+iOS job was still pending when this was written. Never tried on a real phone.
+
+**Next:** Brian reviews the app page by page, only iOS, correcting with Swift directly; one PR per page, not one per
+detail. After a page is polished, Android copies it.
+
+**Differences from the prototype, on purpose:** no events, "today at the university" or bell count (no service gives
+them); no "Mis objetos y reportes" or "Personalizar la barra" (#499); 24-hour times; no "Mañana" card; the map's
+CC BY credit is at the foot of Inicio.
+
+**Known problems**
+- `KFlags.animatedK` is on for phone testing: the university's permission is needed before publishing.
+- Reduce Motion and the K pausing off screen have no automatic test.
+- The `ios` path filter of `ci.yml` does not include `docs/design/map-style.json`, which the iOS tests read.
+- #477 (photo that once never arrived) was not reproduced. Open Swift issues: #135, #297, #310, #496, #499.
+- Parked, local only: `chore/ios-skip-tested` (90f8171), a sketch to skip the iOS job for contents already tested.
+
+**Local testing rules:** one simulator at a time (`lockf -k /tmp/kapp-simulator.lock xcodebuild test
+-parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`), only affected tests (the Mac overheats; full suites run on
+GitHub), then shut the simulator down and delete your own derived data. `TEST_RUNNER_…` variables go before the
+command, in the environment, or the screenshot tests skip.
 
 ---
 

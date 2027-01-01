@@ -253,6 +253,7 @@ final class Workspace {
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)
         campus = CampusMapModel(service: services.map)
+        home.buildingName = { [campus] code in campus.geometry?.building(code)?.name }
         lostFound = services.lostFound.flatMap { canUseLostAndFound(session.profileRole) ? LostFoundModel(service: $0, map: services.map) : nil }
         damageReports = services.damageReports.flatMap { canUseDamageReports(session.profileRole) ? DamageReportsModel(service: $0, map: services.map) : nil }
         photo = session.isVisitor ? nil : services.avatar.map { ProfilePhotoModel(store: $0) }
