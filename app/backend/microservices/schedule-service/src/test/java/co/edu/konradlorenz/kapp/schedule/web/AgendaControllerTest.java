@@ -132,6 +132,10 @@ class AgendaControllerTest extends AbstractScheduleServiceTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weekStart").value("2026-06-29"))
                 .andExpect(jsonPath("$.weekEnd").value("2026-07-05"));
+        // The phone asks for a week with its Monday, which must answer too.
+        mockMvc.perform(get("/api/schedule/me/week").param("date", "2026-06-29").with(student(STUDENT_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekStart").value("2026-06-29"));
     }
 
     @Test

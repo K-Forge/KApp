@@ -83,13 +83,16 @@ public class ScheduleService {
     /**
      * The week of that date, today's when there is none, Monday to Sunday.
      *
-     * <p>The timetable is the one of the period the date itself falls in, not its Monday: where a
-     * week straddles two semesters, its Monday belongs to the one that has already ended.
+     * <p>A week can straddle two semesters, and its Monday then belongs to the one that ended. The
+     * timetable is the one of the period the date itself falls in; when SINU has none for it, as
+     * when the phone asks with that Monday, it is the one of the week's Sunday.
      */
     public WeekAgendaResponse week(SinuPerson person, LocalDate anyDateInWeek) {
         LocalDate wanted = anyDateInWeek == null ? LocalDate.now(clock) : anyDateInWeek;
         LocalDate monday = wanted.with(DayOfWeek.MONDAY);
-        Schedule schedule = timetableOn(person, wanted);
+        Schedule schedule = read(person, sinu.periodOn(wanted))
+                .or(() -> read(person, sinu.periodOn(monday.plusDays(6))))
+                .orElseThrow(() -> new ResourceNotFoundException("No active schedule found"));
 
         Map<DayOfWeek, List<ClassOccurrenceResponse>> days = new EnumMap<>(DayOfWeek.class);
         for (int offset = 0; offset < 7; offset++) {
