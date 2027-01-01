@@ -182,6 +182,18 @@ class FakeSinuTimetableAdapterTest {
     }
 
     @Test
+    @DisplayName("in a recess the classes start this week, so the screens are never empty")
+    void recessStartsThisWeek() {
+        // Friday 1 January and Wednesday 15 December 2027: before the first class and after the last.
+        for (String[] day : new String[][] {{"2027-01-01T15:00:00Z", "2026-12-28"}, {"2027-12-15T15:00:00Z", "2027-12-13"}}) {
+            FakeSinuTimetableAdapter sinu = on(day[0]);
+            SinuTimetable timetable = sinu.timetable(STUDENT, sinu.periods(STUDENT).get(0)).orElseThrow();
+            MeetingPeriod first = timetable.sections().get(0).meetings().get(0).periods().get(0);
+            assertThat(first.from()).as(day[0]).isEqualTo(day[1]);
+        }
+    }
+
+    @Test
     @DisplayName("a student gets all six sections with the program; a professor the two they teach, without it")
     void studentAndProfessor() {
         FakeSinuTimetableAdapter sinu = on("2026-10-05T15:00:00Z");

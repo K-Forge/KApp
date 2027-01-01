@@ -80,19 +80,11 @@ public class ScheduleService {
         return occurrencesOn(timetableOn(person, date), date);
     }
 
-    /**
-     * The week of that date, today's when there is none, Monday to Sunday.
-     *
-     * <p>A week can straddle two semesters, and its Monday then belongs to the one that ended. The
-     * timetable is the one of the period the date itself falls in; when SINU has none for it, as
-     * when the phone asks with that Monday, it is the one of the week's Sunday.
-     */
+    /** The week of that date, today's when there is none, Monday to Sunday. */
     public WeekAgendaResponse week(SinuPerson person, LocalDate anyDateInWeek) {
         LocalDate wanted = anyDateInWeek == null ? LocalDate.now(clock) : anyDateInWeek;
         LocalDate monday = wanted.with(DayOfWeek.MONDAY);
-        Schedule schedule = read(person, sinu.periodOn(wanted))
-                .or(() -> read(person, sinu.periodOn(monday.plusDays(6))))
-                .orElseThrow(() -> new ResourceNotFoundException("No active schedule found"));
+        Schedule schedule = timetableOn(person, wanted);
 
         Map<DayOfWeek, List<ClassOccurrenceResponse>> days = new EnumMap<>(DayOfWeek.class);
         for (int offset = 0; offset < 7; offset++) {
@@ -106,8 +98,13 @@ public class ScheduleService {
         return sinu.periodOn(LocalDate.now(clock));
     }
 
+    /**
+     * The timetable of the period the date falls in. A week can straddle two semesters: when SINU has
+     * none for a date in the one that ended, it is the timetable of that week's Sunday.
+     */
     private Schedule timetableOn(SinuPerson person, LocalDate date) {
         return read(person, sinu.periodOn(date))
+                .or(() -> read(person, sinu.periodOn(date.with(DayOfWeek.SUNDAY))))
                 .orElseThrow(() -> new ResourceNotFoundException("No active schedule found"));
     }
 

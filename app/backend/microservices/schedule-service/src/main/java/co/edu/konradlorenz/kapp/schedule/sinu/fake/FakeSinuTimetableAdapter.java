@@ -34,7 +34,9 @@ import java.util.Optional;
  * <p>Every student is served the invented student's timetable, and every professor the sections of
  * {@value #PROFESSOR}, who teaches two of them: the same data from both sides. The example is written
  * for 2027-1; it is moved, whole weeks at a time, onto whatever period is current, so the dev server
- * has classes this week and every week of the semester. Weekdays, gaps and rooms are kept.
+ * has classes this week and every week of the semester. In a recess, when today is before the first
+ * class or after the last, it starts this week instead, so no month of the year leaves the screens
+ * empty. Weekdays, gaps and rooms are kept.
  *
  * <p>It only has the current period. A student's past periods are in the semáforo, not here.
  */
@@ -100,7 +102,7 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
         Example example = second != null && person.role() == SinuPerson.Role.STUDENT && secondEmail.equalsIgnoreCase(person.email())
                 ? second : this.example;
         long shift = ChronoUnit.DAYS.between(firstMonday(AcademicPeriod.parse(example.timetable().period())),
-                firstMonday(period));
+                startOfClasses(example, period));
         List<SinuSection> sections = example.timetable().sections().stream()
                 .filter(s -> person.role() == SinuPerson.Role.STUDENT || PROFESSOR.equals(s.professor()))
                 .map(s -> s.toSection(shift))
@@ -111,6 +113,23 @@ public class FakeSinuTimetableAdapter implements SinuTimetablePort {
                 student ? example.person().pensumCode() : null,
                 student ? example.person().currentLevel() : null,
                 sections));
+    }
+
+    /** The first Monday of the period, or this week's when today is outside the classes that would give. */
+    private LocalDate startOfClasses(Example example, AcademicPeriod period) {
+        LocalDate start = firstMonday(period);
+        LocalDate exampleStart = firstMonday(AcademicPeriod.parse(example.timetable().period()));
+        LocalDate exampleEnd = example.timetable().sections().stream()
+                .flatMap(s -> s.meetings().stream())
+                .flatMap(m -> m.periods().stream())
+                .map(ExampleRange::to)
+                .max(LocalDate::compareTo)
+                .orElse(exampleStart);
+        LocalDate today = LocalDate.now(clock);
+        LocalDate end = start.plusDays(ChronoUnit.DAYS.between(exampleStart, exampleEnd));
+        return today.isBefore(start) || today.isAfter(end)
+                ? today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                : start;
     }
 
     /**
