@@ -19,7 +19,7 @@ import java.util.List;
  *
  * <p>Runs at every start and writes only what differs: after going back to an older version, which
  * saves a space without its words, the next start puts them back. Nothing else of the space changes,
- * its {@code updatedAt} included. The text index of {@link V004_MapModelV2} stays for now.
+ * its {@code updatedAt} included. {@link V021_DropSearchTextIndex} drops the old text index.
  */
 @ChangeUnit(id = "map-search-words-v020", order = "020", author = "kapp", runAlways = true)
 public class V020_SearchWords {
