@@ -37,7 +37,7 @@ folder.
 | iOS (Swift) | In progress | In `develop` since 2026-12-24: sign-in with a renewing session, tabs by profile role, Inicio's greeting, Perfil and Horario (#269, #283, #287, #290). Tested on the simulator, not yet end to end. Semáforo and Mapa are placeholders |
 | Dev server | Running | LABB follows `develop`, with per-branch images on GHCR, through Tailscale only. Opening its API to the public is in #242 |
 | Running it anywhere | Merged | `scripts/run-locally.sh` (and `.ps1`): the whole stack with a local MongoDB and fake sign-in, for evaluators only (#244, ADR 0010) |
-| Kubernetes and production | To review | Backend phase 6 (#59), reviewed after the Tercera entrega (#242) |
+| Kubernetes and production | Local done | `deploy/k8s/` (#59). Production waits on IT's server decision |
 | Notifications and community | Planned | Backend phases 7 and 8 (#60, #61) |
 
 ---
@@ -53,7 +53,7 @@ One issue per backend phase. The clients follow each contract through `area/kotl
 | 3 · Microsoft sign-in, rotating refresh tokens, roles and permissions | #56 | Done (#82, #83, #141, #142, #169, #172, #179, #148, #156). The Entra ID test tenant is #62 |
 | 4 · End-to-end journeys per profile | #57 | Planned |
 | 5 · EC floors faithful to the plans | #58 | Floor 1 (#183, #193, then #221); floor 2 (#220); floors 3 to 8 wait for the sketches |
-| 6 · Kubernetes with kind, the guide, and production | #59 | To review after the Tercera entrega (#242) |
+| 6 · Kubernetes with kind, the guide, and production | #59 | Local cluster and guide done; production waits on IT |
 | 7 · `notification-service`: inbox, push and an outbox | #60 | Planned |
 | 8 · Points, voice, damage reports, lost and found | #61 | Planned |
 
