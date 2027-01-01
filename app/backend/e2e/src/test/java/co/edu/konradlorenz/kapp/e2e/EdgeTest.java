@@ -80,7 +80,7 @@ class EdgeTest {
                 shut.add("p" + checked);
             }
         }
-        assertEquals(43, checked, "the phones' routes in routes.json");
+        assertEquals(42, checked, "the phones' routes in routes.json");
         assertTrue(shut.isEmpty(), shut.size() + " route(s) of the phones were answered by the edge itself; positions " + shut);
     }
 

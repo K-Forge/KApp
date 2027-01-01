@@ -1,0 +1,29 @@
+name: Edge routes
+
+# The phones' public routes against the clients' own code. Apart from CI on purpose: a change to a client alone does
+# not run the backend's jobs, and this one needs nothing but Python.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "app/frontend/mobile/**"
+      - "app/backend/edge/**"
+      - ".github/workflows/edge-routes.yml"
+  pull_request:
+    paths:
+      - "app/frontend/mobile/**"
+      - "app/backend/edge/**"
+      - ".github/workflows/edge-routes.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Edge routes match the clients
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Compare the routes with what the clients call
+        run: python3 app/backend/edge/check_clients.py
