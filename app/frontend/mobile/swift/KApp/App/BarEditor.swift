@@ -13,6 +13,8 @@ struct BarEditor: View {
     @State private var picked: KAppDestination?
     @State private var dragged: KAppDestination?
     @State private var dragX: CGFloat = 0
+    /// False again also when the system cancels the drag, so no icon stays lifted.
+    @GestureState private var holding = false
 
     private static let space = "bar-editor"
 
@@ -85,6 +87,7 @@ struct BarEditor: View {
                         .zIndex(dragged == tab ? 1 : 0)
                         .gesture(
                             DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
+                                .updating($holding) { _, held, _ in held = true }
                                 .onChanged { value in
                                     dragged = tab
                                     picked = tab
@@ -93,9 +96,6 @@ struct BarEditor: View {
                                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) {
                                         change { $0.move(tab, to: target) }
                                     }
-                                }
-                                .onEnded { _ in
-                                    withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { dragged = nil }
                                 }
                         )
                 }
@@ -106,6 +106,9 @@ struct BarEditor: View {
         .background(KColor.surface, in: RoundedRectangle(cornerRadius: 30))
         .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(KColor.glassLine, lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.large)
+        .onChange(of: holding) { _, held in
+            if !held { withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { dragged = nil } }
+        }
     }
 
     private func cell(_ tab: KAppDestination, index: Int, width: CGFloat) -> some View {

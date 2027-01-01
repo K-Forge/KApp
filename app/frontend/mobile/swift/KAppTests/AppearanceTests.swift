@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 import XCTest
 @testable import KApp
 
@@ -6,12 +6,20 @@ import XCTest
 final class AppearanceTests: XCTestCase {
 
     func testTheSystemChoiceFollowsThePhone() {
-        XCTAssertNil(Appearance.system.scheme)
+        XCTAssertEqual(Appearance.system.style, .unspecified)
     }
 
-    func testEachOtherChoiceForcesItsScheme() {
-        XCTAssertEqual(Appearance.light.scheme, .light)
-        XCTAssertEqual(Appearance.dark.scheme, .dark)
+    func testEachOtherChoiceForcesItsStyle() {
+        XCTAssertEqual(Appearance.light.style, .light)
+        XCTAssertEqual(Appearance.dark.style, .dark)
+    }
+
+    func testGoingBackToTheSystemLetsGoOfTheWindow() {
+        let window = UIWindow()
+        Appearance.dark.apply(to: [window])
+        XCTAssertEqual(window.overrideUserInterfaceStyle, .dark)
+        Appearance.system.apply(to: [window])
+        XCTAssertEqual(window.overrideUserInterfaceStyle, .unspecified)
     }
 
     func testAnUnknownSavedValueIsNoChoice() {
