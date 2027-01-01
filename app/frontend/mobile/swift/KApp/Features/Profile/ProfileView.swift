@@ -46,6 +46,9 @@ struct ProfileView: View {
                 EmptyView()
             }
 
+            AppearanceCard()
+                .padding(.top, 16)
+
             // With three screens or fewer there is nothing to take out, but the order can still change.
             if workspace.destinations.count > 1 {
                 SecondaryButton(title: "Personalizar la barra", systemImage: "slider.horizontal.3") {
@@ -80,6 +83,28 @@ extension View {
     }
 }
 
+/// How the app looks on this phone.
+private struct AppearanceCard: View {
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Apariencia")
+                .font(KType.rowTitle)
+                .foregroundStyle(KColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Picker("Apariencia", selection: $appearance) {
+                ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(KMetrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kCard(elevated: true)
+        .sensoryFeedback(.selection, trigger: appearance)
+    }
+}
+
 private struct ProfileCard: View {
     let profile: UserProfile
     let role: ProfileRole?
@@ -87,25 +112,27 @@ private struct ProfileCard: View {
     let photo: ProfilePhotoModel?
     let onEditPhoto: () -> Void
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let photo {
-                Button(action: onEditPhoto) {
-                    ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: 72)
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 12, weight: .bold)).foregroundStyle(KColor.onAction)
-                                .frame(width: 26, height: 26).background(Circle().fill(KColor.actionFill))
-                                .overlay(Circle().stroke(KColor.surface, lineWidth: 2))
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
-                .accessibilityIdentifier("profile-photo-button")
-                .padding(.bottom, 6)
+    @ViewBuilder private var avatar: some View {
+        if let photo {
+            Button(action: onEditPhoto) {
+                ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: 72)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 12, weight: .bold)).foregroundStyle(KColor.onAction)
+                            .frame(width: 26, height: 26).background(Circle().fill(KColor.actionFill))
+                            .overlay(Circle().stroke(KColor.surface, lineWidth: 2))
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
+            .accessibilityIdentifier("profile-photo-button")
+        }
+    }
+
+    private var identity: some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(profile.fullName)
                 .font(KType.subject)
                 .foregroundStyle(KColor.text)
@@ -120,7 +147,22 @@ private struct ProfileCard: View {
                     .padding(.vertical, 4)
                     .background((role == .unassigned ? KColor.error : KColor.brandText).opacity(0.10))
                     .clipShape(Capsule())
-                    .padding(.top, 6)
+                    .padding(.top, 2)
+            }
+        }
+    }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // The face beside the name; above it when the letter is large.
+        let header = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        VStack(alignment: .leading, spacing: 6) {
+            header {
+                avatar
+                identity
             }
             if let academic = profile.academic {
                 VStack(alignment: .leading, spacing: 2) {
