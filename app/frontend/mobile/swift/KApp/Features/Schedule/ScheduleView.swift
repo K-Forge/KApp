@@ -11,6 +11,11 @@ struct ScheduleView: View {
     /// "Cómo llegar": the room of a class, opened on Mapa.
     var onDirections: (SpaceTarget) -> Void = { _ in }
 
+    /// The whole timetable was read: the person has one, whatever this week answered.
+    private var hasTimetable: Bool {
+        if case .loaded = model.schedule { true } else { false }
+    }
+
     var body: some View {
         BandScreen(title: "Horario", onRefresh: { await model.reload() }) {
             switch model.week {
@@ -19,11 +24,15 @@ struct ScheduleView: View {
                     .frame(maxWidth: .infinity, minHeight: 168)
                     .kCard(elevated: true)
             case .none:
-                NoticeCard(
-                    systemImage: "calendar",
-                    title: "Todavía no tienes horario",
-                    message: "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo."
-                )
+                // The way to another week stays: a week without a timetable must not be a dead end.
+                WeekCard(model: model)
+                if model.view == .month, hasTimetable {
+                    Views(model: model)
+                } else {
+                    let words = ScheduleText.noWeek(hasTimetable: hasTimetable)
+                    NoticeCard(systemImage: "calendar", title: words.title, message: words.message)
+                        .padding(.top, 12)
+                }
             case .failed(let error):
                 FailureCard(error: error) { Task { await model.load() } }
             case .loaded:
@@ -466,6 +475,13 @@ struct ClassSheet: View {
 
 /// The words of Horario that depend on the calendar, as Colombia writes them.
 enum ScheduleText {
+    /// What a week the server has no timetable for says: one thing to who has a timetable, another to who has none.
+    static func noWeek(hasTimetable: Bool) -> (title: String, message: String) {
+        hasTimetable
+            ? ("Sin horario para esta semana", "No llegó un horario para esta semana. Con las flechas puedes ver otra.")
+            : ("Todavía no tienes horario", "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo.")
+    }
+
     static let weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
     static let weekdayShort = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
     private static let months = [
