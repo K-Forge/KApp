@@ -75,6 +75,9 @@ final class MapModel {
         openInList = false
     }
 
+    /// The whole campus instead of a floor. Going to a place turns it off.
+    var showsCampus = false
+
     /// Mapa's search over the whole campus.
     let search: CampusSearchModel
 
@@ -205,6 +208,7 @@ final class MapModel {
     /// `withDirections`: the reader already asked for the way (from a class), so the card opens unfolded.
     func open(_ result: SpaceTarget, withDirections: Bool = false) async {
         wantsDirections = withDirections
+        showsCampus = false
         if case .loaded = buildings { return await openKnown(result) }
         // The buildings are not known yet, or could not be read: the destination waits for them. A
         // failed reading is shown as a failure, never as a place that is gone, and Reintentar opens it.

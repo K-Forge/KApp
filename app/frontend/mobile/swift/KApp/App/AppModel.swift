@@ -338,6 +338,7 @@ final class Workspace {
         guard destinations.contains(.map) else { return }
         selectedTab = .map
         guard let code else { return }
+        map.showsCampus = false
         Task {
             await map.load()
             await map.choose(building: code)
