@@ -73,7 +73,8 @@
       "access": "phone"
     },
     "GET /api/damage-reports/reports/{reportId}": {
-      "access": "phone"
+      "access": "excluded",
+      "why": "No client reads one report on its own yet; they show it from the lists."
     },
     "DELETE /api/damage-reports/reports/{reportId}/affected": {
       "access": "phone"
