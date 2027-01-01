@@ -61,8 +61,9 @@ struct TopVeil: View {
 
     var body: some View {
         // Solid down to under the pill, then a short fade: half a button showing through behind it reads as a fault.
-        let solid = inset + FloatingTopBar.top + FloatingTopBar.smallK + 6
-        let height = solid + 20
+        let solid = inset + FloatingTopBar.top + FloatingTopBar.smallK + 10
+        // Barely a fade: a longer one leaves a smear of whatever is coloured under it.
+        let height = solid + 6
         LinearGradient(
             stops: [
                 .init(color: KColor.background, location: 0),
