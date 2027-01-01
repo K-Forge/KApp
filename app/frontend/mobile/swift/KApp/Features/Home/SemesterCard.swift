@@ -74,7 +74,7 @@ struct SemesterCard: View {
                 Text(figures.headline)
                     .font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                     .accessibilityAddTraits(.isHeader)
-                bar
+                bar.growsIn()
                 Text("\(figures.passedText) · \(figures.inProgressText)")
                     .font(KType.meta).foregroundStyle(KColor.textSoft)
                     .accessibilityLabel(figures.accessibilityLabel)
