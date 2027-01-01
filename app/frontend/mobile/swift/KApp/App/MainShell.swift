@@ -14,6 +14,10 @@ struct MainShell<Screen: View>: View {
     @Binding var selection: KAppDestination
     var context: BarContext?
     var onContext: (BarContext) -> Void = { _ in }
+    /// The editor draws its own bar in this one's place.
+    var hidesBar = false
+    /// A finger held on the bar.
+    var onLongPress: () -> Void = {}
     @ViewBuilder let screen: (KAppDestination) -> Screen
 
     @State private var shrink = BarShrink()
@@ -32,7 +36,7 @@ struct MainShell<Screen: View>: View {
                     .environment(\.barScroll) { scroll in follow(scroll) }
                     .environment(\.barClearance, KTabBar.clearance(safeArea: safeBottom))
 
-                if destinations.count > 1 {
+                if destinations.count > 1, !hidesBar {
                     KTabBar(
                         destinations: destinations,
                         selection: selection,
@@ -41,7 +45,8 @@ struct MainShell<Screen: View>: View {
                         gapBelow: gap,
                         onSelect: { selection = $0 },
                         onContext: onContext,
-                        onOpen: { shrink.open() }
+                        onOpen: { shrink.open() },
+                        onLongPress: onLongPress
                     )
                     // The gap is measured from the edge of the screen, not from the home indicator's safe area.
                     // Only the container's: the keyboard still pushes the bar up.
@@ -89,6 +94,7 @@ struct KTabBar: View {
     let onSelect: (KAppDestination) -> Void
     var onContext: (BarContext) -> Void = { _ in }
     var onOpen: () -> Void = {}
+    var onLongPress: () -> Void = {}
 
     private let height = KMetrics.tabBarHeight
     private let scrimFade: CGFloat = 36
@@ -192,6 +198,7 @@ struct KTabBar: View {
             }
             .padding(.horizontal, TabSizing.padding)
             .frame(maxHeight: .infinity)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in onLongPress() })
             .animation(reduceMotion ? nil : Self.motion, value: selection)
         }
     }

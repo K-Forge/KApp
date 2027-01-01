@@ -55,10 +55,12 @@ private struct SignedInView: View {
 
     private func shell(context: BarContext?) -> some View {
         MainShell(
-            destinations: workspace.destinations,
+            destinations: workspace.barTabs,
             selection: $workspace.selectedTab,
             context: context,
-            onContext: { workspace.act(on: $0) }
+            onContext: { workspace.act(on: $0) },
+            hidesBar: workspace.editingBar,
+            onLongPress: { workspace.editingBar = true }
         ) { destination in
             switch destination {
             case .home: HomeView(workspace: workspace, onSignOut: onSignOut)
@@ -68,5 +70,13 @@ private struct SignedInView: View {
             case .map: MapView(model: workspace.map, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
             }
         }
+        .overlay {
+            if workspace.editingBar {
+                BarEditor(layout: workspace.bar, onChange: { workspace.arrangeBar($0) }, onDone: { workspace.editingBar = false })
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: workspace.editingBar)
+        .sensoryFeedback(.impact, trigger: workspace.editingBar)
     }
 }

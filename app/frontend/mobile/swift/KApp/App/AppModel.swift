@@ -204,6 +204,11 @@ final class Workspace {
     private(set) var session: Session
     private(set) var profile: ProfileState
     var selectedTab: KAppDestination
+    /// The bottom bar as this account arranged it (#499).
+    private(set) var bar: BarLayout
+    /// Whether "Personalizar la barra" is open.
+    var editingBar = false
+    private let barStore: UserDefaults
     /// Horario's state. Born with the workspace, so a second account never sees the first one's.
     let schedule: ScheduleModel
     /// Inicio's reading of the same timetable.
@@ -239,8 +244,14 @@ final class Workspace {
         profile: ProfileState,
         services: Services,
         copies: OfflineCache.Account? = nil,
-        onProfileRoles: @escaping ([String]) -> Void = { _ in }
+        onProfileRoles: @escaping ([String]) -> Void = { _ in },
+        barStore: UserDefaults = .standard
     ) {
+        self.barStore = barStore
+        bar = BarLayout(
+            offered: KAppDestination.visible(to: session.profileRole),
+            saved: barStore.stringArray(forKey: BarLayout.key(account: session.userId))
+        )
         self.copies = copies
         self.session = session
         self.services = services
@@ -267,6 +278,22 @@ final class Workspace {
 
     /// The tabs of this session's profile role, in bar order.
     var destinations: [KAppDestination] { KAppDestination.visible(to: session.profileRole) }
+
+    /// The tabs to draw: the account's, plus the screen on show when it was taken out of the bar, so the active tab
+    /// always has its name.
+    var barTabs: [KAppDestination] {
+        bar.tabs.contains(selectedTab) || !destinations.contains(selectedTab) ? bar.tabs : bar.tabs + [selectedTab]
+    }
+
+    func arrangeBar(_ layout: BarLayout) {
+        bar = layout
+        barStore.set(layout.saved, forKey: BarLayout.key(account: session.userId))
+    }
+
+    /// A role that changed offers other screens; what was kept and still applies stays.
+    private func rebuildBar() {
+        bar = BarLayout(offered: destinations, saved: barStore.stringArray(forKey: BarLayout.key(account: session.userId)))
+    }
 
     /// "Cómo llegar": the room of a class on Mapa, opened the same way as a search result.
     func showOnMap(_ target: SpaceTarget) {
@@ -347,6 +374,7 @@ final class Workspace {
             photo?.useAccount(loaded.id)
             session.profileRoles = loaded.roles
             onProfileRoles(loaded.roles)
+            rebuildBar()
             if !destinations.contains(selectedTab) { selectedTab = destinations.first ?? .map }
         } catch {
             let failure = error as? APIError ?? .unreadableResponse
