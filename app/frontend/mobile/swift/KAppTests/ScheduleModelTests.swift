@@ -79,6 +79,34 @@ final class ScheduleModelTests: XCTestCase {
         XCTAssertEqual(service.wholeCalls, 2)
     }
 
+    func testARefreshThatFailsKeepsTheWeekOnScreenAndSaysSo() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        service.weeks["2026-09-21"] = .failure(.server(status: 500))
+        await schedule.reload()
+        XCTAssertEqual(schedule.classes(onWeekday: 0).count, 1)
+        XCTAssertTrue(schedule.refreshFailed)
+        await schedule.next()
+        XCTAssertFalse(schedule.refreshFailed)
+    }
+
+    func testARefusedRefreshDoesNotKeepTheWeek() async {
+        let service = servedWeeks()
+        let schedule = model(service)
+        await schedule.load()
+        service.weeks["2026-09-21"] = .failure(.forbidden)
+        await schedule.reload()
+        XCTAssertEqual(schedule.week, .failed(.forbidden))
+        XCTAssertFalse(schedule.refreshFailed)
+    }
+
+    func testADayOfTheMonthIsSaidWithItsWeekdayMonthAndClasses() {
+        let date = calendar.date("2026-09-21")!
+        XCTAssertEqual(ScheduleText.monthDay(date, classes: 2, isToday: true, calendar), "Lunes 21 de septiembre, hoy, 2 clases")
+        XCTAssertEqual(ScheduleText.monthDay(date, classes: 0, isToday: false, calendar), "Lunes 21 de septiembre, sin clases")
+    }
+
     func testTodayMovesWithTheCalendarWhenThePersonWasFollowingIt() async {
         let service = servedWeeks()
         let schedule = model(service)
