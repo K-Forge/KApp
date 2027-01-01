@@ -34,6 +34,8 @@ This comes from reading Tailscale's code (`ipn/ipnlocal/serve.go`), not from a m
 | Requests in flight per address | 100 | 429 with `Retry-After` |
 | Requests in flight in all | 400 | 429 with `Retry-After` |
 
+Behind the edge, each service also limits the requests of one signed-in account: 600 a minute, or `KAPP_RATE_LIMIT_PER_ACCOUNT` (0 turns it off).
+
 The limits are wide because many phones share the campus's address. A caller left with the loopback address has no per-address limit: it would be one limit for everybody.
 
 **First check after turning the edge on, before anything else.** From a phone on mobile data, send one request with an invented header (`X-Forwarded-For: 203.0.113.99`) and read `docker logs kapp-edge`:
