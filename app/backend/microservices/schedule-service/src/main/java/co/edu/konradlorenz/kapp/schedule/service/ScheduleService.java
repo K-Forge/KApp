@@ -80,10 +80,16 @@ public class ScheduleService {
         return occurrencesOn(timetableOn(person, date), date);
     }
 
-    /** The week of that date, today's when there is none, Monday to Sunday. */
+    /**
+     * The week of that date, today's when there is none, Monday to Sunday.
+     *
+     * <p>The timetable is the one of the period the date itself falls in, not its Monday: where a
+     * week straddles two semesters, its Monday belongs to the one that has already ended.
+     */
     public WeekAgendaResponse week(SinuPerson person, LocalDate anyDateInWeek) {
-        LocalDate monday = (anyDateInWeek == null ? LocalDate.now(clock) : anyDateInWeek).with(DayOfWeek.MONDAY);
-        Schedule schedule = timetableOn(person, monday);
+        LocalDate wanted = anyDateInWeek == null ? LocalDate.now(clock) : anyDateInWeek;
+        LocalDate monday = wanted.with(DayOfWeek.MONDAY);
+        Schedule schedule = timetableOn(person, wanted);
 
         Map<DayOfWeek, List<ClassOccurrenceResponse>> days = new EnumMap<>(DayOfWeek.class);
         for (int offset = 0; offset < 7; offset++) {
