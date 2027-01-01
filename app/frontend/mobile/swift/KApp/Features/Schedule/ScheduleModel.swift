@@ -83,6 +83,8 @@ final class ScheduleModel {
     private let copies: OfflineCache.Account?
     /// When the copy on screen was saved; nil when what is drawn came from the server.
     private(set) var weekSavedAt: Date?
+    /// A refresh failed and the week drawn is the one read before.
+    private(set) var refreshFailed = false
     private(set) var scheduleSavedAt: Date?
 
     /// From when what the view shows is, if it is a copy.
@@ -130,7 +132,7 @@ final class ScheduleModel {
     func reload() async {
         weeks.removeAll()
         async let whole: Void = loadSchedule(again: true)
-        async let current: Void = loadWeek()
+        async let current: Void = loadWeek(again: true)
         _ = await (whole, current)
     }
 
@@ -160,7 +162,10 @@ final class ScheduleModel {
         await loadWeek()
     }
 
-    private func loadWeek() async {
+    /// `again` is a refresh: a week already drawn stays while it is read, and when the read fails.
+    private func loadWeek(again: Bool = false) async {
+        refreshFailed = false
+        let keepsShown = if case .loaded = week { again } else { false }
         let asked = calendar.startOfWeek(anchor)
         let key = calendar.text(asked)
         if let kept = weeks[key] {
@@ -168,12 +173,20 @@ final class ScheduleModel {
             weekSavedAt = nil
             return
         }
-        week = .loading
-        weekSavedAt = nil
+        if !keepsShown {
+            week = .loading
+            weekSavedAt = nil
+        }
         let result = await read { try await self.service.week(containing: key) }
         // The person may have moved on to another week while this one was coming.
         guard calendar.startOfWeek(anchor) == asked else { return }
         if case .loaded(let agenda) = result { weeks[key] = agenda }
+        // A refusal is an answer; anything else that failed leaves what is drawn.
+        if keepsShown, case .failed(let error) = result, error != .forbidden {
+            // Leaving the tab cancels the read, which says nothing about the network.
+            refreshFailed = !Task.isCancelled
+            return
+        }
         // A week that is over is shown but not kept.
         (week, weekSavedAt) = keeping(result, as: WeekAgenda.copyName(key), saves: asked >= calendar.startOfWeek(today))
     }

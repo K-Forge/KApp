@@ -40,6 +40,10 @@ struct ScheduleView: View {
                     StaleBanner(readAt: readAt, today: model.today, calendar: model.calendar)
                         .padding(.bottom, 12)
                 }
+                if model.refreshFailed {
+                    InlineMessage(kind: .error, text: ScheduleText.refreshFailed)
+                        .padding(.bottom, 12)
+                }
                 WeekCard(model: model)
                 if case .loaded(let whole) = model.schedule, whole.isTest {
                     InlineMessage(kind: .info, text: "Horario de prueba: aún no está conectado a SINU.")
@@ -189,7 +193,14 @@ private struct DayStrip: View {
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 2) }
+                // The strip scrolls: the chosen day is brought into sight, Sunday included.
+                ScrollViewReader { scroller in
+                    ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 2) }
+                        .onAppear { scroller.scrollTo(model.selectedDay, anchor: .center) }
+                        .onChange(of: model.selectedDay) { _, day in
+                            withAnimation(reduceMotion ? nil : .snappy) { scroller.scrollTo(day, anchor: .center) }
+                        }
+                }
             } else {
                 row
             }
@@ -221,6 +232,7 @@ private struct DayStrip: View {
                     }
                 }
                 .buttonStyle(PressStyle())
+                .id(day)
                 .accessibilityLabel("\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))\(isToday ? ", hoy" : "")")
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
             }
@@ -371,7 +383,7 @@ private struct MonthCalendar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("\(day), \(classes == 0 ? "sin clases" : classes == 1 ? "1 clase" : "\(classes) clases")")
+        .accessibilityLabel(ScheduleText.monthDay(date, classes: classes, isToday: isToday, model.calendar))
     }
 }
 
@@ -480,6 +492,16 @@ enum ScheduleText {
         hasTimetable
             ? ("Sin horario para esta semana", "No llegó un horario para esta semana. Con las flechas puedes ver otra.")
             : ("Todavía no tienes horario", "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo.")
+    }
+
+    static let refreshFailed = "No pudimos actualizar el horario. Mostramos el que ya habíamos leído."
+
+    /// What VoiceOver says of a day of the month: "Lunes 21 de septiembre, hoy, 2 clases".
+    static func monthDay(_ date: Date, classes: Int, isToday: Bool, _ calendar: ScheduleCalendar) -> String {
+        let month = calendar.calendar.component(.month, from: date)
+        let day = "\(weekdays[calendar.weekdayIndex(date)]) \(calendar.dayOfMonth(date)) de \(months[month - 1])"
+        let count = classes == 0 ? "sin clases" : classes == 1 ? "1 clase" : "\(classes) clases"
+        return [day, isToday ? "hoy" : nil, count].compactMap { $0 }.joined(separator: ", ")
     }
 
     static let weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
