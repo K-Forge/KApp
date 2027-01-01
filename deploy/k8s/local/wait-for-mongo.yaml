@@ -1,0 +1,19 @@
+# A service that starts before the database exits and waits out a growing restart delay. This holds it
+# back until the mongo Service answers, which it does once the database is ready.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: every-jvm-service
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: wait-for-mongo
+          image: mongo:8.0
+          command: [bash, -c, "until (echo > /dev/tcp/mongo/27017) 2>/dev/null; do sleep 3; done"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}

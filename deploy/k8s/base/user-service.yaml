@@ -1,0 +1,35 @@
+# Profiles, roles and the active flag.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  labels: {app.kubernetes.io/name: user-service, kapp/runtime: jvm}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: user-service}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: user-service, kapp/runtime: jvm}
+    spec:
+      containers:
+        - name: app
+          image: kapp/user-service:kind
+          ports:
+            - {name: http, containerPort: 8082}
+          env:
+            - {name: SERVER_PORT, value: "8082"}
+            - name: MONGODB_URI
+              valueFrom: {secretKeyRef: {name: kapp-secrets, key: MONGO_USER_URI}}
+            - name: KAPP_INTERNAL_TOKEN
+              valueFrom: {secretKeyRef: {name: kapp-secrets, key: KAPP_INTERNAL_TOKEN}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  labels: {app.kubernetes.io/name: user-service}
+spec:
+  selector: {app.kubernetes.io/name: user-service}
+  ports:
+    - {name: http, port: 8082, targetPort: http}

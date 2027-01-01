@@ -1,0 +1,34 @@
+# The whole backend on one computer with none of our accounts: a MongoDB and a fake Microsoft sign-in
+# inside the cluster, and the test SINU the services carry. scripts/k8s-up.sh applies it, after creating
+# the Secrets and the two ConfigMaps that come from files outside this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kapp
+resources:
+  - ../base
+  - mongo.yaml
+  - fake-oidc.yaml
+configMapGenerator:
+  - name: kapp-config
+    behavior: merge
+    literals:
+      - KAPP_LOCAL_SIGN_IN=false
+      - KAPP_MICROSOFT_ISSUERS=http://localhost:8090/kapp,http://10.0.2.2:8090/kapp
+      - KAPP_MICROSOFT_JWKS_URI=http://fake-oidc:8080/kapp/jwks
+      - KAPP_MICROSOFT_CLIENT_IDS=kapp-app-dev,kapp-portal-dev
+      - KAPP_MICROSOFT_PORTAL_CLIENT_ID=kapp-portal-dev
+      - KAPP_FIRST_ADMINS=administrativo@kforge.dev
+      - KAPP_NOTIFICATION_SERVICE_URL=http://notification-service:8086
+      # The journeys' second invented student (app/backend/e2e).
+      - KAPP_FAKE_SINU_SECOND_STUDENT=estudiante2@kforge.dev
+patches:
+  - path: wait-for-mongo.yaml
+    target: {kind: Deployment, labelSelector: kapp/runtime=jvm}
+  - target: {kind: Service, name: api-gateway}
+    patch: |-
+      - {op: add, path: /spec/type, value: NodePort}
+      - {op: add, path: /spec/ports/0/nodePort, value: 30080}
+  - target: {kind: Service, name: web-admin}
+    patch: |-
+      - {op: add, path: /spec/type, value: NodePort}
+      - {op: add, path: /spec/ports/0/nodePort, value: 30300}

@@ -1,0 +1,27 @@
+# KApp on Kubernetes, without anything that belongs to one environment: no database, no secrets and
+# nothing published outside the cluster. An overlay adds those (../local is the only one so far).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kapp
+labels:
+  - pairs: {app.kubernetes.io/part-of: kapp}
+resources:
+  - namespace.yaml
+  - api-gateway.yaml
+  - auth-service.yaml
+  - user-service.yaml
+  - semaphore-service.yaml
+  - schedule-service.yaml
+  - map-service.yaml
+  - notification-service.yaml
+  - lost-and-found-service.yaml
+  - report-service.yaml
+  - web-admin.yaml
+configMapGenerator:
+  - name: kapp-config
+    literals:
+      - KAPP_JWKS_URI=http://auth-service:8081/.well-known/jwks.json
+      - KAPP_LOG_LEVEL=INFO
+patches:
+  - path: jvm.yaml
+    target: {kind: Deployment, labelSelector: kapp/runtime=jvm}

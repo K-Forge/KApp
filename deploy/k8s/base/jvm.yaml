@@ -1,0 +1,48 @@
+# What every JVM service shares, added by kustomization.yaml to each Deployment labelled
+# kapp/runtime=jvm, so that a service's own file only says what is different about it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: every-jvm-service
+spec:
+  template:
+    spec:
+      # Without this Kubernetes adds an environment variable per Service in the namespace.
+      enableServiceLinks: false
+      # No service calls the Kubernetes API, so none gets a credential for it.
+      automountServiceAccountToken: false
+      # The user the images create (uid 100): Kubernetes checks the number, not the name.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          envFrom:
+            - configMapRef: {name: kapp-config}
+          # The 512 MB Compose gives each JVM; the images size their heap from the limit.
+          resources:
+            requests: {cpu: 50m, memory: 320Mi}
+            limits: {memory: 512Mi}
+          # startup: up to five minutes to boot before a restart. liveness: restarts a hung JVM.
+          # readiness: no traffic until it can serve.
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
