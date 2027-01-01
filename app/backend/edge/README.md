@@ -5,6 +5,7 @@ the route does not exist or is for the portal only.
 
 - `routes.json` — every operation of `docs/api/*.openapi.yaml`, `phone` or `excluded` with a reason. What is `phone` is what the Kotlin and Swift clients call.
 - `generate.py` — writes `nginx.conf` from it. `python3 generate.py --check` fails when the committed file is not what `routes.json` says.
+- `check_clients.py` — reads the Kotlin and Swift sources and fails when a call is not marked `phone`, when a route marked `phone` is called by neither, or when a call is written in a way it cannot read. CI runs it (`Edge routes`).
 - `Dockerfile` — nginx's unprivileged build, pinned by digest. Run it read-only, with `--cap-drop ALL`, `no-new-privileges` and a `tmpfs` on `/tmp`.
 
 Closed on purpose for now, and opened in the pull requests that make a client call them: the notices (`/api/notifications/**`, for the apps that register devices) and the rest of the campus (`/api/map/campuses/**`: its list, structures and survey; only its ground is open, for Inicio).
