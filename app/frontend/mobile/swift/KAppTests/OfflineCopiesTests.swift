@@ -248,6 +248,21 @@ final class OfflineCopiesTests: XCTestCase {
         XCTAssertNil(keys.key)
     }
 
+    func testTheKeptSemaforoGoesWithTheSessionAndWithAnotherAccount() async throws {
+        let stub = try stubSemaphore()
+        let kept = folder.appendingPathComponent("\(SemaphoreCopy.name).sealed").path
+        let app = app(store: MemorySessionStore())
+        for leave in [{ await app.signOut() }, { await app.start(self.pass) }] {
+            await app.start(student)
+            _ = await openSemaphore(stub)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: kept))
+
+            await leave()
+
+            XCTAssertFalse(FileManager.default.fileExists(atPath: kept))
+        }
+    }
+
     func testPerfilWithoutNetworkShowsTheKeptProfileAndSaysFromWhen() async throws {
         let kept = try example(UserProfile.self, "users/me.student.json")
         cache.account("user-a").save(kept, as: "profile")

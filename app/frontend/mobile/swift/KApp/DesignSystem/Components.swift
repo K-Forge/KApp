@@ -30,6 +30,7 @@ struct PrimaryButton: View {
     var isLoading = false
     var fullWidth = true
     var height: CGFloat = KMetrics.buttonHeight
+    var radius: CGFloat = KMetrics.buttonRadius
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -52,7 +53,7 @@ struct PrimaryButton: View {
             // At least this high: with large text the button grows instead of cutting its label.
             .frame(minHeight: height)
             .background(KColor.actionFill.opacity(isEnabled ? 1 : 0.55))
-            .clipShape(RoundedRectangle(cornerRadius: KMetrics.buttonRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -105,7 +106,9 @@ struct SkeletonBar: View {
 /// The centred card used for every state that is not content: a free day, no schedule yet, a
 /// failed load. An icon in a tinted circle, a title, an optional line and an optional action.
 struct NoticeCard: View {
-    let systemImage: String
+    var systemImage = ""
+    /// A drawing of the app's own, used instead of the symbol.
+    var asset: String?
     var tint: Color = KColor.subject
     var circle: Color?
     let title: String
@@ -117,8 +120,13 @@ struct NoticeCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.system(size: 22))
+            Group {
+                if let asset {
+                    Image(asset).resizable().scaledToFit().frame(width: 26, height: 26)
+                } else {
+                    Image(systemName: systemImage).font(.system(size: 22))
+                }
+            }
                 .foregroundStyle(tint)
                 .frame(width: 48, height: 48)
                 .background((circle ?? tint).opacity(circle == nil ? 0.16 : 0.30))

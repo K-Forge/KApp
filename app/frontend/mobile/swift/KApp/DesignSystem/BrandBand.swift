@@ -3,64 +3,43 @@ import UIKit
 
 /// The purple band at the top of every screen behind the bottom bar.
 ///
-/// Inicio puts the greeting and the student's initials in it; the other screens put their name. It
+/// Every screen but Inicio puts its name in it, beside the crest. It
 /// runs to the very top of the display and the system draws the status bar over it, which is why
 /// `topInset` is passed in: the purple has to reach the edge while the row stays below the status
 /// bar. Mirrors `ui/common/BrandBand.kt`.
 struct BrandBand<Trailing: View>: View {
     let title: String
     let topInset: CGFloat
-    /// What stands where the crest does; Inicio's is the K with its ring. Nil: the crest.
-    var leading: AnyView?
-    /// A small line under the title, in the band's soft white: what Inicio's K says.
-    var subtitle: String?
     @ViewBuilder var trailing: () -> Trailing
 
-    init(title: String, topInset: CGFloat, leading: AnyView? = nil, subtitle: String? = nil, backdrop: BandBackdrop? = nil,
-         @ViewBuilder trailing: @escaping () -> Trailing) {
-        self.backdrop = backdrop
+    init(title: String, topInset: CGFloat, @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.topInset = topInset
-        self.leading = leading
-        self.subtitle = subtitle
         self.trailing = trailing
     }
 
     /// The band below the status bar. The first card climbs `KMetrics.cardOverlap` back into it.
     static var contentHeight: CGFloat { 80 }
-    /// Something drawn behind the band instead of its purple, which then grows by `extra`.
-    var backdrop: BandBackdrop?
-
     var body: some View {
         HStack(spacing: 12) {
-            if let leading { leading } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(KColor.crestTile)
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image("KonradLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 30, height: 30)
-                    )
-                    .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
-            }
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(KColor.crestTile)
+                .frame(width: 40, height: 40)
+                .overlay(
+                    Image("KonradLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 30, height: 30)
+                )
+                .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
 
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(KType.bandTitle)
-                    .tracking(-0.4)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(KColor.onBrandSoft)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(title)
+                .font(KType.bandTitle)
+                .tracking(-0.4)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             trailing()
         }
@@ -68,21 +47,8 @@ struct BrandBand<Trailing: View>: View {
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.top, topInset)
         .frame(maxWidth: .infinity, minHeight: topInset + Self.contentHeight, alignment: .top)
-        .padding(.bottom, backdrop?.extra ?? 0)
-        .background {
-            if let backdrop {
-                GeometryReader { proxy in backdrop.view(topInset + Self.contentHeight - KMetrics.cardOverlap, proxy.size.height) }
-            } else {
-                KColor.brand
-            }
-        }
+        .background(KColor.brand)
     }
-}
-
-/// What a screen puts behind its band. `view` is given the height of the band's own row and the whole height.
-struct BandBackdrop {
-    let extra: CGFloat
-    let view: (CGFloat, CGFloat) -> AnyView
 }
 
 extension BrandBand where Trailing == EmptyView {
@@ -101,22 +67,16 @@ extension BrandBand where Trailing == EmptyView {
 struct BandScreen<Trailing: View, Content: View>: View {
     let title: String
     let onRefresh: () async -> Void
-    var leading: AnyView?
-    var subtitle: String?
-    var backdrop: BandBackdrop?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
     @Environment(\.barScroll) private var barScroll
 
     init(
-        title: String, onRefresh: @escaping () async -> Void, leading: AnyView? = nil, subtitle: String? = nil,
-        backdrop: BandBackdrop? = nil, @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder content: @escaping () -> Content
+        title: String, onRefresh: @escaping () async -> Void,
+        @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.onRefresh = onRefresh
-        self.leading = leading
-        self.subtitle = subtitle
-        self.backdrop = backdrop
         self.trailing = trailing
         self.content = content
     }
@@ -125,7 +85,7 @@ struct BandScreen<Trailing: View, Content: View>: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, leading: leading, subtitle: subtitle, backdrop: backdrop, trailing: trailing)
+                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
                     VStack(alignment: .leading, spacing: 0) {
                         content()
                     }

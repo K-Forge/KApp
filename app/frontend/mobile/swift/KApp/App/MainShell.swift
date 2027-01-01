@@ -18,7 +18,6 @@ struct MainShell<Screen: View>: View {
 
     @State private var shrink = BarShrink()
     @State private var assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-    @State private var lastOffset: CGFloat?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -40,7 +39,7 @@ struct MainShell<Screen: View>: View {
                 )
             }
         }
-        .onChange(of: selection) { shrink.open(); lastOffset = nil }
+        .onChange(of: selection) { shrink.reset() }
         .onChange(of: assistive) { shrink.enabled = !assistive; if assistive { shrink.open() } }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in refreshAssistive() }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in refreshAssistive() }
@@ -51,23 +50,9 @@ struct MainShell<Screen: View>: View {
         assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
     }
 
-    /// The scroll view's real position: moving down the content folds the bar, moving back up opens it, and the top of
-    /// the content, or a screen with nothing to scroll, always opens it.
     private func follow(_ scroll: BarScroll) {
         guard selection.foldsBar else { return }
-        // The bounce past either end is not the finger: it would open the bar the moment the bottom is reached.
-        let offset = min(max(scroll.offset, 0), max(scroll.content - scroll.viewport, 0))
-        defer { lastOffset = offset }
-        guard scroll.scrollable, let last = lastOffset else {
-            if !scroll.scrollable || scroll.atTop { shrink.open() }
-            return
-        }
-        // The offset also moves when a screen finishes loading or the safe area settles; only a finger counts.
-        guard scroll.interacting else {
-            if scroll.atTop { shrink.open() }
-            return
-        }
-        shrink.scrolled(offset - last, atTop: scroll.atTop)
+        shrink.follow(scroll)
     }
 }
 
