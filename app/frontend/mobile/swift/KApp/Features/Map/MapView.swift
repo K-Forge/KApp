@@ -20,7 +20,7 @@ struct MapView: View {
     /// The code worked once: leaving is for good, and the sentence says so before it is done.
     static let leaveWarning = "Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de Recepción."
 
-    private var bottomInset: CGFloat { KMetrics.tabBarHeight + KMetrics.tabBarBottom }
+    @Environment(\.barClearance) private var bottomInset
 
     var body: some View {
         GeometryReader { proxy in

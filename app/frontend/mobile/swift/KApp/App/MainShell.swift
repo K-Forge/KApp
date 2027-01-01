@@ -20,23 +20,33 @@ struct MainShell<Screen: View>: View {
     @State private var assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            KColor.background.ignoresSafeArea()
+        GeometryReader { proxy in
+            let safeBottom = proxy.safeAreaInsets.bottom
+            let gap = KTabBar.bottomGap(safeArea: safeBottom)
 
-            screen(selection)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .environment(\.barScroll) { scroll in follow(scroll) }
+            ZStack(alignment: .bottom) {
+                KColor.background.ignoresSafeArea()
 
-            if destinations.count > 1 {
-                KTabBar(
-                    destinations: destinations,
-                    selection: selection,
-                    collapsed: shrink.collapsed && !assistive,
-                    context: context,
-                    onSelect: { selection = $0 },
-                    onContext: onContext,
-                    onOpen: { shrink.open() }
-                )
+                screen(selection)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .environment(\.barScroll) { scroll in follow(scroll) }
+                    .environment(\.barClearance, KTabBar.clearance(safeArea: safeBottom))
+
+                if destinations.count > 1 {
+                    KTabBar(
+                        destinations: destinations,
+                        selection: selection,
+                        collapsed: shrink.collapsed && !assistive,
+                        context: context,
+                        gapBelow: gap,
+                        onSelect: { selection = $0 },
+                        onContext: onContext,
+                        onOpen: { shrink.open() }
+                    )
+                    // The gap is measured from the edge of the screen, not from the home indicator's safe area.
+                    // Only the container's: the keyboard still pushes the bar up.
+                    .ignoresSafeArea(.container, edges: .bottom)
+                }
             }
         }
         .onChange(of: selection) { shrink.reset() }
@@ -75,16 +85,30 @@ struct KTabBar: View {
     let selection: KAppDestination
     var collapsed = false
     var context: BarContext?
+    var gapBelow = KMetrics.tabBarBottom
     let onSelect: (KAppDestination) -> Void
     var onContext: (BarContext) -> Void = { _ in }
     var onOpen: () -> Void = {}
 
     private let height = KMetrics.tabBarHeight
     private let scrimFade: CGFloat = 36
+    /// The mock-up's `.fade`: 110 points from the edge, solid from 78 % down.
+    private let scrimHeight: CGFloat = 110
     /// The mock-up's movement: `cubic-bezier(.3,.9,.3,1)` in 0.34 s.
     private static var motion: Animation { .timingCurve(0.3, 0.9, 0.3, 1, duration: 0.34) }
     /// The height of the active tab's pill, which leaves the bar's padding of 6 above and below it.
     static var pillHeight: CGFloat { KMetrics.tabBarHeight - 12 }
+
+    /// From the bar to the edge of the screen. With a home indicator it sits just above it, not above the whole safe
+    /// area; without one it keeps the mock-up's 14 points.
+    static func bottomGap(safeArea: CGFloat) -> CGFloat {
+        safeArea > 0 ? KMetrics.tabBarBottomOverIndicator : KMetrics.tabBarBottom
+    }
+
+    /// How much of a screen, above its safe area, the bar covers.
+    static func clearance(safeArea: CGFloat) -> CGFloat {
+        max(KMetrics.tabBarHeight + bottomGap(safeArea: safeArea) - safeArea, 0)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -102,20 +126,16 @@ struct KTabBar: View {
         }
         .frame(height: height)
         .padding(.horizontal, KMetrics.tabBarInset)
-        .padding(.bottom, KMetrics.tabBarBottom)
+        .padding(.bottom, gapBelow)
         .padding(.top, scrimFade)
         // Content fades out behind the bar, as in `Inicio-en-vivo.html`: it shows faintly through the glass, and below the
         // bar there is only the screen's own background, so nothing legible is left between it and the edge.
         .background(alignment: .bottom) {
-            VStack(spacing: 0) {
-                LinearGradient(
-                    stops: [.init(color: KColor.background.opacity(0), location: 0), .init(color: KColor.background, location: 0.9)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .frame(height: scrimFade + height)
-                KColor.background
-            }
-            .ignoresSafeArea(edges: .bottom)
+            LinearGradient(
+                stops: [.init(color: KColor.background.opacity(0), location: 0), .init(color: KColor.background, location: 0.78)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: scrimHeight)
             .allowsHitTesting(false)
         }
     }
@@ -147,7 +167,7 @@ struct KTabBar: View {
                         .accessibilityLabel("Abrir la barra")
                 }
             }
-        .barGlass(cornerRadius: height / 2)
+        .barGlass()
     }
 
     /// The name's size: 15 points, growing with the person's text size up to the point where it stays one line in a bar
@@ -267,10 +287,13 @@ private struct ContextCapsule: View {
                 switch context {
                 case .lesson(let occurrence, _, _):
                     VStack(alignment: .leading, spacing: 1) {
+                        // A long name takes a second line, and then shrinks, before it is cut.
                         Text(CourseName.shown(occurrence.courseName))
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(KColor.text)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.75)
+                            .multilineTextAlignment(.leading)
                         // The full line when it fits; if not, the time is the part that gives way, never the room.
                         if let line = context.line, let short = context.shortLine {
                             ViewThatFits(in: .horizontal) {
@@ -298,7 +321,7 @@ private struct ContextCapsule: View {
             .padding(.leading, 18)
             .padding(.trailing, 8)
             .frame(height: KMetrics.tabBarHeight)
-            .barGlass(cornerRadius: KMetrics.tabBarHeight / 2)
+            .barGlass()
             // Its text stops growing at a large size: one line of each, always the height of the circle.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .contentShape(Capsule())
@@ -315,10 +338,10 @@ private struct ContextCapsule: View {
 /// shadow. With "Reducir transparencia" it is solid.
 private struct BarGlass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        // Round ends, as in the mock-up; folded, the same shape is a circle.
+        let shape = Capsule()
         return content
             .background {
                 if reduceTransparency {
@@ -337,5 +360,5 @@ private struct BarGlass: ViewModifier {
 }
 
 private extension View {
-    func barGlass(cornerRadius: CGFloat) -> some View { modifier(BarGlass(cornerRadius: cornerRadius)) }
+    func barGlass() -> some View { modifier(BarGlass()) }
 }

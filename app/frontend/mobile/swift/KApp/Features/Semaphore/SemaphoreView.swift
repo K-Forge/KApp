@@ -11,6 +11,7 @@ struct SemaphoreView: View {
     /// The height of Planear's panel, measured: the canvas and the Lista leave exactly that much room.
     @State private var panelHeight: CGFloat = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.barClearance) private var barClearance
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,7 +30,7 @@ struct SemaphoreView: View {
                 case .failed(let error):
                     notice { FailureCard(error: error) { Task { await model.reload() } } }
                 case .loaded(let data):
-                    loaded(data, bottomInset: KMetrics.tabBarHeight + KMetrics.tabBarBottom)
+                    loaded(data, bottomInset: barClearance)
                 }
             }
             // The band runs under the status bar. The canvas needs its real height, and is told how
