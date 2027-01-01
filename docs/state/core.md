@@ -169,7 +169,8 @@ therefore possible: iOS tested on that Mac and the rest on GitHub, for an estima
 doing it after Inicio is on the iPhone. Every step needs Brian's yes: the server's read access, the public demo
 repository, the change of visibility, and removing the Vercel project.
 
-The iOS job's path filter does not include `docs/design/map-style.json`, which the tests read. A small fix, to bundle.
+The iOS and Android jobs' path filters did not include `docs/design/map-style.json`, which their tests read: fixed in
+#566.
 
 ## Waiting on Brian
 
