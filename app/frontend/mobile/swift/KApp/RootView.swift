@@ -5,6 +5,7 @@ struct RootView: View {
     let app: AppModel
     // Held here rather than built in `body`, which runs again on every change.
     @State private var login: LoginViewModel
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     init(app: AppModel) {
         self.app = app
@@ -21,6 +22,7 @@ struct RootView: View {
         }
         // Text with no font of its own is the app's typeface too.
         .environment(\.font, KFont.text(.body))
+        .preferredColorScheme(appearance.scheme)
         .animation(.default, value: app.workspace == nil)
     }
 }
