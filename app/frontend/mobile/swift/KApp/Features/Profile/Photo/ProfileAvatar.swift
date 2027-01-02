@@ -91,8 +91,9 @@ private struct RoleFigure: View {
                 Image(systemName: symbol)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: size * 0.22, height: size * 0.22)
-                    .frame(width: size * 0.34, height: size * 0.34)
+                    // Bigger on a small avatar, where a fifth of it is too little to tell one career from another.
+                    .frame(width: size * (size < 64 ? 0.30 : 0.22), height: size * (size < 64 ? 0.30 : 0.22))
+                    .frame(width: size * (size < 64 ? 0.44 : 0.34), height: size * (size < 64 ? 0.44 : 0.34))
                     .background(KColor.surface, in: Circle())
                     .offset(x: size * 0.19, y: size * 0.19)
             }
