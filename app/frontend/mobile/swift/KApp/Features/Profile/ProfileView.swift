@@ -51,9 +51,14 @@ struct ProfileView: View {
             .ignoresSafeArea(edges: .top)
         }
         .background(KColor.background)
+        // The semáforo's summary says whether the mortarboard was earned; a student alone has one.
+        .task { if workspace.destinations.contains(.semaphore) { await workspace.semester.load() } }
         .sheet(isPresented: $editingPhoto, onDismiss: { workspace.photo?.closed() }) {
             if let photo = workspace.photo, case .loaded(let profile) = workspace.profile {
-                ProfilePhotoSheet(model: photo, initials: Greeting(profile).initials) { editingPhoto = false }
+                ProfilePhotoSheet(
+                    model: photo, initials: Greeting(profile).initials, role: workspace.session.profileRole,
+                    program: profile.academic?.programName, finished: hasFinished
+                ) { editingPhoto = false }
             }
         }
     }
@@ -61,9 +66,12 @@ struct ProfileView: View {
     private func header(_ topInset: CGFloat, collapsed: Binding<Bool>) -> some View {
         ProfileHeader(
             topInset: topInset, profile: loadedProfile, role: workspace.session.profileRole,
-            photo: workspace.photo, collapsed: collapsed
+            photo: workspace.photo, finished: hasFinished, collapsed: collapsed
         ) { editingPhoto = true }
     }
+
+    /// Every course of the plan passed, as the semáforo's summary says; false while it was not read.
+    private var hasFinished: Bool { workspace.semester.figures?.finished == true }
 
     /// The header shrinks as soon as the person reads further down, and opens again when they pull from the top.
     private func scrolled(_ scroll: BarScroll) {
@@ -269,6 +277,7 @@ private struct ProfileHeader: View {
     let role: ProfileRole?
     /// Nil for a visitor and where the build has no store: no photo, and no way to add one.
     let photo: ProfilePhotoModel?
+    let finished: Bool
     @Binding var collapsed: Bool
     let onEditPhoto: () -> Void
 
@@ -283,7 +292,7 @@ private struct ProfileHeader: View {
             HStack(spacing: 12) {
                 BandCrest()
                 if collapsed, let profile {
-                    ProfileAvatar(photo: photo?.image, initials: Greeting(profile).initials, size: 36, onBand: true)
+                    face(profile, photo: photo?.image, size: 36)
                         .accessibilityHidden(true)
                 }
                 // Shrunk, the person's name takes the screen's.
@@ -320,12 +329,20 @@ private struct ProfileHeader: View {
         .animation(reduceMotion ? nil : .snappy, value: collapsed)
     }
 
+    /// The same picture Inicio has: the photo or, without one, the figure of the role and programme.
+    private func face(_ profile: UserProfile, photo: CGImage?, size: CGFloat) -> some View {
+        ProfileAvatar(
+            photo: photo, initials: Greeting(profile).initials, size: size, onBand: true,
+            role: role, program: profile.academic?.programName, finished: finished
+        )
+    }
+
     @ViewBuilder private func avatar(_ profile: UserProfile) -> some View {
         if let photo {
             Button {
                 if !reduceMotion { tosses += 1 }
             } label: {
-                ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: Self.face, onBand: true)
+                self.face(profile, photo: photo.image, size: Self.face)
                     .keyframeAnimator(initialValue: Toss(), trigger: tosses) { face, toss in
                         face.rotationEffect(.degrees(toss.turn)).offset(y: toss.height)
                     } keyframes: { _ in
