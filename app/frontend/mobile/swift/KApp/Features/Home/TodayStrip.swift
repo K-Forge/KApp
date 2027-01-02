@@ -88,75 +88,75 @@ struct TodayStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-        GeometryReader { proxy in
-            let lessons = ordered
-            let layout = TodayStripLayout(
-                spans: lessons.map { (Clock.minutes($0.startTime) ?? 0, Clock.minutes($0.endTime) ?? 0) },
-                also: events.map(span), minute: minute, available: proxy.size.width
-            )
-            ScrollViewReader { scroller in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    ZStack(alignment: .topLeading) {
-                        HStack(spacing: 0) {
-                            // Spacers, not offsets: `scrollTo` needs each block where it is laid out.
-                            ForEach(layout.blocks) { block in
-                                let before = block.id == 0 ? 0 : layout.blocks[block.id - 1].x + layout.blocks[block.id - 1].width
-                                Color.clear.frame(width: max(block.x - before, 0), height: 1)
-                                column(lessons[block.id], width: block.width).id(block.id)
+            GeometryReader { proxy in
+                let lessons = ordered
+                let layout = TodayStripLayout(
+                    spans: lessons.map { (Clock.minutes($0.startTime) ?? 0, Clock.minutes($0.endTime) ?? 0) },
+                    also: events.map(span), minute: minute, available: proxy.size.width
+                )
+                ScrollViewReader { scroller in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        ZStack(alignment: .topLeading) {
+                            HStack(spacing: 0) {
+                                // Spacers, not offsets: `scrollTo` needs each block where it is laid out.
+                                ForEach(layout.blocks) { block in
+                                    let before = block.id == 0 ? 0 : layout.blocks[block.id - 1].x + layout.blocks[block.id - 1].width
+                                    Color.clear.frame(width: max(block.x - before, 0), height: 1)
+                                    column(lessons[block.id], width: block.width).id(block.id)
+                                }
+                            }
+                            ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                                lane(event, lessons: lessons, layout: layout)
+                            }
+                            if let x = layout.nowX {
+                                RoundedRectangle(cornerRadius: 2).fill(KColor.text)
+                                    .frame(width: 3, height: 54)
+                                    .offset(x: max(x - 1.5, 0), y: -4)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                             }
                         }
-                        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-                            lane(event, lessons: lessons, layout: layout)
-                        }
-                        if let x = layout.nowX {
-                            RoundedRectangle(cornerRadius: 2).fill(KColor.text)
-                                .frame(width: 3, height: 54)
-                                .offset(x: max(x - 1.5, 0), y: -4)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
+                        .padding(.top, 4)
+                        .frame(width: max(layout.width, proxy.size.width), alignment: .leading)
+                        .contentShape(Rectangle())
+                        .coordinateSpace(.named(Self.space))
+                        // Held first, so that a swipe still scrolls the strip and the page.
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.25)
+                                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
+                                .updating($scrubX) { value, x, _ in
+                                    if case .second(true, let drag?) = value { x = drag.location.x }
+                                }
+                        )
                     }
-                    .padding(.top, 4)
-                    .frame(width: max(layout.width, proxy.size.width), alignment: .leading)
-                    .contentShape(Rectangle())
-                    .coordinateSpace(.named(Self.space))
-                    // Held first, so that a swipe still scrolls the strip and the page.
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.25)
-                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-                            .updating($scrubX) { value, x, _ in
-                                if case .second(true, let drag?) = value { x = drag.location.x }
+                    .onChange(of: scrubX) { _, x in
+                        onScrub(x.flatMap { layout.minute(atX: $0) })
+                        if x != nil {
+                            scrubbed = true
+                        } else {
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(300))
+                                scrubbed = false
                             }
-                    )
-                }
-                .onChange(of: scrubX) { _, x in
-                    onScrub(x.flatMap { layout.minute(atX: $0) })
-                    if x != nil {
-                        scrubbed = true
-                    } else {
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(300))
-                            scrubbed = false
                         }
                     }
-                }
-                // A tick under the finger each time it crosses into another quarter of an hour.
-                .sensoryFeedback(.selection, trigger: scrubX.flatMap { layout.minute(atX: $0) }.map { $0 / 15 })
-                .onDisappear { onScrub(nil) }
-                .onAppear {
-                    // The class under way or coming, when the day does not fit.
-                    if let index = lessons.firstIndex(where: { (Clock.minutes($0.endTime) ?? 0) > minute }) {
-                        scroller.scrollTo(index, anchor: .center)
+                    // A tick under the finger each time it crosses into another quarter of an hour.
+                    .sensoryFeedback(.selection, trigger: scrubX.flatMap { layout.minute(atX: $0) }.map { $0 / 15 })
+                    .onDisappear { onScrub(nil) }
+                    .onAppear {
+                        // The class under way or coming, when the day does not fit.
+                        if let index = lessons.firstIndex(where: { (Clock.minutes($0.endTime) ?? 0) > minute }) {
+                            scroller.scrollTo(index, anchor: .center)
+                        }
                     }
                 }
             }
-        }
-        .frame(height: events.isEmpty ? 76 : 76 + Self.laneHeight)
-        if !events.isEmpty {
-            Text(events.map { EventOverlap.text($0, with: ordered) }.joined(separator: " "))
-                .font(KType.meta).foregroundStyle(KColor.textSoft)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+            .frame(height: events.isEmpty ? 76 : 76 + Self.laneHeight)
+            if !events.isEmpty {
+                Text(events.map { EventOverlap.text($0, with: ordered) }.joined(separator: " "))
+                    .font(KType.meta).foregroundStyle(KColor.textSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
