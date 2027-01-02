@@ -59,11 +59,16 @@ struct TopVeil: View {
     /// The status bar, which the veil covers whole.
     let inset: CGFloat
 
+    /// Solid down to under the pill: half a button showing through behind it reads as a fault.
+    private static func solid(_ inset: CGFloat) -> CGFloat { inset + FloatingTopBar.top + FloatingTopBar.smallK + 10 }
+
+    /// Where the veil ends, from the top of the display. Barely a fade below the solid part: a longer one leaves a smear
+    /// of whatever is coloured under it.
+    static func height(inset: CGFloat) -> CGFloat { solid(inset) + 6 }
+
     var body: some View {
-        // Solid down to under the pill, then a short fade: half a button showing through behind it reads as a fault.
-        let solid = inset + FloatingTopBar.top + FloatingTopBar.smallK + 10
-        // Barely a fade: a longer one leaves a smear of whatever is coloured under it.
-        let height = solid + 6
+        let solid = Self.solid(inset)
+        let height = Self.height(inset: inset)
         LinearGradient(
             stops: [
                 .init(color: KColor.background, location: 0),

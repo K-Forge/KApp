@@ -37,15 +37,36 @@ enum CampusMapLabels {
     }
 
     /// A campus name's box: beside its roof, or further out when the neighbours leave no room, and never over a roof or
-    /// another name. `led` says it ended up far enough to need a line back to its building. Nil when nowhere is clear.
-    static func clear(_ text: CGSize, of roof: CGRect, in bounds: CGRect, avoiding avoid: [CGRect]) -> (box: CGRect, led: Bool)? {
+    /// another name. `led` says it ended up far enough to need a line back to its building, and that line runs clear of
+    /// `names`: one passing behind another's name seems to belong to it. Nil when nowhere is clear.
+    static func clear(_ text: CGSize, of roof: CGRect, in bounds: CGRect, avoiding avoid: [CGRect], names: [CGRect] = []) -> (box: CGRect, led: Bool)? {
         for reach in [CGFloat(0), 28, 60] {
             let anchor = roof.insetBy(dx: -reach, dy: -reach)
-            if let box = box(text, beside: anchor, sides: [.below, .above, .right, .left], in: bounds, avoiding: avoid + [roof]) {
-                return (box, reach > 0)
+            for side in [Side.below, .above, .right, .left] {
+                guard let box = box(text, beside: anchor, sides: [side], in: bounds, avoiding: avoid + names + [roof]) else { continue }
+                let led = reach > 0
+                if led, crosses(leader(from: roof, to: box), names) { continue }
+                return (box, led)
             }
         }
         return nil
+    }
+
+    /// The line from a roof to its far name: from the roof's middle to the nearest point of the chip.
+    static func leader(from roof: CGRect, to box: CGRect) -> (start: CGPoint, end: CGPoint) {
+        let chip = chip(box)
+        return (CGPoint(x: roof.midX, y: roof.midY), CGPoint(x: min(max(roof.midX, chip.minX), chip.maxX), y: min(max(roof.midY, chip.minY), chip.maxY)))
+    }
+
+    /// Whether the line runs over any of `rects`, looked at every couple of points.
+    static func crosses(_ line: (start: CGPoint, end: CGPoint), _ rects: [CGRect]) -> Bool {
+        let dx = line.end.x - line.start.x, dy = line.end.y - line.start.y
+        let steps = max(Int(hypot(dx, dy) / 2), 1)
+        return (0...steps).contains { step in
+            let part = CGFloat(step) / CGFloat(steps)
+            let point = CGPoint(x: line.start.x + dx * part, y: line.start.y + dy * part)
+            return rects.contains { $0.contains(point) }
+        }
     }
 
     static func chip(_ box: CGRect) -> CGRect { box.insetBy(dx: -padding.width, dy: -padding.height) }

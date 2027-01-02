@@ -18,6 +18,9 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     /// The system's indicator for pulling to refresh ends up under the status bar, out of sight: the page draws its
     /// own below the K.
     @State private var refreshing = false
+    /// Where "Ver la ruta" stands in the page and how tall the page is on its own, for where it comes to rest.
+    @State private var button = CGRect.zero
+    @State private var pageHeight: CGFloat = 0
 
     private final class Tracker { var shrink = BarShrink() }
 
@@ -28,17 +31,26 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
             ZStack(alignment: .top) {
                 ScrollView {
                     VStack(spacing: 0) {
-                        if let map {
-                            map(covered, proxy.size.height + inset)
-                        } else {
-                            Color.clear.frame(height: covered)
+                        VStack(spacing: 0) {
+                            if let map {
+                                map(covered, proxy.size.height + inset)
+                            } else {
+                                Color.clear.frame(height: covered)
+                            }
+                            VStack(alignment: .leading, spacing: 0) { content() }
+                                .padding(.horizontal, KMetrics.screenPadding)
+                                // As under the band before: the headline starts where the map's own ground ends.
+                                .padding(.top, map == nil ? 12 : -KMetrics.cardOverlap)
+                                .padding(.bottom, KMetrics.barContentPadding)
                         }
-                        VStack(alignment: .leading, spacing: 0) { content() }
-                            .padding(.horizontal, KMetrics.screenPadding)
-                            // As under the band before: the headline starts where the map's own ground ends.
-                            .padding(.top, map == nil ? 12 : -KMetrics.cardOverlap)
-                            .padding(.bottom, KMetrics.barContentPadding)
+                        .coordinateSpace(.named(InicioEnd.space))
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { pageHeight = $0 })
+                        Color.clear.frame(height: InicioEnd.room(
+                            button: button, content: pageHeight, viewport: proxy.size.height + inset,
+                            clear: TopVeil.height(inset: inset)
+                        ))
                     }
+                    .environment(\.inicioButton) { button = $0 }
                     .background { ScrollWatcher { follow($0) } }
                 }
                 .ignoresSafeArea(edges: .top)
