@@ -70,12 +70,7 @@ struct NoticesPanel: View {
     var body: some View {
         let now = AppClock.now()
         let reminding = model.notices.filter { model.reminderDays($0.id, at: now) != nil }.map(\.id)
-        var sections = model.sections(at: now, query: query)
-        if onlyReminders, !reminding.isEmpty {
-            sections.dueSoon = sections.dueSoon.filter { reminding.contains($0.id) }
-            sections.recent = sections.recent.filter { reminding.contains($0.id) }
-            sections.past = []
-        }
+        let sections = visible(model.sections(at: now, query: query), reminding: reminding)
         VStack(alignment: .leading, spacing: 12) {
             header
             if !reminding.isEmpty {
@@ -113,6 +108,15 @@ struct NoticesPanel: View {
         }
         .background(KColor.surface)
         .sheet(item: $open) { notice in NoticeSheet(notice: notice, model: model) }
+    }
+
+    /// With the filter on, only what has a reminder to ring; what passed has none.
+    private func visible(_ all: NoticeSections, reminding: [String]) -> NoticeSections {
+        guard onlyReminders, !reminding.isEmpty else { return all }
+        return NoticeSections(
+            dueSoon: all.dueSoon.filter { reminding.contains($0.id) },
+            recent: all.recent.filter { reminding.contains($0.id) }
+        )
     }
 
     private var header: some View {
