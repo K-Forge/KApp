@@ -162,7 +162,10 @@ enum CampusPointers {
 
     /// The middle of each pointer. One with no free place anywhere is left out: its building is a search away,
     /// and a pointer over another building would name it wrong.
-    static func place(_ wanted: [Wanted], in size: CGSize, blocked: [CGRect], roofs: [[CGPoint]]) -> [String: CGPoint] {
+    /// `preferablyOff` (the buildings' names) is kept clear while there is room, and given up before a pointer is.
+    static func place(
+        _ wanted: [Wanted], in size: CGSize, blocked: [CGRect], roofs: [[CGPoint]], preferablyOff: [CGRect] = []
+    ) -> [String: CGPoint] {
         var taken = blocked, placed: [String: CGPoint] = [:]
         for one in wanted {
             let low = CGPoint(x: one.size.width / 2 + 4, y: one.size.height / 2)
@@ -172,10 +175,13 @@ enum CampusPointers {
             for x in stride(from: low.x, through: high.x, by: 6) { edge += [CGPoint(x: x, y: low.y), CGPoint(x: x, y: high.y)] }
             for y in stride(from: low.y, through: high.y, by: 6) { edge += [CGPoint(x: low.x, y: y), CGPoint(x: high.x, y: y)] }
             let near = edge.sorted { hypot($0.x - best.x, $0.y - best.y) < hypot($1.x - best.x, $1.y - best.y) }
-            guard let spot = near.first(where: { point in
+            func free(_ point: CGPoint, off soft: [CGRect]) -> Bool {
                 let box = chip(point, one.size).insetBy(dx: -2, dy: -2)
-                return !taken.contains { $0.intersects(box) } && !roofs.contains { covers($0, box) }
-            }) else { continue }
+                return !taken.contains { $0.intersects(box) } && !soft.contains { $0.intersects(box) }
+                    && !roofs.contains { covers($0, box) }
+            }
+            guard let spot = near.first(where: { free($0, off: preferablyOff) }) ?? near.first(where: { free($0, off: []) })
+            else { continue }
             placed[one.code] = spot
             taken.append(chip(spot, one.size))
         }
@@ -203,6 +209,7 @@ struct CampusExplorer: View {
     @GestureState private var pinching = false
     @State private var chosen: String?
     @State private var cardHeight: CGFloat = 230
+    @State private var creditHeight: CGFloat = 30
     /// The whole campus is shown for a moment before coming nearer.
     @State private var opening: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -288,16 +295,17 @@ struct CampusExplorer: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let building = geometry.building(chosen) {
-                    // With large text the card may be taller than the map: then it scrolls.
+                    // With large text the card may be taller than the map: then what it says scrolls and "Ver pisos"
+                    // stays under it.
                     ViewThatFits(in: .vertical) {
-                        card(building)
-                        ScrollView { card(building) }
+                        card { details(building); floorsButton(building) }
+                        card { ScrollView { details(building) }; floorsButton(building) }
                     }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                 }
                 // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown.
-                Text(geometry.credit).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
-                    .multilineTextAlignment(.center)
+                CampusCredit(text: geometry.credit)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { creditHeight = $0 }
             }
             .padding(.horizontal, KMetrics.screenPadding)
             .padding(.bottom, 6)
@@ -346,7 +354,10 @@ struct CampusExplorer: View {
         let roofs = seen.flatMap { building in building.rings.map { ring in ring.map { shown.place($0, in: size) } } }
         // A small roof's sign is wider than the roof.
         let signs = seen.map { CampusMapCanvas.sign(on: CampusMapGeometry.box($0.rings.flatMap { $0 }.map { shown.place($0, in: size) })) }
-        let spots = CampusPointers.place(wanted, in: size, blocked: [control] + signs, roofs: roofs)
+        let credit = CGRect(x: 0, y: size.height - creditHeight - 8, width: size.width, height: creditHeight + 8)
+        let names = CampusMapCanvas.nameBoxes(geometry, frame: shown, in: size, chosen: chosen, bottomFade: 24)
+        let blocked = [control] + (chosen == nil ? [credit] : []) + signs
+        let spots = CampusPointers.place(wanted, in: size, blocked: blocked, roofs: roofs, preferablyOff: names)
         return ZStack {
             ForEach(wanted, id: \.code) { one in
                 if let spot = spots[one.code], let building = geometry.building(one.code) {
@@ -390,7 +401,19 @@ struct CampusExplorer: View {
         .accessibilityLabel(label)
     }
 
-    private func card(_ building: CampusMapGeometry.Shape) -> some View {
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) { content() }
+            .padding(KMetrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .kCard(elevated: true)
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func floorsButton(_ building: CampusMapGeometry.Shape) -> some View {
+        PrimaryButton(title: "Ver pisos", systemImage: "square.stack.3d.up") { onFloors(building.code) }
+    }
+
+    private func details(_ building: CampusMapGeometry.Shape) -> some View {
         let identity = CampusIdentity.bundled.of(building.code)
         let known = buildings.first { $0.code == building.code }
         return VStack(alignment: .leading, spacing: 12) {
@@ -418,12 +441,21 @@ struct CampusExplorer: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Adentro: \(identity.services.map(\.name).joined(separator: ", "))")
-            PrimaryButton(title: "Ver pisos", systemImage: "square.stack.3d.up") { onFloors(building.code) }
         }
-        .padding(KMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .kCard(elevated: true)
-        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// Who the city's data comes from. Its licence (CC BY 4.0) asks to be named where the map is shown, so it stays,
+/// but it grows only so far: at the largest sizes it covered the map it credits, and a touch goes through it.
+struct CampusCredit: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
+            .multilineTextAlignment(.center)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .allowsHitTesting(false)
     }
 }
 

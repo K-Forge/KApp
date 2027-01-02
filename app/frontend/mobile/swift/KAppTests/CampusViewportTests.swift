@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import KApp
 
@@ -103,5 +104,25 @@ final class CampusViewportTests: XCTestCase {
         XCTAssertTrue(CampusPointers.covers(ell, CGRect(x: 90, y: 20, width: 20, height: 20)))
         XCTAssertTrue(CampusPointers.covers(ell, CGRect(x: 5, y: 5, width: 10, height: 10)))
         XCTAssertFalse(CampusPointers.covers(ell, CGRect(x: 50, y: 50, width: 40, height: 40)))
+    }
+
+    func testTheCreditStaysSmallAtTheLargestTextSoTheMapCanStillBeTouched() {
+        let credit = "Mapa de Referencia para Bogotá D.C., Infraestructura de Datos Espaciales para el Distrito Capital (IDECA) - UAECD, IDU y otras entidades. CC BY 4.0."
+        func height(_ size: DynamicTypeSize) -> CGFloat {
+            let host = UIHostingController(rootView: CampusCredit(text: credit).dynamicTypeSize(size))
+            return host.sizeThatFits(in: CGSize(width: 370, height: 2000)).height
+        }
+        XCTAssertEqual(height(.accessibility5), height(.xLarge), accuracy: 0.5)
+        XCTAssertLessThan(height(.accessibility5), 90)
+    }
+
+    func testAPointerKeepsOffANameWhileThereIsRoomAndCoversItBeforeItIsLeftOut() {
+        let size = CGSize(width: 300, height: 300)
+        let wanted = [CampusPointers.Wanted(code: "A", at: CGPoint(x: 150, y: -100), size: CGSize(width: 100, height: 44))]
+        let name = CGRect(x: 110, y: 0, width: 80, height: 30)
+        let apart = CampusPointers.place(wanted, in: size, blocked: [], roofs: [], preferablyOff: [name])
+        XCTAssertFalse(CampusPointers.chip(apart["A"] ?? .zero, wanted[0].size).intersects(name))
+        let crowded = CampusPointers.place(wanted, in: size, blocked: [], roofs: [], preferablyOff: [CGRect(origin: .zero, size: size)])
+        XCTAssertNotNil(crowded["A"])
     }
 }
