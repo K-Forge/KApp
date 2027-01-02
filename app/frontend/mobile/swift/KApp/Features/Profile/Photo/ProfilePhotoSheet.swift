@@ -47,6 +47,10 @@ struct PickedPicture: Transferable {
 struct ProfilePhotoSheet: View {
     let model: ProfilePhotoModel
     let initials: String
+    /// What the figure without a photo shows, as on Inicio.
+    var role: ProfileRole?
+    var program: String?
+    var finished = false
     let onClose: () -> Void
 
     @State private var choice: PhotosPickerItem?
@@ -78,7 +82,7 @@ struct ProfilePhotoSheet: View {
         ScrollView {
             VStack(spacing: 18) {
                 Text("Tu foto").font(KType.subject).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
-                ProfileAvatar(photo: model.image, initials: initials, size: 120)
+                ProfileAvatar(photo: model.image, initials: initials, size: 120, role: role, program: program, finished: finished)
                     .accessibilityHidden(true)
                 Text(ProfilePhotoText.onlyHere)
                     .font(KType.body).foregroundStyle(KColor.textSoft).multilineTextAlignment(.center)

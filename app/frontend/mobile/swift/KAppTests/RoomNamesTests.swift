@@ -44,6 +44,7 @@ final class RoomNamesTests: XCTestCase {
         XCTAssertEqual(RoomText.text(room: nil, name: nil, place: "Sede Principal"), "Sin salón asignado")
         XCTAssertEqual(RoomText.short(room: "405", name: nil, place: "Edificio Central"), "405 · Central")
         XCTAssertEqual(RoomText.short(room: nil, name: nil, place: "Sede Principal"), "Sin salón asignado")
+        XCTAssertEqual(RoomText.short(room: "405", name: nil, place: nil), "405", "the Day card: a pin instead of the word")
         XCTAssertEqual(RoomText.text(room: "405", name: nil, place: nil), "Salón 405")
         XCTAssertEqual(RoomText.text(room: "405", name: nil, place: "Edificio Central"), "Salón 405 · Edificio Central")
         XCTAssertEqual(RoomText.text(room: "P2-A", name: "Sala de música", place: nil), "Sala de música")

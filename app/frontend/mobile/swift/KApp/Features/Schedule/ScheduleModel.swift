@@ -378,6 +378,11 @@ final class ScheduleModel {
         RoomText.short(room: occurrence.room, name: rooms.name(for: occurrence), place: place(of: occurrence))
     }
 
+    /// The room alone, for a block with a place icon and no room for the building.
+    func doorLine(of occurrence: ClassOccurrence) -> String {
+        RoomText.short(room: occurrence.room, name: rooms.name(for: occurrence), place: nil)
+    }
+
     /// The room line of a class: the map's name when it has one, SINU's code until then.
     func roomLine(of occurrence: ClassOccurrence, compact: Bool) -> String {
         RoomText.text(room: occurrence.room, name: rooms.name(for: occurrence), place: compact ? nil : place(of: occurrence))

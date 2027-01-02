@@ -273,10 +273,17 @@ private struct LessonBlock: View {
                     // A word wider than the column shrinks a little before it is cut.
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
-                Text(model.roomLine(of: occurrence, compact: true))
-                    .font(KType.label)
-                    .italic(occurrence.room == nil)
-                    .lineLimit(1)
+                HStack(spacing: 2) {
+                    if occurrence.room != nil {
+                        Image(systemName: "mappin")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    // The pin says it is a place: without "Salón". VoiceOver still hears the whole line, below.
+                    Text(model.doorLine(of: occurrence))
+                        .font(KType.label)
+                        .italic(occurrence.room == nil)
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(Color.ink(onApiHex: occurrence.color))
             .padding(.horizontal, 8)
