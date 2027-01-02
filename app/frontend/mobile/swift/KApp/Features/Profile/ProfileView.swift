@@ -18,6 +18,10 @@ struct ProfileView: View {
             : "Tu nombre y tu correo vienen de tu cuenta de Microsoft. Si algo no está bien, se corrige allá."
     }
 
+    private var loadedProfile: UserProfile? {
+        if case .loaded(let profile) = workspace.profile { profile } else { nil }
+    }
+
     var body: some View {
         BandScreen(title: "Perfil", onRefresh: workspace.reloadProfile) {
             switch workspace.profile {
@@ -26,7 +30,7 @@ struct ProfileView: View {
                     StaleBanner(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar)
                         .padding(.bottom, 12)
                 }
-                ProfileCard(profile: profile, role: workspace.session.profileRole, photo: workspace.photo) { editingPhoto = true }
+                ProfileCard(profile: profile, role: workspace.session.profileRole)
                     .risesIn()
                 WhereFrom(text: Self.whereFrom(hasAcademic: profile.academic != nil), hasAcademic: profile.academic != nil)
                     .padding(.top, 4)
@@ -62,6 +66,12 @@ struct ProfileView: View {
             .kCard(elevated: true)
             .padding(.top, 16)
             .risesIn(2)
+        }
+        .band { topInset in
+            ProfileHeader(
+                topInset: topInset, profile: loadedProfile, role: workspace.session.profileRole,
+                photo: workspace.photo
+            ) { editingPhoto = true }
         }
         .sheet(isPresented: $editingPhoto, onDismiss: { workspace.photo?.closed() }) {
             if let photo = workspace.photo, case .loaded(let profile) = workspace.profile {
@@ -208,66 +218,134 @@ private struct AppearanceCard: View {
     }
 }
 
-private struct ProfileCard: View {
-    let profile: UserProfile
+/// Perfil's own band: the person, large. Their avatar jumps and turns when touched; the pencil on it changes
+/// the photo.
+private struct ProfileHeader: View {
+    let topInset: CGFloat
+    /// Nil until it is read: the band then has only its name.
+    let profile: UserProfile?
     let role: ProfileRole?
     /// Nil for a visitor and where the build has no store: no photo, and no way to add one.
     let photo: ProfilePhotoModel?
     let onEditPhoto: () -> Void
 
-    @ViewBuilder private var avatar: some View {
+    @State private var tosses = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let face: CGFloat = 88
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Perfil")
+                .font(KType.bandTitle)
+                .tracking(-0.4)
+                .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
+            if let profile {
+                // The face beside the name; above it when the letter is large.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                layout {
+                    avatar(profile)
+                    identity(profile)
+                }
+            }
+        }
+        .padding(.horizontal, KMetrics.screenPadding)
+        .padding(.top, topInset + 8)
+        .padding(.bottom, KMetrics.cardOverlap + 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(KColor.brand)
+    }
+
+    @ViewBuilder private func avatar(_ profile: UserProfile) -> some View {
         if let photo {
-            Button(action: onEditPhoto) {
-                ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: 96)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 12, weight: .bold)).foregroundStyle(KColor.onAction)
-                            .frame(width: 26, height: 26).background(Circle().fill(KColor.actionFill))
-                            .overlay(Circle().stroke(KColor.surface, lineWidth: 2))
+            Button {
+                if !reduceMotion { tosses += 1 }
+            } label: {
+                ProfileAvatar(photo: photo.image, initials: Greeting(profile).initials, size: Self.face, onBand: true)
+                    .keyframeAnimator(initialValue: Toss(), trigger: tosses) { face, toss in
+                        face.rotationEffect(.degrees(toss.turn)).offset(y: toss.height)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.height) {
+                            SpringKeyframe(-18, duration: 0.3)
+                            SpringKeyframe(0, duration: 0.5, spring: .bouncy)
+                        }
+                        KeyframeTrack(\.turn) {
+                            CubicKeyframe(360, duration: 0.6)
+                            // A full turn looks like none: back to zero without being seen.
+                            MoveKeyframe(0)
+                        }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
-            .accessibilityIdentifier("profile-photo-button")
+            .sensoryFeedback(.impact, trigger: tosses)
+            .accessibilityLabel("Tu avatar")
+            .accessibilityHint("Lo hace saltar")
+            .overlay(alignment: .bottomTrailing) {
+                Button(action: onEditPhoto) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .bold)).foregroundStyle(KColor.onAction)
+                        .frame(width: 28, height: 28).background(Circle().fill(KColor.actionFill))
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: 10)
+                .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
+                .accessibilityIdentifier("profile-photo-button")
+            }
         }
     }
 
-    private var identity: some View {
-        VStack(spacing: 4) {
+    private func identity(_ profile: UserProfile) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(profile.fullName)
                 .font(KType.subject)
-                .foregroundStyle(KColor.text)
-            Text(profile.email)
-                .font(KType.meta)
-                .foregroundStyle(KColor.textSoft)
+                .foregroundStyle(.white)
+            if let academic = profile.academic {
+                Text(academic.programName)
+                    .font(KType.meta)
+                    .foregroundStyle(KColor.onBrandSoft)
+            }
             if let role {
                 Text(role.label)
                     .font(KType.fieldLabel)
-                    .foregroundStyle(role == .unassigned ? KColor.error : KColor.brandText)
+                    .foregroundStyle(role == .unassigned ? KColor.brand : .white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background((role == .unassigned ? KColor.error : KColor.brandText).opacity(0.10))
+                    .background(role == .unassigned ? Color.white : Color.white.opacity(0.18))
                     .clipShape(Capsule())
                     .padding(.top, 2)
             }
         }
-        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+/// Where the avatar is in its jump.
+private struct Toss {
+    var height: CGFloat = 0
+    var turn = 0.0
+}
+
+/// What is under the band: the e-mail and, for a student, the semester and the pensum.
+private struct ProfileCard: View {
+    let profile: UserProfile
+    let role: ProfileRole?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 10) {
-            avatar
-            identity
+            Label(profile.email, systemImage: "envelope")
+                .font(KType.meta)
+                .foregroundStyle(KColor.textSoft)
+                .multilineTextAlignment(.center)
             if let academic = profile.academic {
-                Text(academic.programName)
-                    .font(KType.rowTitle)
-                    .foregroundStyle(KColor.text)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 8)
                 let facts = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(spacing: 8))
                     : AnyLayout(HStackLayout(spacing: 8))

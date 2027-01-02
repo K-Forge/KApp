@@ -69,6 +69,8 @@ struct BandScreen<Trailing: View, Content: View>: View {
     let onRefresh: () async -> Void
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
+    /// A screen's own band in place of the one with its name; it is given the height of the status bar.
+    var ownBand: ((CGFloat) -> AnyView)?
     @Environment(\.barScroll) private var barScroll
 
     init(
@@ -85,7 +87,11 @@ struct BandScreen<Trailing: View, Content: View>: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
+                    if let ownBand {
+                        ownBand(proxy.safeAreaInsets.top)
+                    } else {
+                        BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         content()
                     }
@@ -99,6 +105,15 @@ struct BandScreen<Trailing: View, Content: View>: View {
             .refreshable { await onRefresh() }
             .background(KColor.background)
         }
+    }
+}
+
+extension BandScreen {
+    /// The same screen under a band of its own.
+    func band<Band: View>(@ViewBuilder _ band: @escaping (_ topInset: CGFloat) -> Band) -> Self {
+        var copy = self
+        copy.ownBand = { AnyView(band($0)) }
+        return copy
     }
 }
 
