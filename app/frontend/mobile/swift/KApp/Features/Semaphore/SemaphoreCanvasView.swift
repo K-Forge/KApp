@@ -11,6 +11,10 @@ struct SemaphoreCanvasView: View {
     /// What the floating tab bar takes at the bottom.
     let bottomInset: CGFloat
     @Binding var memory: CanvasMemory?
+    /// The light that is on in the header: only its courses stand out.
+    var light: SemaphoreLight?
+    /// The person moved or zoomed the canvas. Told when the finger lifts, so its size never changes under it.
+    var onMove: () -> Void = {}
     /// The course tapped, if any: its chain is lit and its card is open.
     let selected: String?
     let onSelect: (String?) -> Void
@@ -124,7 +128,8 @@ struct SemaphoreCanvasView: View {
                     CourseBoxView(
                         item: item, semester: semesters[box.code], colouring: colouring,
                         far: viewport.isFar, size: CGSize(width: box.width, height: box.height),
-                        dim: hot.map { !$0.contains(box.code) } ?? false, selected: selected == box.code,
+                        // A tapped course's chain goes first; without one, the light of the header.
+                        dim: hot.map { !$0.contains(box.code) } ?? light.map { $0 != SemaphoreLight(item.status) } ?? false, selected: selected == box.code,
                         spoken: data.electiveSpeech(item), onSelect: { onSelect(box.code) }
                     )
                     .offset(x: box.left, y: box.top)
@@ -200,6 +205,7 @@ struct SemaphoreCanvasView: View {
             }
             .onEnded { value in
                 lastTranslation = .zero
+                onMove()
                 guard let speed = tracker.finish(timeMs: milliseconds(value.time)), !pinching else { return }
                 startFling(speed, frame)
             }
@@ -215,6 +221,7 @@ struct SemaphoreCanvasView: View {
                 viewport = viewport.zoomed(frame, factor: factor, px: value.startLocation.x, py: value.startLocation.y)
             }
             .onEnded { _ in
+                onMove()
                 lastMagnification = 1
                 pinching = false
             }
