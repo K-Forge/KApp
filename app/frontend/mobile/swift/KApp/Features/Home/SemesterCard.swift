@@ -27,6 +27,9 @@ struct SemesterFigures: Equatable {
         inProgressFraction = min(max(Double(summary.creditsInProgress) / total, 0), 1 - passedFraction)
     }
 
+    /// Nothing left to pass: not even a course under way.
+    var finished: Bool { remaining == 0 && inProgress == 0 }
+
     /// The three counts, in Android's words: the unit ("Créditos") is said once over them.
     var passedText: String { passed == 1 ? "1 aprobado" : "\(passed) aprobados" }
     var inProgressText: String { "\(inProgress) en curso" }

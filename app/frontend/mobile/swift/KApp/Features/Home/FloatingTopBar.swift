@@ -14,6 +14,8 @@ struct FloatingTopBar: View {
     let initials: String
     let photo: CGImage?
     var role: ProfileRole?
+    var program: String?
+    var finished = false
     let onBell: () -> Void
     let onK: () -> Void
     let onAccount: () -> Void
@@ -45,7 +47,7 @@ struct FloatingTopBar: View {
 
     private var account: some View {
         Button(action: onAccount) {
-            ProfileAvatar(photo: photo, initials: initials, size: 48, role: role)
+            ProfileAvatar(photo: photo, initials: initials, size: 48, role: role, program: program, finished: finished)
                 .background(KColor.surface, in: Circle())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }
@@ -59,17 +61,21 @@ struct FloatingTopBar: View {
 struct TopVeil: View {
     /// The status bar, which the veil covers whole.
     let inset: CGFloat
+    /// The K is the large circle, not the pill.
+    var large = false
 
-    /// Solid down to under the pill: half a button showing through behind it reads as a fault.
-    static func solid(_ inset: CGFloat) -> CGFloat { inset + FloatingTopBar.top + FloatingTopBar.smallK + 10 }
+    /// Solid down to under the K, whichever its size: half a button showing through behind it reads as a fault.
+    static func solid(_ inset: CGFloat, large: Bool = false) -> CGFloat {
+        inset + FloatingTopBar.top + (large ? FloatingTopBar.largeK : FloatingTopBar.smallK) + 10
+    }
 
     /// Where the veil ends, from the top of the display. Barely a fade below the solid part: a longer one leaves a smear
     /// of whatever is coloured under it.
-    static func height(inset: CGFloat) -> CGFloat { solid(inset) + 6 }
+    static func height(inset: CGFloat, large: Bool = false) -> CGFloat { solid(inset, large: large) + 6 }
 
     var body: some View {
-        let solid = Self.solid(inset)
-        let height = Self.height(inset: inset)
+        let solid = Self.solid(inset, large: large)
+        let height = Self.height(inset: inset, large: large)
         LinearGradient(
             stops: [
                 .init(color: KColor.background, location: 0),

@@ -58,7 +58,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                         ))
                     }
                     .environment(\.inicioBlock) { blocks[$0] = $1 }
-                    .background { ScrollWatcher { follow($0, veil: TopVeil.height(inset: inset)) } }
+                    .background { ScrollWatcher { follow($0, veil: TopVeil.height(inset: inset, large: true)) } }
                 }
                 .ignoresSafeArea(edges: .top)
                 .refreshable {
@@ -71,7 +71,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                     }.value
                 }
 
-                TopVeil(inset: inset)
+                TopVeil(inset: inset, large: !down)
                     .opacity(down || veiled ? 1 : 0)
                     .ignoresSafeArea(edges: .top)
                 topBar(down)
