@@ -31,7 +31,6 @@ struct NowBlock: View {
                 // Only when it is time to go: in class there is nowhere to walk to yet.
                 if text.goes, let onDirections {
                     PrimaryButton(title: Self.directionsTitle(hasRoute: hasRoute), systemImage: "location.fill", height: 48, radius: 24) { onDirections(target) }
-                        .clearsInicioBar()
                         .padding(.top, 14)
                 }
             } else {
@@ -41,6 +40,7 @@ struct NowBlock: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .kCard(elevated: true)
+        .clearsInicioBar()
     }
 
     private var details: some View {

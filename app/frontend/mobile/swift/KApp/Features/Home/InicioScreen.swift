@@ -18,8 +18,8 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     /// The system's indicator for pulling to refresh ends up under the status bar, out of sight: the page draws its
     /// own below the K.
     @State private var refreshing = false
-    /// Where "Ver la ruta" stands in the page and how tall the page is on its own, for where it comes to rest.
-    @State private var button = CGRect.zero
+    /// Where each block stands in the page and how tall the page is on its own, for where it comes to rest.
+    @State private var blocks: [UUID: CGRect] = [:]
     @State private var pageHeight: CGFloat = 0
 
     private final class Tracker { var shrink = BarShrink() }
@@ -46,11 +46,11 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                         .coordinateSpace(.named(InicioEnd.space))
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { pageHeight = $0 })
                         Color.clear.frame(height: InicioEnd.room(
-                            button: button, content: pageHeight, viewport: proxy.size.height + inset,
+                            blocks: Array(blocks.values), content: pageHeight, viewport: proxy.size.height + inset,
                             solid: TopVeil.solid(inset), clear: TopVeil.height(inset: inset)
                         ))
                     }
-                    .environment(\.inicioButton) { button = $0 }
+                    .environment(\.inicioBlock) { blocks[$0] = $1 }
                     .background { ScrollWatcher { follow($0) } }
                 }
                 .ignoresSafeArea(edges: .top)

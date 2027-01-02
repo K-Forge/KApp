@@ -31,7 +31,7 @@ struct ProfileAvatar: View {
 }
 
 extension ProfileAvatar {
-    /// What is drawn with the figure: a mortarboard on its head for a student, a thing of the job beside it for the
+    /// What the figure wears or carries: a mortarboard on its head for a student, a thing of the job beside it for the
     /// others. Nil keeps the initials.
     static func badge(_ role: ProfileRole) -> RoleBadge? {
         switch role {
@@ -43,10 +43,10 @@ extension ProfileAvatar {
     }
 }
 
-enum RoleBadge: String {
-    case cap = "graduationcap.fill"
-    case book = "book.fill"
-    case briefcase = "briefcase.fill"
+enum RoleBadge: Equatable {
+    case cap
+    case book
+    case briefcase
 }
 
 /// A plain figure, neither man nor woman, with its role.
@@ -56,13 +56,42 @@ private struct RoleFigure: View {
 
     var body: some View {
         ZStack {
-            Image(systemName: "person.fill")
-                .font(.system(size: size * 0.46))
-                .offset(x: badge == .cap ? 0 : -size * 0.07, y: badge == .cap ? size * 0.09 : 0)
-            Image(systemName: badge.rawValue)
-                .font(.system(size: size * (badge == .cap ? 0.38 : 0.28)))
-                .offset(x: badge == .cap ? 0 : size * 0.2, y: badge == .cap ? -size * 0.2 : size * 0.16)
+            RoleBust(cap: badge == .cap).frame(width: size, height: size)
+            if badge != .cap {
+                Image(systemName: badge == .book ? "book.fill" : "briefcase.fill")
+                    .font(.system(size: size * 0.24))
+                    .padding(size * 0.05)
+                    .background(KColor.surface, in: Circle())
+                    .offset(x: size * 0.24, y: size * 0.24)
+            }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Head and shoulders in one drawing, in a hundred by hundred square; with `cap`, a mortarboard that sits on the head.
+private struct RoleBust: Shape {
+    let cap: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 100
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * unit, y: rect.minY + y * unit) }
+        func oval(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(origin: point(x, y), size: CGSize(width: width * unit, height: height * unit)))
+        }
+        var path = oval(35, 33, 30, 32)
+        // Shoulders, cut by the avatar's circle below.
+        path = path.union(oval(21, 69, 58, 52))
+        guard cap else { return path }
+        var board = Path()
+        board.addLines([point(50, 16), point(83, 30), point(50, 44), point(17, 30)])
+        board.closeSubpath()
+        // The crown, down over the top of the head, and the tassel hanging from the board's corner.
+        var crown = Path()
+        crown.addLines([point(34, 33), point(66, 33), point(65, 45), point(35, 45)])
+        crown.closeSubpath()
+        var tassel = Path()
+        tassel.addRect(CGRect(origin: point(77, 30), size: CGSize(width: 3.5 * unit, height: 18 * unit)))
+        return path.union(board).union(crown).union(tassel).union(oval(75, 45, 8, 9))
     }
 }

@@ -6,6 +6,7 @@ struct UniversityNotices: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Avisos de la universidad").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                 .accessibilityAddTraits(.isHeader)
+                .clearsInicioBar()
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "megaphone")
                     .font(.system(.title3)).foregroundStyle(KColor.brandText)
@@ -16,6 +17,7 @@ struct UniversityNotices: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .kCard(elevated: true)
+            .clearsInicioBar()
         }
         .padding(.top, 28)
     }
@@ -40,6 +42,7 @@ struct ServiceGrid: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Servicios").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                 .accessibilityAddTraits(.isHeader)
+                .clearsInicioBar()
             let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(services, content: tile)
@@ -67,5 +70,6 @@ struct ServiceGrid: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .clearsInicioBar()
     }
 }

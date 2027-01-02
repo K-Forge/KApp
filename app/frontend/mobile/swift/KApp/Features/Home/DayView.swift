@@ -81,6 +81,7 @@ struct DayView: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .clearsInicioBar()
                 .padding(.top, 28)
                 .padding(.bottom, 8)
                 // From this size on a block cannot hold a name: the day is a list again.
@@ -88,13 +89,16 @@ struct DayView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
                             DayRow(item: item, place: place, onOpen: onOpenClass)
+                                .clearsInicioBar()
                         }
                     }
                 } else if !plan.items.isEmpty {
                     TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass, onScrub: onScrub)
+                        .clearsInicioBar()
                 }
                 ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
                     UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
+                        .clearsInicioBar()
                 }
             }
         }
