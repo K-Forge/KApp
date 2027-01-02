@@ -83,6 +83,32 @@ final class EventsModel {
     }
 }
 
+/// Where an event of today falls on the classes.
+enum EventOverlap {
+    struct Clash: Equatable {
+        let start: Int
+        let end: Int
+        let name: String
+        let time: String
+    }
+
+    static func clashes(_ event: NowEvent, with lessons: [ClassOccurrence]) -> [Clash] {
+        lessons.compactMap { lesson in
+            guard let from = Clock.minutes(lesson.startTime), let to = Clock.minutes(lesson.endTime) else { return nil }
+            let start = max(from, event.startMinute), end = min(to, event.endMinute)
+            guard start < end else { return nil }
+            return Clash(start: start, end: end, name: CourseName.shown(lesson.courseName), time: lesson.startTime)
+        }
+    }
+
+    static func text(_ event: NowEvent, with lessons: [ClassOccurrence]) -> String {
+        let all = clashes(event, with: lessons)
+        guard !all.isEmpty else { return "\(event.name) no se cruza con tus clases." }
+        let names = all.map { "\($0.name) (\($0.time))" }.joined(separator: " y ")
+        return "\(event.name) se cruza con \(names)."
+    }
+}
+
 /// An event's day and time in words.
 struct EventText {
     let calendar: ScheduleCalendar

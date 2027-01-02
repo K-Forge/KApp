@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var openEvent: CampusEvent?
     /// The event being saved to the calendar from its row.
     @State private var addingEvent: CampusEvent?
+    /// The block of the page the Pulse asks to see.
+    @State private var target: String?
     /// The one instant, in the device's time (`AppClock.at` turns it into the app's), that the K, the line under the
     /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
@@ -67,6 +69,7 @@ struct HomeView: View {
                 _ = await (profile, day, campus, events)
             },
             map: campusMap(at: instant),
+            target: $target,
             topBar: { down in topBar(at: instant, down: down) }
         ) {
             if workspace.session.profileRole == .unassigned {
@@ -80,7 +83,8 @@ struct HomeView: View {
                         ? { workspace.act(on: .lesson($0, startsIn: nil, place: nil)) } : nil,
                     hasRoute: focus(at: instant).origin != nil,
                     scrubbed: scrubbed,
-                    onScrub: { scrubbed = $0 }
+                    onScrub: { scrubbed = $0 },
+                    events: workspace.events.today(at: instant)
                 )
             } else {
                 NoticeCard(
@@ -187,7 +191,7 @@ struct HomeView: View {
             short: text.short, headline: text.headline,
             onBell: { topSheet = .alerts }, onK: { topSheet = .now },
             pulse: PulseKind.of(state, live: live != nil), liveTitle: live?.title ?? "",
-            onRoute: { leave(for: state) }, onLive: { openEvent = live },
+            onRoute: { leave(for: state) }, onLive: { showInDay(live, at: date) },
             unread: workspace.notices.unread(at: date), onNotices: { workspace.showingNotices = true }
         )
     }
@@ -198,6 +202,20 @@ struct HomeView: View {
             workspace.act(on: .lesson(lesson, startsIn: nil, place: nil))
         } else {
             topSheet = .now
+        }
+    }
+
+    /// The event against the day, or its detail where the day is not drawn as a strip.
+    private func showInDay(_ event: CampusEvent?, at date: Date) {
+        let classes: [ClassOccurrence] = if case .loaded(let weeks) = workspace.home.weeks {
+            weeks.classes(on: date, calendar: workspace.home.calendar) ?? []
+        } else {
+            []
+        }
+        if workspace.destinations.contains(.schedule), classes.contains(where: DayPlan.isTimed), typeSize < .xxLarge {
+            target = DayView.stripID
+        } else {
+            openEvent = event
         }
     }
 

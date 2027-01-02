@@ -6,15 +6,15 @@ enum PulseKind: Equatable {
     case rest
     /// A class is close: footsteps that walk, and a tap goes to the way there.
     case leave
-    /// An event is on: it beats, and a tap opens the event.
+    /// An event is on: it beats, and a tap shows it against the day.
     case live
-    /// Both at once: it splits, and each half opens its own.
-    case split
+    /// Both at once: the class rules, and the event is a small signal of its own beside it.
+    case both
 
     /// A class under way matters more than an event beside it: the K stays.
     static func of(_ state: NowState, live: Bool) -> PulseKind {
         switch state {
-        case .startingSoon: live ? .split : .leave
+        case .startingSoon: live ? .both : .leave
         case .inClass: .rest
         default: live ? .live : .rest
         }
@@ -42,7 +42,7 @@ private struct Heartbeat: View {
     }
 }
 
-/// "En vivo": the event's half of the split Pulse, or all of it.
+/// "En vivo": what the Pulse says while only an event is on.
 private struct LiveFace: View {
     let open: Bool
 
@@ -50,16 +50,12 @@ private struct LiveFace: View {
         Group {
             if open {
                 HStack(spacing: 5) {
-                    Circle().frame(width: 8, height: 8)
+                    HandLive(side: 20)
                     Text("En vivo").font(KFont.fixed(15, weight: .semibold)).fixedSize()
                 }
                 .padding(.horizontal, 12)
             } else {
-                VStack(spacing: 2) {
-                    Image(systemName: "calendar").font(.system(size: 17, weight: .bold))
-                    Text("VIVO").font(KFont.fixed(9, weight: .bold))
-                }
-                .frame(maxWidth: .infinity)
+                HandLive(side: 38).frame(maxWidth: .infinity)
             }
         }
         .foregroundStyle(Color.white)
@@ -89,65 +85,30 @@ struct LivePulse: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)
-        .accessibilityHint("Abre el evento")
+        .accessibilityHint("Muestra el evento en Tu día")
     }
 }
 
-/// Time to leave and an event on: the footsteps on one side, the event on the other.
-struct SplitPulse: View {
-    let open: Bool
+/// The event's signal on the corner of the Pulse while a class is close: touched on its own.
+struct LiveSignal: View {
     let moving: Bool
-    let short: String
-    let walkLabel: String
-    let liveLabel: String
-    let onWalk: () -> Void
-    let onLive: () -> Void
-
-    /// The footsteps' square: wider than the half of the circle it stands in, which only clips air.
-    private static let steps: CGFloat = 46
+    let label: String
+    let action: () -> Void
 
     var body: some View {
-        let height = open ? FloatingTopBar.smallK : FloatingTopBar.largeK
-        let half = (height - 12) / 2
-        HStack(spacing: 2) {
-            Button(action: onWalk) {
-                HStack(spacing: 4) {
-                    KMark(mood: .leaving, moving: moving)
-                        .frame(width: open ? height - 10 : Self.steps, height: open ? height - 10 : Self.steps)
-                        .frame(width: open ? nil : half)
-                    if open {
-                        Text(short)
-                            .font(KFont.fixed(15, weight: .semibold))
-                            .foregroundStyle(Color(apiHex: "#1C1420"))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.trailing, 6)
-                    }
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(walkLabel)
-            .accessibilityHint("Abre la ruta a la clase")
-            Button(action: onLive) {
-                LiveFace(open: open)
-                    .frame(width: open ? nil : half)
-                    .background(KColor.actionFill, in: UnevenRoundedRectangle(
-                        topLeadingRadius: open ? height : 4, bottomLeadingRadius: open ? height : 4,
-                        bottomTrailingRadius: height, topTrailingRadius: height, style: .continuous
-                    ))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(liveLabel)
-            .accessibilityHint("Abre el evento")
+        Button(action: action) {
+            HandLive(side: 20)
+                .foregroundStyle(Color.white)
+                .frame(width: 30, height: 30)
+                .background(KColor.actionFill, in: Circle())
+                .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+                .overlay(Heartbeat(moving: moving))
+                // A finger needs more than the signal shows.
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
-        .padding(5)
-        .frame(height: height)
-        .fixedSize(horizontal: true, vertical: false)
-        .background(Color.white, in: Capsule())
-        .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-        .overlay(Heartbeat(moving: moving))
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
+        .accessibilityHint("Muestra el evento en Tu día")
     }
 }

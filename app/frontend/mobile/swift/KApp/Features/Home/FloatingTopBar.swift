@@ -56,11 +56,12 @@ struct FloatingTopBar: View {
             LivingK(progress: nil, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
         case .live:
             LivePulse(open: down, moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
-        case .split:
-            SplitPulse(
-                open: down, moving: moving, short: short, walkLabel: label, liveLabel: "Evento ahora: \(liveTitle)",
-                onWalk: onRoute, onLive: onLive
-            )
+        case .both:
+            LivingK(progress: nil, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
+                .overlay(alignment: .topTrailing) {
+                    LiveSignal(moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
+                        .offset(x: 20, y: -6)
+                }
         }
     }
 }

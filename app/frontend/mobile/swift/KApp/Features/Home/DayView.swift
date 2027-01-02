@@ -14,6 +14,10 @@ struct DayView: View {
     /// The minute of the day the finger asks about on "Tu día"; nil shows the present.
     var scrubbed: Int?
     var onScrub: (Int?) -> Void = { _ in }
+    /// Today's events, shown against the classes.
+    var events: [NowEvent] = []
+    /// The block of the page the strip is, to come to it from the Pulse.
+    static let stripID = "tu-dia"
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: ScheduleCalendar { model.calendar }
@@ -96,8 +100,9 @@ struct DayView: View {
                         }
                     }
                 } else if !plan.items.isEmpty {
-                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass, onScrub: onScrub)
+                    TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass, onScrub: onScrub, events: events)
                         .clearsInicioBar()
+                        .id(Self.stripID)
                 }
                 ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
                     UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)

@@ -45,11 +45,19 @@ final class CampusEventsTests: XCTestCase {
         XCTAssertEqual(model(nil, defaults: store).added, ["fair"])
     }
 
-    func testThePulseSplitsOnlyWhenItIsTimeToLeaveAndAnEventIsOn() {
+    func testAnEventSaysWhichClassesItMeets() {
+        let lesson = ScheduleFixtures.occurrence(room: "405", start: "16:00", end: "18:00", course: "REDES")
+        let fair = NowEvent(name: "Feria", startMinute: 900, endMinute: 1140, place: nil)
+        XCTAssertEqual(EventOverlap.clashes(fair, with: [lesson]).map { [$0.start, $0.end] }, [[960, 1080]])
+        let later = NowEvent(name: "Charla", startMinute: 1200, endMinute: 1260, place: nil)
+        XCTAssertEqual(EventOverlap.text(later, with: [lesson]), "Charla no se cruza con tus clases.")
+    }
+
+    func testTheClassRulesThePulseAndTheEventIsASignalBesideIt() {
         let lesson = ScheduleFixtures.occurrence(room: "405", start: "18:15", end: "20:30", course: "REDES")
         let soon = NowState.startingSoon(lesson, startsIn: 25, leaveIn: 21, walkMinutes: 4, progress: 0.2, event: nil)
         XCTAssertEqual(PulseKind.of(soon, live: false), .leave)
-        XCTAssertEqual(PulseKind.of(soon, live: true), .split)
+        XCTAssertEqual(PulseKind.of(soon, live: true), .both)
         XCTAssertEqual(PulseKind.of(.unknown, live: true), .live)
         XCTAssertEqual(PulseKind.of(.unknown, live: false), .rest)
         XCTAssertEqual(PulseKind.of(.inClass(lesson, minutesLeft: 10, progress: 0.9, event: nil, next: nil), live: true), .rest)

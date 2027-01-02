@@ -22,8 +22,10 @@ struct TodayStripLayout: Equatable {
 
     /// `spans` are the classes' start and end, in minutes after midnight, in order. The day fills `available` width, or
     /// runs past it, and scrolls, when that would squeeze a class below `minPointsPerMinute`.
-    init(spans: [(start: Int, end: Int)], minute: Int, available: CGFloat) {
-        guard let first = spans.map(\.start).min(), let last = spans.map(\.end).max(), last > first else {
+    /// `also` is what else the strip has to reach, the events under it: it makes room and draws no block.
+    init(spans: [(start: Int, end: Int)], also: [(start: Int, end: Int)] = [], minute: Int, available: CGFloat) {
+        let all = spans + also
+        guard !spans.isEmpty, let first = all.map(\.start).min(), let last = all.map(\.end).max(), last > first else {
             blocks = []
             width = available
             nowX = nil
@@ -65,6 +67,13 @@ struct TodayStrip: View {
     let onOpen: (ClassOccurrence) -> Void
     /// The finger held on the strip asks how the day looks at another time; nil when it lets go.
     var onScrub: (Int?) -> Void = { _ in }
+    /// Today's events, drawn under the classes to see whether they meet one.
+    var events: [NowEvent] = []
+
+    /// An event that never ends today is drawn two hours long, not to midnight.
+    private func span(_ event: NowEvent) -> (start: Int, end: Int) {
+        (event.startMinute, min(event.endMinute, event.startMinute + 240))
+    }
 
     /// Where the held finger is. It goes back to nil also when the system cancels the gesture.
     @GestureState private var scrubX: CGFloat?
@@ -78,11 +87,12 @@ struct TodayStrip: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
         GeometryReader { proxy in
             let lessons = ordered
             let layout = TodayStripLayout(
                 spans: lessons.map { (Clock.minutes($0.startTime) ?? 0, Clock.minutes($0.endTime) ?? 0) },
-                minute: minute, available: proxy.size.width
+                also: events.map(span), minute: minute, available: proxy.size.width
             )
             ScrollViewReader { scroller in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -94,6 +104,9 @@ struct TodayStrip: View {
                                 Color.clear.frame(width: max(block.x - before, 0), height: 1)
                                 column(lessons[block.id], width: block.width).id(block.id)
                             }
+                        }
+                        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                            lane(event, lessons: lessons, layout: layout)
                         }
                         if let x = layout.nowX {
                             RoundedRectangle(cornerRadius: 2).fill(KColor.text)
@@ -138,7 +151,37 @@ struct TodayStrip: View {
                 }
             }
         }
-        .frame(height: 76)
+        .frame(height: events.isEmpty ? 76 : 76 + Self.laneHeight)
+        if !events.isEmpty {
+            Text(events.map { EventOverlap.text($0, with: ordered) }.joined(separator: " "))
+                .font(KType.meta).foregroundStyle(KColor.textSoft)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        }
+    }
+
+    private static let laneHeight: CGFloat = 36
+
+    /// An event's bar under the classes, striped where it falls on one.
+    @ViewBuilder private func lane(_ event: NowEvent, lessons: [ClassOccurrence], layout: TodayStripLayout) -> some View {
+        let span = span(event)
+        let x = CGFloat(span.start - layout.first) * layout.scale
+        let width = max(CGFloat(span.end - span.start) * layout.scale, 2)
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(KColor.action.opacity(0.12))
+            ForEach(EventOverlap.clashes(event, with: lessons), id: \.start) { clash in
+                Rectangle().fill(KColor.action.opacity(0.3))
+                    .frame(width: CGFloat(clash.end - clash.start) * layout.scale)
+                    .offset(x: CGFloat(clash.start - span.start) * layout.scale)
+            }
+            Text(event.name).font(KType.label).foregroundStyle(KColor.text).lineLimit(1).padding(.horizontal, 7)
+        }
+        .frame(width: width, height: 28)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(KColor.action, lineWidth: 1.5))
+        .offset(x: x, y: 70)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(event.name) en tu día. \(EventOverlap.text(event, with: lessons))")
     }
 
     private func column(_ lesson: ClassOccurrence, width: CGFloat) -> some View {

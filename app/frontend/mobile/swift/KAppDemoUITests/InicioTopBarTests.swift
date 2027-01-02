@@ -32,19 +32,19 @@ final class InicioTopBarTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Evento ahora")).firstMatch
     }
 
-    /// The demo opens at 17:46 with a class at 18:15 in another building and an event on: the Pulse is split.
-    func testEachHalfOfTheSplitPulseOpensItsOwn() {
+    /// The demo opens at 17:46 with a class at 18:15 in another building and an event on: the Pulse walks to the class
+    /// and carries the event's signal.
+    func testTheSignalShowsTheDayAndThePulseTheWay() {
         let app = launch()
         let k = kButton(app)
         XCTAssertTrue(k.waitForExistence(timeout: 20))
         let event = eventHalf(app)
         XCTAssertTrue(event.waitForExistence(timeout: 20))
-        save(app, "inicio-pulse-dividido")
+        save(app, "inicio-pulse-con-senal")
         event.tap()
-        XCTAssertTrue(app.buttons["Agregar al calendario"].waitForExistence(timeout: 10))
-        save(app, "inicio-evento-hoja")
-        app.swipeDown(velocity: .fast)
-        XCTAssertTrue(app.buttons["Agregar al calendario"].waitForNonExistence(timeout: 10))
+        let inDay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "en tu día")).firstMatch
+        XCTAssertTrue(inDay.waitForExistence(timeout: 10))
+        save(app, "inicio-tu-dia-evento")
 
         let deadline = Date().addingTimeInterval(20)
         while !k.label.contains("Sal en"), Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }

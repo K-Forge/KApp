@@ -102,7 +102,7 @@ final class InicioNowScreenshots: XCTestCase {
             let view = VStack(spacing: 24) {
                 LivingK(progress: nil, mood: .leaving, moving: false, short: "Sal en 25 min", open: open, label: "Salir", action: {})
                 LivePulse(open: open, moving: false, label: "Evento", action: {})
-                SplitPulse(open: open, moving: false, short: "Sal en 25 min", walkLabel: "Salir", liveLabel: "Evento", onWalk: {}, onLive: {})
+                LiveSignal(moving: false, label: "Evento", action: {})
             }
             .frame(width: 390, height: 320)
             .background(KColor.background)
