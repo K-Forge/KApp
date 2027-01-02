@@ -82,6 +82,17 @@ private struct SignedInView: View {
                         .offset(y: workspace.selectedTab == .map ? 170 : 0)
                 }
             }
+            .overlay {
+                if workspace.selectedTab == .map, let event = workspace.events.live(at: AppClock.now()).first {
+                    MapEventCard(
+                        event: event, hidden: workspace.hiddenEventID == event.id,
+                        onHide: { workspace.hiddenEventID = event.id }, onShow: { workspace.hiddenEventID = nil },
+                        onOpen: {
+                            if let target = event.target { workspace.showOnMap(target) } else { workspace.showBuilding(event.buildingCode) }
+                        }
+                    )
+                }
+            }
         }
         .overlay {
             if workspace.editingBar {
