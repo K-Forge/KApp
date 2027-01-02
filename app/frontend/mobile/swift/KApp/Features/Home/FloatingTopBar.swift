@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The top of Inicio (`.top` of `Inicio-en-vivo.html`): the bell on the left, the K in the middle and the avatar on
-/// the right, floating over the map or the screen's own ground. Reading down the page makes the K smaller and opens it
-/// into a pill that says in a few words what is happening.
+/// The top of Inicio: the Pulse in the middle and the bell on the right, floating over the map or the screen's own
+/// ground. Never more than three buttons, so the middle one stays in the middle; the account is in the bar below.
+/// Reading down the page makes the Pulse smaller and opens it into a pill that says in a few words what is happening.
 struct FloatingTopBar: View {
     /// The person reads further down: the small K with its words.
     let down: Bool
@@ -11,14 +11,13 @@ struct FloatingTopBar: View {
     let moving: Bool
     let short: String
     let headline: String
-    let initials: String
-    let photo: CGImage?
-    var role: ProfileRole?
-    var program: String?
-    var finished = false
     let onBell: () -> Void
     let onK: () -> Void
-    let onAccount: () -> Void
+    var pulse = PulseKind.rest
+    /// The event that is on, for `.live` and `.split`.
+    var liveTitle = ""
+    var onRoute: () -> Void = {}
+    var onLive: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,11 +31,10 @@ struct FloatingTopBar: View {
     var body: some View {
         ZStack(alignment: .top) {
             HStack(alignment: .top) {
-                BellButton(action: onBell)
                 Spacer(minLength: 0)
-                account
+                BellButton(action: onBell)
             }
-            LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: "Qué pasa ahora: \(headline)", action: onK)
+            middle
         }
         .padding(.horizontal, Self.side)
         .padding(.top, Self.top)
@@ -45,15 +43,21 @@ struct FloatingTopBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private var account: some View {
-        Button(action: onAccount) {
-            ProfileAvatar(photo: photo, initials: initials, size: 48, role: role, program: program, finished: finished)
-                .background(KColor.surface, in: Circle())
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+    @ViewBuilder private var middle: some View {
+        let label = "Qué pasa ahora: \(headline)"
+        switch pulse {
+        case .rest:
+            LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: label, action: onK)
+        case .leave:
+            LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
+        case .live:
+            LivePulse(open: down, moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
+        case .split:
+            SplitPulse(
+                open: down, moving: moving, short: short, walkLabel: label, liveLabel: "Evento ahora: \(liveTitle)",
+                onWalk: onRoute, onLive: onLive
+            )
         }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel("Tu cuenta")
-        .accessibilityValue(photo != nil ? "con tu foto" : "")
     }
 }
 

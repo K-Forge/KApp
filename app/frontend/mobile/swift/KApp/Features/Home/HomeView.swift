@@ -6,10 +6,12 @@ import SwiftUI
 /// while the screen is open. An account with no profile role is told why it sees so little.
 struct HomeView: View {
     let workspace: Workspace
-    let onSignOut: () -> Void
     @State private var showingLostFound = false
     @State private var showingDamageReports = false
     @State private var topSheet: TopSheet?
+    @State private var openEvent: CampusEvent?
+    /// The event being saved to the calendar from its row.
+    @State private var addingEvent: CampusEvent?
     /// The one instant, in the device's time (`AppClock.at` turns it into the app's), that the K, the line under the
     /// greeting and the day's card are all drawn at, so they never disagree. It moves on each new minute.
     @State private var tick = Date()
@@ -19,14 +21,6 @@ struct HomeView: View {
     /// False while another screen is over Inicio, so that the K stops.
     @State private var onScreen = false
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// What a row of the top sheet asked for, done once the sheet is gone.
-    @State private var afterTopSheet: (() -> Void)?
-
-    private var greeting: Greeting {
-        if case .loaded(let profile) = workspace.profile { return Greeting(profile) }
-        return .unknown
-    }
-
     private func loadCampus() async {
         if workspace.destinations.contains(.map) { await workspace.campus.load() }
     }
@@ -69,8 +63,8 @@ struct HomeView: View {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
                 async let campus: Void = loadCampus()
-                async let semester: Void = loadSemester()
-                _ = await (profile, day, campus, semester)
+                async let events: Void = workspace.events.load()
+                _ = await (profile, day, campus, events)
             },
             map: campusMap(at: instant),
             topBar: { down in topBar(at: instant, down: down) }
@@ -96,7 +90,12 @@ struct HomeView: View {
                 )
                 .clearsInicioBar()
             }
-            UniversityNotices().risesIn(1)
+            InicioEvents(
+                model: workspace.events, now: instant,
+                onOpen: { openEvent = $0 }, onAdd: { addingEvent = $0 },
+                onDirections: workspace.destinations.contains(.map) ? { show($0) } : nil
+            )
+            .risesIn(1)
             // Every service, and what was taken out of the bar stays one tap away (#499).
             if !services.isEmpty { ServiceGrid(services: services).risesIn(2) }
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
@@ -110,7 +109,7 @@ struct HomeView: View {
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
-        .task { await loadSemester() }
+        .task { await workspace.events.load() }
         // Apart from everything else: Inicio never waits for the map.
         .task { if workspace.destinations.contains(.map) { await workspace.campus.load() } }
         .task {
@@ -122,11 +121,17 @@ struct HomeView: View {
             }
         }
         .onChange(of: scenePhase) { if scenePhase == .active { tick = Date() } }
-        .sheet(item: $topSheet, onDismiss: {
-            let then = afterTopSheet
-            afterTopSheet = nil
-            then?()
-        }) { sheet in topSheetContent(sheet) }
+        .sheet(item: $topSheet) { sheet in topSheetContent(sheet) }
+        .sheet(item: $openEvent) { event in
+            EventSheet(event: event, model: workspace.events, onDirections: directions(to: event))
+        }
+        .sheet(item: $addingEvent) { event in
+            CalendarEditor(event: event) { saved in
+                if saved { workspace.events.markAdded(event.id) }
+                addingEvent = nil
+            }
+            .ignoresSafeArea()
+        }
         .fullScreenCover(isPresented: $showingLostFound) {
             if let model = workspace.lostFound { LostFoundView(model: model) { showingLostFound = false }.inFullScreenCover() }
         }
@@ -170,17 +175,45 @@ struct HomeView: View {
         return list
     }
 
-    // MARK: - The K, the bell and the avatar
+    // MARK: - The Pulse and the bell
 
     private func topBar(at date: Date, down: Bool) -> FloatingTopBar {
         let state = workspace.home.nowState(at: date)
         let text = workspace.home.nowText(at: date)
+        let live = workspace.events.live(at: date).first
         return FloatingTopBar(
             down: down, progress: text.progress, mood: KMood(state),
-            moving: onScreen && scenePhase == .active && topSheet == nil, short: text.short, headline: text.headline,
-            initials: greeting.initials, photo: workspace.photo?.image, role: workspace.session.profileRole, program: programName, finished: hasFinished,
-            onBell: { topSheet = .alerts }, onK: { topSheet = .now }, onAccount: { topSheet = .account }
+            moving: onScreen && scenePhase == .active && topSheet == nil && openEvent == nil && addingEvent == nil,
+            short: text.short, headline: text.headline,
+            onBell: { topSheet = .alerts }, onK: { topSheet = .now },
+            pulse: PulseKind.of(state, live: live != nil), liveTitle: live?.title ?? "",
+            onRoute: { leave(for: state) }, onLive: { openEvent = live }
         )
+    }
+
+    /// The way to the class that is close; without a map, what is happening now.
+    private func leave(for state: NowState) {
+        if case .startingSoon(let lesson, _, _, _, _, _) = state, workspace.destinations.contains(.map) {
+            workspace.act(on: .lesson(lesson, startsIn: nil, place: nil))
+        } else {
+            topSheet = .now
+        }
+    }
+
+    private func show(_ event: CampusEvent) {
+        if let target = event.target {
+            workspace.showOnMap(target)
+        } else {
+            workspace.showBuilding(event.buildingCode)
+        }
+    }
+
+    private func directions(to event: CampusEvent) -> (() -> Void)? {
+        guard workspace.destinations.contains(.map), event.target != nil || event.buildingCode != nil else { return nil }
+        return {
+            openEvent = nil
+            show(event)
+        }
     }
 
     @ViewBuilder private func topSheetContent(_ sheet: TopSheet) -> some View {
@@ -190,50 +223,16 @@ struct HomeView: View {
                 text: workspace.home.nowText(at: AppClock.at(tick)),
                 hasRoute: focus(at: AppClock.at(tick)).origin != nil,
                 onDirections: workspace.destinations.contains(.map)
-                    ? { lesson in afterSheet { workspace.act(on: .lesson(lesson, startsIn: nil, place: nil)) } } : nil
+                    ? { lesson in
+                        topSheet = nil
+                        workspace.act(on: .lesson(lesson, startsIn: nil, place: nil))
+                    } : nil,
+                readsEvents: workspace.events.isConnected
             )
             .presentationDetents([.medium, .large])
         case .alerts:
             AlertsSheet().presentationDetents([.fraction(0.3), .medium, .large])
-        case .account:
-            AccountSheet(
-                name: greeting.title == "Hola" ? "Tu cuenta" : accountName,
-                detail: accountDetail,
-                onProfile: { afterSheet { workspace.open(.profile) } },
-                onSignOut: { afterSheet(onSignOut) }
-            )
-            .presentationDetents([.medium, .large])
         }
-    }
-
-    /// Closes the top sheet and leaves `then` for its `onDismiss`: a sheet that is dismissed and another that is presented
-    /// in the same moment is a presentation SwiftUI drops, and how long a dismissal takes depends on the phone.
-    private func afterSheet(_ then: @escaping () -> Void) {
-        afterTopSheet = then
-        topSheet = nil
-    }
-
-    private var programName: String? {
-        guard case .loaded(let profile) = workspace.profile else { return nil }
-        return profile.academic?.programName
-    }
-
-    /// Every credit of the plan passed, as the semáforo's summary says; false while it was not read.
-    private var hasFinished: Bool { workspace.semester.figures?.finished == true }
-
-    /// The summary, for a student only: nobody else has one.
-    private func loadSemester() async {
-        if workspace.destinations.contains(.semaphore) { await workspace.semester.load() }
-    }
-
-    private var accountName: String {
-        if case .loaded(let profile) = workspace.profile { return profile.fullName }
-        return "Tu cuenta"
-    }
-
-    private var accountDetail: String? {
-        guard case .loaded(let profile) = workspace.profile, let academic = profile.academic else { return nil }
-        return "\(academic.programName), semestre \(academic.currentLevel)"
     }
 }
 

@@ -20,7 +20,8 @@ final class InicioScreenshots: XCTestCase {
             map: RemoteMapService(client: client),
             semaphore: RemoteSemaphoreService(client: client),
             lostFound: RemoteLostFoundService(client: client),
-            damageReports: RemoteDamageReportService(client: client)
+            damageReports: RemoteDamageReportService(client: client),
+            events: DemoEvents()
         )
         let sessions = SessionManager(auth: services.auth, store: MemorySessionStore())
         client.tokens = sessions
@@ -97,8 +98,10 @@ final class InicioScreenshots: XCTestCase {
         let workspace = try XCTUnwrap(app.workspace)
         await workspace.home.load()
         let text = workspace.home.nowText(at: AppClock.now())
-        try await shoot(NowSheet(text: text), "hoja-k", directory, pages: false)
+        try await shoot(NowSheet(text: text, readsEvents: true), "hoja-k", directory, pages: false)
+        await workspace.events.load()
+        let event = try XCTUnwrap(workspace.events.upcoming(after: AppClock.now()).first)
+        try await shoot(EventSheet(event: event, model: workspace.events, onDirections: {}), "hoja-evento", directory, pages: false)
         try await shoot(AlertsSheet(), "hoja-avisos", directory, pages: false)
-        try await shoot(AccountSheet(name: "Pepito Perez Gomez", detail: "Ingeniería de Sistemas, semestre 8", onProfile: {}, onSignOut: {}), "hoja-cuenta", directory, pages: false)
     }
 }

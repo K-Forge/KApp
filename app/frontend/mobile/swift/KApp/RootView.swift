@@ -66,7 +66,7 @@ private struct SignedInView: View {
             onLongPress: { workspace.editingBar = true }
         ) { destination in
             switch destination {
-            case .home: HomeView(workspace: workspace, onSignOut: onSignOut)
+            case .home: HomeView(workspace: workspace)
             case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
             case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
             case .semaphore: SemaphoreView(model: workspace.semaphore)
