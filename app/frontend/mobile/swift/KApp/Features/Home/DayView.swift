@@ -20,6 +20,8 @@ struct DayView: View {
     static let stripID = "tu-dia"
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The height of the card of the present, held while the finger asks about another time so the strip stays under it.
+    @State private var restingHeight: CGFloat?
     private var calendar: ScheduleCalendar { model.calendar }
     private var today: Date { calendar.calendar.startOfDay(for: now) }
 
@@ -73,6 +75,12 @@ struct DayView: View {
                     .padding(.bottom, 12)
             }
             NowBlock(text: model.nowText(at: now), hasRoute: hasRoute, onOpenClass: onOpenClass, onDirections: onDirections)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                    if scrubbed == nil { restingHeight = height }
+                }
+                .frame(height: scrubbed == nil ? nil : restingHeight, alignment: .top)
+                // A taller card is cut at that height; at rest nothing is, not even the shadow.
+                .mask { Rectangle().padding([.horizontal, .top], -24).padding(.bottom, scrubbed == nil ? -24 : 0) }
             if !plan.items.isEmpty || !plan.untimed.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Tu día")

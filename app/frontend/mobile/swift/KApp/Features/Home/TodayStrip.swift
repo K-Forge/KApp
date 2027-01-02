@@ -214,8 +214,12 @@ private struct HoldToScrub: UIViewRepresentable {
 
     func updateUIView(_ view: Probe, context: Context) { view.report = report }
 
+    static func dismantleUIView(_ view: Probe, coordinator: ()) { view.release() }
+
     final class Probe: UIView, UIGestureRecognizerDelegate {
         var report: (CGFloat?) -> Void = { _ in }
+        /// The scrolls stopped by the hold under way, to set them going again however it ends.
+        private var stopped: [UIScrollView] = []
         private lazy var hold: UILongPressGestureRecognizer = {
             let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(held))
             recognizer.minimumPressDuration = 0.25
@@ -238,7 +242,22 @@ private struct HoldToScrub: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window == nil { hold.view?.removeGestureRecognizer(hold) } else { install() }
+            if window == nil { release() } else { install() }
+        }
+
+        /// The strip can leave the screen with the finger still on it: nothing must stay stopped.
+        func release() {
+            hold.view?.removeGestureRecognizer(hold)
+            guard !stopped.isEmpty else { return }
+            resume()
+            // Not while SwiftUI is updating the views.
+            let report = report
+            DispatchQueue.main.async { report(nil) }
+        }
+
+        private func resume() {
+            stopped.forEach { $0.panGestureRecognizer.isEnabled = true }
+            stopped = []
         }
 
         /// The views above may not all be there yet when this one reaches the window.
@@ -261,12 +280,13 @@ private struct HoldToScrub: UIViewRepresentable {
             switch hold.state {
             case .began:
                 // Once held, the finger asks about the time: neither the strip nor the page follows it.
-                scrollViews.forEach { $0.panGestureRecognizer.isEnabled = false }
+                stopped = scrollViews
+                stopped.forEach { $0.panGestureRecognizer.isEnabled = false }
                 report(hold.location(in: self).x)
             case .changed:
                 report(hold.location(in: self).x)
             default:
-                scrollViews.forEach { $0.panGestureRecognizer.isEnabled = true }
+                resume()
                 report(nil)
             }
         }
