@@ -21,7 +21,8 @@ final class InicioScreenshots: XCTestCase {
             semaphore: RemoteSemaphoreService(client: client),
             lostFound: RemoteLostFoundService(client: client),
             damageReports: RemoteDamageReportService(client: client),
-            events: DemoEvents()
+            events: DemoEvents(),
+            notices: DemoNotices()
         )
         let sessions = SessionManager(auth: services.auth, store: MemorySessionStore())
         client.tokens = sessions
@@ -102,6 +103,10 @@ final class InicioScreenshots: XCTestCase {
         await workspace.events.load()
         let event = try XCTUnwrap(workspace.events.upcoming(after: AppClock.now()).first)
         try await shoot(EventSheet(event: event, model: workspace.events, onDirections: {}), "hoja-evento", directory, pages: false)
+        await workspace.notices.load()
+        try await shoot(NoticesPanel(model: workspace.notices, onClose: {}), "panel-avisos", directory, pages: false)
+        let notice = try XCTUnwrap(workspace.notices.sections(at: AppClock.now()).dueSoon.first)
+        try await shoot(NoticeSheet(notice: notice, model: workspace.notices), "hoja-aviso", directory, pages: false)
         try await shoot(AlertsSheet(), "hoja-avisos", directory, pages: false)
     }
 }

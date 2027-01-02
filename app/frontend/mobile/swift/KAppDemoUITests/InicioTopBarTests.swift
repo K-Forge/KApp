@@ -94,9 +94,25 @@ final class InicioTopBarTests: XCTestCase {
         XCTAssertTrue(chip.isSelected)
     }
 
-    func testTheBellSaysThereAreNoNoticesYet() {
+    func testTheBellSaysThereAreNoNotificationsYet() {
+        let app = launch()
+        app.buttons["Notificaciones"].tap()
+        XCTAssertTrue(app.staticTexts["Todavía no recibes notificaciones en esta app. Cuando las haya, las verás aquí."].waitForExistence(timeout: 10))
+    }
+
+    /// Opening a notice does not mark it: only the button does.
+    func testTheNoticesSlideInAndAreMarkedByHand() {
         let app = launch()
         app.buttons["Avisos"].tap()
-        XCTAssertTrue(app.staticTexts["Todavía no recibes avisos en esta app. Cuando los haya, los verás aquí."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Avisos"].waitForExistence(timeout: 10))
+        let mark = app.buttons.matching(NSPredicate(format: "label == %@", "Marcar como leído"))
+        XCTAssertTrue(mark.firstMatch.waitForExistence(timeout: 10))
+        save(app, "avisos-panel")
+        let unread = mark.count
+        mark.firstMatch.tap()
+        let fewer = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in mark.count < unread }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fewer], timeout: 10), .completed)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Cerrar avisos"].waitForNonExistence(timeout: 10))
     }
 }

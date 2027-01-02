@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of Inicio: the Pulse in the middle and the bell on the right, floating over the map or the screen's own
+/// The top of Inicio: the notices on the left, the Pulse in the middle and the bell on the right, floating over the map or the screen's own
 /// ground. Never more than three buttons, so the middle one stays in the middle; the account is in the bar below.
 /// Reading down the page makes the Pulse smaller and opens it into a pill that says in a few words what is happening.
 struct FloatingTopBar: View {
@@ -18,6 +18,8 @@ struct FloatingTopBar: View {
     var liveTitle = ""
     var onRoute: () -> Void = {}
     var onLive: () -> Void = {}
+    var unread = 0
+    var onNotices: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,6 +33,7 @@ struct FloatingTopBar: View {
     var body: some View {
         ZStack(alignment: .top) {
             HStack(alignment: .top) {
+                NoticesButton(unread: unread, action: onNotices)
                 Spacer(minLength: 0)
                 BellButton(action: onBell)
             }

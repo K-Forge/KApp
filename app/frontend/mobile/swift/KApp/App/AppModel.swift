@@ -69,7 +69,8 @@ final class AppModel {
         environment: APIEnvironment = .fromLaunchConfiguration(),
         microsoft: MicrosoftSignIn? = nil,
         urlSession: URLSession = .shared,
-        events: CampusEventsSource? = nil
+        events: CampusEventsSource? = nil,
+        notices: NoticesSource? = nil
     ) -> AppModel {
         let client = APIClient(environment: environment, urlSession: urlSession)
         // Filled in below: the profile service asks the model which example to request.
@@ -87,7 +88,8 @@ final class AppModel {
             damageReports: RemoteDamageReportService(client: client),
             visitorPasses: RemoteVisitorPassService(client: client),
             avatar: LocalAvatar.standard(),
-            events: events
+            events: events,
+            notices: notices
         )
         let store = KeychainSessionStore()
         // Before the session is read: what an earlier install left in the Keychain is not anybody's here.
@@ -215,6 +217,9 @@ final class Workspace {
     let schedule: ScheduleModel
     /// The university's events, read for Inicio.
     let events: EventsModel
+    /// The university's notices, behind every tab.
+    let notices: NoticesModel
+    var showingNotices = false
     /// Inicio's reading of the same timetable.
     let home: HomeModel
     /// The semáforo's state, born with the workspace like Horario's.
@@ -267,6 +272,7 @@ final class Workspace {
         let events = EventsModel(source: services.events, account: session.userId, defaults: barStore)
         self.events = events
         home.events = { events.today(at: $0) }
+        notices = NoticesModel(source: services.notices, account: session.userId, defaults: barStore)
         semaphore = SemaphoreModel(service: services.semaphore, copies: copies)
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)

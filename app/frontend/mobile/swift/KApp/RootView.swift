@@ -57,20 +57,28 @@ private struct SignedInView: View {
     }
 
     private func shell(context: BarContext?) -> some View {
-        MainShell(
-            destinations: workspace.barTabs,
-            selection: $workspace.selectedTab,
-            context: context,
-            onContext: { workspace.act(on: $0) },
-            hidesBar: workspace.editingBar,
-            onLongPress: { workspace.editingBar = true }
-        ) { destination in
-            switch destination {
-            case .home: HomeView(workspace: workspace)
-            case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
-            case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
-            case .semaphore: SemaphoreView(model: workspace.semaphore)
-            case .map: MapView(model: workspace.map, campus: workspace.campus, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
+        NoticesDrawer(model: workspace.notices, isOpen: $workspace.showingNotices) {
+            MainShell(
+                destinations: workspace.barTabs,
+                selection: $workspace.selectedTab,
+                context: context,
+                onContext: { workspace.act(on: $0) },
+                hidesBar: workspace.editingBar,
+                onLongPress: { workspace.editingBar = true }
+            ) { destination in
+                switch destination {
+                case .home: HomeView(workspace: workspace)
+                case .profile: ProfileView(workspace: workspace, onSignOut: onSignOut)
+                case .schedule: ScheduleView(model: workspace.schedule, onDirections: { workspace.showOnMap($0) })
+                case .semaphore: SemaphoreView(model: workspace.semaphore)
+                case .map: MapView(model: workspace.map, campus: workspace.campus, damageReports: workspace.damageReports, passEnd: workspace.passEnd(), onLeavePass: workspace.session.isVisitor ? onLeavePass : nil)
+                }
+            }
+            // Inicio has its own button; Horario and Mapa get the tab on the edge.
+            .overlay(alignment: .leading) {
+                if workspace.selectedTab == .schedule || workspace.selectedTab == .map {
+                    NoticesEdge(unread: workspace.notices.unread(at: AppClock.now())) { workspace.showingNotices = true }
+                }
             }
         }
         .overlay {

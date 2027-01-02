@@ -57,12 +57,12 @@ struct NowSheet: View {
 
 /// The bell's sheet. There are no notices on this phone yet, and it says so instead of drawing examples.
 struct AlertsSheet: View {
-    static let message = "Todavía no recibes avisos en esta app. Cuando los haya, los verás aquí."
+    static let message = "Todavía no recibes notificaciones en esta app. Cuando las haya, las verás aquí."
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Avisos").font(KFont.text(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                Text("Notificaciones").font(KFont.text(.title, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
                 Text(Self.message).font(KType.body).foregroundStyle(KColor.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,7 +71,7 @@ struct AlertsSheet: View {
     }
 }
 
-/// The bell of Inicio's top: a button with no badge, because nothing counts notices yet.
+/// The bell of Inicio's top, for notifications: no badge, because nothing counts them yet.
 struct BellButton: View {
     let action: () -> Void
 
@@ -86,6 +86,6 @@ struct BellButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Avisos")
+        .accessibilityLabel("Notificaciones")
     }
 }

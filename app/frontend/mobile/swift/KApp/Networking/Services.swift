@@ -17,6 +17,8 @@ struct Services {
     var avatar: LocalAvatar?
     /// The university's events. Nil in the normal app, which has nowhere to read them from yet; the demo gives examples.
     var events: CampusEventsSource?
+    /// The university's notices. Nil in the normal app, as the events are.
+    var notices: NoticesSource?
 }
 
 protocol AuthService {

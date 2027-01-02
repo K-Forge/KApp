@@ -187,7 +187,8 @@ struct HomeView: View {
             short: text.short, headline: text.headline,
             onBell: { topSheet = .alerts }, onK: { topSheet = .now },
             pulse: PulseKind.of(state, live: live != nil), liveTitle: live?.title ?? "",
-            onRoute: { leave(for: state) }, onLive: { openEvent = live }
+            onRoute: { leave(for: state) }, onLive: { openEvent = live },
+            unread: workspace.notices.unread(at: date), onNotices: { workspace.showingNotices = true }
         )
     }
 

@@ -12,7 +12,8 @@ struct KAppDemoApp: App {
         _app = State(initialValue: AppModel.live(
             environment: .demo,
             urlSession: DemoURLProtocol.session(backend: DemoBackend(files: BundleDemoFiles())),
-            events: DemoEvents()
+            events: DemoEvents(),
+            notices: DemoNotices()
         ))
     }
 

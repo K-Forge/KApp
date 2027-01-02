@@ -1,0 +1,108 @@
+import Foundation
+import Observation
+
+/// Something to know or to do, maybe before a date. Nothing in the university publishes these to the app yet, so they
+/// come from a source that can be replaced; the normal app has none and says there are no notices.
+struct Notice: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let text: String
+    /// Who published it.
+    let publisher: String
+    /// For the list only; the detail does not say it.
+    var category = ""
+    let published: Date
+    /// The last day to do it, when it has one.
+    var deadline: Date?
+    /// Where it was first published.
+    var link: URL?
+}
+
+protocol NoticesSource {
+    func notices() async throws -> [Notice]
+}
+
+/// The three parts of the panel.
+struct NoticeSections: Equatable {
+    var dueSoon: [Notice] = []
+    var recent: [Notice] = []
+    var past: [Notice] = []
+
+    var isEmpty: Bool { dueSoon.isEmpty && recent.isEmpty && past.isEmpty }
+}
+
+/// The notices of one account, as they were last read, and which of them the person marked as read.
+@Observable
+@MainActor
+final class NoticesModel {
+    private(set) var notices: [Notice] = []
+    /// Only the button marks a notice: opening it does not.
+    private(set) var read: Set<String>
+
+    private let source: NoticesSource?
+    private let defaults: UserDefaults
+    private let key: String
+    let calendar: ScheduleCalendar
+
+    /// A deadline this many days away, or less, is due soon.
+    static let soonDays = 7
+
+    init(source: NoticesSource?, account: String, defaults: UserDefaults = .standard, calendar: ScheduleCalendar = ScheduleCalendar()) {
+        self.source = source
+        self.defaults = defaults
+        self.calendar = calendar
+        key = "kapp.notices.read.\(account)"
+        read = Set(defaults.stringArray(forKey: key) ?? [])
+    }
+
+    /// A read that fails leaves what was there.
+    func load() async {
+        guard let source, let loaded = try? await source.notices() else { return }
+        notices = loaded
+    }
+
+    /// What is still worth reading and was not marked: a notice past its date is not counted.
+    func unread(at now: Date) -> Int {
+        notices.filter { !read.contains($0.id) && !isPast($0, at: now) }.count
+    }
+
+    func setRead(_ id: String, _ isRead: Bool) {
+        if isRead { read.insert(id) } else { read.remove(id) }
+        defaults.set(read.sorted(), forKey: key)
+    }
+
+    /// Whole days from today to the deadline; 0 is today.
+    func daysLeft(_ notice: Notice, at now: Date) -> Int? {
+        guard let deadline = notice.deadline else { return nil }
+        let start = calendar.calendar.startOfDay(for: now)
+        let end = calendar.calendar.startOfDay(for: deadline)
+        return calendar.calendar.dateComponents([.day], from: start, to: end).day
+    }
+
+    /// `query` looks in every notice, the past ones too, with or without accents.
+    func sections(at now: Date, query: String = "") -> NoticeSections {
+        let wanted = Self.fold(query.trimmingCharacters(in: .whitespaces))
+        var result = NoticeSections()
+        for notice in notices.sorted(by: { ($0.published, $0.id) > ($1.published, $1.id) }) {
+            if !wanted.isEmpty, !Self.fold("\(notice.title) \(notice.text) \(notice.publisher) \(notice.category)").contains(wanted) { continue }
+            if isPast(notice, at: now) {
+                result.past.append(notice)
+            } else if let days = daysLeft(notice, at: now), days <= Self.soonDays {
+                result.dueSoon.append(notice)
+            } else {
+                result.recent.append(notice)
+            }
+        }
+        result.dueSoon.sort { ($0.deadline ?? now) < ($1.deadline ?? now) }
+        result.past.sort { ($0.deadline ?? now) > ($1.deadline ?? now) }
+        return result
+    }
+
+    private func isPast(_ notice: Notice, at now: Date) -> Bool {
+        (daysLeft(notice, at: now) ?? 0) < 0
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es_CO"))
+    }
+}
