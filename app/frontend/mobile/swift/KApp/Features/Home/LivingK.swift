@@ -11,6 +11,7 @@ struct LivingK: View {
     let short: String
     let open: Bool
     let label: String
+    var hint = "Abre lo que pasa ahora"
     let action: () -> Void
 
     /// The pill is white in both appearances, as the mock-up draws it, and so is what is written on it.
@@ -42,7 +43,7 @@ struct LivingK: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)
-        .accessibilityHint("Abre lo que pasa ahora")
+        .accessibilityHint(hint)
     }
 
     private var mark: some View {

@@ -7,6 +7,8 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     let onRefresh: () async -> Void
     /// The map, given the height the bar and the status bar take over it and the height of the page; nil without one.
     var map: ((_ covered: CGFloat, _ page: CGFloat) -> Map)?
+    /// A block of the page to bring into sight; set back to nil once done.
+    var target: Binding<String?> = .constant(nil)
     /// The bar, told whether the person reads further down.
     @ViewBuilder let topBar: (_ down: Bool) -> TopBar
     @ViewBuilder let content: () -> Content
@@ -35,6 +37,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
             let inset = proxy.safeAreaInsets.top
             let covered = inset + FloatingTopBar.height
             ZStack(alignment: .top) {
+                ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
@@ -69,6 +72,12 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                         await onRefresh()
                         refreshing = false
                     }.value
+                }
+                .onChange(of: target.wrappedValue) { _, id in
+                    guard let id else { return }
+                    withAnimation { reader.scrollTo(id, anchor: .center) }
+                    target.wrappedValue = nil
+                }
                 }
 
                 TopVeil(inset: inset, large: !down)

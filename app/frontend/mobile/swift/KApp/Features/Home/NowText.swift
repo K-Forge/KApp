@@ -45,7 +45,7 @@ struct NowText: Equatable {
             return NowText(
                 headline: remaining(left), short: "Termina \(hour(lesson.endTime))",
                 subject: CourseName.shown(lesson.courseName), place: placeOf(lesson), target: lesson, progress: progress,
-                after: [event.map { "Ahora: \($0.name)\nHasta las \(hour($0.endMinute))" }, after(next)].compactMap { $0 }.joined(separator: "\n").nilIfEmpty,
+                after: [event.map { "Ahora: \($0.name)\nDesde las \(hour($0.startMinute))" }, after(next)].compactMap { $0 }.joined(separator: "\n").nilIfEmpty,
                 hasEvent: event != nil
             )
 
@@ -60,14 +60,14 @@ struct NowText: Equatable {
             return NowText(
                 headline: headline, short: short, subject: CourseName.shown(lesson.courseName),
                 place: placeOf(lesson), target: lesson, progress: progress,
-                after: event.map { "Ahora: \($0.name)\nHasta las \(hour($0.endMinute))" }, hasEvent: event != nil,
+                after: event.map { "Ahora: \($0.name)\nDesde las \(hour($0.startMinute))" }, hasEvent: event != nil,
                 goes: true, time: hour(lesson.startTime), walk: walk.map { "\($0) min a pie" }
             )
 
-        case .inEvent(let event, _, let progress, let next):
+        case .inEvent(let event, _, _, let next):
             return NowText(
-                headline: event.name, short: event.name, subject: "Hasta las \(hour(event.endMinute))",
-                place: event.place, target: nil, progress: progress, after: after(next), hasEvent: true
+                headline: event.name, short: event.name, subject: "Desde las \(hour(event.startMinute))",
+                place: event.place, target: nil, progress: nil, after: after(next), hasEvent: true
             )
 
         case .free(let next, let minutes):

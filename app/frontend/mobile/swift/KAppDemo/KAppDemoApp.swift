@@ -11,7 +11,9 @@ struct KAppDemoApp: App {
         DemoClock.install()
         _app = State(initialValue: AppModel.live(
             environment: .demo,
-            urlSession: DemoURLProtocol.session(backend: DemoBackend(files: BundleDemoFiles()))
+            urlSession: DemoURLProtocol.session(backend: DemoBackend(files: BundleDemoFiles())),
+            events: DemoEvents(),
+            notices: DemoNotices()
         ))
     }
 

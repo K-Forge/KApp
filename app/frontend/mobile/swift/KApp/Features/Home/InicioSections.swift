@@ -1,28 +1,5 @@
 import SwiftUI
 
-/// The university's notices, under the day. Nothing reads them yet, and it says so instead of drawing examples.
-struct UniversityNotices: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Avisos de la universidad").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-                .clearsInicioBar()
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "megaphone")
-                    .font(.system(.title3)).foregroundStyle(KColor.brandText)
-                    .accessibilityHidden(true)
-                Text(AlertsSheet.message).font(KType.body).foregroundStyle(KColor.textSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kCard(elevated: true)
-            .clearsInicioBar()
-        }
-        .padding(.top, 28)
-    }
-}
-
 /// One tile of the services' grid.
 struct InicioService: Identifiable {
     /// An SF Symbol.

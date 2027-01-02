@@ -15,6 +15,10 @@ struct Services {
     var visitorPasses: VisitorPassService?
     /// The profile photo kept on this phone (#459). `AppModel.live` gives the app and the demo the same store (`LocalAvatar.standard()`); a test gives it a temporary folder, and without one there is no photo option.
     var avatar: LocalAvatar?
+    /// The university's events. Nil in the normal app, which has nowhere to read them from yet; the demo gives examples.
+    var events: CampusEventsSource?
+    /// The university's notices. Nil in the normal app, as the events are.
+    var notices: NoticesSource?
 }
 
 protocol AuthService {

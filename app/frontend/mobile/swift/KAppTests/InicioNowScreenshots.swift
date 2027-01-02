@@ -32,7 +32,7 @@ final class InicioNowScreenshots: XCTestCase {
         let view = VStack(spacing: 0) {
             FloatingTopBar(
                 down: false, progress: text.progress, mood: KMood(state), moving: false, short: text.short, headline: text.headline,
-                initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
+                onBell: {}, onK: {}
             )
             .padding(.top, 47)
             NowSheet(text: text)
@@ -53,7 +53,7 @@ final class InicioNowScreenshots: XCTestCase {
         let view = VStack(spacing: 0) {
             FloatingTopBar(
                 down: false, progress: text.progress, mood: KMood(state), moving: false, short: text.short, headline: text.headline,
-                initials: "PP", photo: nil, onBell: {}, onK: {}, onAccount: {}
+                onBell: {}, onK: {}
             )
             .padding(.top, 47)
             NowBlock(text: text, hasRoute: true, onDirections: { _ in })
@@ -95,18 +95,19 @@ final class InicioNowScreenshots: XCTestCase {
         try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
     }
 
-    /// "Tu cuenta" with very large text, where the rows no longer fit and the sheet has to scroll.
-    func testTheAccountWithVeryLargeText() throws {
-        let view = AccountSheet(
-            name: "Pepito Pérez", detail: "Ingeniería de Sistemas, semestre 8",
-            onProfile: {}, onSignOut: {}
-        )
-        .frame(width: 390, height: 700)
-        // Below the status bar, where a sheet is: under it the system blurs the top of a scroll view.
-        .padding(.top, 60)
-        .background(KColor.surface)
-        .dynamicTypeSize(.accessibility3)
-        try write(view, "inicio-cuenta-hoja-letra-grande", width: 390, height: 760, dark: false)
+    /// The three cases of the Pulse, large and small.
+    func testTheThreePulses() throws {
+        guard ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] != nil else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
+        for open in [false, true] {
+            let view = VStack(spacing: 24) {
+                LivingK(progress: nil, mood: .leaving, moving: false, short: "Sal en 25 min", open: open, label: "Salir", action: {})
+                LivePulse(open: open, moving: false, label: "Evento", action: {})
+                LiveSignal(moving: false, label: "Evento", action: {})
+            }
+            .frame(width: 390, height: 320)
+            .background(KColor.background)
+            try write(view, "pulse-\(open ? "pildora" : "circulo")", width: 390, height: 320, dark: false)
+        }
     }
 
     func testTheSevenStates() throws {

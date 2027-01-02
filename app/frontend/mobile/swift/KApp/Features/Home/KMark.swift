@@ -97,16 +97,6 @@ enum KSteps {
     }
 }
 
-/// One shoe print, toes up: the sole and the heel.
-private struct KFootprint: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addEllipse(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height * 0.62))
-        path.addEllipse(in: CGRect(x: rect.minX + rect.width * 0.14, y: rect.minY + rect.height * 0.68, width: rect.width * 0.72, height: rect.height * 0.32))
-        return path
-    }
-}
-
 private struct KPiece: Shape {
     let points: [CGPoint]
 
@@ -164,9 +154,9 @@ struct KMark: View {
     private func steps(_ unit: Double, at time: TimeInterval?) -> some View {
         ZStack {
             ForEach(Array(KSteps.prints(at: time).enumerated()), id: \.offset) { _, print in
-                KFootprint()
+                HandSole()
                     .fill(KColor.actionFill)
-                    .frame(width: 19 * unit, height: 28 * unit)
+                    .frame(width: 19 * unit, height: 33 * unit)
                     .rotationEffect(.degrees(print.degrees))
                     .offset(x: (print.x - 50) * unit, y: (print.y - 50) * unit)
                     .opacity(print.opacity)
