@@ -3,28 +3,13 @@ import SwiftUI
 /// The field of Mapa's search, with the shortcuts under it.
 struct CampusSearchField: View {
     @Bindable var model: MapModel
+    var onFocus: (Bool) -> Void = { _ in }
     @FocusState private var focused: Bool
 
     var body: some View {
         let search = model.search
+        // The field sits at the foot of the screen, so what it offers goes above it.
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(KColor.textSoft).accessibilityHidden(true)
-                TextField("Buscar un salón, un lugar o un servicio", text: Binding(get: { search.query }, set: { search.onQuery($0) }))
-                    .font(KType.body)
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .frame(minHeight: 44)
-                if !search.query.isEmpty || search.type != nil {
-                    Button { search.clear() } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(KColor.textSoft).frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Borrar la búsqueda")
-                }
-            }
-            .padding(.leading, 14)
-            .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
             if !search.shortcuts.isEmpty, focused || search.state != .idle {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -44,11 +29,29 @@ struct CampusSearchField: View {
                     }
                 }
             }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(KColor.textSoft).accessibilityHidden(true)
+                TextField("Buscar un salón, un lugar o un servicio", text: Binding(get: { search.query }, set: { search.onQuery($0) }))
+                    .font(KType.body)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 44)
+                if !search.query.isEmpty || search.type != nil {
+                    Button { search.clear() } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(KColor.textSoft).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Borrar la búsqueda")
+                }
+            }
+            .padding(.leading, 14)
+            .background(KColor.surface, in: RoundedRectangle(cornerRadius: KMetrics.rowRadius, style: .continuous))
         }
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.vertical, 8)
         .task { await search.loadShortcuts() }
         .onChange(of: search.focusRequests) { focused = true }
+        .onChange(of: focused) { _, now in onFocus(now) }
     }
 }
 

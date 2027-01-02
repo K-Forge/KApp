@@ -22,16 +22,7 @@ struct BrandBand<Trailing: View>: View {
     static var contentHeight: CGFloat { 80 }
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(KColor.crestTile)
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image("KonradLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                )
-                .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+            BandCrest()
 
             Text(title)
                 .font(KType.bandTitle)
@@ -54,6 +45,17 @@ struct BrandBand<Trailing: View>: View {
 extension BrandBand where Trailing == EmptyView {
     init(title: String, topInset: CGFloat) {
         self.init(title: title, topInset: topInset, trailing: { EmptyView() })
+    }
+}
+
+/// The university's crest on its tile, as every band has it.
+struct BandCrest: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(KColor.crestTile)
+            .frame(width: 40, height: 40)
+            .overlay(Image("KonradLogo").resizable().scaledToFit().frame(width: 30, height: 30))
+            .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
     }
 }
 

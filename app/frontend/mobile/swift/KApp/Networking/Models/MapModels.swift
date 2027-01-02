@@ -60,6 +60,15 @@ struct CampusGround: Codable, Equatable {
     /// To be shown wherever the data is (CC BY 4.0).
     let source: String
     let blocks: [[[Double]]]
+    /// Where cars go, and the streets by name: Mapa's campus draws them.
+    var roadways: [[[Double]]]?
+    var streets: [CampusStreet]?
+}
+
+/// A named street: its name and the line along it.
+struct CampusStreet: Codable, Equatable {
+    let name: String
+    let path: [[Double]]
 }
 
 /// A wing of a building: `code` is what the doors and directions carry, `name` what a person says.

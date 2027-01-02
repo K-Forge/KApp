@@ -256,7 +256,12 @@ final class DemoSmokeTests: XCTestCase {
         let app = launch(profile: "student")
         signIn(app)
         app.buttons["Mapa"].tap()
-        XCTAssertTrue(app.buttons["Acercar"].waitForExistence(timeout: 20), "the plan is drawn")
+        // Mapa opens on the whole campus; each building has its button at the foot.
+        let building = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bienestar Institucional ·")).firstMatch
+        XCTAssertTrue(building.waitForExistence(timeout: 20), "the campus offers its buildings")
+        save(app, "student-Mapa-campus")
+        building.tap()
+        XCTAssertTrue(app.buttons["Ocultar los pisos"].waitForExistence(timeout: 20), "the building shows its floors")
         Thread.sleep(forTimeInterval: 2)
         // The stairs, the big block at the top right of the plan of Bienestar Institucional, Piso 1. The tap is
         // relative to the plan, not to the screen, so the menus above it can grow without moving the target.
@@ -540,6 +545,22 @@ final class DemoSmokeTests: XCTestCase {
         let app = launch(profile: "professor")
         signIn(app)
         visit(app, ["Inicio", "Horario", "Mapa", "Perfil"], profile: "professor")
+    }
+
+    /// Without the academic card, the line under the band once sat half behind it.
+    func testAProfessorsProfileStartsBelowItsHeader() {
+        let app = launch(profile: "professor")
+        signIn(app)
+        let tab = app.buttons["Perfil"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20))
+        tab.tap()
+        let last = app.staticTexts["profile-role"]
+        let first = app.buttons["De dónde vienen tus datos"]
+        XCTAssertTrue(last.waitForExistence(timeout: 20))
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        // The band's own margin and the content's: 36 points from the chip's text. It was 24 when the band covered it.
+        XCTAssertGreaterThanOrEqual(first.frame.minY - last.frame.maxY, 30)
+        save(app, "professor-Perfil-top")
     }
 
     func testAnAdministrativeMemberSeesTheirTabs() {

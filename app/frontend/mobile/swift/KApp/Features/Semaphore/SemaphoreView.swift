@@ -10,13 +10,18 @@ struct SemaphoreView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The height of Planear's panel, measured: the canvas and the Lista leave exactly that much room.
     @State private var panelHeight: CGFloat = 0
+    /// The header shrinks once the canvas or the list is moved.
+    @State private var headerCollapsed = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.barClearance) private var barClearance
 
     var body: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                BrandBand(title: "Semáforo", topInset: proxy.safeAreaInsets.top)
+                SemaphoreHeader(
+                    topInset: proxy.safeAreaInsets.top, tally: tally, showsLights: !model.planning,
+                    collapsed: $headerCollapsed, light: $model.light
+                )
                 switch model.state {
                 case .loading:
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -40,6 +45,11 @@ struct SemaphoreView: View {
         }
         .background(KColor.background)
         .task { await model.load() }
+    }
+
+    private var tally: SemaphoreTally? {
+        guard case .loaded(let data) = model.state else { return nil }
+        return SemaphoreTally(items: data.items, planCredits: data.pensum.totalCredits)
     }
 
     private func notice<Card: View>(@ViewBuilder _ card: () -> Card) -> some View {
@@ -67,6 +77,8 @@ struct SemaphoreView: View {
                     SemaphoreCanvasView(
                         data: data, colouring: model.colouring,
                         bottomInset: reserve > 0 ? reserve : bottomInset, memory: $model.memory,
+                        light: model.light,
+                        onMove: { headerCollapsed = true },
                         selected: model.selected, onSelect: { tapped($0, data) }, canChoose: model.shownPlan != nil, model: model,
                         onElective: { slot in model.select(nil); model.openElectivePicker(slot) }, warnings: data.warnings
                     )
@@ -75,7 +87,15 @@ struct SemaphoreView: View {
                 SemaphoreListView(
                     data: data, onSelect: { tapped($0, data) },
                     hint: model.planning ? "Pone esta materia en el semestre elegido" : "Muestra lo que exige y lo que abre",
-                    bottomExtra: max(reserve - bottomInset, 0)
+                    bottomExtra: max(reserve - bottomInset, 0), light: model.light,
+                    onScroll: { scroll in
+                        if scroll.atTop, scroll.interacting {
+                            headerCollapsed = false
+                        } else if scroll.interacting, scroll.offset > 40, scroll.content > scroll.viewport + 200 {
+                            // Only a list with room to spare: shrinking must not leave it too short to scroll.
+                            headerCollapsed = true
+                        }
+                    }
                 ) {
                     controls(data, mode)
                     PlanBar(model: model, canvas: false)
