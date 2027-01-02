@@ -189,7 +189,33 @@ struct CampusMapCanvas: View, Animatable, Equatable {
 
     static let signSide: CGFloat = 24
 
-    private static func sign(on roof: CGRect) -> CGRect {
+    /// Where Mapa writes the buildings' names for this frame, for what is laid over the drawing to keep off them.
+    static func nameBoxes(
+        _ geometry: CampusMapGeometry, frame: CampusFrame, in size: CGSize, chosen: String?, bottomFade: CGFloat
+    ) -> [CGRect] {
+        let bounds = CGRect(x: 2, y: 2, width: size.width - 4, height: max(size.height - bottomFade - 4, 1))
+        let font = KFont.uiFont(size: 11, weight: .semibold)
+        let roofs = geometry.buildings
+            .map { (shape: $0, roof: CampusMapGeometry.box($0.rings.flatMap { $0 }.map { frame.place($0, in: size) })) }
+            .filter { bounds.intersects($0.roof) }
+            .sorted {
+                let first = $0.shape.code == chosen, second = $1.shape.code == chosen
+                return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
+            }
+        let names = roofs.map { entry in
+            let name = CampusIdentity.bundled.name(entry.shape.code, else: entry.shape.name) as NSString
+            let measured = name.boundingRect(
+                with: CGSize(width: size.width * 0.55 * 0.7, height: 60), options: .usesLineFragmentOrigin,
+                attributes: [.font: font], context: nil
+            )
+            return CampusMapLabels.Named(
+                roof: entry.roof.union(sign(on: entry.roof)), text: CGSize(width: ceil(measured.width), height: ceil(measured.height))
+            )
+        }
+        return CampusMapLabels.layout(names, in: bounds).compactMap { $0.map { CampusMapLabels.chip($0.box) } }
+    }
+
+    static func sign(on roof: CGRect) -> CGRect {
         CGRect(x: roof.midX - signSide / 2, y: roof.midY - signSide / 2, width: signSide, height: signSide)
     }
 
