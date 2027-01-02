@@ -15,6 +15,8 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     /// Kept in a box: it changes on every frame of a scroll and only `down` draws anything.
     @State private var tracker = Tracker()
     @State private var down = false
+    /// The page's content has reached the bar, whether the bar is small or large: the veil is then drawn behind it.
+    @State private var veiled = false
     /// The system's indicator for pulling to refresh ends up under the status bar, out of sight: the page draws its
     /// own below the K.
     @State private var refreshing = false
@@ -22,7 +24,11 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
     @State private var blocks: [UUID: CGRect] = [:]
     @State private var pageHeight: CGFloat = 0
 
-    private final class Tracker { var shrink = BarShrink() }
+    private final class Tracker {
+        var shrink = BarShrink()
+        /// Where the content starts in the page, below the map.
+        var contentTop = CGFloat.greatestFiniteMagnitude
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -38,6 +44,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                                 Color.clear.frame(height: covered)
                             }
                             VStack(alignment: .leading, spacing: 0) { content() }
+                                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(InicioEnd.space)).minY }, action: { tracker.contentTop = $0 })
                                 .padding(.horizontal, KMetrics.screenPadding)
                                 // As under the band before: the headline starts where the map's own ground ends.
                                 .padding(.top, map == nil ? 12 : -KMetrics.cardOverlap)
@@ -47,11 +54,11 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { pageHeight = $0 })
                         Color.clear.frame(height: InicioEnd.room(
                             blocks: Array(blocks.values), content: pageHeight, viewport: proxy.size.height + inset,
-                            solid: TopVeil.solid(inset), clear: TopVeil.height(inset: inset)
+                            solid: TopVeil.solid(inset)
                         ))
                     }
                     .environment(\.inicioBlock) { blocks[$0] = $1 }
-                    .background { ScrollWatcher { follow($0) } }
+                    .background { ScrollWatcher { follow($0, veil: TopVeil.height(inset: inset)) } }
                 }
                 .ignoresSafeArea(edges: .top)
                 .refreshable {
@@ -65,7 +72,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                 }
 
                 TopVeil(inset: inset)
-                    .opacity(down ? 1 : 0)
+                    .opacity(down || veiled ? 1 : 0)
                     .ignoresSafeArea(edges: .top)
                 topBar(down)
                 if refreshing {
@@ -79,14 +86,17 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
             }
             .background(KColor.background)
             .animation(.easeOut(duration: 0.2), value: down)
+            .animation(.easeOut(duration: 0.2), value: veiled)
         }
     }
 
-    private func follow(_ scroll: BarScroll) {
+    private func follow(_ scroll: BarScroll, veil: CGFloat) {
         // The bottom bar folds by the same readings.
         barScroll(scroll)
         tracker.shrink.enabled = !(UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning)
         tracker.shrink.follow(scroll)
         if down != tracker.shrink.collapsed { down = tracker.shrink.collapsed }
+        let reached = scroll.offset + veil > tracker.contentTop
+        if veiled != reached { veiled = reached }
     }
 }

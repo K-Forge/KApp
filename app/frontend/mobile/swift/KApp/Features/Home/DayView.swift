@@ -32,8 +32,10 @@ struct DayView: View {
                     title: "Todavía no tienes horario",
                     message: "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo."
                 )
+                .clearsInicioBar()
             case .failed(let error):
                 FailureCard(error: error) { Task { await model.load(now: now) } }
+                    .clearsInicioBar()
             case .loaded(let weeks):
                 loaded(weeks)
             }
@@ -52,6 +54,7 @@ struct DayView: View {
                 .task(id: RoomNames.askKey(todays)) { await model.rooms?.ensure(day: todays) }
         } else if model.isStale {
             FailureCard(error: .offline) { Task { await model.load(now: now) } }
+                .clearsInicioBar()
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 168)

@@ -75,7 +75,7 @@ struct HomeView: View {
             topBar: { down in topBar(at: instant, down: down) }
         ) {
             if workspace.session.profileRole == .unassigned {
-                NoRoleCard()
+                NoRoleCard().clearsInicioBar()
             } else if workspace.destinations.contains(.schedule) {
                 DayView(
                     model: workspace.home,
@@ -93,6 +93,7 @@ struct HomeView: View {
                     title: "Tu cuenta no tiene horario de clases",
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
+                .clearsInicioBar()
             }
             UniversityNotices().risesIn(1)
             // Every service, and what was taken out of the bar stays one tap away (#499).
@@ -153,7 +154,7 @@ struct HomeView: View {
         }
         // Titles that are not the tabs' own: two buttons with one name cannot be told apart by voice.
         if workspace.destinations.contains(.semaphore) {
-            list.append(InicioService(icon: "point.topleft.down.to.point.bottomright.curvepath", title: "Planear semestre", color: KColor.passed) { workspace.open(.semaphore) })
+            list.append(InicioService(icon: "point.topleft.down.to.point.bottomright.curvepath", title: "Planear semestre", color: KColor.passed) { workspace.planSemester() })
         }
         if workspace.destinations.contains(.schedule) {
             list.append(InicioService(icon: "calendar", title: "Mi horario", color: KColor.subject) { workspace.open(.schedule) })

@@ -350,6 +350,17 @@ final class Workspace {
         selectedTab = destination
     }
 
+    /// Semáforo, already in Planear: what Inicio's "Planear semestre" promises.
+    func planSemester() {
+        guard destinations.contains(.semaphore) else { return }
+        open(.semaphore)
+        Task {
+            await semaphore.load()
+            guard case .loaded = semaphore.state, !semaphore.planning else { return }
+            await semaphore.startPlanning(defaultName: "Mi plan")
+        }
+    }
+
     /// Reads the profile again. Its roles replace the session's, so a role an administrator gave
     /// since the sign-in shows up without signing in again.
     ///
