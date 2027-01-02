@@ -13,7 +13,7 @@ struct CampusMapStore {
     let file: URL
 
     static let standard = CampusMapStore(
-        file: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("campus-map.json")
+        file: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("campus-map-v2.json")
     )
 
     /// Nil when nothing is kept. A damaged copy is deleted, to be asked for again.

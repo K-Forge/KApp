@@ -107,7 +107,7 @@ jobs:
           # The iOS tests carry their own copy of the JSON the contracts describe, so the contracts that the
           # client decodes are watched too: a change there is the one a client has to notice.
           # The iOS demo reads Android's demo data in place (#424), so a change there can break it.
-          out ios       'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/design/map-style\.json|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
+          out ios       'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/design/(map-style|campus-buildings)\.json|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml'
           # The journeys read the services, the contracts, the compose file and the scripts that generate the run's secrets.
           out e2e       'app/backend/|deploy/dev-server/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh'
           out portal    'app/frontend/web-admin/|docs/api/|docs/design/map-style\.json|package\.json|pnpm-lock\.yaml'

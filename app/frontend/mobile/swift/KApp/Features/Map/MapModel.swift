@@ -75,8 +75,12 @@ final class MapModel {
         openInList = false
     }
 
-    /// The whole campus instead of a floor. Going to a place turns it off.
-    var showsCampus = false
+    /// The whole campus instead of a floor: what Mapa opens on. Going to a place turns it off.
+    var showsCampus = true
+    /// The campus has already made its opening in this session.
+    var campusOpened = false
+    /// The floors read in this session, so the ride between floors draws the ones already seen.
+    private(set) var seen: [String: FloorPlan] = [:]
 
     /// Mapa's search over the whole campus.
     let search: CampusSearchModel
@@ -164,6 +168,17 @@ final class MapModel {
             if let keep { await choose(building: keep.code, floor: keep.code == buildingCode ? floorCode : nil) }
         } catch {
             if held { buildingsStale = true } else { buildings = .failed(error as? APIError ?? .unreadableResponse) }
+        }
+    }
+
+    /// Reads the other floors of the building on screen, so the ride between them draws them. A floor that cannot be
+    /// read is left for when it is chosen.
+    func preload() async {
+        guard let building = buildingCode else { return }
+        for floor in floors where seen["\(building)/\(floor.code)"] == nil {
+            let reading = try? await repository.floor(building: building, floor: floor.code)
+            guard !Task.isCancelled, buildingCode == building else { return }
+            if let reading { seen["\(building)/\(floor.code)"] = reading.plan }
         }
     }
 
@@ -282,6 +297,7 @@ final class MapModel {
         guard !Task.isCancelled, buildingCode == building, floorCode == code else { return }
         if keepingOnFailure, case .failed = result { return }
         floor = result
+        if case .loaded(let reading) = result { seen["\(building)/\(code)"] = reading.plan }
         settleOpening()
     }
 }
