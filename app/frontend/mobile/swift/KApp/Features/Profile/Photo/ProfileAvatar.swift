@@ -92,6 +92,8 @@ private struct RoleFigure: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: size * 0.22, height: size * 0.22)
+                    // Its own ink: over the purple band the figure is white, and so is the disc in light mode.
+                    .foregroundStyle(KColor.brandText)
                     .frame(width: size * 0.34, height: size * 0.34)
                     .background(KColor.surface, in: Circle())
                     .offset(x: size * 0.19, y: size * 0.19)
