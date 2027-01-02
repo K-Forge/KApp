@@ -542,6 +542,22 @@ final class DemoSmokeTests: XCTestCase {
         visit(app, ["Inicio", "Horario", "Mapa", "Perfil"], profile: "professor")
     }
 
+    /// Without the academic card, the line under the band once sat half behind it.
+    func testAProfessorsProfileStartsBelowItsHeader() {
+        let app = launch(profile: "professor")
+        signIn(app)
+        let tab = app.buttons["Perfil"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20))
+        tab.tap()
+        let last = app.staticTexts["profile-role"]
+        let first = app.buttons["De dónde vienen tus datos"]
+        XCTAssertTrue(last.waitForExistence(timeout: 20))
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        // The band's own margin and the content's: 36 points from the chip's text. It was 24 when the band covered it.
+        XCTAssertGreaterThanOrEqual(first.frame.minY - last.frame.maxY, 30)
+        save(app, "professor-Perfil-top")
+    }
+
     func testAnAdministrativeMemberSeesTheirTabs() {
         let app = launch(profile: "staffAdmin")
         signIn(app)

@@ -17,6 +17,14 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .system: "iphone"
+        case .light: "sun.max"
+        case .dark: "moon"
+        }
+    }
+
     /// Unspecified follows the phone.
     var style: UIUserInterfaceStyle {
         switch self {
