@@ -342,8 +342,8 @@ private struct ClassRow: View {
                             .multilineTextAlignment(.leading)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             if occurrence.room != nil, !compact {
-                                Image(systemName: "mappin.circle.fill")
-                                    .font(KType.label)
+                                Image(systemName: "mappin")
+                                    .font(.system(size: 13, weight: .bold))
                                     .accessibilityHidden(true)
                             }
                             Text(compact ? roomLine : model.shortRoomLine(of: occurrence))
@@ -494,7 +494,10 @@ struct ClassSheet: View {
                     : AnyLayout(HStackLayout(spacing: 8))
                 blocks {
                     block("clock", "Hora", "\(occurrence.startTime) – \(occurrence.endTime)")
-                    if let room = space.map({ $0.doorCode ?? $0.code }) ?? occurrence.room {
+                    if let room = RoomText.shown(
+                        room: occurrence.room, doorCode: space?.doorCode,
+                        name: space?.name ?? model.rooms.name(for: occurrence)
+                    ) {
                         block("door.left.hand.open", "Salón", room)
                     }
                 }
@@ -553,7 +556,10 @@ struct ClassSheet: View {
                 detail("Grupo", ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))
                 detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
                 if let space {
-                    if let name = space.name { detail("Nombre", name) }
+                    // Not again when the block above already says it.
+                    if let name = space.name, space.doorCode != nil || !RoomText.isRoomCode(occurrence.room ?? "") {
+                        detail("Nombre", name)
+                    }
                     if let type = space.typeName { detail("Tipo", type) }
                     if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
                 }
