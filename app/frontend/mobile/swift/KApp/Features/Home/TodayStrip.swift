@@ -67,11 +67,9 @@ struct TodayStrip: View {
     var onScrub: (Int?) -> Void = { _ in }
 
     /// Where the held finger is. It goes back to nil also when the system cancels the gesture.
-    @GestureState private var scrubX: CGFloat?
+    @State private var scrubX: CGFloat?
     /// True for a moment after scrubbing, so that lifting the finger over a class does not open it.
     @State private var scrubbed = false
-
-    private static let space = "today-strip"
 
     private var ordered: [ClassOccurrence] {
         classes.sorted { (Clock.minutes($0.startTime) ?? 0) < (Clock.minutes($1.startTime) ?? 0) }
@@ -106,15 +104,9 @@ struct TodayStrip: View {
                     .padding(.top, 4)
                     .frame(width: max(layout.width, proxy.size.width), alignment: .leading)
                     .contentShape(Rectangle())
-                    .coordinateSpace(.named(Self.space))
-                    // Held first, so that a swipe still scrolls the strip and the page.
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.25)
-                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-                            .updating($scrubX) { value, x, _ in
-                                if case .second(true, let drag?) = value { x = drag.location.x }
-                            }
-                    )
+                    // Held first, so that a swipe still scrolls the strip and the page. A SwiftUI gesture here
+                    // takes the drags that start on the strip away from the page, so it is UIKit's own recognizer.
+                    .background(HoldToScrub { scrubX = $0 })
                 }
                 .onChange(of: scrubX) { _, x in
                     onScrub(x.flatMap { layout.minute(atX: $0) })
@@ -161,5 +153,47 @@ struct TodayStrip: View {
         .buttonStyle(PressStyle())
         .accessibilityLabel("\(CourseName.shown(lesson.courseName)), \(lesson.startTime) a \(lesson.endTime), \(place(lesson))\(finished ? ", ya terminó" : "")")
         .accessibilityHint("Abre el detalle de la clase")
+    }
+}
+
+/// A finger held and then moved, said as where it is along the strip; nil once it lifts. The recognizer sits on the
+/// strip's scroll view: a finger that moves before the hold fails it, and the strip or the page scrolls as always.
+private struct HoldToScrub: UIViewRepresentable {
+    let report: (CGFloat?) -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ view: Probe, context: Context) { view.report = report }
+
+    final class Probe: UIView {
+        var report: (CGFloat?) -> Void = { _ in }
+        private lazy var hold: UILongPressGestureRecognizer = {
+            let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(held))
+            recognizer.minimumPressDuration = 0.25
+            return recognizer
+        }()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            hold.view?.removeGestureRecognizer(hold)
+            guard window != nil else { return }
+            sequence(first: superview, next: { $0?.superview }).compactMap { $0 as? UIScrollView }.first?
+                .addGestureRecognizer(hold)
+        }
+
+        @objc private func held() {
+            switch hold.state {
+            case .began, .changed: report(hold.location(in: self).x)
+            default: report(nil)
+            }
+        }
     }
 }
