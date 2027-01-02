@@ -131,7 +131,7 @@ struct MapView: View {
 
     private func startRide(from old: Place, to new: Place) {
         let codes = model.floors.map(\.code)
-        guard !reduceMotion, !showsCampus, old.building == new.building,
+        guard !reduceMotion, !voiceOver, !showsCampus, old.building == new.building,
               let from = old.floor.flatMap({ codes.firstIndex(of: $0) }), let to = new.floor.flatMap({ codes.firstIndex(of: $0) }), from != to
         else {
             ride = nil
@@ -195,24 +195,36 @@ struct MapView: View {
     }
 
     private func header(_ building: Building) -> some View {
-        HStack(spacing: 8) {
-            Button { withAnimation(reduceMotion ? nil : .snappy) { model.showsCampus = true } } label: {
+        // Side by side, or one over the other when the text is too large for that.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Button { toCampus() } label: {
                 Label("Campus", systemImage: "chevron.left")
                     .font(KType.link).foregroundStyle(KColor.action)
                     .frame(minHeight: 44)
             }
             .buttonStyle(PressStyle())
-            Spacer(minLength: 8)
-            HStack(spacing: 8) {
-                BuildingMark(identity: identity)
-                Text(building.name).font(KType.rowTitle).foregroundStyle(KColor.text).lineLimit(2).minimumScaleFactor(0.8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            // The building on screen, said as the chosen one; touching it also goes back to the campus.
+            Button { toCampus() } label: {
+                HStack(spacing: 8) {
+                    BuildingMark(identity: identity)
+                    Text(building.name).font(KType.rowTitle).foregroundStyle(KColor.text).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .frame(minHeight: 44)
             }
-            .accessibilityElement(children: .ignore)
+            .buttonStyle(PressStyle())
             .accessibilityLabel(BuildingText.menuTitle(building))
-            .accessibilityAddTraits([.isButton, .isSelected])
+            .accessibilityHint("Vuelve al campus")
+            .accessibilityAddTraits(.isSelected)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KMetrics.screenPadding)
-        .padding(.vertical, 6)
+        .padding(.vertical, 2)
+    }
+
+    private func toCampus() {
+        withAnimation(reduceMotion ? nil : .snappy) { model.showsCampus = true }
     }
 
     // MARK: The floor

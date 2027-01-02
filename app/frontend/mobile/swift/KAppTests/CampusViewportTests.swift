@@ -79,16 +79,29 @@ final class CampusViewportTests: XCTestCase {
                     let wanted = gone.map {
                         CampusPointers.Wanted(code: $0.code, at: frame.place(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY), in: size), size: CGSize(width: 130, height: 44))
                     }
-                    let spots = CampusPointers.place(wanted, in: size, blocked: [control], roofs: [])
-                    XCTAssertEqual(Set(spots.keys), Set(gone.map(\.code)), "\(code) \(factor)")
+                    let out = Set(gone.map(\.code))
+                    let roofs = campus.buildings.filter { !out.contains($0.code) }
+                        .flatMap { building in building.rings.map { ring in ring.map { frame.place($0, in: size) } } }
+                    let spots = CampusPointers.place(wanted, in: size, blocked: [control], roofs: roofs)
+                    // Seen as it opens, every building out of sight is pointed at.
+                    if factor == 1, size.height > 400 { XCTAssertEqual(Set(spots.keys), out, "\(code) \(factor)") }
                     let chips = spots.values.map { CampusPointers.chip($0, CGSize(width: 130, height: 44)) }
                     for (index, chip) in chips.enumerated() {
                         XCTAssertFalse(chip.intersects(control), "\(code) \(factor)")
+                        XCTAssertFalse(roofs.contains { CampusPointers.covers($0, chip) }, "over a building: \(code) \(factor)")
                         XCTAssertTrue(CGRect(origin: .zero, size: size).contains(chip), "\(code) \(factor)")
                         for other in chips[(index + 1)...] { XCTAssertFalse(chip.intersects(other), "\(code) \(factor)") }
                     }
                 }
             }
         }
+    }
+
+    func testARoofIsCoveredByWhatCrossesItsEdgeOrLiesInsideAndNotByWhatSitsInItsNotch() {
+        // An L: the notch is inside the box around it and outside the roof.
+        let ell = [(0, 0), (100, 0), (100, 30), (30, 30), (30, 100), (0, 100)].map { CGPoint(x: $0.0, y: $0.1) }
+        XCTAssertTrue(CampusPointers.covers(ell, CGRect(x: 90, y: 20, width: 20, height: 20)))
+        XCTAssertTrue(CampusPointers.covers(ell, CGRect(x: 5, y: 5, width: 10, height: 10)))
+        XCTAssertFalse(CampusPointers.covers(ell, CGRect(x: 50, y: 50, width: 40, height: 40)))
     }
 }

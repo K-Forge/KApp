@@ -189,7 +189,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
 
     static let signSide: CGFloat = 24
 
-    private static func sign(on roof: CGRect) -> CGRect {
+    static func sign(on roof: CGRect) -> CGRect {
         CGRect(x: roof.midX - signSide / 2, y: roof.midY - signSide / 2, width: signSide, height: signSide)
     }
 
