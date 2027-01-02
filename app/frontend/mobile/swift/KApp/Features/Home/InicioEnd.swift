@@ -1,17 +1,22 @@
 import SwiftUI
 
-/// Where Inicio comes to rest when read to its end. "Ver la ruta" is a solid block of colour: left half under the bar at
-/// the top, its edge shows below the pill and reads as a fault. The page is then made long enough for the button to end
-/// wholly above that line.
+/// Where Inicio comes to rest when read to its end. "Ver la ruta" is a solid block of colour: any of it under the
+/// fading edge of the bar at the top shows below the pill and reads as a fault. The page is then made long enough for the
+/// button to end well inside the solid ground.
 enum InicioEnd {
     static let space = "kapp.inicio.page"
 
+    /// How far inside the solid ground the button ends, for its soft edge.
+    static let margin: CGFloat = 18
+
     /// The room to add at the foot of the page. `button` is where the button stands in the page, `content` the page's own
-    /// height, `viewport` what is seen of it at once and `clear` how far down from the top the bar's ground reaches.
-    static func room(button: CGRect, content: CGFloat, viewport: CGFloat, clear: CGFloat) -> CGFloat {
+    /// height, `viewport` what is seen of it at once, and `solid` and `clear` how far down from the top the bar's ground
+    /// is solid and where it ends.
+    static func room(button: CGRect, content: CGFloat, viewport: CGFloat, solid: CGFloat, clear: CGFloat) -> CGFloat {
         let rest = content - viewport
-        guard !button.isEmpty, rest > 0, button.minY - rest < clear, button.maxY - rest > clear else { return 0 }
-        return (button.maxY - rest - clear).rounded(.up)
+        let hidden = solid - margin
+        guard !button.isEmpty, rest > 0, button.minY - rest < clear, button.maxY - rest > hidden else { return 0 }
+        return (button.maxY - rest - hidden).rounded(.up)
     }
 }
 

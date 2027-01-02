@@ -7,14 +7,20 @@ import XCTest
 final class InicioEndTests: XCTestCase {
     private let button = CGRect(x: 16, y: 500, width: 360, height: 54)
 
-    func testRoomIsAddedOnlyWhenTheButtonWouldRestHalfUnderTheBar() {
-        // At rest it would end 10 points under the line.
-        XCTAssertEqual(InicioEnd.room(button: button, content: 1190, viewport: 800, clear: 154), 10)
-        // Wholly below the line, wholly above it, a page that does not scroll and no button at all.
-        XCTAssertEqual(InicioEnd.room(button: button, content: 1000, viewport: 800, clear: 154), 0)
-        XCTAssertEqual(InicioEnd.room(button: button, content: 1300, viewport: 800, clear: 154), 0)
-        XCTAssertEqual(InicioEnd.room(button: button, content: 700, viewport: 800, clear: 154), 0)
-        XCTAssertEqual(InicioEnd.room(button: .zero, content: 1190, viewport: 800, clear: 154), 0)
+    private func room(_ content: CGFloat, button: CGRect? = nil) -> CGFloat {
+        InicioEnd.room(button: button ?? self.button, content: content, viewport: 800, solid: 148, clear: 154)
+    }
+
+    func testRoomIsAddedWheneverAnyOfTheButtonWouldShowUnderTheBar() {
+        // At rest it would end at 164, and it must end 18 points inside the solid ground.
+        XCTAssertEqual(room(1190), 34)
+        // Even ending right where the veil does, its edge would show.
+        XCTAssertEqual(room(1200), 24)
+        // Wholly below the veil, well inside the solid ground, a page that does not scroll and no button at all.
+        XCTAssertEqual(room(1000), 0)
+        XCTAssertEqual(room(1300), 0)
+        XCTAssertEqual(room(700), 0)
+        XCTAssertEqual(room(1190, button: .zero), 0)
     }
 
     /// The real page, read to its end, over many lengths of what follows the button.
@@ -46,8 +52,11 @@ final class InicioEndTests: XCTestCase {
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(100))
             let frame = probe.convert(probe.bounds, to: window)
-            let clear = TopVeil.height(inset: window.safeAreaInsets.top)
-            XCTAssertFalse(frame.minY < clear - 1 && frame.maxY > clear + 1, "\(below) after the button leaves it at \(frame.minY)–\(frame.maxY), line at \(clear)")
+            let inset = window.safeAreaInsets.top
+            let clear = TopVeil.height(inset: inset)
+            // Wholly below the veil, or ended with room to spare where the ground is still solid.
+            XCTAssertTrue(frame.minY >= clear - 1 || frame.maxY <= TopVeil.solid(inset) - 12,
+                          "\(below) after the button leaves it at \(frame.minY)–\(frame.maxY), veil \(TopVeil.solid(inset))–\(clear)")
         }
     }
 

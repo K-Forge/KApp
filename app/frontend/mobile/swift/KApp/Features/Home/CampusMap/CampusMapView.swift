@@ -136,33 +136,27 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         }
     }
 
-    /// Every building's name that finds room, the chosen one's first and then the biggest roofs'. One that finds none
-    /// is left out: the chips above list them all, and zooming in makes room.
+    /// Every building's name, placed all at once (`CampusMapLabels.layout`), the chosen one's first and then the
+    /// biggest roofs': should the view be too small for them all, the last ones are the ones left to the chips above.
     private func names(in context: inout GraphicsContext, size: CGSize) {
         let bounds = CGRect(x: 2, y: fades.top + 2, width: size.width - 4, height: max(size.height - fades.top - fades.bottom - 4, 1))
-        let roofs = geometry.buildings.map { (shape: $0, roof: screen($0, size)) }.sorted {
-            let first = $0.shape.code == focus.target, second = $1.shape.code == focus.target
-            return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
-        }
-        var chips: [CGRect] = []
-        // The lines drawn so far, which no later name may cover.
-        var lines: [CGRect] = []
-        for (shape, roof) in roofs where bounds.intersects(roof) {
-            let name = resolve(shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height))
-            // No name over any roof: the small buildings are the ones a label would hide whole.
-            let others = roofs.filter { $0.shape.code != shape.code }.map(\.roof)
-            guard let place = CampusMapLabels.clear(name.size, of: roof, in: bounds, avoiding: others + lines, names: chips) else { continue }
-            if place.led {
-                let leader = CampusMapLabels.leader(from: roof, to: place.box)
-                var line = Path()
-                line.move(to: leader.start)
-                line.addLine(to: leader.end)
-                lines.append(CGRect(x: min(leader.start.x, leader.end.x), y: min(leader.start.y, leader.end.y),
-                                    width: abs(leader.end.x - leader.start.x), height: abs(leader.end.y - leader.start.y)).insetBy(dx: -1, dy: -1))
-                context.stroke(line, with: .color(KColor.text.opacity(0.4)), lineWidth: 1)
+        let roofs = geometry.buildings.map { (shape: $0, roof: screen($0, size)) }
+            .filter { bounds.intersects($0.roof) }
+            .sorted {
+                let first = $0.shape.code == focus.target, second = $1.shape.code == focus.target
+                return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
             }
-            draw(name.text, in: place.box, &context)
-            chips.append(CampusMapLabels.chip(place.box))
+        let texts = roofs.map { resolve($0.shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height)) }
+        let places = CampusMapLabels.layout(zip(roofs, texts).map { CampusMapLabels.Named(roof: $0.roof, text: $1.size) }, in: bounds)
+        // Every line under every name.
+        for leader in places.compactMap({ $0?.line }) {
+            var line = Path()
+            line.move(to: leader.start)
+            line.addLine(to: leader.end)
+            context.stroke(line, with: .color(KColor.text.opacity(0.4)), lineWidth: 1)
+        }
+        for (text, place) in zip(texts, places) {
+            if let place { draw(text.text, in: place.box, &context) }
         }
     }
 
