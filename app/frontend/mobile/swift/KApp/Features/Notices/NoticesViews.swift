@@ -11,7 +11,7 @@ struct NoticesDrawer<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far from the left edge a finger can start to pull the panel out, so that no screen loses its own drags.
-    private static var edge: CGFloat { 24 }
+    private static var edge: CGFloat { 16 }
 
     var body: some View {
         GeometryReader { proxy in
@@ -115,7 +115,7 @@ struct NoticesPanel: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(KColor.onAction)
                     .frame(width: 52, height: 52)
-                    .background(KColor.actionFill, in: Circle())
+                    .background(KColor.selectedFill, in: Circle())
             }
             .buttonStyle(PressStyle())
             .accessibilityLabel(searching ? "Cerrar la búsqueda" : "Buscar avisos")
@@ -166,31 +166,24 @@ private struct NoticeRow: View {
     let tint: Color
     var onOpen: () -> Void
 
-    private var unread: Bool { !model.read.contains(notice.id) && (model.daysLeft(notice, at: now) ?? 0) >= 0 }
+    private var days: Int? { model.daysLeft(notice, at: now) }
+    private var isPast: Bool { (days ?? 0) < 0 }
+    private var unread: Bool { !model.read.contains(notice.id) && !isPast }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(action: onOpen) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        if unread {
-                            Circle().fill(KColor.actionFill).frame(width: 9, height: 9).accessibilityLabel("Sin leer")
-                        }
-                        Text(notice.category).font(KType.eyebrow).foregroundStyle(tint)
-                        Spacer(minLength: 0)
-                        if let days = model.daysLeft(notice, at: now), days >= 0, days <= NoticesModel.soonDays {
-                            Text(NoticeText.left(days))
-                                .font(KType.eyebrow).foregroundStyle(KColor.onAction)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(KColor.actionFill, in: Capsule())
-                        }
-                    }
-                    Text(notice.title).font(KFont.text(.subheadline, weight: unread ? .bold : .medium)).foregroundStyle(KColor.text)
-                    Text(notice.text).font(KType.meta).foregroundStyle(KColor.textSoft).lineLimit(2)
-                    Text(NoticeText.when(notice, model: model, now: now)).font(KType.meta).foregroundStyle(KColor.textSoft)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: notice.symbol)
+                        .font(.system(size: isPast ? 13 : 16, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: isPast ? 28 : 36, height: isPast ? 28 : 36)
+                        .background(tint.opacity(0.14), in: Circle())
+                        .accessibilityHidden(true)
+                    words
+                    if let days, days >= 0, days <= NoticesModel.soonDays { countdown(days) }
                 }
                 .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -204,9 +197,41 @@ private struct NoticeRow: View {
                     .accessibilityHint(notice.title)
             }
         }
-        .padding(12)
+        .padding(isPast ? 8 : 12)
         .kCard()
-        .opacity((model.daysLeft(notice, at: now) ?? 0) < 0 ? 0.7 : 1)
+        .opacity(isPast ? 0.75 : 1)
+    }
+
+    /// What already passed takes one title and its date.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: isPast ? 0 : 4) {
+            if !isPast {
+                HStack(spacing: 6) {
+                    if unread {
+                        Circle().fill(KColor.actionFill).frame(width: 9, height: 9).accessibilityLabel("Sin leer")
+                    }
+                    Text(notice.category).font(KType.eyebrow).foregroundStyle(tint)
+                }
+            }
+            Text(notice.title).font(KFont.text(.subheadline, weight: unread ? .bold : .medium)).foregroundStyle(KColor.text)
+                .lineLimit(isPast ? 1 : 3)
+            if !isPast {
+                Text(notice.text).font(KType.meta).foregroundStyle(KColor.textSoft).lineLimit(2)
+            }
+            Text(NoticeText.when(notice, model: model, now: now)).font(KType.meta).foregroundStyle(KColor.textSoft)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The days that are left, large.
+    private func countdown(_ days: Int) -> some View {
+        VStack(spacing: 0) {
+            Text(days == 0 ? "Hoy" : "\(days)").font(KFont.text(.title, weight: .bold))
+            if days > 0 { Text(days == 1 ? "día" : "días").font(KType.eyebrow) }
+        }
+        .foregroundStyle(KColor.action)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(NoticeText.left(days))
     }
 }
 
@@ -280,26 +305,23 @@ struct NoticesButton: View {
     }
 }
 
-/// The tab on the left edge that opens the notices from a screen without the button: Horario, Mapa.
+/// The tab on the left edge that opens the notices from a screen without the button: Horario, Mapa. It shows less than
+/// the screens leave free by their edge, so it covers nothing, and a finger finds it in 44 points.
 struct NoticesEdge: View {
     let unread: Int
-    /// How far past the tab a finger still finds it: short where the screen has buttons of its own by the edge.
-    var reach: CGFloat = 20
     let action: () -> Void
+
+    static let width: CGFloat = 12
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: "megaphone.fill").font(.system(size: 13))
-                if unread > 0 { Text("\(unread)").font(KFont.fixed(12, weight: .bold)) }
-            }
-            .foregroundStyle(KColor.onAction)
-            .frame(width: 24)
-            .padding(.vertical, 12)
-            .background(KColor.actionFill, in: UnevenRoundedRectangle(bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous))
-            // A finger needs more than the tab shows.
-            .padding(.trailing, reach)
-            .contentShape(Rectangle())
+            Text(unread > 0 ? "\(unread)" : "")
+                .font(KFont.fixed(9, weight: .bold))
+                .foregroundStyle(KColor.onAction)
+                .frame(width: Self.width, height: 56)
+                .background(KColor.actionFill, in: UnevenRoundedRectangle(bottomTrailingRadius: 8, topTrailingRadius: 8, style: .continuous))
+                .frame(width: 44, height: 64, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Avisos")

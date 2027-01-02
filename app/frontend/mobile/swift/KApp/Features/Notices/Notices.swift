@@ -11,6 +11,8 @@ struct Notice: Identifiable, Equatable {
     let publisher: String
     /// For the list only; the detail does not say it.
     var category = ""
+    /// An SF Symbol for the list.
+    var symbol = "megaphone"
     let published: Date
     /// The last day to do it, when it has one.
     var deadline: Date?

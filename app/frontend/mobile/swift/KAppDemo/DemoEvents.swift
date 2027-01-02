@@ -27,6 +27,10 @@ struct DemoEvents: CampusEventsSource {
                 id: "demo-torneo", title: "Torneo de ejemplo", starts: at(5, 14), ends: at(5, 17), place: "Bienestar",
                 buildingCode: "BI", detail: "Texto de ejemplo."
             ),
+            CampusEvent(
+                id: "demo-club", title: "Reunión de ejemplo", starts: at(8, 16), ends: at(8, 18), place: "Aula 405",
+                buildingCode: "EC", detail: "Texto de ejemplo."
+            ),
         ]
     }
 }

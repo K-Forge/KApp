@@ -77,8 +77,9 @@ private struct SignedInView: View {
             // Inicio has its own button; Horario and Mapa get the tab on the edge.
             .overlay(alignment: .leading) {
                 if workspace.selectedTab == .schedule || workspace.selectedTab == .map {
-                    // Mapa's floors stand just past the tab.
-                    NoticesEdge(unread: workspace.notices.unread(at: AppClock.now()), reach: workspace.selectedTab == .map ? 4 : 20) { workspace.showingNotices = true }
+                    NoticesEdge(unread: workspace.notices.unread(at: AppClock.now())) { workspace.showingNotices = true }
+                        // On Mapa, under the column of floors, which starts at the top.
+                        .offset(y: workspace.selectedTab == .map ? 170 : 0)
                 }
             }
         }

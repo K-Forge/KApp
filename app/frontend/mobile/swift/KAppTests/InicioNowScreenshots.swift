@@ -100,7 +100,7 @@ final class InicioNowScreenshots: XCTestCase {
         guard ProcessInfo.processInfo.environment["KAPP_SCREENSHOT_DIR"] != nil else { throw XCTSkip("no KAPP_SCREENSHOT_DIR") }
         for open in [false, true] {
             let view = VStack(spacing: 24) {
-                LivingK(progress: 0.35, mood: .leaving, moving: false, short: "Sal en 25 min", open: open, label: "Salir", action: {})
+                LivingK(progress: nil, mood: .leaving, moving: false, short: "Sal en 25 min", open: open, label: "Salir", action: {})
                 LivePulse(open: open, moving: false, label: "Evento", action: {})
                 SplitPulse(open: open, moving: false, short: "Sal en 25 min", walkLabel: "Salir", liveLabel: "Evento", onWalk: {}, onLive: {})
             }

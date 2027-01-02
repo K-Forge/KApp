@@ -52,7 +52,8 @@ struct FloatingTopBar: View {
         case .rest:
             LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: label, action: onK)
         case .leave:
-            LivingK(progress: progress, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
+            // The footsteps alone say it: no arc of how far the wait went.
+            LivingK(progress: nil, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
         case .live:
             LivePulse(open: down, moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
         case .split:

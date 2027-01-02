@@ -115,4 +115,24 @@ final class InicioTopBarTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Cerrar avisos"].waitForNonExistence(timeout: 10))
     }
+
+    /// Daños and Objetos perdidos cover the whole app: a drag from their edge does not bring the notices over them.
+    func testTheNoticesStayBehindTheFullScreenServices() {
+        let app = launch()
+        for service in ["Perdí algo", "Reportar un daño"] {
+            let tile = app.buttons[service]
+            XCTAssertTrue(tile.waitForExistence(timeout: 20), service)
+            var swipes = 0
+            while !tile.isHittable, swipes < 6 { app.swipeUp(); swipes += 1 }
+            tile.tap()
+            let back = app.buttons["Volver"]
+            XCTAssertTrue(back.waitForExistence(timeout: 10), service)
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+            XCTAssertFalse(app.buttons["Cerrar avisos"].exists, service)
+            XCTAssertTrue(back.isHittable, service)
+            back.tap()
+            XCTAssertTrue(back.waitForNonExistence(timeout: 10), service)
+        }
+    }
 }

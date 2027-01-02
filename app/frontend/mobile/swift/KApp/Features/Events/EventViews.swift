@@ -10,6 +10,10 @@ struct InicioEvents: View {
     var onAdd: (CampusEvent) -> Void
     /// Nil for a role with no map.
     var onDirections: ((CampusEvent) -> Void)?
+    @State private var all = false
+
+    /// How many of the events to come are shown before asking for the rest.
+    static let first = 2
 
     static let emptyMessage = "Aquí verás los eventos de la universidad cuando los haya."
 
@@ -17,16 +21,24 @@ struct InicioEvents: View {
 
     var body: some View {
         let live = model.live(at: now)
-        let upcoming = model.upcoming(after: now)
+        let coming = model.upcoming(after: now, limit: Int.max)
+        let upcoming = all ? coming : Array(coming.prefix(Self.first))
         VStack(alignment: .leading, spacing: 10) {
             ForEach(live) { event in
                 LiveEventCard(event: event, text: text, onOpen: { onOpen(event) }, onDirections: directions(to: event))
                     .clearsInicioBar()
             }
-            Text("Próximos eventos").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, live.isEmpty ? 0 : 14)
-                .clearsInicioBar()
+            HStack {
+                Text("Próximos eventos").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if coming.count > Self.first {
+                    Button(all ? "Ver menos" : "Ver todos") { all.toggle() }
+                        .font(KType.link).tint(KColor.action).frame(minHeight: 44)
+                }
+            }
+            .padding(.top, live.isEmpty ? 0 : 14)
+            .clearsInicioBar()
             if upcoming.isEmpty {
                 Text(Self.emptyMessage).font(KType.body).foregroundStyle(KColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
