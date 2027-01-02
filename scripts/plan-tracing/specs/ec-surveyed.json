@@ -220,6 +220,24 @@
       "width": 2400,
       "y": [[395, 479], [2124, 2107]],
       "y why": "This plan was laid in the frame higher than P1's: its first row goes a wall inside the tower's front, and the long room at the back of the tower a wall inside the back wall. Its depth comes out 5% smaller, the same 5% the plans' widths do.",
+      "corridors": [
+        {
+          "code": "PAS-HALL-P2",
+          "name": "Hall de las escaleras y los ascensores",
+          "color": "#5B8DEF",
+          "placed": true,
+          "path": [[810, 780], [1154, 780], [1154, 727]],
+          "why": "The hall the P2 RS draws open between the main stair, the lifts, the toilets and the library's double door; the PE's green route crosses it to the main stair."
+        },
+        {
+          "code": "PAS-ASCENSORES-P2",
+          "name": "Paso a los ascensores",
+          "color": "#5B8DEF",
+          "placed": true,
+          "path": [[969, 727], [969, 826]],
+          "why": "Across the same hall, from the central lifts to the lift by the toilets."
+        }
+      ],
       "groups": [
         {
           "spaces": ["P2-AUD*"],
