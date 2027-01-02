@@ -214,11 +214,12 @@ private struct HoldToScrub: UIViewRepresentable {
 
     func updateUIView(_ view: Probe, context: Context) { view.report = report }
 
-    final class Probe: UIView {
+    final class Probe: UIView, UIGestureRecognizerDelegate {
         var report: (CGFloat?) -> Void = { _ in }
         private lazy var hold: UILongPressGestureRecognizer = {
             let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(held))
             recognizer.minimumPressDuration = 0.25
+            recognizer.delegate = self
             return recognizer
         }()
 
@@ -230,18 +231,43 @@ private struct HoldToScrub: UIViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+        /// The strip's own scroll view first, then the page's.
+        private var scrollViews: [UIScrollView] {
+            sequence(first: superview, next: { $0?.superview }).compactMap { $0 as? UIScrollView }
+        }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            hold.view?.removeGestureRecognizer(hold)
-            guard window != nil else { return }
-            sequence(first: superview, next: { $0?.superview }).compactMap { $0 as? UIScrollView }.first?
-                .addGestureRecognizer(hold)
+            if window == nil { hold.view?.removeGestureRecognizer(hold) } else { install() }
+        }
+
+        /// The views above may not all be there yet when this one reaches the window.
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            install()
+        }
+
+        private func install() {
+            guard window != nil, let strip = scrollViews.first, hold.view !== strip else { return }
+            strip.addGestureRecognizer(hold)
+        }
+
+        /// SwiftUI's own recognizers for the blocks must not keep the hold from being recognized.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
         }
 
         @objc private func held() {
             switch hold.state {
-            case .began, .changed: report(hold.location(in: self).x)
-            default: report(nil)
+            case .began:
+                // Once held, the finger asks about the time: neither the strip nor the page follows it.
+                scrollViews.forEach { $0.panGestureRecognizer.isEnabled = false }
+                report(hold.location(in: self).x)
+            case .changed:
+                report(hold.location(in: self).x)
+            default:
+                scrollViews.forEach { $0.panGestureRecognizer.isEnabled = true }
+                report(nil)
             }
         }
     }
