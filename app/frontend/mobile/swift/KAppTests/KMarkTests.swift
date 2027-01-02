@@ -22,10 +22,10 @@ final class KMarkTests: XCTestCase {
 
     func testEachMoodLoopsItsOwnWay() {
         XCTAssertEqual(KMotion.at(2, .free).scale, 0.93, accuracy: 0.0001)
-        XCTAssertEqual(KMotion.at(0.55, .leaving).shift, 4, accuracy: 0.0001)
+        XCTAssertEqual(KMotion.at(1.5, .inClass).scale, 0.95, accuracy: 0.0001)
         XCTAssertEqual(KMotion.at(6.25, .event).degrees, 90, accuracy: 0.0001)
         XCTAssertEqual(KMotion.at(3, .still), KMotion())
-        XCTAssertEqual(KMotion.at(3, .inClass), KMotion())
+        XCTAssertEqual(KMotion.at(3, .leaving), KMotion())
     }
 
     func testWhenNothingIsReadThePiecesStandAsTheK() {
@@ -34,6 +34,18 @@ final class KMarkTests: XCTestCase {
             XCTAssertEqual(KPose.of(.free, piece: piece), KPose())
         }
         XCTAssertNotEqual(KPose.of(.inClass, piece: 1), KPose())
-        XCTAssertEqual(KPose.of(.leaving, piece: 2).scaleX, -1)
+    }
+
+    func testTheFootstepsWalkUpOneAfterAnother() {
+        let step = KSteps.period / 3
+        for index in 0..<3 {
+            XCTAssertEqual(KSteps.opacity(index, at: Double(index) * step), 1, accuracy: 0.0001, "print \(index) is stepped on")
+            XCTAssertLessThan(KSteps.opacity(index, at: Double(index) * step + step), 1, "and then fades")
+        }
+        XCTAssertEqual(KSteps.opacity(0, at: KSteps.period), 1, accuracy: 0.0001, "the walk starts over")
+    }
+
+    func testStandingStillEveryFootprintShows() {
+        for index in 0..<3 { XCTAssertEqual(KSteps.opacity(index, at: nil), 1) }
     }
 }

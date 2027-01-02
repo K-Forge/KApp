@@ -6,13 +6,13 @@ enum KFlags {
     static let animatedK = true
 }
 
-/// What the K is doing (`K(v)` of `Inicio-en-vivo.html`). It never acts out something that was not read.
+/// What the K is doing (`K(v)` of `Inicio-en-vivo.html`, but for leaving, where footsteps took the arrow's place). It never acts out something that was not read.
 enum KMood: Equatable, CaseIterable {
     /// Nothing is known about today: the K does not move.
     case still
-    /// A class is about to start: the pieces make an arrow that pushes.
+    /// A class is about to start: the K gives way to footsteps that walk.
     case leaving
-    /// A class is under way: the K opens.
+    /// A class is under way: the K opens, and breathes while it lasts.
     case inClass
     /// An event is on: it turns.
     case event
@@ -33,7 +33,6 @@ enum KMood: Equatable, CaseIterable {
 /// Where the K as a whole is in its loop, in the hundred by hundred square of the drawing.
 struct KMotion: Equatable {
     var scale: Double = 1
-    var shift: Double = 0
     var degrees: Double = 0
 
     /// `time` seconds after the loop started. Every loop starts from rest.
@@ -42,9 +41,10 @@ struct KMotion: Equatable {
         func wave(_ period: Double) -> Double { (1 - cos(2 * .pi * time / period)) / 2 }
         switch mood {
         case .free: return KMotion(scale: 1 - 0.07 * wave(4))
-        case .leaving: return KMotion(shift: 4 * wave(1.1))
+        case .inClass: return KMotion(scale: 1 - 0.05 * wave(3))
         case .event: return KMotion(degrees: time.truncatingRemainder(dividingBy: 5) / 5 * 360)
-        case .still, .inClass: return KMotion()
+        // The footsteps move by themselves.
+        case .still, .leaving: return KMotion()
         }
     }
 }
@@ -60,13 +60,40 @@ struct KPose: Equatable {
     /// The pose of the piece `index` (0 the upright, 1 the upper arm, 2 the lower arm).
     static func of(_ mood: KMood, piece index: Int) -> KPose {
         switch (mood, index) {
-        case (.leaving, 0): KPose(x: -3)
-        case (.leaving, _): KPose(x: 13, scaleX: -1)
         case (.inClass, 1): KPose(x: -7, y: 9, scaleX: 0.9, scaleY: 0.9, degrees: -42)
         case (.inClass, 2): KPose(x: 5, y: -9, scaleX: 0.9, scaleY: 0.9, degrees: 42)
         case (.event, 0): KPose(x: 8, scaleY: 0.85)
         default: KPose()
         }
+    }
+}
+
+/// The walk of "time to leave": three footprints going up, left and right in turn, each lit as it is stepped and
+/// fading behind. In the hundred by hundred square of the drawing.
+enum KSteps {
+    /// Where each print falls, the first one lowest, and how much its toes turn out.
+    static let prints: [(x: Double, y: Double, degrees: Double)] = [(40, 69, -10), (61, 50, 10), (40, 31, -10)]
+    /// A whole walk of the three.
+    static let period = 1.5
+    static let faintest = 0.18
+
+    /// How strongly the print `index` shows, `time` seconds after the walk started: full when stepped on, then fading
+    /// until its next turn. `nil` time is the walk standing still, every print in sight.
+    static func opacity(_ index: Int, at time: TimeInterval?) -> Double {
+        guard let time else { return 1 }
+        let turns = time / period * Double(prints.count) - Double(index)
+        let since = turns - (turns / Double(prints.count)).rounded(.down) * Double(prints.count)
+        return max(1 - since / Double(prints.count), faintest)
+    }
+}
+
+/// One shoe print, toes up: the sole and the heel.
+private struct KFootprint: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addEllipse(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height * 0.62))
+        path.addEllipse(in: CGRect(x: rect.minX + rect.width * 0.14, y: rect.minY + rect.height * 0.68, width: rect.width * 0.72, height: rect.height * 0.32))
+        return path
     }
 }
 
@@ -97,22 +124,46 @@ struct KMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var started = Date()
 
-    private var loops: Bool { moving && !reduceMotion && mood != .still && mood != .inClass }
+    private var loops: Bool { moving && !reduceMotion && mood != .still }
+
+    /// The slow breaths are drawn half as often: they run for hours and look the same.
+    private var frame: Double { mood == .free || mood == .inClass ? 1.0 / 15 : 1.0 / 30 }
 
     var body: some View {
         GeometryReader { proxy in
             let unit = min(proxy.size.width, proxy.size.height) / 100
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !loops)) { context in
-                let motion = loops ? KMotion.at(context.date.timeIntervalSince(started), mood) : KMotion()
-                pieces(unit)
-                    .scaleEffect(motion.scale)
-                    .rotationEffect(.degrees(motion.degrees))
-                    .offset(x: motion.shift * unit)
+            TimelineView(.animation(minimumInterval: frame, paused: !loops)) { context in
+                let time = context.date.timeIntervalSince(started)
+                let motion = loops ? KMotion.at(time, mood) : KMotion()
+                ZStack {
+                    pieces(unit)
+                        .scaleEffect(motion.scale)
+                        .rotationEffect(.degrees(motion.degrees))
+                        .opacity(mood == .leaving ? 0 : 1)
+                    steps(unit, at: loops ? time : nil)
+                        .opacity(mood == .leaving ? 1 : 0)
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: mood)
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .onChange(of: mood) { started = Date() }
         .onChange(of: loops) { if loops { started = Date() } }
+    }
+
+    private func steps(_ unit: Double, at time: TimeInterval?) -> some View {
+        ZStack {
+            ForEach(KSteps.prints.indices, id: \.self) { index in
+                let print = KSteps.prints[index]
+                KFootprint()
+                    .fill(KColor.actionFill)
+                    .frame(width: 17 * unit, height: 25 * unit)
+                    .rotationEffect(.degrees(print.degrees))
+                    .offset(x: (print.x - 50) * unit, y: (print.y - 50) * unit)
+                    .opacity(KSteps.opacity(index, at: time))
+            }
+        }
+        .frame(width: 100 * unit, height: 100 * unit)
     }
 
     private func pieces(_ unit: Double) -> some View {
