@@ -32,8 +32,18 @@ final class RoomNamesTests: XCTestCase {
         XCTAssertNil(RoomText.mapName(room: "405", name: "Aula 405"), "a door number is said as it is")
     }
 
+    func testTheRoomBlockNeverSaysTheInternalCodeWhenTheMapHasAName() {
+        XCTAssertEqual(RoomText.shown(room: "P2-SALA-COMPUTO-1", doorCode: nil, name: "Sala de cómputo 1"), "Sala de cómputo 1")
+        XCTAssertEqual(RoomText.shown(room: "P2-A", doorCode: "201", name: "Sala de música"), "201")
+        XCTAssertEqual(RoomText.shown(room: "405", doorCode: " ", name: "Aula 405"), "405")
+        XCTAssertEqual(RoomText.shown(room: "P2-A", doorCode: nil, name: nil), "P2-A", "there is nothing else to say")
+        XCTAssertNil(RoomText.shown(room: nil, doorCode: nil, name: nil))
+    }
+
     func testTheRoomLineIsTheSameTableAsAndroid() {
         XCTAssertEqual(RoomText.text(room: nil, name: nil, place: "Sede Principal"), "Sin salón asignado")
+        XCTAssertEqual(RoomText.short(room: "405", name: nil, place: "Edificio Central"), "405 · Central")
+        XCTAssertEqual(RoomText.short(room: nil, name: nil, place: "Sede Principal"), "Sin salón asignado")
         XCTAssertEqual(RoomText.text(room: "405", name: nil, place: nil), "Salón 405")
         XCTAssertEqual(RoomText.text(room: "405", name: nil, place: "Edificio Central"), "Salón 405 · Edificio Central")
         XCTAssertEqual(RoomText.text(room: "P2-A", name: "Sala de música", place: nil), "Sala de música")
