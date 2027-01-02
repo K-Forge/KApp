@@ -361,7 +361,7 @@ private struct ProfileHeader: View {
             .sensoryFeedback(.impact, trigger: tosses)
             .accessibilityLabel("Tu avatar")
             .accessibilityHint("Lo hace saltar")
-            // On the left: the figure's badge is on the right.
+            // Off the ring, so that it covers none of the drawing.
             .overlay(alignment: .bottomLeading) {
                 Button(action: onEditPhoto) {
                     Image(systemName: "pencil")
@@ -372,7 +372,7 @@ private struct ProfileHeader: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle())
-                .offset(x: -10, y: 10)
+                .offset(x: -19, y: 19)
                 .accessibilityLabel(photo.hasPhoto ? "Cambiar tu foto" : "Agregar tu foto")
                 .accessibilityIdentifier("profile-photo-button")
             }
