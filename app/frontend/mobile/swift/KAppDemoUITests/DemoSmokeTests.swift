@@ -274,6 +274,22 @@ final class DemoSmokeTests: XCTestCase {
         save(app, "student-Mapa-ficha")
     }
 
+    /// Mapa's search is a round glass until it is touched, and again once it is closed.
+    func testTheMapSearchOpensFromItsGlassAndGoesBackToIt() {
+        let app = launch(profile: "student")
+        signIn(app)
+        app.buttons["Mapa"].tap()
+        let glass = app.buttons["Buscar un salón, un lugar o un servicio"]
+        XCTAssertTrue(glass.waitForExistence(timeout: 20), "the glass is on the map")
+        XCTAssertFalse(app.textFields["Buscar un salón, un lugar o un servicio"].exists)
+        save(app, "student-Mapa-lupa")
+        glass.tap()
+        XCTAssertTrue(app.textFields["Buscar un salón, un lugar o un servicio"].waitForExistence(timeout: 10), "the field opens")
+        save(app, "student-Mapa-lupa-abierta")
+        app.buttons["Cerrar la búsqueda"].tap()
+        XCTAssertTrue(glass.waitForExistence(timeout: 10), "closing brings the glass back")
+    }
+
     private var cardOfTaller: String { "No exige otra materia antes" }
 
     /// The pan, the pinch, the double tap, the zoom buttons and the open card keep their own jobs now that a tap

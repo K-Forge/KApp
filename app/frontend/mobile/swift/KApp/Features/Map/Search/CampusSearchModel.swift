@@ -36,6 +36,14 @@ final class CampusSearchModel {
 
     func askForFocus() { focusRequests += 1 }
 
+    /// Counts the times the search was left for what it found: the field goes back to being a glass.
+    private(set) var closeRequests = 0
+
+    func close() {
+        clear()
+        closeRequests += 1
+    }
+
     private var focusesTaken = 0
 
     /// Whether a request is still unanswered, once: Mapa may be built after it was asked, and a later visit must not
