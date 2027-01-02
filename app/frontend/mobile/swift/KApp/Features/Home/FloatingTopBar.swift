@@ -14,6 +14,8 @@ struct FloatingTopBar: View {
     let initials: String
     let photo: CGImage?
     var role: ProfileRole?
+    var program: String?
+    var finished = false
     let onBell: () -> Void
     let onK: () -> Void
     let onAccount: () -> Void
@@ -45,7 +47,7 @@ struct FloatingTopBar: View {
 
     private var account: some View {
         Button(action: onAccount) {
-            ProfileAvatar(photo: photo, initials: initials, size: 48, role: role)
+            ProfileAvatar(photo: photo, initials: initials, size: 48, role: role, program: program, finished: finished)
                 .background(KColor.surface, in: Circle())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }

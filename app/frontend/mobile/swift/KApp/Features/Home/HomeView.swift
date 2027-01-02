@@ -69,7 +69,8 @@ struct HomeView: View {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
                 async let campus: Void = loadCampus()
-                _ = await (profile, day, campus)
+                async let semester: Void = loadSemester()
+                _ = await (profile, day, campus, semester)
             },
             map: campusMap(at: instant),
             topBar: { down in topBar(at: instant, down: down) }
@@ -109,6 +110,7 @@ struct HomeView: View {
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
+        .task { await loadSemester() }
         // Apart from everything else: Inicio never waits for the map.
         .task { if workspace.destinations.contains(.map) { await workspace.campus.load() } }
         .task {
@@ -176,7 +178,7 @@ struct HomeView: View {
         return FloatingTopBar(
             down: down, progress: text.progress, mood: KMood(state),
             moving: onScreen && scenePhase == .active && topSheet == nil, short: text.short, headline: text.headline,
-            initials: greeting.initials, photo: workspace.photo?.image, role: workspace.session.profileRole,
+            initials: greeting.initials, photo: workspace.photo?.image, role: workspace.session.profileRole, program: programName, finished: hasFinished,
             onBell: { topSheet = .alerts }, onK: { topSheet = .now }, onAccount: { topSheet = .account }
         )
     }
@@ -209,6 +211,19 @@ struct HomeView: View {
     private func afterSheet(_ then: @escaping () -> Void) {
         afterTopSheet = then
         topSheet = nil
+    }
+
+    private var programName: String? {
+        guard case .loaded(let profile) = workspace.profile else { return nil }
+        return profile.academic?.programName
+    }
+
+    /// Every credit of the plan passed, as the semáforo's summary says; false while it was not read.
+    private var hasFinished: Bool { workspace.semester.figures?.finished == true }
+
+    /// The summary, for a student only: nobody else has one.
+    private func loadSemester() async {
+        if workspace.destinations.contains(.semaphore) { await workspace.semester.load() }
     }
 
     private var accountName: String {

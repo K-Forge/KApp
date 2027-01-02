@@ -9,12 +9,16 @@ struct ProfileAvatar: View {
     var onBand = false
     /// With no photo, a figure of what the person is at the university, in place of their initials.
     var role: ProfileRole?
+    /// A student's programme, as the university names it; what the figure carries follows it.
+    var program: String?
+    /// A student with every course of the plan passed: then, and only then, the mortarboard.
+    var finished = false
 
     var body: some View {
         Group {
             if let photo {
                 Image(decorative: photo, scale: 1).resizable().scaledToFill()
-            } else if let badge = role.flatMap(Self.badge) {
+            } else if let badge = role.flatMap({ Self.badge($0, program: program, finished: finished) }) {
                 RoleFigure(badge: badge, size: size)
             } else if initials.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.45))
@@ -31,22 +35,47 @@ struct ProfileAvatar: View {
 }
 
 extension ProfileAvatar {
-    /// What the figure wears or carries: a mortarboard on its head for a student, a thing of the job beside it for the
-    /// others. Nil keeps the initials.
-    static func badge(_ role: ProfileRole) -> RoleBadge? {
+    /// What the figure wears or carries: for a student, the thing of their programme beside it, or nothing when the
+    /// programme is not known, and a mortarboard once every course is passed; for the others, a thing of the job. Nil
+    /// keeps the initials.
+    static func badge(_ role: ProfileRole, program: String? = nil, finished: Bool = false) -> RoleBadge? {
         switch role {
-        case .student: .cap
-        case .professor: .book
-        case .staff: .briefcase
-        case .guest, .unassigned: nil
+        case .student:
+            if finished { return .cap }
+            return program.flatMap(careerSymbol).map(RoleBadge.thing) ?? .plain
+        case .professor: return .thing("book.fill")
+        case .staff: return .thing("briefcase.fill")
+        case .guest, .unassigned: return nil
         }
+    }
+
+    /// The Konrad's programmes (konradlorenz.edu.co and docs/pensums) by what their names say, since only Sistemas'
+    /// code is known to be the university's. The order matters: the first that fits wins.
+    private static let careers: [(words: [String], symbol: String)] = [
+        (["seguridad y salud"], "cross.case.fill"),
+        (["negocios internacionales"], "globe.americas.fill"),
+        (["psicolog", "sexualidad", "trastornos"], "brain"),
+        (["datos", "artificial"], "cpu"),
+        (["sistemas"], "laptopcomputer"),
+        (["software", "desarrollo"], "chevron.left.forwardslash.chevron.right"),
+        (["industrial"], "gearshape.fill"),
+        (["matematic"], "function"),
+        (["marketing"], "megaphone.fill"),
+        (["administracion", "gerencia"], "chart.bar.fill"),
+    ]
+
+    static func careerSymbol(_ program: String) -> String? {
+        let name = program.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es_CO"))
+        return careers.first { career in career.words.contains { name.contains($0) } }?.symbol
     }
 }
 
 enum RoleBadge: Equatable {
     case cap
-    case book
-    case briefcase
+    /// The figure alone.
+    case plain
+    /// An SF Symbol beside the figure.
+    case thing(String)
 }
 
 /// A plain figure, neither man nor woman, with its role.
@@ -57,8 +86,8 @@ private struct RoleFigure: View {
     var body: some View {
         ZStack {
             RoleBust(cap: badge == .cap).frame(width: size, height: size)
-            if badge != .cap {
-                Image(systemName: badge == .book ? "book.fill" : "briefcase.fill")
+            if case .thing(let symbol) = badge {
+                Image(systemName: symbol)
                     .font(.system(size: size * 0.24))
                     .padding(size * 0.05)
                     .background(KColor.surface, in: Circle())
