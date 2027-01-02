@@ -127,6 +127,52 @@ struct CampusViewport: Equatable {
     }
 }
 
+/// Where the pointers to the buildings out of sight go: on the edge, as near as they can to the side their building
+/// is on, never over each other or over a control, and off the roofs in sight while there is room. Pure arithmetic.
+enum CampusPointers {
+    struct Wanted {
+        let code: String
+        /// Where the building falls, beyond the view.
+        let at: CGPoint
+        let size: CGSize
+    }
+
+    /// The buildings of which nothing is in sight.
+    static func outOfSight(_ geometry: CampusMapGeometry, frame: CampusFrame, in size: CGSize) -> [CampusMapGeometry.Shape] {
+        let view = CGRect(origin: .zero, size: size)
+        return geometry.buildings.filter { building in
+            let roof = CampusMapGeometry.box(building.rings.flatMap { $0 }.map { frame.place($0, in: size) })
+            return !view.intersects(roof)
+        }
+    }
+
+    static func chip(_ centre: CGPoint, _ size: CGSize) -> CGRect {
+        CGRect(x: centre.x - size.width / 2, y: centre.y - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// The middle of each pointer. One with no free place anywhere is left out.
+    static func place(_ wanted: [Wanted], in size: CGSize, blocked: [CGRect], roofs: [CGRect]) -> [String: CGPoint] {
+        var taken = blocked, placed: [String: CGPoint] = [:]
+        for one in wanted {
+            let low = CGPoint(x: one.size.width / 2 + 4, y: one.size.height / 2)
+            let high = CGPoint(x: max(size.width - low.x, low.x), y: max(size.height - one.size.height / 2 - 20, low.y))
+            let best = CGPoint(x: min(max(one.at.x, low.x), high.x), y: min(max(one.at.y, low.y), high.y))
+            var edge = [best]
+            for x in stride(from: low.x, through: high.x, by: 6) { edge += [CGPoint(x: x, y: low.y), CGPoint(x: x, y: high.y)] }
+            for y in stride(from: low.y, through: high.y, by: 6) { edge += [CGPoint(x: low.x, y: y), CGPoint(x: high.x, y: y)] }
+            let near = edge.sorted { hypot($0.x - best.x, $0.y - best.y) < hypot($1.x - best.x, $1.y - best.y) }
+            func free(_ point: CGPoint, of others: [CGRect]) -> Bool {
+                let box = chip(point, one.size).insetBy(dx: -2, dy: -2)
+                return !others.contains { $0.intersects(box) }
+            }
+            guard let spot = near.first(where: { free($0, of: taken + roofs) }) ?? near.first(where: { free($0, of: taken) }) else { continue }
+            placed[one.code] = spot
+            taken.append(chip(spot, one.size))
+        }
+        return placed
+    }
+}
+
 /// Mapa's view of the whole campus: drag it, pinch it, touch a building. The buildings' chips below say the same to
 /// whoever cannot see or pinch the drawing.
 struct CampusExplorer: View {
@@ -135,6 +181,8 @@ struct CampusExplorer: View {
     var buildings: [Building] = []
     /// "Ver pisos" of the chosen building.
     let onFloors: (String) -> Void
+    /// Called once the opening, all eight seen and then nearer, is over or cut.
+    let onOpened: () -> Void
 
     @State private var frame: CampusFrame?
     /// The frame as it was when a drag or a pinch began: each keeps its own, as both can happen at once.
@@ -145,12 +193,32 @@ struct CampusExplorer: View {
     @GestureState private var pinching = false
     @State private var chosen: String?
     @State private var cardHeight: CGFloat = 230
+    /// The whole campus is shown for a moment before coming nearer.
+    @State private var opening: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(geometry: CampusMapGeometry, buildings: [Building] = [], opens: Bool = false, onOpened: @escaping () -> Void = {}, onFloors: @escaping (String) -> Void) {
+        self.geometry = geometry
+        self.buildings = buildings
+        self.onOpened = onOpened
+        self.onFloors = onFloors
+        _opening = State(initialValue: opens)
+    }
+
+    /// The building with the most floors: where a zoom goes when nothing is chosen.
+    private var main: String? { BuildingShortcuts.ordered(buildings).first?.code }
+
+    /// Towards the chosen one, else the main one while it is in sight, else whatever is nearest.
+    private func anchor(_ shown: CampusFrame, _ size: CGSize) -> String? {
+        if let chosen { return chosen }
+        let gone = CampusPointers.outOfSight(geometry, frame: shown, in: size).map(\.code)
+        return main.flatMap { gone.contains($0) ? nil : $0 }
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let viewport = CampusViewport(geometry, size: proxy.size)
-            let shown = frame ?? viewport.home
+            let shown = frame ?? (opening && !reduceMotion ? viewport.full : viewport.home)
             // No name goes under the credit and the bar at the foot.
             CampusMapCanvas(
                 geometry: geometry, focus: CampusMapFocus(target: chosen, color: "#D51A65"), frame: shown,
@@ -159,6 +227,7 @@ struct CampusExplorer: View {
                 .equatable()
                 .contentShape(Rectangle())
                 .onTapGesture { point in
+                    opened()
                     withAnimation(reduceMotion ? nil : .snappy) {
                         chosen = CampusViewport.building(at: point, in: proxy.size, frame: shown, of: geometry)
                     }
@@ -167,6 +236,7 @@ struct CampusExplorer: View {
                     DragGesture(minimumDistance: 6)
                         .updating($dragging) { _, held, _ in held = true }
                         .onChanged { drag in
+                            opened()
                             let start = dragStart ?? shown
                             dragStart = start
                             let from = CampusFrame(x: start.x, y: start.y, side: shown.side)
@@ -177,10 +247,11 @@ struct CampusExplorer: View {
                     MagnifyGesture()
                         .updating($pinching) { _, held, _ in held = true }
                         .onChanged { pinch in
+                            opened()
                             let start = pinchStart ?? shown
                             pinchStart = start
                             let from = CampusFrame(x: shown.x, y: shown.y, side: start.side)
-                            frame = viewport.zoomed(from, by: pinch.magnification, toward: chosen)
+                            frame = viewport.zoomed(from, by: pinch.magnification, toward: anchor(shown, proxy.size))
                         }
                 )
                 .onChange(of: dragging) { _, held in if !held { dragStart = nil } }
@@ -193,7 +264,7 @@ struct CampusExplorer: View {
                 .overlay(alignment: .bottomTrailing) {
                     if chosen == nil {
                         VStack(spacing: 8) {
-                            zoomButton("plus", "Acercar") { move(to: viewport.zoomed(shown, by: 1.5)) }
+                            zoomButton("plus", "Acercar") { move(to: viewport.zoomed(shown, by: 1.5, toward: anchor(shown, proxy.size))) }
                             zoomButton("minus", "Alejar") { move(to: viewport.zoomed(shown, by: 1 / 1.5)) }
                         }
                         .padding(12)
@@ -218,6 +289,20 @@ struct CampusExplorer: View {
             .padding(.bottom, 6)
         }
         .sensoryFeedback(.selection, trigger: chosen)
+        .task {
+            guard opening else { return }
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled, opening else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) { opening = false }
+            onOpened()
+        }
+    }
+
+    /// A touch cuts the opening short.
+    private func opened() {
+        guard opening else { return }
+        opening = false
+        onOpened()
     }
 
     private func reveal(_ code: String?, _ viewport: CampusViewport, _ shown: CampusFrame, _ size: CGSize) {
@@ -227,34 +312,50 @@ struct CampusExplorer: View {
 
     /// The buildings out of sight, each pointed at from the edge it lies beyond.
     private func pointers(_ shown: CampusFrame, in size: CGSize) -> some View {
-        let sight = CGRect(origin: .zero, size: size)
+        let gone = CampusPointers.outOfSight(geometry, frame: shown, in: size)
+        let font = KFont.uiFont(size: 11, weight: .semibold)
+        let wanted = gone.map { building in
+            let name = CampusIdentity.bundled.name(building.code, else: building.name) as NSString
+            return CampusPointers.Wanted(
+                code: building.code,
+                at: shown.place(CGPoint(x: building.bounds.midX, y: building.bounds.midY), in: size),
+                // The arrow, the gap and the air at both ends.
+                size: CGSize(width: ceil(name.size(withAttributes: [.font: font]).width) + 40, height: 44)
+            )
+        }
+        // The card of a chosen building, or else the zoom's buttons.
+        let control = chosen == nil
+            ? CGRect(x: size.width - 62, y: size.height - 140, width: 62, height: 140)
+            : CGRect(x: 0, y: size.height - cardHeight - 30, width: size.width, height: cardHeight + 30)
+        let out = Set(gone.map(\.code))
+        let roofs = geometry.buildings.filter { !out.contains($0.code) }
+            .map { CampusMapGeometry.box($0.rings.flatMap { $0 }.map { shown.place($0, in: size) }) }
+        let spots = CampusPointers.place(wanted, in: size, blocked: [control], roofs: roofs)
         return ZStack {
-            ForEach(geometry.buildings, id: \.code) { building in
-                let at = shown.place(CGPoint(x: building.bounds.midX, y: building.bounds.midY), in: size)
-                if !sight.contains(at) {
-                    let identity = CampusIdentity.bundled.of(building.code)
-                    let edge = CGPoint(x: min(max(at.x, 66), size.width - 66), y: min(max(at.y, 22), size.height - 48))
-                    Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = building.code } } label: {
+            ForEach(wanted, id: \.code) { one in
+                if let spot = spots[one.code], let building = geometry.building(one.code) {
+                    let identity = CampusIdentity.bundled.of(one.code)
+                    Button { opened(); withAnimation(reduceMotion ? nil : .snappy) { chosen = one.code } } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "location.north.fill")
-                                .rotationEffect(.radians(atan2(at.x - edge.x, edge.y - at.y)))
-                            Text(CampusIdentity.bundled.name(building.code, else: building.name)).lineLimit(1)
+                                .rotationEffect(.radians(atan2(one.at.x - spot.x, spot.y - one.at.y)))
+                            Text(CampusIdentity.bundled.name(one.code, else: building.name)).lineLimit(1)
                         }
                         .font(KFont.fixed(11, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
+                        .frame(width: one.size.width - 6, height: 30)
                         .background(identity.color, in: Capsule())
-                        .frame(minHeight: 44)
+                        .frame(width: one.size.width, height: one.size.height)
                     }
                     .buttonStyle(PressStyle())
-                    .position(edge)
+                    .position(spot)
                 }
             }
         }
     }
 
     private func move(to next: CampusFrame) {
+        opened()
         withAnimation(reduceMotion ? nil : .snappy) { frame = next }
     }
 

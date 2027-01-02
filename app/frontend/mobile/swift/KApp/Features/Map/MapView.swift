@@ -80,7 +80,7 @@ struct MapView: View {
                             .padding(.horizontal, KMetrics.screenPadding).padding(.top, 8)
                     }
                     if showsCampus, let geometry = campus?.geometry {
-                        CampusExplorer(geometry: geometry, buildings: all) { enter($0) }
+                        CampusExplorer(geometry: geometry, buildings: all, opens: !model.campusOpened, onOpened: { model.campusOpened = true }) { enter($0) }
                             .transition(.opacity)
                         if !searching {
                             BuildingShortcuts(buildings: all) { enter($0) }.padding(.top, 8)

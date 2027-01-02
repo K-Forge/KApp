@@ -77,6 +77,8 @@ final class MapModel {
 
     /// The whole campus instead of a floor: what Mapa opens on. Going to a place turns it off.
     var showsCampus = true
+    /// The campus has already made its opening in this session.
+    var campusOpened = false
     /// The floors read in this session, so the ride between floors draws the ones already seen.
     private(set) var seen: [String: FloorPlan] = [:]
 
