@@ -462,7 +462,10 @@ final class DemoSmokeTests: XCTestCase {
         XCTAssertTrue(text(app, "Reporte enviado").waitForExistence(timeout: 20), "the report is sent")
         save(app, "student-ReportarDano-enviado")
         app.buttons["Cerrar"].firstMatch.tap()
-        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20), "the new report is in the floor's list")
+        // Told apart: a sheet that stayed up and a list that lost the report look the same from the list's side.
+        XCTAssertTrue(app.buttons["Ver mis reportes"].waitForNonExistence(timeout: 20), "the sheet closes with Cerrar")
+        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20),
+                      "the new report is in the floor's list; on screen: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
         save(app, "student-ReportarDano-lista-con-el-nuevo")
 
         // Mis reportes: the new report waits for maintenance and, being alone on it, can be withdrawn.
