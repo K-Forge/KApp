@@ -226,9 +226,10 @@
           "name": "Hall de las escaleras y los ascensores",
           "color": "#5B8DEF",
           "placed": true,
-          "path": [[810, 780], [1154, 780], [1154, 727]],
-          "why": "The hall the P2 RS draws open between the main stair, the lifts, the toilets and the library's double door; the PE's green route crosses it to the main stair."
+          "path": [[340, 680], [340, 780], [1154, 780], [1154, 727]],
+          "why": "The hall Brian left open in his sketch, from the north stair to the main stair, between the lifts, the toilets and the library; the PE's green route runs along it."
         },
+        {"code": "PAS-AUDITORIO-P2", "name": "Pasillo al auditorio", "color": "#5B8DEF", "placed": true, "path": [[1154, 780], [1664, 780]], "why": "Brian's sketch of the second floor: the \"Pasillo auditorio 2° Piso\", from the main stair to the gallery."},
         {
           "code": "PAS-ASCENSORES-P2",
           "name": "Paso a los ascensores",
@@ -266,6 +267,7 @@
         }
       ],
       "drop": {
+        "P2-22": "Brian's sketch of the second floor: this box is the two toilets, drawn instead from ec-p2-boceto.json.",
         "P2-16": "The plan paints the auditorium's whole silhouette on the second floor. Brian: the hall rises through both floors, and only the gallery of seats along the Carrera 9 Bis is up here; that is drawn instead."
       }
     }
