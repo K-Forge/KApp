@@ -118,7 +118,7 @@ struct TodayStrip: View {
                         }
                         .padding(.top, 4)
                         // An offset takes no room of its own: without a height the scroll view cuts the events off.
-                    .frame(width: max(layout.width, proxy.size.width), height: events.isEmpty ? nil : 70 + Self.laneHeight, alignment: .topLeading)
+                        .frame(width: max(layout.width, proxy.size.width), height: events.isEmpty ? nil : 70 + Self.laneHeight, alignment: .topLeading)
                         .contentShape(Rectangle())
                         .coordinateSpace(.named(Self.space))
                         // Held first, so that a swipe still scrolls the strip and the page.
