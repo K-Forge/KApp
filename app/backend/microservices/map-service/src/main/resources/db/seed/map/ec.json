@@ -1907,6 +1907,42 @@
       "width": 2400,
       "height": 2320,
       "top": "EAST",
+      "corridors": [
+        {
+          "code": "PAS-HALL-P2",
+          "name": "Hall de las escaleras y los ascensores",
+          "color": "#5B8DEF",
+          "path": [
+            {
+              "x": 810,
+              "y": 780
+            },
+            {
+              "x": 1154,
+              "y": 780
+            },
+            {
+              "x": 1154,
+              "y": 727
+            }
+          ]
+        },
+        {
+          "code": "PAS-ASCENSORES-P2",
+          "name": "Paso a los ascensores",
+          "color": "#5B8DEF",
+          "path": [
+            {
+              "x": 969,
+              "y": 727
+            },
+            {
+              "x": 969,
+              "y": 826
+            }
+          ]
+        }
+      ],
       "spaces": [
         {
           "code": "201",
