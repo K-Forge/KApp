@@ -22,16 +22,7 @@ struct BrandBand<Trailing: View>: View {
     static var contentHeight: CGFloat { 80 }
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(KColor.crestTile)
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image("KonradLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                )
-                .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+            BandCrest()
 
             Text(title)
                 .font(KType.bandTitle)
@@ -57,6 +48,17 @@ extension BrandBand where Trailing == EmptyView {
     }
 }
 
+/// The university's crest on its tile, as every band has it.
+struct BandCrest: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(KColor.crestTile)
+            .frame(width: 40, height: 40)
+            .overlay(Image("KonradLogo").resizable().scaledToFit().frame(width: 30, height: 30))
+            .accessibilityLabel("Escudo de la Fundación Universitaria Konrad Lorenz")
+    }
+}
+
 /// A screen behind the bar: the band, the content climbing into it, pull to refresh, and room at
 /// the bottom so the floating bar never covers the last row.
 ///
@@ -69,8 +71,6 @@ struct BandScreen<Trailing: View, Content: View>: View {
     let onRefresh: () async -> Void
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
-    /// A screen's own band in place of the one with its name; it is given the height of the status bar.
-    var ownBand: ((CGFloat) -> AnyView)?
     @Environment(\.barScroll) private var barScroll
 
     init(
@@ -87,11 +87,7 @@ struct BandScreen<Trailing: View, Content: View>: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    if let ownBand {
-                        ownBand(proxy.safeAreaInsets.top)
-                    } else {
-                        BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
-                    }
+                    BrandBand(title: title, topInset: proxy.safeAreaInsets.top, trailing: trailing)
                     VStack(alignment: .leading, spacing: 0) {
                         content()
                     }
@@ -105,15 +101,6 @@ struct BandScreen<Trailing: View, Content: View>: View {
             .refreshable { await onRefresh() }
             .background(KColor.background)
         }
-    }
-}
-
-extension BandScreen {
-    /// The same screen under a band of its own.
-    func band<Band: View>(@ViewBuilder _ band: @escaping (_ topInset: CGFloat) -> Band) -> Self {
-        var copy = self
-        copy.ownBand = { AnyView(band($0)) }
-        return copy
     }
 }
 

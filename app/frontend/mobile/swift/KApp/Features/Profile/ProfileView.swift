@@ -9,6 +9,10 @@ struct ProfileView: View {
     let onSignOut: () -> Void
 
     @State private var confirmingSignOut = false
+    /// The header shrinks once the screen is read further down.
+    @State private var headerCollapsed = false
+    @Environment(\.barScroll) private var barScroll
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editingPhoto = false
 
     /// Where what the card says comes from, and where a mistake is fixed: the same as Android's.
@@ -23,64 +27,101 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        BandScreen(title: "Perfil", onRefresh: workspace.reloadProfile) {
-            switch workspace.profile {
-            case .loaded(let profile):
-                if let readAt = workspace.profileSavedAt {
-                    StaleBanner(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar)
-                        .padding(.bottom, 12)
-                }
-                if profile.academic != nil || workspace.session.profileRole == .unassigned {
-                    ProfileCard(profile: profile, role: workspace.session.profileRole)
-                        .risesIn()
-                }
-                WhereFrom(text: Self.whereFrom(hasAcademic: profile.academic != nil), hasAcademic: profile.academic != nil)
-                    .padding(.top, 4)
-            case .failed(let error):
-                FailureCard(error: error) {
-                    Task { await workspace.reloadProfile() }
-                }
-            case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 32)
-                    .task { await workspace.reloadProfile() }
-            case .none:
-                EmptyView()
-            }
-
-            AppearanceCard()
-                .padding(.top, 16)
-                .risesIn(1)
-
+        GeometryReader { proxy in
+            let top = proxy.safeAreaInsets.top
+            // With very large letter the whole person would leave no room under it: then it scrolls with the rest.
+            let pinned = !typeSize.isAccessibilitySize
             VStack(spacing: 0) {
-                // With three screens or fewer there is nothing to take out, but the order can still change.
-                if workspace.destinations.count > 1 {
-                    ActionRow(title: "Personalizar la barra", systemImage: "slider.horizontal.3", leads: true) {
-                        workspace.editingBar = true
+                if pinned { header(top, collapsed: $headerCollapsed) }
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if !pinned { header(top, collapsed: .constant(false)) }
+                        VStack(alignment: .leading, spacing: 0) {
+                            content
+                        }
+                        .padding(.horizontal, KMetrics.screenPadding)
+                        .padding(.top, 16)
+                        .padding(.bottom, KMetrics.barContentPadding)
                     }
-                    Divider().padding(.leading, 60)
+                    .background { ScrollWatcher { scrolled($0) } }
                 }
-                ActionRow(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right", tint: KColor.error) {
-                    confirmingSignOut = true
-                }
+                .refreshable { await workspace.reloadProfile() }
             }
-            .kCard(elevated: true)
-            .padding(.top, 16)
-            .risesIn(2)
+            .frame(width: proxy.size.width, height: proxy.size.height + top, alignment: .top)
+            .ignoresSafeArea(edges: .top)
         }
-        .band { topInset in
-            ProfileHeader(
-                topInset: topInset, profile: loadedProfile, role: workspace.session.profileRole,
-                photo: workspace.photo
-            ) { editingPhoto = true }
-        }
+        .background(KColor.background)
         .sheet(isPresented: $editingPhoto, onDismiss: { workspace.photo?.closed() }) {
             if let photo = workspace.photo, case .loaded(let profile) = workspace.profile {
                 ProfilePhotoSheet(model: photo, initials: Greeting(profile).initials) { editingPhoto = false }
             }
         }
-        .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
+    }
+
+    private func header(_ topInset: CGFloat, collapsed: Binding<Bool>) -> some View {
+        ProfileHeader(
+            topInset: topInset, profile: loadedProfile, role: workspace.session.profileRole,
+            photo: workspace.photo, collapsed: collapsed
+        ) { editingPhoto = true }
+    }
+
+    /// The header shrinks as soon as the person reads further down, and opens again when they pull from the top.
+    private func scrolled(_ scroll: BarScroll) {
+        barScroll(scroll)
+        guard scroll.interacting else { return }
+        if scroll.offset > 24 {
+            headerCollapsed = true
+        } else if scroll.offset < -24 {
+            headerCollapsed = false
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch workspace.profile {
+        case .loaded(let profile):
+            if let readAt = workspace.profileSavedAt {
+                StaleBanner(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar)
+                    .padding(.bottom, 12)
+            }
+            if profile.academic != nil || workspace.session.profileRole == .unassigned {
+                ProfileCard(profile: profile, role: workspace.session.profileRole)
+                    .risesIn()
+            }
+            WhereFrom(text: Self.whereFrom(hasAcademic: profile.academic != nil), hasAcademic: profile.academic != nil)
+                .padding(.top, 4)
+        case .failed(let error):
+            FailureCard(error: error) {
+                Task { await workspace.reloadProfile() }
+            }
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 32)
+                .task { await workspace.reloadProfile() }
+        case .none:
+            EmptyView()
+        }
+
+        AppearanceCard()
+            .padding(.top, 16)
+            .risesIn(1)
+
+        VStack(spacing: 0) {
+            // With three screens or fewer there is nothing to take out, but the order can still change.
+            if workspace.destinations.count > 1 {
+                ActionRow(title: "Personalizar la barra", systemImage: "slider.horizontal.3", leads: true) {
+                    workspace.editingBar = true
+                }
+                Divider().padding(.leading, 60)
+            }
+            ActionRow(title: "Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right", tint: KColor.error) {
+                confirmingSignOut = true
+            }
+            .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
+        }
+        .kCard(elevated: true)
+        .padding(.top, 16)
+        .risesIn(2)
     }
 }
 
@@ -228,6 +269,7 @@ private struct ProfileHeader: View {
     let role: ProfileRole?
     /// Nil for a visitor and where the build has no store: no photo, and no way to add one.
     let photo: ProfilePhotoModel?
+    @Binding var collapsed: Bool
     let onEditPhoto: () -> Void
 
     @State private var tosses = 0
@@ -238,12 +280,26 @@ private struct ProfileHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Perfil")
-                .font(KType.bandTitle)
-                .tracking(-0.4)
-                .foregroundStyle(.white)
-                .accessibilityAddTraits(.isHeader)
-            if let profile {
+            HStack(spacing: 12) {
+                BandCrest()
+                if collapsed, let profile {
+                    ProfileAvatar(photo: photo?.image, initials: Greeting(profile).initials, size: 36, onBand: true)
+                        .accessibilityHidden(true)
+                }
+                // Shrunk, the person's name takes the screen's.
+                Text(collapsed ? profile?.fullName ?? "Perfil" : "Perfil")
+                    .font(collapsed ? KType.subject : KType.bandTitle)
+                    .tracking(-0.4)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityAction { collapsed = false }
+            }
+            .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { collapsed = false }
+            if let profile, !collapsed {
                 // The face beside the name; above it when the letter is large.
                 let layout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
@@ -252,13 +308,16 @@ private struct ProfileHeader: View {
                     avatar(profile)
                     identity(profile)
                 }
+                .transition(.opacity)
             }
         }
         .padding(.horizontal, KMetrics.screenPadding)
-        .padding(.top, topInset + 8)
-        .padding(.bottom, KMetrics.cardOverlap + 16)
+        .padding(.top, topInset + 4)
+        .padding(.bottom, collapsed ? 8 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KColor.brand)
+        .clipped()
+        .animation(reduceMotion ? nil : .snappy, value: collapsed)
     }
 
     @ViewBuilder private func avatar(_ profile: UserProfile) -> some View {
@@ -325,6 +384,7 @@ private struct ProfileHeader: View {
                     .background(role == .unassigned ? Color.white : Color.white.opacity(0.18))
                     .clipShape(Capsule())
                     .padding(.top, 2)
+                    .accessibilityIdentifier("profile-role")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
