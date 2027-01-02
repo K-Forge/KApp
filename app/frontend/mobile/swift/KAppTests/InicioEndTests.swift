@@ -23,6 +23,12 @@ final class InicioEndTests: XCTestCase {
         XCTAssertEqual(room(1190, blocks: []), 0)
     }
 
+    func testTheVeilCoversTheWholeKInBothSizes() {
+        let inset: CGFloat = 62
+        XCTAssertGreaterThan(TopVeil.solid(inset), inset + FloatingTopBar.top + FloatingTopBar.smallK)
+        XCTAssertGreaterThan(TopVeil.solid(inset, large: true), inset + FloatingTopBar.top + FloatingTopBar.largeK)
+    }
+
     func testTheNextBlockIsNotLeftCutEither() {
         // Hiding the first one brings the second to the line, so the page goes up for both.
         let next = CGRect(x: 16, y: 560, width: 360, height: 40)
