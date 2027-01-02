@@ -57,11 +57,12 @@ struct CampusViewport: Equatable {
     }
 }
 
-/// Mapa's view of the whole campus: drag it, pinch it, touch a building. The buildings' chips above say the same to
+/// Mapa's view of the whole campus: drag it, pinch it, touch a building. The buildings' chips below say the same to
 /// whoever cannot see or pinch the drawing.
 struct CampusExplorer: View {
     let geometry: CampusMapGeometry
-    var bottomInset: CGFloat = 0
+    /// What the buildings are, for their address and floors; the drawing only has their shapes.
+    var buildings: [Building] = []
     /// "Ver pisos" of the chosen building.
     let onFloors: (String) -> Void
 
@@ -82,7 +83,7 @@ struct CampusExplorer: View {
             // No name goes under the credit and the bar at the foot.
             CampusMapCanvas(
                 geometry: geometry, focus: CampusMapFocus(target: chosen, color: "#D51A65"), frame: shown,
-                fades: EdgeInsets(top: 0, leading: 0, bottom: bottomInset + 56, trailing: 0), named: true
+                fades: EdgeInsets(top: 0, leading: 0, bottom: 24, trailing: 0), named: true
             )
                 .equatable()
                 .contentShape(Rectangle())
@@ -115,7 +116,7 @@ struct CampusExplorer: View {
                 .onChange(of: pinching) { _, held in if !held { pinchStart = nil } }
                 .accessibilityElement()
                 .accessibilityLabel("Mapa del campus")
-                .accessibilityHint("Elige un edificio en los botones de arriba")
+                .accessibilityHint("Elige un edificio en los botones de abajo")
                 .accessibilityAddTraits(.isImage)
         }
         .clipped()
@@ -134,7 +135,7 @@ struct CampusExplorer: View {
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, KMetrics.screenPadding)
-            .padding(.bottom, bottomInset + 8)
+            .padding(.bottom, 6)
         }
         .sensoryFeedback(.selection, trigger: chosen)
     }
@@ -157,14 +158,81 @@ struct CampusExplorer: View {
     }
 
     private func card(_ building: CampusMapGeometry.Shape) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(building.name).font(KType.section).foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
+        let identity = CampusIdentity.bundled.of(building.code)
+        let known = buildings.first { $0.code == building.code }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                BuildingMark(identity: identity, size: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(building.name).font(KType.section).foregroundStyle(KColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(identity.use).font(KType.meta).foregroundStyle(KColor.textSoft)
+                    if let known {
+                        Text(BuildingText.detailLines(known).joined(separator: " · ")).font(KType.meta).foregroundStyle(KColor.textSoft)
+                    }
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(identity.services, id: \.name) { service in
+                        VStack(spacing: 4) {
+                            Image(systemName: service.symbol).font(.system(size: 18)).foregroundStyle(identity.color)
+                                .frame(height: 22).accessibilityHidden(true)
+                            Text(service.name).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
+                        }
+                    }
+                }
+            }
             PrimaryButton(title: "Ver pisos", systemImage: "square.stack.3d.up") { onFloors(building.code) }
         }
         .padding(KMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .kCard(elevated: true)
         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// A building's sign: its symbol on its colour.
+struct BuildingMark: View {
+    let identity: CampusIdentity.Building
+    var size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: identity.symbol)
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(identity.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The campus's buildings in a row, each with its sign: the key to the drawing's colours and a way in for whoever
+/// does not touch it.
+struct BuildingShortcuts: View {
+    let buildings: [Building]
+    let onChoose: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(buildings) { building in
+                    let identity = CampusIdentity.bundled.of(building.code)
+                    Button { onChoose(building.code) } label: {
+                        HStack(spacing: 8) {
+                            BuildingMark(identity: identity)
+                            Text(CampusIdentity.bundled.name(building.code, else: building.name))
+                                .font(KType.body).foregroundStyle(KColor.text)
+                        }
+                        .padding(.leading, 8).padding(.trailing, 14)
+                        .frame(minHeight: 44)
+                        .background(KColor.surface, in: Capsule())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel(BuildingText.menuTitle(building))
+                }
+            }
+            .padding(.horizontal, KMetrics.screenPadding)
+        }
     }
 }

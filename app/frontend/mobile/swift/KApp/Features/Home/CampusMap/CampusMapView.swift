@@ -48,6 +48,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     var fades = EdgeInsets()
     /// Mapa's campus: the university's buildings stand out and carry their names. Inicio lights only the one that matters.
     var named = false
+    private static let road = KColor.dynamic(light: 0xFBF8FC, dark: 0x120C17)
 
     nonisolated static func == (a: CampusMapCanvas, b: CampusMapCanvas) -> Bool {
         MainActor.assumeIsolated { a.frame == b.frame && a.focus == b.focus && a.covered == b.covered && a.fades == b.fades && a.named == b.named && a.geometry == b.geometry }
@@ -61,7 +62,6 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     static let ground = KColor.dynamic(light: 0xE9E1EE, dark: 0x1D1424)
     private static let block = KColor.dynamic(light: 0xDBD0E2, dark: 0x2B1D35)
     private static let building = KColor.dynamic(light: 0xB9A6C6, dark: 0x513A60)
-    private static let university = KColor.dynamic(light: 0x6E3F85, dark: 0xA97BC0)
 
     var body: some View {
         Canvas { context, size in
@@ -69,15 +69,20 @@ struct CampusMapCanvas: View, Animatable, Equatable {
             // Everything is laid out in what is left below the covered top, and drawn past it.
             context.translateBy(x: 0, y: covered)
             let size = CGSize(width: size.width, height: max(size.height - covered, 1))
+            if named { context.fill(path(geometry.roadways, size), with: .color(Self.road)) }
             context.fill(path(geometry.blocks, size), with: .color(Self.block))
             for shape in geometry.buildings {
                 let lit = shape.code == focus.target
-                context.fill(path(shape.rings, size), with: .color(lit ? Color(apiHex: focus.color) : named ? Self.university : Self.building))
+                // Mapa gives each building its own colour, and the others step back from the chosen one.
+                let own = CampusIdentity.bundled.of(shape.code).color.opacity(focus.target == nil || lit ? 1 : 0.5)
+                context.fill(path(shape.rings, size), with: .color(named ? own : lit ? Color(apiHex: focus.color) : Self.building))
                 // An outline in the text ink: a pale course colour would otherwise melt into the ground.
-                if lit { context.stroke(path(shape.rings, size), with: .color(KColor.text.opacity(0.55)), lineWidth: 1) }
+                if lit { context.stroke(path(shape.rings, size), with: .color(KColor.text.opacity(0.55)), lineWidth: named ? 2.5 : 1) }
             }
             if named {
-                names(in: &context, size: size)
+                badges(in: &context, size: size)
+                let taken = names(in: &context, size: size)
+                streets(in: &context, size: size, clearOf: taken)
             } else if let target = geometry.building(focus.target) {
                 let end = frame.place(CGPoint(x: target.bounds.midX, y: target.bounds.midY), in: size)
                 let origin = geometry.building(focus.origin)
@@ -137,8 +142,9 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     }
 
     /// Every building's name, placed all at once (`CampusMapLabels.layout`), the chosen one's first and then the
-    /// biggest roofs': should the view be too small for them all, the last ones are the ones left to the chips above.
-    private func names(in context: inout GraphicsContext, size: CGSize) {
+    /// biggest roofs': should the view be too small for them all, the last ones are the ones left to the chips below.
+    /// It answers where they went.
+    private func names(in context: inout GraphicsContext, size: CGSize) -> [CGRect] {
         let bounds = CGRect(x: 2, y: fades.top + 2, width: size.width - 4, height: max(size.height - fades.top - fades.bottom - 4, 1))
         let roofs = geometry.buildings.map { (shape: $0, roof: screen($0, size)) }
             .filter { bounds.intersects($0.roof) }
@@ -146,7 +152,9 @@ struct CampusMapCanvas: View, Animatable, Equatable {
                 let first = $0.shape.code == focus.target, second = $1.shape.code == focus.target
                 return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
             }
-        let texts = roofs.map { resolve($0.shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height)) }
+        let texts = roofs.map {
+            resolve(CampusIdentity.bundled.name($0.shape.code, else: $0.shape.name), in: context, size: CGSize(width: size.width * 0.55, height: size.height))
+        }
         let places = CampusMapLabels.layout(zip(roofs, texts).map { CampusMapLabels.Named(roof: $0.roof, text: $1.size) }, in: bounds)
         // Every line under every name.
         for leader in places.compactMap({ $0?.line }) {
@@ -157,6 +165,50 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         }
         for (text, place) in zip(texts, places) {
             if let place { draw(text.text, in: place.box, &context) }
+        }
+        return places.compactMap { $0.map { CampusMapLabels.chip($0.box) } } + roofs.map(\.roof)
+    }
+
+    /// On each roof, the building's symbol; near enough, the symbols of what is found inside.
+    private func badges(in context: inout GraphicsContext, size: CGSize) {
+        for shape in geometry.buildings {
+            let roof = screen(shape, size)
+            let identity = CampusIdentity.bundled.of(shape.code)
+            let side: CGFloat = min(min(roof.width, roof.height) * 0.6, 20)
+            guard side >= 8 else { continue }
+            let all = identity.services.map(\.symbol)
+            let row = CGFloat(all.count) * (side + 6)
+            let symbols = min(roof.width, roof.height) >= 56 && row <= roof.width ? all : [identity.symbol]
+            var x = roof.midX - CGFloat(symbols.count - 1) * (side + 6) / 2
+            for symbol in symbols {
+                var image = context.resolve(Image(systemName: symbol))
+                image.shading = .color(.white)
+                let scale = side / max(image.size.width, image.size.height, 1)
+                let fitted = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                context.draw(image, in: CGRect(x: x - fitted.width / 2, y: roof.midY - fitted.height / 2, width: fitted.width, height: fitted.height))
+                x += side + 6
+            }
+        }
+    }
+
+    /// Small and quiet, along the street, only where no building or name is.
+    private func streets(in context: inout GraphicsContext, size: CGSize, clearOf taken: [CGRect]) {
+        let campus = CampusMapGeometry.box(geometry.buildings.flatMap { $0.rings.flatMap { $0 } })
+        // Seen whole, the streets by the university; from nearer, all of them.
+        let near = frame.side > max(campus.width, campus.height) * 0.75 ? campus.insetBy(dx: -45, dy: -45) : nil
+        var used = taken
+        for street in CampusStreets.written(geometry.streets, frame: frame, in: size, near: near) {
+            let text = context.resolve(Text(street.text).font(KFont.fixed(9, weight: .medium)).foregroundStyle(KColor.textSoft))
+            let measured = text.measure(in: CGSize(width: 120, height: 20))
+            let turned = CGRect(x: -measured.width / 2, y: -measured.height / 2, width: measured.width, height: measured.height)
+                .applying(CGAffineTransform(rotationAngle: street.angle))
+                .offsetBy(dx: street.centre.x, dy: street.centre.y)
+            guard !used.contains(where: { $0.intersects(turned) }) else { continue }
+            used.append(turned)
+            var tilted = context
+            tilted.translateBy(x: street.centre.x, y: street.centre.y)
+            tilted.rotate(by: .radians(street.angle))
+            tilted.draw(text, at: .zero)
         }
     }
 
