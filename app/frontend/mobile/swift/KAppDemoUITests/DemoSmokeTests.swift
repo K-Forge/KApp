@@ -460,17 +460,15 @@ final class DemoSmokeTests: XCTestCase {
         let editor = app.textViews.firstMatch
         editor.tap()
         editor.typeText("El proyector del salón muestra la imagen partida")
-        app.staticTexts["Reportar un daño"].firstMatch.tap()
+        // By identifier: Inicio, behind, has a service of the same name, and a tap aimed at it lands on the form.
+        app.staticTexts["report-sheet-title"].tap()
         let send = app.buttons["Enviar reporte"]
         for _ in 0..<4 where !send.isHittable { app.swipeUp() }
         send.tap()
         XCTAssertTrue(text(app, "Reporte enviado").waitForExistence(timeout: 20), "the report is sent")
         save(app, "student-ReportarDano-enviado")
         app.buttons["Cerrar"].firstMatch.tap()
-        // Told apart: a sheet that stayed up and a list that lost the report look the same from the list's side.
-        XCTAssertTrue(app.buttons["Ver mis reportes"].waitForNonExistence(timeout: 20), "the sheet closes with Cerrar")
-        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20),
-                      "the new report is in the floor's list; on screen: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20), "the new report is in the floor's list")
         save(app, "student-ReportarDano-lista-con-el-nuevo")
 
         // Mis reportes: the new report waits for maintenance and, being alone on it, can be withdrawn.

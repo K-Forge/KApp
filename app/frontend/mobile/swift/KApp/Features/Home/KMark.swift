@@ -68,22 +68,32 @@ struct KPose: Equatable {
     }
 }
 
-/// The walk of "time to leave": three footprints going up, left and right in turn, each lit as it is stepped and
-/// fading behind. In the hundred by hundred square of the drawing.
+/// The walk of "time to leave": two footprints, seen from above by somebody walking up with them. The ground slides
+/// down: a print comes in at the top, goes by and leaves at the bottom while the other foot's comes in. In the hundred
+/// by hundred square of the drawing.
 enum KSteps {
-    /// Where each print falls, the first one lowest, and how much its toes turn out.
-    static let prints: [(x: Double, y: Double, degrees: Double)] = [(40, 69, -10), (61, 50, 10), (40, 31, -10)]
-    /// A whole walk of the three.
-    static let period = 1.5
-    static let faintest = 0.18
+    struct Print: Equatable {
+        var x: Double
+        var y: Double
+        var degrees: Double
+        var opacity: Double
+    }
 
-    /// How strongly the print `index` shows, `time` seconds after the walk started: full when stepped on, then fading
-    /// until its next turn. `nil` time is the walk standing still, every print in sight.
-    static func opacity(_ index: Int, at time: TimeInterval?) -> Double {
-        guard let time else { return 1 }
-        let turns = time / period * Double(prints.count) - Double(index)
-        let since = turns - (turns / Double(prints.count)).rounded(.down) * Double(prints.count)
-        return max(1 - since / Double(prints.count), faintest)
+    /// How long a print takes from coming in to leaving.
+    static let period = 1.6
+    private static let top = 18.0, travel = 64.0
+    /// The part of the way, at each end, over which a print appears or goes.
+    private static let fade = 0.18
+
+    /// The two prints `time` seconds after the walk started. `nil` time is the walk standing still, both in sight.
+    static func prints(at time: TimeInterval?) -> [Print] {
+        (0..<2).map { foot in
+            let left = foot == 0
+            let x = left ? 39.0 : 61.0, degrees = left ? -9.0 : 9.0
+            guard let time else { return Print(x: x, y: left ? 64 : 36, degrees: degrees, opacity: 1) }
+            let way = (time / period + Double(foot) * 0.5 + 0.25).truncatingRemainder(dividingBy: 1)
+            return Print(x: x, y: top + travel * way, degrees: degrees, opacity: min(1, way / fade, (1 - way) / fade))
+        }
     }
 }
 
@@ -153,14 +163,13 @@ struct KMark: View {
 
     private func steps(_ unit: Double, at time: TimeInterval?) -> some View {
         ZStack {
-            ForEach(KSteps.prints.indices, id: \.self) { index in
-                let print = KSteps.prints[index]
+            ForEach(Array(KSteps.prints(at: time).enumerated()), id: \.offset) { _, print in
                 KFootprint()
                     .fill(KColor.actionFill)
-                    .frame(width: 17 * unit, height: 25 * unit)
+                    .frame(width: 19 * unit, height: 28 * unit)
                     .rotationEffect(.degrees(print.degrees))
                     .offset(x: (print.x - 50) * unit, y: (print.y - 50) * unit)
-                    .opacity(KSteps.opacity(index, at: time))
+                    .opacity(print.opacity)
             }
         }
         .frame(width: 100 * unit, height: 100 * unit)

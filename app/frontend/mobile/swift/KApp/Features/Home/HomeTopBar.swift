@@ -23,7 +23,8 @@ struct NowSheet: View {
                 if let subject = text.subject {
                     Text(subject).font(KType.subject).foregroundStyle(KColor.text)
                 }
-                if let place = text.place {
+                if !text.facts.isEmpty { NowFacts(facts: text.facts) }
+                if text.time == nil, let place = text.place {
                     Text(place).font(KType.body).foregroundStyle(KColor.textSoft)
                 }
                 if let after = text.after {

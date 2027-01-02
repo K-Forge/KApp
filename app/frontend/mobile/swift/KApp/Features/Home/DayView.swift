@@ -32,8 +32,10 @@ struct DayView: View {
                     title: "Todavía no tienes horario",
                     message: "SINU no tiene un horario tuyo para este periodo. Si ya te matriculaste, aparecerá aquí solo."
                 )
+                .clearsInicioBar()
             case .failed(let error):
                 FailureCard(error: error) { Task { await model.load(now: now) } }
+                    .clearsInicioBar()
             case .loaded(let weeks):
                 loaded(weeks)
             }
@@ -52,6 +54,7 @@ struct DayView: View {
                 .task(id: RoomNames.askKey(todays)) { await model.rooms?.ensure(day: todays) }
         } else if model.isStale {
             FailureCard(error: .offline) { Task { await model.load(now: now) } }
+                .clearsInicioBar()
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 168)
@@ -81,6 +84,7 @@ struct DayView: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .clearsInicioBar()
                 .padding(.top, 28)
                 .padding(.bottom, 8)
                 // From this size on a block cannot hold a name: the day is a list again.
@@ -88,13 +92,16 @@ struct DayView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
                             DayRow(item: item, place: place, onOpen: onOpenClass)
+                                .clearsInicioBar()
                         }
                     }
                 } else if !plan.items.isEmpty {
                     TodayStrip(classes: todays.filter(DayPlan.isTimed), minute: minuteOfDay, place: place, onOpen: onOpenClass, onScrub: onScrub)
+                        .clearsInicioBar()
                 }
                 ForEach(Array(plan.untimed.enumerated()), id: \.offset) { _, occurrence in
                     UntimedRow(occurrence: occurrence, place: place(occurrence), onOpen: onOpenClass)
+                        .clearsInicioBar()
                 }
             }
         }

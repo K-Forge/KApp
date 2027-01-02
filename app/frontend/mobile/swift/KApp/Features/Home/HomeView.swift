@@ -27,11 +27,6 @@ struct HomeView: View {
         return .unknown
     }
 
-    /// The semáforo's summary, for a student only: nobody else has one to read.
-    private func loadSemester() async {
-        if workspace.destinations.contains(.semaphore) { await workspace.semester.load() }
-    }
-
     private func loadCampus() async {
         if workspace.destinations.contains(.map) { await workspace.campus.load() }
     }
@@ -73,15 +68,14 @@ struct HomeView: View {
             onRefresh: {
                 async let profile: Void = workspace.reloadProfile()
                 async let day: Void = workspace.home.load()
-                async let semester: Void = loadSemester()
                 async let campus: Void = loadCampus()
-                _ = await (profile, day, semester, campus)
+                _ = await (profile, day, campus)
             },
             map: campusMap(at: instant),
             topBar: { down in topBar(at: instant, down: down) }
         ) {
             if workspace.session.profileRole == .unassigned {
-                NoRoleCard()
+                NoRoleCard().clearsInicioBar()
             } else if workspace.destinations.contains(.schedule) {
                 DayView(
                     model: workspace.home,
@@ -93,29 +87,17 @@ struct HomeView: View {
                     scrubbed: scrubbed,
                     onScrub: { scrubbed = $0 }
                 )
-                // Only a student has a semáforo; nothing is drawn until it was read, and never a zero.
-                if workspace.destinations.contains(.semaphore), let figures = workspace.semester.figures {
-                    SemesterCard(figures: figures) { workspace.open(.semaphore) }
-                        .risesIn(1)
-                }
             } else {
                 NoticeCard(
                     systemImage: "calendar",
                     title: "Tu cuenta no tiene horario de clases",
                     message: "Lo que necesites de la universidad lo encuentras en las otras pestañas."
                 )
+                .clearsInicioBar()
             }
-            // What was taken out of the bar stays one tap away (#499).
-            if !workspace.bar.removed.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(workspace.bar.removed) { tab in
-                        InicioRow(icon: "arrow.up.forward", title: tab.title, subtitle: "No está en tu barra") { workspace.open(tab) }
-                    }
-                }
-                .padding(.top, 22)
-            }
-            // Outside the branches: it is the only door to these, for every role that may use them.
-            if workspace.lostFound != nil || workspace.damageReports != nil { resolveSection.risesIn(2) }
+            UniversityNotices().risesIn(1)
+            // Every service, and what was taken out of the bar stays one tap away (#499).
+            if !services.isEmpty { ServiceGrid(services: services).risesIn(2) }
             // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown: at the foot of the
             // same page, whole, so nothing sits between the map and what is happening now.
             if campusMap(at: instant) != nil, let credit = workspace.campus.geometry?.credit {
@@ -127,7 +109,6 @@ struct HomeView: View {
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
-        .task { await loadSemester() }
         // Apart from everything else: Inicio never waits for the map.
         .task { if workspace.destinations.contains(.map) { await workspace.campus.load() } }
         .task {
@@ -159,26 +140,33 @@ struct HomeView: View {
         }
     }
 
-    /// "Resolver algo", at the end of Inicio: what is not a tab. Only for a role that may use it; shown even when the timetable
-    /// could not be read.
-    private var resolveSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Resolver algo").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 6)
-            if workspace.destinations.contains(.map) {
-                InicioRow(icon: "magnifyingglass", title: BarContext.findRoomLabel, subtitle: "Por número o por nombre") { workspace.act(on: .findRoom) }
-            }
-            if workspace.lostFound != nil {
-                InicioRow(icon: "shippingbox", title: "Perdí algo", subtitle: "Búscalo, o entrega lo que encontraste") { showingLostFound = true }
-            }
-            if workspace.damageReports != nil {
-                InicioRow(icon: "wrench.and.screwdriver", title: "Reportar un daño", subtitle: "Di qué se dañó y dónde") { showingDamageReports = true }
-            }
+    /// The grid at the end of Inicio: only what this role may use. Shown even when the timetable could not be read.
+    private var services: [InicioService] {
+        var list: [InicioService] = []
+        if workspace.destinations.contains(.map) {
+            list.append(InicioService(icon: "magnifyingglass", title: BarContext.findRoomLabel, color: KColor.subject) { workspace.act(on: .findRoom) })
         }
-        .padding(.top, 22)
+        if workspace.lostFound != nil {
+            list.append(InicioService(icon: "shippingbox", title: "Perdí algo", color: KColor.brandText) { showingLostFound = true })
+        }
+        if workspace.damageReports != nil {
+            list.append(InicioService(icon: "wrench.and.screwdriver", title: "Reportar un daño", color: KColor.action) { showingDamageReports = true })
+        }
+        // Titles that are not the tabs' own: two buttons with one name cannot be told apart by voice.
+        if workspace.destinations.contains(.semaphore) {
+            list.append(InicioService(icon: "point.topleft.down.to.point.bottomright.curvepath", title: "Planear semestre", color: KColor.passed) { workspace.planSemester() })
+        }
+        if workspace.destinations.contains(.schedule) {
+            list.append(InicioService(icon: "calendar", title: "Mi horario", color: KColor.subject) { workspace.open(.schedule) })
+        }
+        if workspace.destinations.contains(.profile) {
+            list.append(InicioService(icon: "person.text.rectangle", title: "Mis datos", color: KColor.person) { workspace.open(.profile) })
+        }
+        if workspace.bar.removed.contains(.map) {
+            list.append(InicioService(icon: "map", title: "El campus", color: KColor.brandText) { workspace.open(.map) })
+        }
+        return list
     }
-
 
     // MARK: - The K, the bell and the avatar
 
@@ -188,7 +176,7 @@ struct HomeView: View {
         return FloatingTopBar(
             down: down, progress: text.progress, mood: KMood(state),
             moving: onScreen && scenePhase == .active && topSheet == nil, short: text.short, headline: text.headline,
-            initials: greeting.initials, photo: workspace.photo?.image,
+            initials: greeting.initials, photo: workspace.photo?.image, role: workspace.session.profileRole,
             onBell: { topSheet = .alerts }, onK: { topSheet = .now }, onAccount: { topSheet = .account }
         )
     }
