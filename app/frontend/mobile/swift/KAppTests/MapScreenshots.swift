@@ -83,8 +83,9 @@ final class MapScreenshots: XCTestCase {
         let plan = try floor("EC", "P3")
         XCTAssertTrue(plan.outline.isEmpty)
         let image = try render(plan, dark: false)
-        // A few edge pixels blend into the background's colour; a box on a background would be tens of thousands.
-        XCTAssertLessThan(try count(image, hex: MapStyle.bundled.floor.light.background), 200)
+        // Edge pixels of walls and names blend into the background's colour, more as the floor gets more rooms
+        // (220 with P3's classrooms drawn); a box on a background would be tens of thousands.
+        XCTAssertLessThan(try count(image, hex: MapStyle.bundled.floor.light.background), 1_000)
         XCTAssertGreaterThan(try count(image, hex: MapStyle.bundled.floor.light.fill), 500)
     }
 
