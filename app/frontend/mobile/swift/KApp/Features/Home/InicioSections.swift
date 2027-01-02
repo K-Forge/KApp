@@ -43,9 +43,15 @@ struct ServiceGrid: View {
             Text("Servicios").font(KFont.text(.title3, weight: .semibold)).foregroundStyle(KColor.text)
                 .accessibilityAddTraits(.isHeader)
                 .clearsInicioBar()
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(services, content: tile)
+            // Not lazy: a lazy grid leaves the tiles below the screen out of the page, unknown to VoiceOver and to the
+            // page's own measure of itself.
+            let columns = typeSize.isAccessibilitySize ? 1 : 2
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: services.count, by: columns)), id: \.self) { start in
+                    GridRow {
+                        ForEach(services[start..<min(start + columns, services.count)], content: tile)
+                    }
+                }
             }
         }
         .padding(.top, 28)
