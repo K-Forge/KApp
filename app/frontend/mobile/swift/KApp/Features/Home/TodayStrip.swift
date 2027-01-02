@@ -86,6 +86,19 @@ struct TodayStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
+            // The rows' names stay put while the day scrolls beside them.
+            if !events.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Clases").frame(height: Self.classRow)
+                    Text("Eventos").frame(height: Self.laneHeight)
+                }
+                .font(KType.label)
+                .foregroundStyle(KColor.textSoft)
+                .padding(.top, 4 + Self.hoursHeight)
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                .accessibilityHidden(true)
+            }
             GeometryReader { proxy in
                 let lessons = ordered
                 let layout = TodayStripLayout(
@@ -95,6 +108,23 @@ struct TodayStrip: View {
                 ScrollViewReader { scroller in
                     ScrollView(.horizontal, showsIndicators: false) {
                         ZStack(alignment: .topLeading) {
+                            if !events.isEmpty {
+                                // The two rows' ground, and the hours over both.
+                                VStack(spacing: Self.rowGap) {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous).frame(height: 46)
+                                        .padding(.bottom, Self.classRow - 46 - Self.rowGap)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous).frame(height: Self.laneHeight - 4)
+                                }
+                                .foregroundStyle(KColor.textSoft.opacity(0.08))
+                                .offset(y: Self.hoursHeight)
+                                .accessibilityHidden(true)
+                                ForEach(hours(layout), id: \.self) { hour in
+                                    Text("\(hour)").font(KType.label).foregroundStyle(KColor.textSoft)
+                                        .fixedSize()
+                                        .offset(x: CGFloat(hour * 60 - layout.first) * layout.scale)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                             HStack(spacing: 0) {
                                 // Spacers, not offsets: `scrollTo` needs each block where it is laid out.
                                 ForEach(layout.blocks) { block in
@@ -103,20 +133,27 @@ struct TodayStrip: View {
                                     column(lessons[block.id], width: block.width).id(block.id)
                                 }
                             }
+                            .padding(.top, events.isEmpty ? 0 : Self.hoursHeight)
                             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                                 lane(event, lessons: lessons, layout: layout)
                             }
+                            // A class and an event at the same time: one band over both rows.
+                            ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                                ForEach(EventOverlap.clashes(event, with: lessons), id: \.start) { clash in
+                                    crossing(clash.start, clash.end, layout: layout)
+                                }
+                            }
                             if let x = layout.nowX {
                                 RoundedRectangle(cornerRadius: 2).fill(KColor.text)
-                                    .frame(width: 3, height: 54)
-                                    .offset(x: max(x - 1.5, 0), y: -4)
+                                    .frame(width: 3, height: events.isEmpty ? 54 : Self.classRow + Self.laneHeight)
+                                    .offset(x: max(x - 1.5, 0), y: events.isEmpty ? -4 : Self.hoursHeight - 4)
                                     .allowsHitTesting(false)
                                     .accessibilityHidden(true)
                             }
                         }
                         .padding(.top, 4)
                         // An offset takes no room of its own: without a height the scroll view cuts the events off.
-                        .frame(width: max(layout.width, proxy.size.width), height: events.isEmpty ? nil : 70 + Self.laneHeight, alignment: .topLeading)
+                        .frame(width: max(layout.width, proxy.size.width), height: events.isEmpty ? nil : Self.hoursHeight + Self.classRow + Self.laneHeight, alignment: .topLeading)
                         .contentShape(Rectangle())
                         // Held first, so that a swipe still scrolls the strip and the page. A SwiftUI gesture here
                         // takes the drags that start on the strip away from the page, so it is UIKit's own recognizer.
@@ -145,7 +182,8 @@ struct TodayStrip: View {
                     }
                 }
             }
-            .frame(height: events.isEmpty ? 76 : 76 + Self.laneHeight)
+            .frame(height: events.isEmpty ? 76 : 4 + Self.hoursHeight + Self.classRow + Self.laneHeight + 2)
+            }
             if !events.isEmpty {
                 Text(events.map { EventOverlap.text($0, with: ordered) }.joined(separator: " "))
                     .font(KType.meta).foregroundStyle(KColor.textSoft)
@@ -154,7 +192,28 @@ struct TodayStrip: View {
         }
     }
 
+    private static let hoursHeight: CGFloat = 18
+    /// A class block, its hour under it and the air before the events.
+    private static let classRow: CGFloat = 72
     private static let laneHeight: CGFloat = 36
+    private static let rowGap: CGFloat = 4
+
+    /// The whole hours the day passes through.
+    private func hours(_ layout: TodayStripLayout) -> [Int] {
+        let first = (layout.first + 59) / 60
+        let last = layout.last / 60
+        return first <= last ? Array(first...last) : []
+    }
+
+    private func crossing(_ start: Int, _ end: Int, layout: TodayStripLayout) -> some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(KColor.action.opacity(0.12))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(KColor.action, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            .frame(width: CGFloat(end - start) * layout.scale, height: Self.classRow + Self.laneHeight - 2)
+            .offset(x: CGFloat(start - layout.first) * layout.scale, y: Self.hoursHeight)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
     /// An event's bar under the classes, striped where it falls on one.
     @ViewBuilder private func lane(_ event: NowEvent, lessons: [ClassOccurrence], layout: TodayStripLayout) -> some View {
@@ -163,11 +222,6 @@ struct TodayStrip: View {
         let width = max(CGFloat(span.end - span.start) * layout.scale, 2)
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8, style: .continuous).fill(KColor.action.opacity(0.12))
-            ForEach(EventOverlap.clashes(event, with: lessons), id: \.start) { clash in
-                Rectangle().fill(KColor.action.opacity(0.3))
-                    .frame(width: CGFloat(clash.end - clash.start) * layout.scale)
-                    .offset(x: CGFloat(clash.start - span.start) * layout.scale)
-            }
             Text(event.name).font(KType.label).foregroundStyle(KColor.text).lineLimit(1).padding(.horizontal, 7)
                 // Scrolled past the bar's start, the name comes along, as far as the bar's end.
                 .visualEffect { content, proxy in
@@ -177,7 +231,7 @@ struct TodayStrip: View {
         .frame(width: width, height: 28)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(KColor.action, lineWidth: 1.5))
-        .offset(x: x, y: 70)
+        .offset(x: x, y: Self.hoursHeight + Self.classRow)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(event.name) en tu día. \(EventOverlap.text(event, with: lessons))")
     }

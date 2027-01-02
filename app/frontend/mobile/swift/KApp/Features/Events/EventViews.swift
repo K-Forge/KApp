@@ -167,7 +167,7 @@ struct MapEventCard: View {
         VStack {
             if hidden || compact {
                 Button(action: compact ? onOpen : onShow) {
-                    HandLive(side: 10)
+                    HandFlag(side: 11)
                         .foregroundStyle(Color.white)
                         .frame(width: 14, height: 56)
                         .background(KColor.actionFill, in: UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous))
@@ -176,7 +176,7 @@ struct MapEventCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Mostrar el evento en vivo")
+                .accessibilityLabel("Mostrar el evento")
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, compact ? 64 : 8)
                 .transition(.move(edge: .trailing))

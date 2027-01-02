@@ -22,7 +22,6 @@ struct NoticesDrawer<Content: View>: View {
         let width = width
         let shown = min(width, max(0, (isOpen ? width : 0) + drag))
         content()
-            .accessibilityHidden(isOpen)
             .overlay {
                 if shown > 0 {
                     Button { isOpen = false } label: { Color.black.opacity(0.35 * shown / width) }
@@ -38,6 +37,9 @@ struct NoticesDrawer<Content: View>: View {
                         KColor.surface.ignoresSafeArea()
                         NoticesPanel(model: model, onClose: { isOpen = false })
                             .frame(width: width)
+                            // VoiceOver stays in the panel while it is open. Hiding the screen behind instead kept the
+                            // folded bar from opening.
+                            .accessibilityAddTraits(.isModal)
                     }
                 }
             }
@@ -64,11 +66,16 @@ struct NoticesDrawer<Content: View>: View {
 struct NoticesPanel: View {
     let model: NoticesModel
     var onClose: () -> Void
-    @State private var searching = false
     @State private var query = ""
     @State private var open: Notice?
     @State private var onlyReminders = false
-    @FocusState private var typing: Bool
+    /// The notice whose mark was just changed, and what it was, to take it back.
+    @State private var undo: Marked?
+
+    private struct Marked: Equatable {
+        let id: String
+        let wasRead: Bool
+    }
 
     static let emptyMessage = "Aquí verás los avisos de la universidad cuando los haya."
     static let noMatch = "Nada con ese nombre."
@@ -77,43 +84,92 @@ struct NoticesPanel: View {
         let now = AppClock.now()
         let reminding = model.notices.filter { model.reminderDays($0.id, at: now) != nil }.map(\.id)
         let sections = visible(model.sections(at: now, query: query), reminding: reminding)
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            if !reminding.isEmpty {
-                Button { onlyReminders.toggle() } label: { ReminderChip(title: "Con recordatorio · \(reminding.count)", on: onlyReminders) }
-                    .buttonStyle(PressStyle())
-                    .padding(.horizontal, 16)
-                    .accessibilityAddTraits(onlyReminders ? .isSelected : [])
-            }
-            if searching {
-                TextField("Buscar, también los que ya pasaron", text: $query)
-                    .font(KType.body)
-                    .focused($typing)
-                    .submitLabel(.search)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: KMetrics.buttonHeight)
-                    .background(KColor.background, in: Capsule())
-                    .padding(.horizontal, 16)
-                    .accessibilityLabel("Buscar avisos")
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if sections.isEmpty {
-                        Text(model.notices.isEmpty ? Self.emptyMessage : Self.noMatch)
-                            .font(KType.body).foregroundStyle(KColor.textSoft)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    section("Vence pronto", sections.dueSoon, now: now, tint: KColor.action)
-                    section("Recientes", sections.recent, now: now, tint: KColor.brandText)
-                    section("Ya pasaron", sections.past, now: now, tint: KColor.textSoft)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Avisos").font(KFont.text(.largeTitle, weight: .bold)).foregroundStyle(KColor.text)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.vertical, 8)
+            // A list, for the system's own swipe on a row.
+            List {
+                if sections.isEmpty {
+                    Text(model.notices.isEmpty ? Self.emptyMessage : Self.noMatch)
+                        .font(KType.body).foregroundStyle(KColor.textSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .noticeRow()
+                }
+                section("Vence pronto", sections.dueSoon, now: now)
+                section("Recientes", sections.recent, now: now)
+                section("Ya pasaron", sections.past, now: now)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
             .scrollDismissesKeyboard(.interactively)
+            .overlay(alignment: .bottom) { toast }
+            dock(reminding: reminding)
         }
         .background(KColor.surface)
         .sheet(item: $open) { notice in NoticeSheet(notice: notice, model: model) }
+        .task(id: undo) {
+            guard undo != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { undo = nil }
+        }
+    }
+
+    private func mark(_ id: String) {
+        let wasRead = model.read.contains(id)
+        model.setRead(id, !wasRead)
+        undo = Marked(id: id, wasRead: wasRead)
+    }
+
+    @ViewBuilder private var toast: some View {
+        if let undo {
+            HStack {
+                Text(undo.wasRead ? "Marcado como no leído" : "Marcado como leído").font(KType.fieldLabel)
+                Spacer()
+                Button("Deshacer") {
+                    model.setRead(undo.id, undo.wasRead)
+                    self.undo = nil
+                }
+                .font(KFont.text(.subheadline, weight: .bold))
+                .frame(minHeight: KMetrics.buttonHeight)
+            }
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 16)
+            .background(KColor.selectedFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(12)
+        }
+    }
+
+    /// Search and the reminders' filter, at the foot, where the thumb is.
+    private func dock(reminding: [String]) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(KColor.textSoft).accessibilityHidden(true)
+                TextField("Buscar avisos", text: $query)
+                    .font(KType.body)
+                    .submitLabel(.search)
+                    .accessibilityLabel("Buscar avisos")
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .background(KColor.background, in: Capsule())
+            if !reminding.isEmpty {
+                Button { onlyReminders.toggle() } label: {
+                    Image(systemName: onlyReminders ? "alarm.fill" : "alarm")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(onlyReminders ? Color.white : KColor.brandText)
+                        .frame(width: 52, height: 52)
+                        .background(onlyReminders ? KColor.selectedFill : KColor.background, in: Circle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Con recordatorio · \(reminding.count)")
+                .accessibilityAddTraits(onlyReminders ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     /// With the filter on, only what has a reminder to ring; what passed has none.
@@ -125,40 +181,37 @@ struct NoticesPanel: View {
         )
     }
 
-    private var header: some View {
-        HStack {
-            Text("Avisos").font(KFont.text(.largeTitle, weight: .bold)).foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button {
-                searching.toggle()
-                if searching { typing = true } else { query = "" }
-            } label: {
-                Image(systemName: searching ? "xmark" : "magnifyingglass")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(KColor.onAction)
-                    .frame(width: 52, height: 52)
-                    .background(KColor.selectedFill, in: Circle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(searching ? "Cerrar la búsqueda" : "Buscar avisos")
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-    }
-
-    @ViewBuilder private func section(_ title: String, _ notices: [Notice], now: Date, tint: Color) -> some View {
+    @ViewBuilder private func section(_ title: String, _ notices: [Notice], now: Date) -> some View {
         if !notices.isEmpty {
-            Text("\(title) · \(notices.count)").font(KFont.text(.subheadline, weight: .bold)).foregroundStyle(tint)
+            Text(title).font(KFont.text(.subheadline, weight: .bold)).foregroundStyle(KColor.textSoft)
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
+                .noticeRow()
             ForEach(notices) { notice in
-                NoticeRow(
-                    notice: notice, model: model, now: now, tint: tint,
-                    onOpen: { open = notice }
-                )
+                let isRead = model.read.contains(notice.id)
+                let isPast = (model.daysLeft(notice, at: now) ?? 0) < 0
+                NoticeRow(notice: notice, model: model, now: now, onOpen: { open = notice }, onMark: { mark(notice.id) })
+                    .noticeRow()
+                    // From the left edge, as the system's mail: the other way closes the panel.
+                    .swipeActions(edge: .leading) {
+                        if !isPast {
+                            Button { mark(notice.id) } label: {
+                                Label(isRead ? "No leído" : "Leído", systemImage: isRead ? "eye.slash" : "eye")
+                            }
+                            .tint(KColor.selectedFill)
+                        }
+                    }
             }
         }
+    }
+}
+
+private extension View {
+    /// A row of the panel's list with nothing of the list's own look.
+    func noticeRow() -> some View {
+        listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
 }
 
@@ -190,74 +243,60 @@ enum NoticeText {
     }
 }
 
+/// A notice as the system shows a notification: who and when on top, then what it says. The only thing that looks like
+/// a button is one.
 private struct NoticeRow: View {
     let notice: Notice
     let model: NoticesModel
     let now: Date
-    let tint: Color
     var onOpen: () -> Void
+    var onMark: () -> Void
 
     private var days: Int? { model.daysLeft(notice, at: now) }
     private var isPast: Bool { (days ?? 0) < 0 }
-    private var unread: Bool { !model.read.contains(notice.id) && !isPast }
+    private var isRead: Bool { model.read.contains(notice.id) }
+    private var unread: Bool { !isRead && !isPast }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom, spacing: 4) {
-                Button(action: onOpen) {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: notice.symbol)
-                            .font(.system(size: isPast ? 13 : 16, weight: .semibold))
-                            .foregroundStyle(tint)
-                            .frame(width: isPast ? 28 : 36, height: isPast ? 28 : 36)
-                            .background(tint.opacity(0.14), in: Circle())
-                            .accessibilityHidden(true)
-                        words
-                        if let days, days >= 0, days <= NoticesModel.soonDays { countdown(days) }
+        VStack(alignment: .leading, spacing: 4) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        if unread {
+                            Circle().fill(KColor.actionFill).frame(width: 8, height: 8).accessibilityLabel("Sin leer")
+                        }
+                        Text(notice.publisher)
+                        Spacer(minLength: 8)
+                        if isPast || notice.deadline == nil { Text(NoticeText.when(notice, model: model, now: now)) }
                     }
-                    .multilineTextAlignment(.leading)
-                    .contentShape(Rectangle())
+                    .font(KType.meta).foregroundStyle(KColor.textSoft)
+                    Text(notice.title).font(KFont.text(.subheadline, weight: unread ? .bold : .medium))
+                        .foregroundStyle(isPast ? KColor.textSoft : KColor.text)
+                        .lineLimit(isPast ? 1 : 3)
+                    if !isPast {
+                        Text(notice.text).font(KType.meta).foregroundStyle(KColor.textSoft).lineLimit(2)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                if unread { ReadMark(isRead: false, title: notice.title) { model.setRead(notice.id, true) } }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            if !isPast {
+                HStack(spacing: 8) {
+                    if let days {
+                        Text(days <= NoticesModel.soonDays ? NoticeText.left(days) : NoticeText.when(notice, model: model, now: now))
+                            .font(KFont.text(.footnote, weight: .bold))
+                            .foregroundStyle(days <= NoticesModel.soonDays ? KColor.action : KColor.textSoft)
+                    }
+                    Spacer(minLength: 0)
+                    ReadButton(isRead: isRead, title: notice.title, action: onMark)
+                }
             }
         }
-        .padding(isPast ? 8 : 12)
+        .padding(14)
         .kCard()
-        .opacity(isPast ? 0.75 : 1)
-    }
-
-    /// What already passed takes one title and its date.
-    private var words: some View {
-        VStack(alignment: .leading, spacing: isPast ? 0 : 4) {
-            if !isPast {
-                HStack(spacing: 6) {
-                    if unread {
-                        Circle().fill(KColor.actionFill).frame(width: 9, height: 9).accessibilityLabel("Sin leer")
-                    }
-                    Text(notice.category).font(KType.eyebrow).foregroundStyle(tint)
-                }
-            }
-            Text(notice.title).font(KFont.text(.subheadline, weight: unread ? .bold : .medium)).foregroundStyle(KColor.text)
-                .lineLimit(isPast ? 1 : 3)
-            if !isPast {
-                Text(notice.text).font(KType.meta).foregroundStyle(KColor.textSoft).lineLimit(2)
-            }
-            Text(NoticeText.when(notice, model: model, now: now)).font(KType.meta).foregroundStyle(KColor.textSoft)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The days that are left, large.
-    private func countdown(_ days: Int) -> some View {
-        VStack(spacing: 0) {
-            Text(days == 0 ? "Hoy" : "\(days)").font(KFont.text(.title, weight: .bold))
-            if days > 0 { Text(days == 1 ? "día" : "días").font(KType.eyebrow) }
-        }
-        .foregroundStyle(KColor.action)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(NoticeText.left(days))
     }
 }
 
@@ -267,6 +306,8 @@ struct NoticeSheet: View {
     let model: NoticesModel
     @State private var height: CGFloat = 360
     @State private var refused = false
+    /// The days on the wheel.
+    @State private var wanted = 1
     @Environment(\.openURL) private var openURL
 
     private var isRead: Bool { model.read.contains(notice.id) }
@@ -300,7 +341,7 @@ struct NoticeSheet: View {
                     } else {
                         Spacer(minLength: 0)
                     }
-                    ReadMark(isRead: isRead, title: notice.title) { model.setRead(notice.id, !isRead) }
+                    ReadButton(isRead: isRead, title: notice.title) { model.setRead(notice.id, !isRead) }
                 }
             }
             .padding(20)
@@ -312,69 +353,60 @@ struct NoticeSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// When to be told, from tomorrow to a week away. Touching the chosen one removes it.
+    /// When to be told, from tomorrow to a week away, on the system's wheel.
     @ViewBuilder private func reminder(now: Date) -> some View {
         let options = model.remindOptions(notice, at: now)
         if !options.isEmpty {
             let chosen = model.reminderDays(notice.id, at: now)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Recordármelo").font(KType.rowTitle).foregroundStyle(KColor.text)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(options, id: \.self) { days in
-                            Button {
-                                if chosen == days {
-                                    model.removeReminder(notice.id)
-                                } else {
-                                    Task { refused = !(await model.remind(notice, inDays: days, at: now)) }
-                                }
-                            } label: { ReminderChip(title: NoticeText.inDays(days), on: chosen == days) }
-                            .buttonStyle(PressStyle())
-                            .accessibilityAddTraits(chosen == days ? .isSelected : [])
-                        }
+                Picker("Cuándo avisarte", selection: $wanted) {
+                    ForEach(options, id: \.self) { days in Text(NoticeText.inDays(days)).tag(days) }
+                }
+                .pickerStyle(.wheel)
+                .frame(height: 120)
+                .clipped()
+                let days = min(wanted, options.last ?? 1)
+                PrimaryButton(
+                    title: chosen == days ? "Quitar recordatorio" : "Recordarme \(NoticeText.inDays(days).lowercased())",
+                    systemImage: chosen == days ? "alarm.fill" : "alarm", height: 50, radius: 25
+                ) {
+                    if chosen == days {
+                        model.removeReminder(notice.id)
+                    } else {
+                        Task { refused = !(await model.remind(notice, inDays: days, at: now)) }
                     }
                 }
                 if refused {
                     Text("Activa las notificaciones de KApp en Ajustes.").font(KType.meta).foregroundStyle(KColor.textSoft)
-                } else if chosen != nil {
-                    Text("Te aviso a las 9:00. Toca otra vez para quitarlo.").font(KType.meta).foregroundStyle(KColor.textSoft)
+                } else if let chosen {
+                    Text("Te aviso \(NoticeText.inDays(chosen).lowercased()) a las 9:00.").font(KType.meta).foregroundStyle(KColor.textSoft)
                 }
             }
+            .onAppear { wanted = chosen ?? 1 }
         }
     }
 }
 
-private struct ReminderChip: View {
-    let title: String
-    let on: Bool
-
-    var body: some View {
-        Text(title)
-            .font(KType.fieldLabel)
-            .foregroundStyle(on ? Color.white : KColor.brandText)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .background(on ? KColor.selectedFill : Color.clear, in: Capsule())
-            .overlay(Capsule().stroke(KColor.brandText.opacity(on ? 0 : 0.6), lineWidth: 1.5))
-            .frame(minHeight: KMetrics.buttonHeight)
-            .contentShape(Rectangle())
-    }
-}
-
-/// The check that marks a notice as read: the only thing that does.
-private struct ReadMark: View {
+/// The eye that marks a notice as read, or back: with the panel's swipe, the only things that do.
+private struct ReadButton: View {
     let isRead: Bool
     let title: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isRead ? "checkmark.circle.fill" : "checkmark.circle")
-                .font(.system(size: 28))
-                .foregroundStyle(isRead ? KColor.passed : KColor.action)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+            Label(isRead ? "No leído" : "Marcar leído", systemImage: isRead ? "eye.slash" : "eye")
+                .font(KType.fieldLabel)
+                .foregroundStyle(KColor.brandText)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 38)
+                .background(KColor.brandText.opacity(0.1), in: Capsule())
+                .frame(minHeight: KMetrics.buttonHeight)
+                .contentShape(Rectangle())
         }
+        // Not the list's own style: there a tap on the row would press it.
         .buttonStyle(PressStyle())
         .accessibilityLabel(isRead ? "Marcar como no leído" : "Marcar como leído")
         .accessibilityHint(title)

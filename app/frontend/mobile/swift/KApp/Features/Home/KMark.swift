@@ -156,7 +156,6 @@ struct KMark: View {
             ForEach(Array(KSteps.prints(at: time).enumerated()), id: \.offset) { _, print in
                 HandSole()
                     .fill(KColor.actionFill)
-                    .overlay(HandTread().stroke(Color.white, style: StrokeStyle(lineWidth: 1.4 * unit, lineCap: .round)))
                     .frame(width: 19 * unit, height: 33 * unit)
                     .rotationEffect(.degrees(print.degrees))
                     .offset(x: (print.x - 50) * unit, y: (print.y - 50) * unit)

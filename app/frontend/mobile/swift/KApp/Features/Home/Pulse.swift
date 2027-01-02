@@ -42,7 +42,7 @@ private struct Heartbeat: View {
     }
 }
 
-/// "En vivo": what the Pulse says while only an event is on.
+/// What the Pulse says while only an event is on.
 private struct LiveFace: View {
     let open: Bool
 
@@ -50,12 +50,12 @@ private struct LiveFace: View {
         Group {
             if open {
                 HStack(spacing: 5) {
-                    HandLive(side: 20)
-                    Text("En vivo").font(KFont.fixed(15, weight: .semibold)).fixedSize()
+                    HandFlag(side: 20)
+                    Text("Evento").font(KFont.fixed(15, weight: .semibold)).fixedSize()
                 }
                 .padding(.horizontal, 12)
             } else {
-                HandLive(side: 38).frame(maxWidth: .infinity)
+                HandFlag(side: 38).frame(maxWidth: .infinity)
             }
         }
         .foregroundStyle(Color.white)
@@ -89,7 +89,7 @@ struct LivePulse: View {
     }
 }
 
-/// The event's signal on the corner of the Pulse while a class is close: touched on its own.
+/// The event's little flag under the Pulse while a class is close: touched on its own.
 struct LiveSignal: View {
     let moving: Bool
     let label: String
@@ -97,15 +97,20 @@ struct LiveSignal: View {
 
     var body: some View {
         Button(action: action) {
-            HandLive(side: 20)
-                .foregroundStyle(Color.white)
-                .frame(width: 30, height: 30)
-                .background(KColor.actionFill, in: Circle())
-                .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
-                .overlay(Heartbeat(moving: moving))
-                // A finger needs more than the signal shows.
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+            HStack(spacing: 4) {
+                HandFlag(side: 14)
+                Text("Evento").font(KFont.fixed(11, weight: .bold)).fixedSize()
+            }
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(KColor.selectedFill, in: Capsule())
+            .overlay(Capsule().stroke(Color.white, lineWidth: 2))
+            .overlay(Heartbeat(moving: moving))
+            .rotationEffect(.degrees(-3))
+            // A finger needs more than the flag shows.
+            .frame(minWidth: 64, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)

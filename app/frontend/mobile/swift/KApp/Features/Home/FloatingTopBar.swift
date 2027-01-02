@@ -58,9 +58,9 @@ struct FloatingTopBar: View {
             LivePulse(open: down, moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
         case .both:
             LivingK(progress: nil, mood: mood, moving: moving, short: short, open: down, label: label, hint: "Abre la ruta a la clase", action: onRoute)
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottom) {
                     LiveSignal(moving: moving, label: "Evento ahora: \(liveTitle)", action: onLive)
-                        .offset(x: 20, y: -6)
+                        .offset(y: 22)
                 }
         }
     }
