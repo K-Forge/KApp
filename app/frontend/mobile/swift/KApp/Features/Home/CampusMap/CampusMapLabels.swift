@@ -36,6 +36,18 @@ enum CampusMapLabels {
         }
     }
 
+    /// A campus name's box: beside its roof, or further out when the neighbours leave no room, and never over a roof or
+    /// another name. `led` says it ended up far enough to need a line back to its building. Nil when nowhere is clear.
+    static func clear(_ text: CGSize, of roof: CGRect, in bounds: CGRect, avoiding avoid: [CGRect]) -> (box: CGRect, led: Bool)? {
+        for reach in [CGFloat(0), 28, 60] {
+            let anchor = roof.insetBy(dx: -reach, dy: -reach)
+            if let box = box(text, beside: anchor, sides: [.below, .above, .right, .left], in: bounds, avoiding: avoid + [roof]) {
+                return (box, reach > 0)
+            }
+        }
+        return nil
+    }
+
     static func chip(_ box: CGRect) -> CGRect { box.insetBy(dx: -padding.width, dy: -padding.height) }
 
     /// Slid along its side to stay in the view; across it, only the gap decides.

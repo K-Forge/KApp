@@ -147,13 +147,18 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         var chips: [CGRect] = []
         for (shape, roof) in roofs where bounds.intersects(roof) {
             let name = resolve(shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height))
-            let sides: [CampusMapLabels.Side] = [.below, .above, .right, .left]
+            // No name over any roof: the small buildings are the ones a label would hide whole.
             let others = roofs.filter { $0.shape.code != shape.code }.map(\.roof)
-            guard let box = CampusMapLabels.box(name.size, beside: roof, sides: sides, in: bounds, avoiding: chips + others)
-                ?? CampusMapLabels.box(name.size, beside: roof, sides: sides, in: bounds, avoiding: chips)
-            else { continue }
-            draw(name.text, in: box, &context)
-            chips.append(CampusMapLabels.chip(box))
+            guard let place = CampusMapLabels.clear(name.size, of: roof, in: bounds, avoiding: chips + others) else { continue }
+            if place.led {
+                let chip = CampusMapLabels.chip(place.box)
+                var line = Path()
+                line.move(to: CGPoint(x: roof.midX, y: roof.midY))
+                line.addLine(to: CGPoint(x: min(max(roof.midX, chip.minX), chip.maxX), y: min(max(roof.midY, chip.minY), chip.maxY)))
+                context.stroke(line, with: .color(KColor.text.opacity(0.4)), lineWidth: 1)
+            }
+            draw(name.text, in: place.box, &context)
+            chips.append(CampusMapLabels.chip(place.box))
         }
     }
 

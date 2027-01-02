@@ -134,14 +134,20 @@ struct KTabBar: View {
         .padding(.horizontal, KMetrics.tabBarInset)
         .padding(.bottom, gapBelow)
         .padding(.top, scrimFade)
-        // Content fades out behind the bar, as in `Inicio-en-vivo.html`: it shows faintly through the glass, and below the
-        // bar there is only the screen's own background, so nothing legible is left between it and the edge.
+        // Content fades out above the bar and is gone from its top edge down, so that no letter shows in the gaps beside
+        // it, least of all between the circle and the capsule of the folded bar. A canvas that is panned keeps the
+        // mock-up's longer fade: there the drawing is meant to carry on under the glass.
         .background(alignment: .bottom) {
+            let covers = selection.foldsBar
+            let reach = covers ? scrimFade + height + gapBelow : scrimHeight
             LinearGradient(
-                stops: [.init(color: KColor.background.opacity(0), location: 0), .init(color: KColor.background, location: 0.78)],
+                stops: [
+                    .init(color: KColor.background.opacity(0), location: 0),
+                    .init(color: KColor.background, location: covers ? scrimFade / reach : 0.78),
+                ],
                 startPoint: .top, endPoint: .bottom
             )
-            .frame(height: scrimHeight)
+            .frame(height: reach)
             .allowsHitTesting(false)
         }
     }
