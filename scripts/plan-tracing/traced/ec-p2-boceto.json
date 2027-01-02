@@ -1,0 +1,213 @@
+{
+ "building": "EC",
+ "floor": "P2",
+ "why": "The second floor as Brian annotated it by hand over its evacuation plan (Sketchs/EC-P2-PE.jpeg): the names are his; the outlines are the plan tracing's, except the library, which stops below the hall he left open, and the two toilets, which share out the box the tracing had as one. In the drawing's units, before register.py moves anything. What he marked \"?\" or outlined without a name stays unidentified.",
+ "spaces": [
+  {
+   "code": "P2-15",
+   "name": "Vacío sobre la recepción",
+   "typeCode": "OTHER",
+   "aliases": [
+    "vista a la recepción"
+   ]
+  },
+  {
+   "code": "P2-18",
+   "name": "Ascensor norte",
+   "typeCode": "ELEVATOR",
+   "aliases": [
+    "ascensor"
+   ]
+  },
+  {
+   "code": "P2-23",
+   "name": "Cafetería No. 1",
+   "typeCode": "CAFETERIA",
+   "aliases": [
+    "cafetería",
+    "cafetería no. 1"
+   ]
+  },
+  {
+   "code": "P2-28",
+   "name": "Salón de innovación",
+   "typeCode": "OTHER",
+   "aliases": [
+    "salón innovación"
+   ]
+  },
+  {
+   "code": "P2-BANO-H",
+   "name": "Baño de hombres",
+   "typeCode": "RESTROOM",
+   "aliases": [
+    "baño"
+   ],
+   "shape": [
+    {
+     "x": 884,
+     "y": 821
+    },
+    {
+     "x": 927,
+     "y": 821
+    },
+    {
+     "x": 927,
+     "y": 887
+    },
+    {
+     "x": 966,
+     "y": 887
+    },
+    {
+     "x": 966,
+     "y": 926
+    },
+    {
+     "x": 1064,
+     "y": 926
+    },
+    {
+     "x": 1064,
+     "y": 1005
+    },
+    {
+     "x": 884,
+     "y": 1005
+    }
+   ]
+  },
+  {
+   "code": "P2-BANO-M",
+   "name": "Baño de mujeres",
+   "typeCode": "RESTROOM",
+   "aliases": [
+    "baño"
+   ],
+   "shape": [
+    {
+     "x": 927,
+     "y": 821
+    },
+    {
+     "x": 1064,
+     "y": 821
+    },
+    {
+     "x": 1064,
+     "y": 926
+    },
+    {
+     "x": 966,
+     "y": 926
+    },
+    {
+     "x": 966,
+     "y": 887
+    },
+    {
+     "x": 927,
+     "y": 887
+    }
+   ]
+  },
+  {
+   "code": "P2-CAFETERIA-PEQUENA",
+   "name": "Cafetería pequeña",
+   "typeCode": "CAFETERIA",
+   "aliases": [
+    "cafetería"
+   ],
+   "shape": [
+    {
+     "x": 255,
+     "y": 914
+    },
+    {
+     "x": 400,
+     "y": 914
+    },
+    {
+     "x": 400,
+     "y": 1000
+    },
+    {
+     "x": 255,
+     "y": 1000
+    }
+   ]
+  },
+  {
+   "code": "P2-BIBLIOTECA-JUAN",
+   "name": "Biblioteca Juan Alberto Aragón Bateman",
+   "typeCode": "LIBRARY",
+   "shape": [
+    {
+     "x": 400,
+     "y": 807
+    },
+    {
+     "x": 533,
+     "y": 807
+    },
+    {
+     "x": 533,
+     "y": 1001
+    },
+    {
+     "x": 707,
+     "y": 1001
+    },
+    {
+     "x": 707,
+     "y": 1582
+    },
+    {
+     "x": 514,
+     "y": 1582
+    },
+    {
+     "x": 514,
+     "y": 1755
+    },
+    {
+     "x": 500,
+     "y": 1755
+    },
+    {
+     "x": 500,
+     "y": 1949
+    },
+    {
+     "x": 275,
+     "y": 1949
+    },
+    {
+     "x": 275,
+     "y": 2179
+    },
+    {
+     "x": 64,
+     "y": 2179
+    },
+    {
+     "x": 64,
+     "y": 914
+    },
+    {
+     "x": 255,
+     "y": 914
+    },
+    {
+     "x": 255,
+     "y": 1000
+    },
+    {
+     "x": 400,
+     "y": 1000
+    }
+   ]
+  }
+ ]
+}
