@@ -142,17 +142,23 @@ private struct AxisDays: View {
                         grid
                         columns
                         nowLine
-                        // Invisible marks; the one at the day's focus is scrolled to.
+                    }
+                    .frame(height: CGFloat(axis.length) * scale, alignment: .top)
+                    .padding(.vertical, 8)
+                    // Invisible marks; the one at the day's focus is scrolled to. Measured from the very top of
+                    // what scrolls, so that opening on the first class leaves its hour and its edge whole.
+                    .overlay(alignment: .topLeading) {
                         VStack(spacing: 0) {
                             Color.clear.frame(width: 1, height: max(CGFloat(focusMinute) * scale - 12, 0))
                             Color.clear.frame(width: 1, height: 1).id("focus")
                         }
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     }
-                    .frame(height: CGFloat(axis.length) * scale, alignment: .top)
-                    .padding(.vertical, 8)
                     .background { ScrollWatcher(report: onScroll) }
                 }
+                // These hours take the drag, so pull to refresh has to be theirs too.
+                .refreshable { await model.reload() }
                 // Down to just above the floating bar: the page is what the header leaves.
                 .containerRelativeFrame(.vertical) { page, _ in
                     min(CGFloat(axis.length) * scale + 16, max(page - KMetrics.barContentPadding - 12, 320))

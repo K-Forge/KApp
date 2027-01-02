@@ -115,6 +115,7 @@ private struct WeekBars: View {
     let collapsed: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     /// The chosen day's fill slides from one day to the next.
     @Namespace private var fill
 
@@ -145,7 +146,9 @@ private struct WeekBars: View {
     }
 
     private func cell(_ day: Int) -> some View {
-        let selected = day == model.selectedDay
+        // 2 días shows a pair, so both are marked; each fill slides on its own.
+        let shown = LoadBars.shown(selected: model.selectedDay, view: model.view)
+        let selected = shown.contains(day)
         let date = model.calendar.adding(days: day, to: model.weekStart)
         let isToday = model.calendar.isSameDay(date, model.today)
         let classes = model.classes(onWeekday: day)
@@ -174,7 +177,7 @@ private struct WeekBars: View {
             .background {
                 let shape = RoundedRectangle(cornerRadius: KMetrics.tileRadius, style: .continuous)
                 shape.fill(KColor.surface)
-                if selected { shape.fill(KColor.selectedFill).matchedGeometryEffect(id: "day", in: fill) }
+                if selected { shape.fill(KColor.selectedFill).matchedGeometryEffect(id: day - (shown.first ?? 0), in: fill) }
             }
             .contentShape(Rectangle())
         }
@@ -189,13 +192,7 @@ private struct WeekBars: View {
         return VStack(spacing: LoadBars.gap) {
             ForEach(classes.indices, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color(apiHex: classes[index].color))
-                    // A subject in a purple close to the chosen day's fill must still be seen on it.
-                    .overlay {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(Color.white.opacity(0.7), lineWidth: 1)
-                        }
-                    }
+                    .fill(Color(hex: LoadBars.paint(classes[index].color, selected: selected, dark: scheme == .dark)))
                     .frame(width: 12, height: heights[index])
             }
         }
@@ -212,8 +209,39 @@ private struct WeekBars: View {
     }
 }
 
-/// How tall the bar of each class of a day is.
+/// Which days of the week are marked, and how tall and what colour the bar of each class is.
 enum LoadBars {
+    /// The chosen day; in 2 días, it and the next, or Saturday and Sunday from either of them.
+    static func shown(selected: Int, view: ScheduleViewKind) -> [Int] {
+        guard view == .twoDays else { return [selected] }
+        let first = min(selected, 5)
+        return [first, first + 1]
+    }
+
+    /// The subject's colour, unless it is lost on what is behind it: a purple on the chosen day's purple
+    /// is painted white, and in dark a deep colour on the dark card is lightened halfway to white.
+    static func paint(_ hex: String?, selected: Bool, dark: Bool) -> UInt32 {
+        let own = Color.hexValue(hex) ?? 0x539392
+        if selected {
+            return contrast(own, dark ? 0x6B3A85 : 0x522567) < 1.6 ? 0xFFFFFF : own
+        }
+        guard dark, contrast(own, 0x1F1A26) < 2 else { return own }
+        return [16, 8, 0].reduce(0) { mixed, shift in mixed | ((((own >> shift) & 0xFF) + 0xFF) / 2) << shift }
+    }
+
+    /// WCAG's contrast ratio between two colours.
+    static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        func luminance(_ value: UInt32) -> Double {
+            func channel(_ shift: UInt32) -> Double {
+                let c = Double((value >> shift) & 0xFF) / 255
+                return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+        let (one, other) = (luminance(a), luminance(b))
+        return (max(one, other) + 0.05) / (min(one, other) + 0.05)
+    }
+
     /// Points for one 45-minute block.
     static let block: CGFloat = 9
     static let gap: CGFloat = 2

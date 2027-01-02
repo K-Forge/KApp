@@ -50,6 +50,25 @@ final class ScheduleHeaderTests: XCTestCase {
         XCTAssertEqual(ScheduleText.span(start, calendar.adding(days: 6, to: start), calendar), "31 ago – 6 sep")
     }
 
+    func testTwoDaysMarkThePair() {
+        XCTAssertEqual(LoadBars.shown(selected: 0, view: .twoDays), [0, 1])
+        XCTAssertEqual(LoadBars.shown(selected: 6, view: .twoDays), [5, 6])
+        XCTAssertEqual(LoadBars.shown(selected: 3, view: .day), [3])
+    }
+
+    func testABarIsSeenOnTheChosenDayAndOnTheDarkCard() {
+        // A purple subject on the purple of the chosen day, in both appearances.
+        XCTAssertEqual(LoadBars.paint("#522567", selected: true, dark: false), 0xFFFFFF)
+        XCTAssertEqual(LoadBars.paint("#522567", selected: true, dark: true), 0xFFFFFF)
+        // The other colours stay their own on it.
+        XCTAssertEqual(LoadBars.paint("#539392", selected: true, dark: false), 0x539392)
+        XCTAssertEqual(LoadBars.paint("#D51A65", selected: true, dark: true), 0xD51A65)
+        // Not chosen: the purple is its own in light and lightened on the dark card.
+        XCTAssertEqual(LoadBars.paint("#522567", selected: false, dark: false), 0x522567)
+        XCTAssertEqual(LoadBars.paint("#522567", selected: false, dark: true), 0xA892B3)
+        XCTAssertGreaterThan(LoadBars.contrast(0xA892B3, 0x1F1A26), 4.5)
+    }
+
     func testTheBarsKeepTheirProportionWhenADayDoesNotFit() {
         XCTAssertEqual(LoadBars.heights(blocks: [1, 2], limit: 52), [9, 18])
 

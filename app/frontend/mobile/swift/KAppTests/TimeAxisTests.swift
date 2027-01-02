@@ -97,6 +97,13 @@ final class TimeAxisTests: XCTestCase {
         XCTAssertEqual(axis.openingOffset(classesPerDay: [[a, b]], nowMinute: 11 * 60), 180)
     }
 
+    func testDuringAClassTodayOpensAtItsStart() {
+        let a = lesson("A", "08:00", "10:00"), b = lesson("B", "14:00", "16:00")
+        let axis = TimeAxis(classes: [a, b])!
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[a, b]], nowMinute: 15 * 60), 360)
+        XCTAssertEqual(axis.openingOffset(classesPerDay: [[a, b]], nowMinute: 9 * 60 + 30), 0)
+    }
+
     func testTodayWithNowOutsideTheAxisOpensAtItsFirstClass() {
         let a = lesson("A", "08:00", "10:00"), b = lesson("B", "14:00", "16:00")
         let axis = TimeAxis(classes: [a, b])!
