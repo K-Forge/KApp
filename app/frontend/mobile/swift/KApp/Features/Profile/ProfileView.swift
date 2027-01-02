@@ -30,8 +30,10 @@ struct ProfileView: View {
                     StaleBanner(readAt: readAt, today: AppClock.now(), calendar: workspace.home.calendar)
                         .padding(.bottom, 12)
                 }
-                ProfileCard(profile: profile, role: workspace.session.profileRole)
-                    .risesIn()
+                if profile.academic != nil || workspace.session.profileRole == .unassigned {
+                    ProfileCard(profile: profile, role: workspace.session.profileRole)
+                        .risesIn()
+                }
                 WhereFrom(text: Self.whereFrom(hasAcademic: profile.academic != nil), hasAcademic: profile.academic != nil)
                     .padding(.top, 4)
             case .failed(let error):
@@ -106,13 +108,14 @@ private struct WhereFrom: View {
             Button {
                 withAnimation(reduceMotion ? nil : .snappy) { open.toggle() }
             } label: {
-                Label(hasAcademic ? "Datos de Microsoft y SINU" : "Datos de Microsoft", systemImage: "info.circle")
+                Label(hasAcademic ? "Microsoft · SINU" : "Microsoft", systemImage: "info.circle")
                     .font(KType.meta)
                     .foregroundStyle(KColor.textSoft)
                     .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            .accessibilityLabel("De dónde vienen tus datos")
             .accessibilityValue(open ? "Abierto" : "Cerrado")
             if open {
                 Text(text)
@@ -175,11 +178,7 @@ private struct AppearanceCard: View {
     @Namespace private var fill
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Apariencia")
-                .font(KType.rowTitle)
-                .foregroundStyle(KColor.text)
-                .accessibilityAddTraits(.isHeader)
+        VStack(spacing: 0) {
             // One under another when the letter is very large.
             let tiles = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 8))
@@ -191,6 +190,8 @@ private struct AppearanceCard: View {
         .padding(KMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .kCard(elevated: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Apariencia")
         .animation(reduceMotion ? nil : .snappy, value: appearance)
         .sensoryFeedback(.selection, trigger: appearance)
     }
@@ -311,7 +312,11 @@ private struct ProfileHeader: View {
                     .font(KType.meta)
                     .foregroundStyle(KColor.onBrandSoft)
             }
-            if let role {
+            Text(profile.email)
+                .font(KType.meta)
+                .foregroundStyle(KColor.onBrandSoft)
+            // A student's programme already says they are one.
+            if let role, profile.academic == nil {
                 Text(role.label)
                     .font(KType.fieldLabel)
                     .foregroundStyle(role == .unassigned ? KColor.brand : .white)
@@ -332,7 +337,7 @@ private struct Toss {
     var turn = 0.0
 }
 
-/// What is under the band: the e-mail and, for a student, the semester and the pensum.
+/// What is under the band: for a student, the semester and the pensum.
 private struct ProfileCard: View {
     let profile: UserProfile
     let role: ProfileRole?
@@ -341,10 +346,6 @@ private struct ProfileCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Label(profile.email, systemImage: "envelope")
-                .font(KType.meta)
-                .foregroundStyle(KColor.textSoft)
-                .multilineTextAlignment(.center)
             if let academic = profile.academic {
                 let facts = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(spacing: 8))
