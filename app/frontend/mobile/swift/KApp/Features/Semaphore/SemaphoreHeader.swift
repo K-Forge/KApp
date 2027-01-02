@@ -19,7 +19,7 @@ struct SemaphoreHeader: View {
     private var small: Bool { collapsed || !showsLights }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             HStack(spacing: 12) {
                 crest
                 // Not a button: "Semáforo" is already the name of one, the tab's.
@@ -61,7 +61,7 @@ struct SemaphoreHeader: View {
         }
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.top, topInset + 4)
-        .padding(.bottom, small ? 8 : 12)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
         .background(KColor.brand)
         .clipped()
@@ -85,11 +85,11 @@ struct SemaphoreHeader: View {
         case .inProgress: KColor.inProgress
         case .passed: Color(hex: 0x6BBE6B)
         }
-        let size: CGFloat = labelled ? 56 : 32
+        let size: CGFloat = labelled ? 48 : 32
         return Button { light = on ? nil : which } label: {
             VStack(spacing: 4) {
                 Text("\(tally.credits(which))")
-                    .font(KFont.fixed(labelled ? 20 : 13, weight: .bold))
+                    .font(KFont.fixed(labelled ? 18 : 13, weight: .bold))
                     .foregroundStyle(Color(hex: 0x1C1420))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -126,7 +126,7 @@ private struct SemaphoreTank: View {
     @State private var level = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let size: CGFloat = 84
+    private static let size: CGFloat = 72
     /// Seconds for one wave to pass.
     private static let period = 3.0
 
@@ -140,7 +140,7 @@ private struct SemaphoreTank: View {
                     .clipShape(Circle())
             }
             Text("\(percent) %")
-                .font(KFont.fixed(22, weight: .bold))
+                .font(KFont.fixed(20, weight: .bold))
                 .foregroundStyle(.white)
         }
         .frame(width: Self.size, height: Self.size)
