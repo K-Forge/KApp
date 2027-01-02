@@ -11,6 +11,8 @@ struct FloorRail: View {
     let onHide: () -> Void
 
     static let width: CGFloat = 52
+    /// Left clear at the screen's edge for the tab that opens the notices, which sits halfway down it.
+    static let edgeClearance: CGFloat = 24
 
     var body: some View {
         VStack(spacing: 6) {

@@ -356,7 +356,10 @@ struct CampusExplorer: View {
         let signs = seen.map { CampusMapCanvas.sign(on: CampusMapGeometry.box($0.rings.flatMap { $0 }.map { shown.place($0, in: size) })) }
         let credit = CGRect(x: 0, y: size.height - creditHeight - 8, width: size.width, height: creditHeight + 8)
         let names = CampusMapCanvas.nameBoxes(geometry, frame: shown, in: size, chosen: chosen, bottomFade: 24)
-        let blocked = [control] + (chosen == nil ? [credit] : []) + signs
+        // Both edges belong to tabs: the notices' on the left and the live event's on the right.
+        let side = FloorRail.edgeClearance + 4
+        let tabs = [CGRect(x: 0, y: 0, width: side, height: size.height), CGRect(x: size.width - side, y: 0, width: side, height: size.height)]
+        let blocked = [control] + tabs + (chosen == nil ? [credit] : []) + signs
         let spots = CampusPointers.place(wanted, in: size, blocked: blocked, roofs: roofs, preferablyOff: names)
         return ZStack {
             ForEach(wanted, id: \.code) { one in

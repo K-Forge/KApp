@@ -161,6 +161,7 @@ struct MapView: View {
                         onChoose: { code in if code != model.floorCode { Task { await model.choose(floor: code) } } },
                         onHide: { withAnimation(reduceMotion ? nil : .snappy) { railHidden = true } }
                     )
+                    .padding(.leading, FloorRail.edgeClearance)
                     .transition(reduceMotion ? .opacity : .move(edge: .leading))
                 }
                 ZStack {
