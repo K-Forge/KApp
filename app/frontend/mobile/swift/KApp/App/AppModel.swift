@@ -220,6 +220,8 @@ final class Workspace {
     /// The university's notices, behind every tab.
     let notices: NoticesModel
     var showingNotices = false
+    /// The live event whose card on Mapa was put away.
+    var hiddenEventID: String?
     /// Inicio's reading of the same timetable.
     let home: HomeModel
     /// The semáforo's state, born with the workspace like Horario's.

@@ -49,6 +49,25 @@ final class NoticesTests: XCTestCase {
         XCTAssertEqual(again.unread(at: now), 1)
     }
 
+    private final class FakeReminders: NoticeReminding {
+        var set: [String] = []
+        func schedule(id: String, title: String, at date: DateComponents) async -> Bool { set.append(id); return true }
+        func cancel(id: String) { set.removeAll { $0 == id } }
+    }
+
+    func testAReminderIsOneToSevenDaysAwayAndNeverPastTheDeadline() async {
+        let fake = FakeReminders()
+        let model = NoticesModel(source: nil, account: "a", defaults: UserDefaults(suiteName: "reminders-\(UUID().uuidString)")!, calendar: calendar, reminding: fake)
+        XCTAssertEqual(model.remindOptions(notice("open"), at: now), Array(1...7))
+        XCTAssertEqual(model.remindOptions(notice("soon", deadline: date(23)), at: now), [1, 2])
+        XCTAssertEqual(model.remindOptions(notice("today", deadline: date(21)), at: now), [])
+        await model.remind(notice("open"), inDays: 3, at: now)
+        XCTAssertEqual(model.reminderDays("open", at: now), 3)
+        model.removeReminder("open")
+        XCTAssertNil(model.reminderDays("open", at: now))
+        XCTAssertEqual(fake.set, [])
+    }
+
     func testTheSearchIgnoresAccentsAndFindsPastNotices() async {
         let model = await model([notice("gone", deadline: date(1), title: "Inscripción"), notice("open")])
         let sections = model.sections(at: now, query: "inscripcion")

@@ -151,6 +151,71 @@ private struct EventRow: View {
     }
 }
 
+/// What is on, over Mapa. It can be put away to the right edge: not everybody who opens the map is going.
+struct MapEventCard: View {
+    let event: CampusEvent
+    let hidden: Bool
+    var onHide: () -> Void
+    var onShow: () -> Void
+    var onOpen: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Over the search and the bar.
+    private static let bottom: CGFloat = 170
+
+    var body: some View {
+        VStack {
+            Spacer()
+            if hidden {
+                Button(action: onShow) {
+                    HandLive(side: 10)
+                        .foregroundStyle(Color.white)
+                        .frame(width: 14, height: 56)
+                        .background(KColor.actionFill, in: UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous))
+                        // Mapa's own arrows start 28 points in.
+                        .frame(width: 28, height: 64, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mostrar el evento en vivo")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .transition(.move(edge: .trailing))
+            } else {
+                card.transition(.move(edge: .trailing))
+            }
+        }
+        .padding(.bottom, Self.bottom)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3), value: hidden)
+    }
+
+    private var card: some View {
+        HStack(spacing: 4) {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PASANDO AHORA").font(KType.eyebrow).tracking(0.8).foregroundStyle(KColor.action)
+                    Text(event.title).font(KType.subject).foregroundStyle(KColor.text)
+                    Text(event.place).font(KType.meta).foregroundStyle(KColor.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Muestra cómo llegar")
+            Button(action: onHide) {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(KColor.textSoft)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ocultar el evento")
+        }
+        .padding(.leading, 14).padding(.trailing, 4).padding(.vertical, 8)
+        .kCard(elevated: true)
+        .padding(.horizontal, KMetrics.screenPadding)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
 /// The page of a calendar: the month over the day.
 struct DateLeaf: View {
     let text: EventText

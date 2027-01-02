@@ -61,6 +61,7 @@ struct NoticesPanel: View {
     @State private var searching = false
     @State private var query = ""
     @State private var open: Notice?
+    @State private var onlyReminders = false
     @FocusState private var typing: Bool
 
     static let emptyMessage = "Aquí verás los avisos de la universidad cuando los haya."
@@ -68,9 +69,21 @@ struct NoticesPanel: View {
 
     var body: some View {
         let now = AppClock.now()
-        let sections = model.sections(at: now, query: query)
+        let reminding = model.notices.filter { model.reminderDays($0.id, at: now) != nil }.map(\.id)
+        var sections = model.sections(at: now, query: query)
+        if onlyReminders, !reminding.isEmpty {
+            sections.dueSoon = sections.dueSoon.filter { reminding.contains($0.id) }
+            sections.recent = sections.recent.filter { reminding.contains($0.id) }
+            sections.past = []
+        }
         VStack(alignment: .leading, spacing: 12) {
             header
+            if !reminding.isEmpty {
+                Button { onlyReminders.toggle() } label: { ReminderChip(title: "Con recordatorio · \(reminding.count)", on: onlyReminders) }
+                    .buttonStyle(PressStyle())
+                    .padding(.horizontal, 16)
+                    .accessibilityAddTraits(onlyReminders ? .isSelected : [])
+            }
             if searching {
                 TextField("Buscar, también los que ya pasaron", text: $query)
                     .font(KType.body)
@@ -150,6 +163,14 @@ enum NoticeText {
         return "Publicado el \(text.day(notice.published)) \(text.month(notice.published).lowercased())"
     }
 
+    static func inDays(_ days: Int) -> String {
+        switch days {
+        case 1: "Mañana"
+        case 7: "En una semana"
+        default: "En \(days) días"
+        }
+    }
+
     static func left(_ days: Int) -> String {
         switch days {
         case 0: "Vence hoy"
@@ -172,29 +193,24 @@ private struct NoticeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button(action: onOpen) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: notice.symbol)
-                        .font(.system(size: isPast ? 13 : 16, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .frame(width: isPast ? 28 : 36, height: isPast ? 28 : 36)
-                        .background(tint.opacity(0.14), in: Circle())
-                        .accessibilityHidden(true)
-                    words
-                    if let days, days >= 0, days <= NoticesModel.soonDays { countdown(days) }
+            HStack(alignment: .bottom, spacing: 4) {
+                Button(action: onOpen) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: notice.symbol)
+                            .font(.system(size: isPast ? 13 : 16, weight: .semibold))
+                            .foregroundStyle(tint)
+                            .frame(width: isPast ? 28 : 36, height: isPast ? 28 : 36)
+                            .background(tint.opacity(0.14), in: Circle())
+                            .accessibilityHidden(true)
+                        words
+                        if let days, days >= 0, days <= NoticesModel.soonDays { countdown(days) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
                 }
-                .multilineTextAlignment(.leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            if unread {
-                Button("Marcar como leído") { model.setRead(notice.id, true) }
-                    .font(KType.fieldLabel)
-                    .foregroundStyle(KColor.action)
-                    .frame(minHeight: KMetrics.buttonHeight)
-                    .buttonStyle(.plain)
-                    .accessibilityHint(notice.title)
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                if unread { ReadMark(isRead: false, title: notice.title) { model.setRead(notice.id, true) } }
             }
         }
         .padding(isPast ? 8 : 12)
@@ -240,6 +256,7 @@ struct NoticeSheet: View {
     let notice: Notice
     let model: NoticesModel
     @State private var height: CGFloat = 360
+    @State private var refused = false
     @Environment(\.openURL) private var openURL
 
     private var isRead: Bool { model.read.contains(notice.id) }
@@ -266,11 +283,14 @@ struct NoticeSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Label("Publica: \(notice.publisher)", systemImage: "person.crop.circle")
                     .font(KType.meta).foregroundStyle(KColor.textSoft)
-                PrimaryButton(title: isRead ? "Leído · deshacer" : "Marcar como leído", systemImage: isRead ? "checkmark" : nil, height: 50, radius: 25) {
-                    model.setRead(notice.id, !isRead)
-                }
-                if let link = notice.link {
-                    SecondaryButton(title: "Abrir enlace", systemImage: "arrow.up.right") { openURL(link) }
+                reminder(now: now)
+                HStack(spacing: 10) {
+                    if let link = notice.link {
+                        SecondaryButton(title: "Abrir enlace", systemImage: "arrow.up.right") { openURL(link) }
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    ReadMark(isRead: isRead, title: notice.title) { model.setRead(notice.id, !isRead) }
                 }
             }
             .padding(20)
@@ -280,6 +300,74 @@ struct NoticeSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
+    }
+
+    /// When to be told, from tomorrow to a week away. Touching the chosen one removes it.
+    @ViewBuilder private func reminder(now: Date) -> some View {
+        let options = model.remindOptions(notice, at: now)
+        if !options.isEmpty {
+            let chosen = model.reminderDays(notice.id, at: now)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Recordármelo").font(KType.rowTitle).foregroundStyle(KColor.text)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(options, id: \.self) { days in
+                            Button {
+                                if chosen == days {
+                                    model.removeReminder(notice.id)
+                                } else {
+                                    Task { refused = !(await model.remind(notice, inDays: days, at: now)) }
+                                }
+                            } label: { ReminderChip(title: NoticeText.inDays(days), on: chosen == days) }
+                            .buttonStyle(PressStyle())
+                            .accessibilityAddTraits(chosen == days ? .isSelected : [])
+                        }
+                    }
+                }
+                if refused {
+                    Text("Activa las notificaciones de KApp en Ajustes.").font(KType.meta).foregroundStyle(KColor.textSoft)
+                } else if chosen != nil {
+                    Text("Te aviso a las 9:00. Toca otra vez para quitarlo.").font(KType.meta).foregroundStyle(KColor.textSoft)
+                }
+            }
+        }
+    }
+}
+
+private struct ReminderChip: View {
+    let title: String
+    let on: Bool
+
+    var body: some View {
+        Text(title)
+            .font(KType.fieldLabel)
+            .foregroundStyle(on ? Color.white : KColor.brandText)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(on ? KColor.selectedFill : Color.clear, in: Capsule())
+            .overlay(Capsule().stroke(KColor.brandText.opacity(on ? 0 : 0.6), lineWidth: 1.5))
+            .frame(minHeight: KMetrics.buttonHeight)
+            .contentShape(Rectangle())
+    }
+}
+
+/// The check that marks a notice as read: the only thing that does.
+private struct ReadMark: View {
+    let isRead: Bool
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isRead ? "checkmark.circle.fill" : "checkmark.circle")
+                .font(.system(size: 28))
+                .foregroundStyle(isRead ? KColor.passed : KColor.action)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(isRead ? "Marcar como no leído" : "Marcar como leído")
+        .accessibilityHint(title)
     }
 }
 
