@@ -464,8 +464,15 @@ final class DemoSmokeTests: XCTestCase {
         app.buttons["Cerrar"].firstMatch.tap()
         // Told apart: a sheet that stayed up and a list that lost the report look the same from the list's side.
         XCTAssertTrue(app.buttons["Ver mis reportes"].waitForNonExistence(timeout: 20), "the sheet closes with Cerrar")
-        XCTAssertTrue(text(app, "Proyector o equipo").waitForExistence(timeout: 20),
-                      "the new report is in the floor's list; on screen: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        let listed = text(app, "Proyector o equipo").waitForExistence(timeout: 20)
+        if !listed {
+            // Was it stored at all, and where? "Mis reportes" is read from the server and says the place.
+            let own = app.segmentedControls.buttons["Mis reportes"]
+            for _ in 0..<6 where !own.isHittable { app.swipeDown(velocity: .fast) }
+            own.tap()
+            _ = text(app, "Proyector o equipo").waitForExistence(timeout: 20)
+            XCTFail("the new report is not in the floor's list; in Mis reportes: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+        }
         save(app, "student-ReportarDano-lista-con-el-nuevo")
 
         // Mis reportes: the new report waits for maintenance and, being alone on it, can be withdrawn.
