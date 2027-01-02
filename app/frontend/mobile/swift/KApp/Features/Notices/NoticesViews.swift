@@ -283,6 +283,8 @@ struct NoticesButton: View {
 /// The tab on the left edge that opens the notices from a screen without the button: Horario, Mapa.
 struct NoticesEdge: View {
     let unread: Int
+    /// How far past the tab a finger still finds it: short where the screen has buttons of its own by the edge.
+    var reach: CGFloat = 20
     let action: () -> Void
 
     var body: some View {
@@ -296,7 +298,7 @@ struct NoticesEdge: View {
             .padding(.vertical, 12)
             .background(KColor.actionFill, in: UnevenRoundedRectangle(bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous))
             // A finger needs more than the tab shows.
-            .padding(.trailing, 20)
+            .padding(.trailing, reach)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
