@@ -16,6 +16,15 @@ enum RoomText {
         return name
     }
 
+    /// "405 · Central": for a line that has a place icon before it.
+    static func short(room: String?, name: String?, place: String?) -> String {
+        guard let room else { return "Sin salón asignado" }
+        let lead = name ?? room
+        guard let place, !place.isEmpty else { return lead }
+        let building = place.hasPrefix("Edificio ") ? String(place.dropFirst("Edificio ".count)) : place
+        return "\(lead) · \(building)"
+    }
+
     /// "Sin salón asignado", "Salón 405", "Salón 405 · Edificio Central", "Sala de música" or
     /// "Sala de música · Edificio Central": the same table as Android.
     static func text(room: String?, name: String?, place: String?) -> String {

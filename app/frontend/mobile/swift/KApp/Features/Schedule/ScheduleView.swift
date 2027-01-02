@@ -202,16 +202,11 @@ private struct Views: View {
                         .accessibilityAddTraits(.isHeader)
                     DayColumn(classes: model.classes(onWeekday: day), compact: false, model: model, weekday: day)
                 }
-                // The empty days in one line, not seven headings that say nothing.
-                let empty = (0..<7).filter { !withClasses.contains($0) }
-                if !empty.isEmpty {
-                    Text(withClasses.isEmpty
-                        ? "Sin clases esta semana."
-                        : "Sin clases el \(empty.map { ScheduleText.weekdays[$0].lowercased() }.joined(separator: ", "))."
-                    )
-                    .font(KType.body)
-                    .foregroundStyle(KColor.textSoft)
-                    .padding(.top, 18)
+                if withClasses.isEmpty {
+                    Text("Sin clases esta semana.")
+                        .font(KType.body)
+                        .foregroundStyle(KColor.textSoft)
+                        .padding(.top, 18)
                 }
             case .month:
                 MonthCalendar(model: model)
@@ -309,6 +304,7 @@ struct DayColumn: View {
         .padding(.top, 10)
         .task(id: classes.map(\.id)) { await model.walks.ensure(day: classes) }
         .task(id: RoomNames.askKey(classes)) { await model.rooms.ensure(day: classes) }
+        .task(id: classes.map(\.id)) { await model.nameBuildings(of: classes) }
     }
 
     /// "Es probable que llegues tarde": the gap before a class is shorter than the walk to its building.
@@ -346,16 +342,17 @@ private struct ClassRow: View {
                             .multilineTextAlignment(.leading)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             if occurrence.room != nil, !compact {
-                                Image(systemName: "mappin.and.ellipse")
+                                Image(systemName: "mappin.circle.fill")
                                     .font(KType.label)
                                     .accessibilityHidden(true)
                             }
-                            Text(roomLine)
+                            Text(compact ? roomLine : model.shortRoomLine(of: occurrence))
+                                .accessibilityLabel(roomLine)
                                 .font(KType.label)
                                 .italic(occurrence.room == nil)
-                                // At accessibility sizes the place goes to another line instead of being cut.
-                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                                // A long place goes to another line instead of being cut.
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(KColor.textSoft)
                     }
@@ -471,34 +468,45 @@ private struct MonthCalendar: View {
     }
 }
 
-/// A class in full, and where it is: the map's answer for its room, or why there is none.
+/// A class and where it is: what it takes to get there in sight (hour, room, building, who teaches and
+/// "Cómo llegar"), the rest folded under "Más".
 struct ClassSheet: View {
     let model: ScheduleModel
     let occurrence: ClassOccurrence
     var onDirections: (SpaceTarget) -> Void = { _ in }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The map's answer for the room, when it has one.
+    private var space: SpaceDetail? {
+        if case .ready(let space) = model.room { space } else { nil }
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(CourseName.shown(occurrence.courseName))
                     .font(KType.subject)
                     .foregroundStyle(KColor.text)
-                Text(ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))
-                    .font(KType.body)
-                    .foregroundStyle(KColor.textSoft)
-                    .padding(.bottom, 12)
-                detail("Hora", "\(occurrence.startTime) – \(occurrence.endTime)")
-                detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
-                detail("Docente", occurrence.professor)
-                // The map's building name once it answers; the sede as SINU writes it until then.
-                detail("Sede", model.place(of: occurrence))
-
-                Text("Dónde es")
-                    .font(KType.rowTitle)
-                    .foregroundStyle(KColor.text)
-                    .padding(.top, 16)
-                    .padding(.bottom, 4)
-                where_
+                    .accessibilityAddTraits(.isHeader)
+                let blocks = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                blocks {
+                    block("clock", "Hora", "\(occurrence.startTime) – \(occurrence.endTime)")
+                    if let room = space.map({ $0.doorCode ?? $0.code }) ?? occurrence.room {
+                        block("door.left.hand.open", "Salón", room)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if let space {
+                    line("building.2", "Edificio y piso", "\(space.building.name) · \(space.floor.name)")
+                } else {
+                    line("building.2", "Sede", model.place(of: occurrence))
+                }
+                line("person", "Docente", occurrence.professor)
+                status
+                more
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -506,46 +514,87 @@ struct ClassSheet: View {
         .background(KColor.background)
     }
 
-    @ViewBuilder private var where_: some View {
+    /// Why there is no way to get there, or the way.
+    @ViewBuilder private var status: some View {
         switch model.room {
         case .noRoom:
             note(ClassSheetText.noRoom)
         case .notMapped:
-            detail("Salón", occurrence.room ?? "")
             note(ClassSheetText.notMapped)
         case .loading:
-            ProgressView()
+            ProgressView().frame(maxWidth: .infinity)
         case .notOnMap:
-            detail("Salón", occurrence.room ?? "")
             note(ClassSheetText.notOnMap)
         case .failed:
-            detail("Salón", occurrence.room ?? "")
             note(ClassSheetText.failed)
             Button("Reintentar") { model.open(occurrence) }.frame(minHeight: 44)
         case .ready(let space):
-            detail("Salón", space.doorCode ?? space.code)
-            if let name = space.name { detail("Nombre", name) }
-            if let type = space.typeName { detail("Tipo", type) }
-            detail("Edificio", space.building.name)
-            detail("Piso", space.floor.name)
-            if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
             // UNKNOWN must not be shown as either answer: most rooms are not checked yet.
             switch space.effectiveAccessibility {
-            case "STEP_FREE": detail("Acceso", "Sin escaleras")
-            case "STAIRS_ONLY": detail("Acceso", "Solo por escaleras")
+            case "STEP_FREE": line("figure.roll", "Acceso", "Sin escaleras")
+            case "STAIRS_ONLY": line("figure.stairs", "Acceso", "Solo por escaleras")
             default: EmptyView()
             }
             if let text = space.note { note(text) }
             // Only when the map itself answered with this room: it opens the building and floor the map names.
             Button { onDirections(space.target) } label: {
-                Label("Cómo llegar", systemImage: "location")
+                Label("Cómo llegar", systemImage: "location.fill")
                     .font(KType.rowTitle)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
             .tint(KColor.actionFill)
-            .padding(.top, 12)
         }
+    }
+
+    private var more: some View {
+        DisclosureGroup("Más") {
+            VStack(alignment: .leading, spacing: 0) {
+                detail("Grupo", ClassSheetText.codeAndGroup(code: occurrence.sinuCode, group: occurrence.group))
+                detail("Duración", occurrence.blocks == 1 ? "1 bloque de 45 min" : "\(occurrence.blocks) bloques de 45 min")
+                if let space {
+                    if let name = space.name { detail("Nombre", name) }
+                    if let type = space.typeName { detail("Tipo", type) }
+                    if let capacity = space.capacity { detail("Capacidad", "\(capacity)") }
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(KType.link)
+        .tint(KColor.brandText)
+    }
+
+    /// The two things looked for first, large, each under its icon.
+    private func block(_ symbol: String, _ label: String, _ value: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+                .foregroundStyle(KColor.brandText)
+            Text(value)
+                .font(KType.subject)
+                .foregroundStyle(KColor.text)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .kCard(radius: KMetrics.rowRadius)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(value)")
+    }
+
+    private func line(_ symbol: String, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(KColor.brandText)
+                .frame(width: 24)
+            Text(value)
+                .font(KType.body)
+                .foregroundStyle(KColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(value)")
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
@@ -565,7 +614,6 @@ struct ClassSheet: View {
             .font(KType.body)
             .italic()
             .foregroundStyle(KColor.textSoft)
-            .padding(.top, 4)
     }
 }
 

@@ -365,6 +365,19 @@ final class ScheduleModel {
         occurrence.buildingCode.flatMap { buildingNames[$0] } ?? occurrence.sede
     }
 
+    /// Asks the map once for its buildings' names, so that a row says the same building as the class's sheet and not
+    /// just the sede. A map that does not answer leaves the sede, and is asked again later.
+    func nameBuildings(of classes: [ClassOccurrence]) async {
+        guard classes.contains(where: { $0.buildingCode.map { buildingNames[$0] == nil } ?? false }),
+              let buildings = try? await map.buildings() else { return }
+        for building in buildings { buildingNames[building.code] = building.name }
+    }
+
+    /// The room line as a row with a place icon says it: without the words the icon already says.
+    func shortRoomLine(of occurrence: ClassOccurrence) -> String {
+        RoomText.short(room: occurrence.room, name: rooms.name(for: occurrence), place: place(of: occurrence))
+    }
+
     /// The room line of a class: the map's name when it has one, SINU's code until then.
     func roomLine(of occurrence: ClassOccurrence, compact: Bool) -> String {
         RoomText.text(room: occurrence.room, name: rooms.name(for: occurrence), place: compact ? nil : place(of: occurrence))
