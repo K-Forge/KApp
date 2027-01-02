@@ -19,7 +19,7 @@ struct ProfileAvatar: View {
             if let photo {
                 Image(decorative: photo, scale: 1).resizable().scaledToFill()
             } else if let figure = role.flatMap({ AvatarFigure($0, program: program, finished: finished) }) {
-                AvatarDrawing(figure: figure)
+                AvatarDrawing(figure: figure, small: size < 64)
             } else if initials.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.45))
             } else {
@@ -72,7 +72,9 @@ enum AvatarFigure: String, CaseIterable {
 
     /// The images that make the drawing, from back to front. Only the person (`avatar-base`) is shared. They are
     /// drawn by `tools/avatars`.
-    var layers: [String] {
+    /// A small avatar is one image of its own: no scenery or words, and the thing they hold larger.
+    func layers(small: Bool = false) -> [String] {
+        if small { return ["avatar-\(rawValue)-small"] }
         let own = { (piece: String) in "avatar-\(rawValue)-\(piece)" }
         return [own("background"), own("clothes"), "avatar-base", own("extras"), own("object")]
     }
@@ -81,10 +83,11 @@ enum AvatarFigure: String, CaseIterable {
 /// The pieces of a figure, one over another.
 private struct AvatarDrawing: View {
     let figure: AvatarFigure
+    let small: Bool
 
     var body: some View {
         ZStack {
-            ForEach(figure.layers, id: \.self) { Image($0).resizable().scaledToFit() }
+            ForEach(figure.layers(small: small), id: \.self) { Image($0).resizable().scaledToFit() }
         }
         .accessibilityHidden(true)
     }

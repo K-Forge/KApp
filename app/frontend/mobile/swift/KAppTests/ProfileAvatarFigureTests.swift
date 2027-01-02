@@ -40,7 +40,7 @@ final class ProfileAvatarFigureTests: XCTestCase {
     /// A misnamed or missing image draws nothing and fails nowhere else.
     func testEveryPieceOfEveryFigureIsInTheApp() {
         for figure in AvatarFigure.allCases {
-            for layer in figure.layers {
+            for layer in figure.layers() + figure.layers(small: true) {
                 XCTAssertNotNil(UIImage(named: layer), layer)
             }
         }
