@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "description": "What each building of the campus is for and how it is told apart: its colour, its symbol and what is found inside. Taken from docs/map/levantamiento and LEVANTAMIENTO.md. A building that is not here is drawn with the fallback. Every client keeps a copy.",
+  "buildings": {
+    "BI": {
+      "short": "Bienestar",
+      "use": "Juegos, música, danza y gimnasio",
+      "symbol": "figure.run",
+      "light": "#2E7D4F",
+      "dark": "#6FC48F",
+      "services": [
+        {
+          "symbol": "gamecontroller.fill",
+          "name": "Juegos"
+        },
+        {
+          "symbol": "music.note",
+          "name": "Música y danza"
+        },
+        {
+          "symbol": "dumbbell.fill",
+          "name": "Gimnasio"
+        },
+        {
+          "symbol": "cup.and.saucer.fill",
+          "name": "Terraza café"
+        }
+      ]
+    },
+    "CPC1": {
+      "short": "Clínica 1",
+      "use": "Consultorios de psicología",
+      "symbol": "brain.head.profile",
+      "light": "#0E7C80",
+      "dark": "#52C2C4",
+      "services": [
+        {
+          "symbol": "brain.head.profile",
+          "name": "Consultorios"
+        },
+        {
+          "symbol": "cup.and.saucer.fill",
+          "name": "Cafetería"
+        }
+      ]
+    },
+    "CPC2": {
+      "short": "Clínica 2",
+      "use": "Consultorios de psicología, piso 4",
+      "symbol": "brain.head.profile",
+      "light": "#0E7C80",
+      "dark": "#52C2C4",
+      "services": [
+        {
+          "symbol": "brain.head.profile",
+          "name": "Consultorios"
+        }
+      ]
+    },
+    "EA": {
+      "short": "Administrativo",
+      "use": "Oficinas y ventanillas",
+      "symbol": "briefcase.fill",
+      "light": "#2C66A8",
+      "dark": "#78AEE6",
+      "services": [
+        {
+          "symbol": "doc.text.fill",
+          "name": "Contabilidad y trámites"
+        },
+        {
+          "symbol": "desktopcomputer",
+          "name": "TIC"
+        }
+      ]
+    },
+    "EC": {
+      "short": "Central",
+      "use": "Salones, auditorio y biblioteca",
+      "symbol": "graduationcap.fill",
+      "light": "#6E3F85",
+      "dark": "#B98AD0",
+      "services": [
+        {
+          "symbol": "studentdesk",
+          "name": "Salones"
+        },
+        {
+          "symbol": "theatermasks.fill",
+          "name": "Auditorio"
+        },
+        {
+          "symbol": "books.vertical.fill",
+          "name": "Biblioteca"
+        },
+        {
+          "symbol": "parkingsign",
+          "name": "Parqueadero"
+        }
+      ]
+    },
+    "JAAB": {
+      "short": "Investigación",
+      "use": "Laboratorios e investigación",
+      "symbol": "flask.fill",
+      "light": "#A8452F",
+      "dark": "#E58A73",
+      "services": [
+        {
+          "symbol": "flask.fill",
+          "name": "Laboratorios"
+        },
+        {
+          "symbol": "magnifyingglass",
+          "name": "Investigación"
+        }
+      ]
+    },
+    "MU": {
+      "short": "Medio Universitario",
+      "use": "Servicio médico y Medio Universitario",
+      "symbol": "cross.case.fill",
+      "light": "#B8610C",
+      "dark": "#F0A352",
+      "services": [
+        {
+          "symbol": "cross.case.fill",
+          "name": "Servicio médico"
+        },
+        {
+          "symbol": "desktopcomputer",
+          "name": "Salas de cómputo"
+        }
+      ]
+    },
+    "RH": {
+      "short": "Talento Humano",
+      "use": "Talento Humano",
+      "symbol": "person.2.fill",
+      "light": "#5A6472",
+      "dark": "#A7B1C0",
+      "services": [
+        {
+          "symbol": "person.2.fill",
+          "name": "Talento Humano"
+        }
+      ]
+    },
+    "TK": {
+      "short": "Tienda K",
+      "use": "La tienda de la universidad",
+      "symbol": "bag.fill",
+      "light": "#8A6D00",
+      "dark": "#DDBE45",
+      "services": [
+        {
+          "symbol": "bag.fill",
+          "name": "Uniformes y artículos"
+        }
+      ]
+    }
+  },
+  "fallback": {
+    "short": "",
+    "use": "Edificio de la universidad",
+    "symbol": "building.2.fill",
+    "light": "#6E3F85",
+    "dark": "#A97BC0",
+    "services": []
+  }
+}

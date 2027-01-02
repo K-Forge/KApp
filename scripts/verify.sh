@@ -62,7 +62,7 @@ plan() {
   touched 'app/backend/|docs/api/' && out="$out backend"
   touched 'app/backend/|docs/api/|scripts/generate-dev-secrets\.sh|scripts/generate-jwt-keys\.sh' && out="$out e2e"
   touched 'app/frontend/mobile/kotlin/|docs/design/map-style\.json' && out="$out android"
-  touched 'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/design/map-style\.json|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml' && out="$out ios"
+  touched 'app/frontend/mobile/swift/|scripts/ios-test\.sh|app/frontend/mobile/kotlin/app/src/demo/assets/|docs/design/(map-style|campus-buildings)\.json|docs/api/(auth|user|schedule|map|semaphore)\.openapi\.yaml' && out="$out ios"
   echo $out
 }
 

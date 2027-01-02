@@ -256,7 +256,12 @@ final class DemoSmokeTests: XCTestCase {
         let app = launch(profile: "student")
         signIn(app)
         app.buttons["Mapa"].tap()
-        XCTAssertTrue(app.buttons["Acercar"].waitForExistence(timeout: 20), "the plan is drawn")
+        // Mapa opens on the whole campus; each building has its button at the foot.
+        let building = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bienestar Institucional ·")).firstMatch
+        XCTAssertTrue(building.waitForExistence(timeout: 20), "the campus offers its buildings")
+        save(app, "student-Mapa-campus")
+        building.tap()
+        XCTAssertTrue(app.buttons["Ocultar los pisos"].waitForExistence(timeout: 20), "the building shows its floors")
         Thread.sleep(forTimeInterval: 2)
         // The stairs, the big block at the top right of the plan of Bienestar Institucional, Piso 1. The tap is
         // relative to the plan, not to the screen, so the menus above it can grow without moving the target.

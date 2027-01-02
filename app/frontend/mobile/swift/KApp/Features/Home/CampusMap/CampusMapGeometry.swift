@@ -27,7 +27,14 @@ struct CampusMapGeometry: Equatable {
         var bounds: CGRect { CampusMapGeometry.box(rings.flatMap { $0 }) }
     }
 
+    struct Street: Equatable {
+        let name: String
+        let path: [CGPoint]
+    }
+
     let blocks: [[CGPoint]]
+    let roadways: [[CGPoint]]
+    let streets: [Street]
     let buildings: [Shape]
     /// Who the city's data comes from, to be shown with the map.
     let credit: String
@@ -48,6 +55,8 @@ struct CampusMapGeometry: Equatable {
             ring.filter { $0.count == 2 }.map { CGPoint(x: ($0[0] - lon) * eastPerDegree, y: (lat - $0[1]) * 110_540) }
         }
         blocks = ground.blocks.map(plane)
+        roadways = (ground.roadways ?? []).map(plane)
+        streets = (ground.streets ?? []).map { Street(name: $0.name, path: plane($0.path)) }
         credit = ground.source
         self.buildings = here.compactMap { building in
             let rings = building.footprint.map { plane($0.ring) }.filter { $0.count > 2 }

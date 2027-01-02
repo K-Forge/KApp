@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Mapa: a building, one of its floors, and that floor as the plano or the Lista. It paints what the
+/// Mapa: the whole campus, or inside a building one of its floors as the plano (the Lista for VoiceOver and large text). It paints what the
 /// API answered and nothing more: a floor not read says it is loading or could not be read, never
 /// that it is empty, and a space that is not on the plan says so.
 struct MapView: View {
@@ -23,6 +23,10 @@ struct MapView: View {
     static let leaveWarning = "Tu código de visitante ya se usó: para volver a entrar necesitas uno nuevo de Recepción."
 
     @Environment(\.barClearance) private var bottomInset
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var searching = false
+    @State private var railHidden = false
+    @State private var ride: ElevatorRide?
 
     var body: some View {
         GeometryReader { proxy in
@@ -66,24 +70,37 @@ struct MapView: View {
             notice { FailureCard(error: error) { Task { await model.reload() } } }
         case .loaded(let all) where all.isEmpty:
             notice { NoticeCard(systemImage: "map", title: "El mapa todavía no tiene edificios", message: "Cuando los tenga, los verás aquí.") }
-        case .loaded:
+        case .loaded(let all):
             VStack(spacing: 0) {
-                CampusSearchField(model: model)
                 if model.search.state == .idle {
-                    if let passEnd { InlineMessage(kind: .info, text: "Tu pase de visitante termina \(passEnd.tomorrow ? "mañana" : "hoy") a las \(passEnd.time).").padding(.horizontal, KMetrics.screenPadding) }
-                    if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding) }
-                    pickers
-                    if model.showsCampus, let geometry = campus?.geometry {
-                        CampusExplorer(geometry: geometry, bottomInset: bottomInset) { code in
-                            model.showsCampus = false
-                            if code != model.buildingCode { Task { await model.choose(building: code) } }
+                    if let passEnd { InlineMessage(kind: .info, text: "Tu pase de visitante termina \(passEnd.tomorrow ? "mañana" : "hoy") a las \(passEnd.time).").padding(.horizontal, KMetrics.screenPadding).padding(.top, 8) }
+                    if let notice = model.openNotice { InlineMessage(kind: .error, text: notice).padding(.horizontal, KMetrics.screenPadding).padding(.top, 8) }
+                    if model.buildingsStale {
+                        InlineMessage(kind: .error, text: "No pudimos actualizar los edificios. Mostramos los que ya habíamos leído.")
+                            .padding(.horizontal, KMetrics.screenPadding).padding(.top, 8)
+                    }
+                    if showsCampus, let geometry = campus?.geometry {
+                        CampusExplorer(geometry: geometry, buildings: all) { enter($0) }
+                            .transition(.opacity)
+                        if !searching {
+                            BuildingShortcuts(buildings: all) { enter($0) }.padding(.top, 8)
                         }
                     } else {
-                        floor
+                        inside(all)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 1.08).combined(with: .opacity))
                     }
                 } else {
-                    CampusSearchResults(model: model, bottomInset: bottomInset)
+                    CampusSearchResults(model: model)
                 }
+                CampusSearchField(model: model) { searching = $0 }
+                    // The keyboard pushes the bar up with it, over the foot of the screen.
+                    .padding(.bottom, searching ? KMetrics.tabBarHeight + KMetrics.tabBarBottom : bottomInset)
+            }
+            .onChange(of: Place(building: model.buildingCode, floor: model.floorCode)) { old, new in startRide(from: old, to: new) }
+            .task(id: ride) {
+                guard let ride else { return }
+                try? await Task.sleep(for: .seconds(ride.duration))
+                if !Task.isCancelled { self.ride = nil }
             }
         }
     }
@@ -95,48 +112,105 @@ struct MapView: View {
 
     // MARK: Choosing
 
-    private var pickers: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if case .loaded(let all) = model.buildings {
-                if model.buildingsStale {
-                    InlineMessage(kind: .error, text: "No pudimos actualizar los edificios. Mostramos los que ya habíamos leído.")
-                        .padding(.horizontal, KMetrics.screenPadding)
-                }
+    private struct Place: Equatable {
+        let building: String?
+        let floor: String?
+    }
+
+    private var showsCampus: Bool { model.showsCampus && campus?.geometry != nil }
+
+    private var identity: CampusIdentity.Building { CampusIdentity.bundled.of(model.buildingCode) }
+
+    private func enter(_ code: String) {
+        withAnimation(reduceMotion ? nil : .snappy) { model.showsCampus = false }
+        if code != model.buildingCode { Task { await model.choose(building: code) } }
+    }
+
+    private func startRide(from old: Place, to new: Place) {
+        let codes = model.floors.map(\.code)
+        guard !reduceMotion, !showsCampus, old.building == new.building,
+              let from = old.floor.flatMap({ codes.firstIndex(of: $0) }), let to = new.floor.flatMap({ codes.firstIndex(of: $0) }), from != to
+        else {
+            ride = nil
+            return
+        }
+        ride = ElevatorRide(from: from, to: to, start: Date())
+    }
+
+    /// Inside a building: which one it is, its floors in a column and the floor.
+    private func inside(_ all: [Building]) -> some View {
+        VStack(spacing: 0) {
+            if campus?.geometry == nil {
+                // Without a drawing of the campus, the buildings are chosen here.
                 ChipRow(
                     title: "Edificio",
-                    chips: (campus?.geometry == nil ? [] : [ChipRow.Chip(id: MapView.campusChip, title: "Campus")])
-                        + all.map { ChipRow.Chip(id: $0.code, title: $0.name, spoken: BuildingText.menuTitle($0)) },
-                    selected: showsCampus ? MapView.campusChip : model.buildingCode
-                ) { code in
-                    if code == MapView.campusChip {
-                        model.showsCampus = true
-                    } else {
-                        model.showsCampus = false
-                        if code != model.buildingCode { Task { await model.choose(building: code) } }
+                    chips: all.map { ChipRow.Chip(id: $0.code, title: $0.name, spoken: BuildingText.menuTitle($0)) },
+                    selected: model.buildingCode
+                ) { enter($0) }
+                .padding(.vertical, 8)
+            } else if let building = model.building {
+                header(building)
+            }
+            HStack(spacing: 0) {
+                if !railHidden, !model.floors.isEmpty {
+                    FloorRail(
+                        floors: model.floors, selected: model.floorCode, tint: identity.color,
+                        onChoose: { code in if code != model.floorCode { Task { await model.choose(floor: code) } } },
+                        onHide: { withAnimation(reduceMotion ? nil : .snappy) { railHidden = true } }
+                    )
+                    .transition(reduceMotion ? .opacity : .move(edge: .leading))
+                }
+                ZStack {
+                    floor
+                    if let ride {
+                        ElevatorRideView(ride: ride, floors: model.floors, plans: plansOfTheBuilding, tint: identity.color)
                     }
                 }
-                if !showsCampus, let building = model.building {
-                    Text(BuildingText.detailLines(building).joined(separator: " · "))
-                        .font(KType.meta).foregroundStyle(KColor.textSoft)
-                        .padding(.horizontal, KMetrics.screenPadding)
-                }
-                if !showsCampus, !model.floors.isEmpty {
-                    ChipRow(
-                        title: "Piso",
-                        chips: model.floors.map { ChipRow.Chip(id: $0.code, title: $0.name) },
-                        selected: model.floorCode
-                    ) { code in if code != model.floorCode { Task { await model.choose(floor: code) } } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topLeading) {
+                    if railHidden, !model.floors.isEmpty {
+                        Button { withAnimation(reduceMotion ? nil : .snappy) { railHidden = false } } label: {
+                            Label(model.floorCode ?? "Pisos", systemImage: "square.stack.3d.up")
+                                .font(KType.body).foregroundStyle(KColor.text)
+                                .padding(.horizontal, 12).frame(minHeight: 44)
+                                .background(KColor.surface, in: Capsule())
+                                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                        }
+                        .buttonStyle(PressStyle())
+                        .padding(8)
+                        .accessibilityLabel("Mostrar los pisos")
+                    }
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private static let campusChip = "__campus"
+    private var plansOfTheBuilding: [String: FloorPlan] {
+        var plans: [String: FloorPlan] = [:]
+        for floor in model.floors { plans[floor.code] = model.seen["\(model.buildingCode ?? "")/\(floor.code)"] }
+        return plans
+    }
 
-    private var showsCampus: Bool { model.showsCampus && campus?.geometry != nil }
+    private func header(_ building: Building) -> some View {
+        HStack(spacing: 8) {
+            Button { withAnimation(reduceMotion ? nil : .snappy) { model.showsCampus = true } } label: {
+                Label("Campus", systemImage: "chevron.left")
+                    .font(KType.link).foregroundStyle(KColor.action)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(PressStyle())
+            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                BuildingMark(identity: identity)
+                Text(building.name).font(KType.rowTitle).foregroundStyle(KColor.text).lineLimit(2).minimumScaleFactor(0.8)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(BuildingText.menuTitle(building))
+            .accessibilityAddTraits([.isButton, .isSelected])
+        }
+        .padding(.horizontal, KMetrics.screenPadding)
+        .padding(.vertical, 6)
+    }
 
     // MARK: The floor
 
@@ -179,21 +253,18 @@ struct MapView: View {
                 }
                 .padding(.horizontal, KMetrics.screenPadding)
             }
-            if !plan.placed.isEmpty {
-                Picker("Vista", selection: Binding(get: { mode }, set: { model.setMode($0) })) {
-                    ForEach(MapMode.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, KMetrics.screenPadding)
+            // The Lista is the search's answer, VoiceOver's and large text's; from a search there is a way back.
+            if model.openInList, !plan.placed.isEmpty {
+                Button("Ver el plano") { model.setMode(.canvas) }.frame(minHeight: 44)
             }
             if plan.spaces.isEmpty {
                 notice { NoticeCard(systemImage: "square.dashed", title: "Este piso todavía no tiene espacios", message: "Cuando los tenga, los verás aquí.") }
             } else {
                 switch mode {
                 case .canvas:
-                    FloorCanvasView(plan: plan, selected: model.selected, focus: model.focus, bottomInset: bottomInset) { model.select($0) }
+                    FloorCanvasView(plan: plan, selected: model.selected, focus: model.focus) { model.select($0) }
                 case .list:
-                    FloorListView(plan: plan, selected: model.selected, bottomInset: bottomInset) { model.select($0) }
+                    FloorListView(plan: plan, selected: model.selected) { model.select($0) }
                 }
             }
         }

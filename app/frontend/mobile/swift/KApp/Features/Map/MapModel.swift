@@ -75,8 +75,10 @@ final class MapModel {
         openInList = false
     }
 
-    /// The whole campus instead of a floor. Going to a place turns it off.
-    var showsCampus = false
+    /// The whole campus instead of a floor: what Mapa opens on. Going to a place turns it off.
+    var showsCampus = true
+    /// The floors read in this session, so the ride between floors draws the ones already seen.
+    private(set) var seen: [String: FloorPlan] = [:]
 
     /// Mapa's search over the whole campus.
     let search: CampusSearchModel
@@ -282,6 +284,7 @@ final class MapModel {
         guard !Task.isCancelled, buildingCode == building, floorCode == code else { return }
         if keepingOnFailure, case .failed = result { return }
         floor = result
+        if case .loaded(let reading) = result { seen["\(building)/\(code)"] = reading.plan }
         settleOpening()
     }
 }
