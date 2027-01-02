@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Horario (#133), from docs/api/schedule.openapi.yaml 2.0.2.
 ///
-/// Inicio's band, card and class rows, as on Android. One week is read and drawn four ways: a day,
+/// Its own header (`ScheduleHeader`) over the class rows. One week is read and drawn four ways: a day,
 /// two days side by side, the seven days one under the other, or the month with a dot under each
 /// day that has classes. A class with no room says so in its row instead of leaving the place
 /// blank. Tapping a class shows its room, from the map. Nothing here changes the timetable.
@@ -16,46 +16,88 @@ struct ScheduleView: View {
         if case .loaded = model.schedule { true } else { false }
     }
 
+    /// The header folds its bars once the hours or the list are moved.
+    @State private var headerCollapsed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.barScroll) private var barScroll
+
     var body: some View {
-        BandScreen(title: "Horario", onRefresh: { await model.reload() }) {
-            switch model.week {
-            case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 168)
-                    .kCard(elevated: true)
-            case .none:
-                // The way to another week stays: a week without a timetable must not be a dead end.
-                WeekCard(model: model)
-                if model.view == .month, hasTimetable {
-                    Views(model: model)
-                } else {
-                    let words = ScheduleText.noWeek(hasTimetable: hasTimetable)
-                    NoticeCard(systemImage: "calendar", title: words.title, message: words.message)
-                        .padding(.top, 12)
-                }
-            case .failed(let error):
-                FailureCard(error: error) { Task { await model.load() } }
-            case .loaded:
-                if let readAt = model.staleSince {
-                    StaleBanner(readAt: readAt, today: model.today, calendar: model.calendar)
-                        .padding(.bottom, 12)
-                }
-                if model.refreshFailed {
-                    InlineMessage(kind: .error, text: ScheduleText.refreshFailed)
-                        .padding(.bottom, 12)
-                }
-                WeekCard(model: model)
-                if case .loaded(let whole) = model.schedule, whole.isTest {
-                    InlineMessage(kind: .info, text: "Horario de prueba: aún no está conectado a SINU.")
-                        .padding(.top, 12)
-                }
-                Views(model: model)
+        VStack(spacing: 0) {
+            // With very large letter the header would take the whole screen: it scrolls with the rest.
+            if !typeSize.isAccessibilitySize {
+                ScheduleHeader(model: model, collapsed: $headerCollapsed)
             }
+            ScrollView {
+                VStack(spacing: 0) {
+                    if typeSize.isAccessibilitySize {
+                        ScheduleHeader(model: model, collapsed: .constant(false))
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        content
+                    }
+                    .padding(.horizontal, KMetrics.screenPadding)
+                    .padding(.bottom, KMetrics.barContentPadding)
+                }
+                .background {
+                    ScrollWatcher {
+                        barScroll($0)
+                        fold($0)
+                    }
+                }
+            }
+            .refreshable { await model.reload() }
         }
+        .background(KColor.background)
+        .onChange(of: model.view) { _, _ in headerCollapsed = false }
         .task { await model.load() }
         .sheet(item: Binding(get: { model.openClass }, set: { if $0 == nil { model.close() } })) { occurrence in
             ClassSheet(model: model, occurrence: occurrence, onDirections: onDirections)
                 .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.week {
+        case .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 168)
+        case .none:
+            // The header stays: a week without a timetable must not be a dead end.
+            if model.view == .month, hasTimetable {
+                Views(model: model, onScroll: fold)
+            } else {
+                let words = ScheduleText.noWeek(hasTimetable: hasTimetable)
+                NoticeCard(systemImage: "calendar", title: words.title, message: words.message)
+                    .padding(.top, 12)
+            }
+        case .failed(let error):
+            FailureCard(error: error) { Task { await model.load() } }
+                .padding(.top, 12)
+        case .loaded:
+            if let readAt = model.staleSince {
+                StaleBanner(readAt: readAt, today: model.today, calendar: model.calendar)
+                    .padding(.top, 8)
+            }
+            if model.refreshFailed {
+                InlineMessage(kind: .error, text: ScheduleText.refreshFailed)
+                    .padding(.top, 8)
+            }
+            if case .loaded(let whole) = model.schedule, whole.isTest {
+                InlineMessage(kind: .info, text: "Horario de prueba: aún no está conectado a SINU.")
+                    .padding(.top, 8)
+            }
+            Views(model: model, onScroll: fold)
+        }
+    }
+
+    /// Reading further down folds the header; reaching the top again opens it. Only with room to spare,
+    /// so that folding never leaves too little to scroll back with.
+    private func fold(_ scroll: BarScroll) {
+        guard scroll.interacting else { return }
+        if scroll.offset < -24 {
+            headerCollapsed = false
+        } else if scroll.offset > 40, scroll.content > scroll.viewport + 120 {
+            headerCollapsed = true
         }
     }
 }
@@ -64,134 +106,20 @@ extension ClassOccurrence: Identifiable {
     var id: String { "\(sectionCode)-\(startTime)-\(room ?? "")" }
 }
 
-/// The range shown, the arrows to the last and the next, and the four views in one control.
-private struct WeekCard: View {
-    let model: ScheduleModel
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The chosen view's fill slides from one to the other.
-    @Namespace private var fill
-
-    private var title: String {
-        if model.view == .month { return ScheduleText.monthTitle(model.month, model.calendar) }
-        let start = model.weekStart
-        let end = model.calendar.adding(days: 6, to: start)
-        return ScheduleText.range(start, end, model.calendar)
-    }
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                arrow("chevron.left", label: model.view == .month ? "Mes anterior" : "Semana anterior") {
-                    await model.previous()
-                }
-                VStack(spacing: 2) {
-                    Text(title)
-                        .font(KType.subject)
-                        .foregroundStyle(KColor.text)
-                        .multilineTextAlignment(.center)
-                        .contentTransition(.numericText())
-                    // Hoy is an action, and it is only there when something else is open.
-                    if !model.isOnToday {
-                        Button { Task { await model.goToToday() } } label: {
-                            Label("Hoy", systemImage: "arrow.uturn.backward")
-                                .font(KType.fieldLabel)
-                                .foregroundStyle(KColor.action)
-                                .padding(.horizontal, 12)
-                                .frame(minWidth: KMetrics.buttonHeight, minHeight: KMetrics.buttonHeight)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityHint("Vuelve al día de hoy")
-                        .transition(.opacity)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                arrow("chevron.right", label: model.view == .month ? "Mes siguiente" : "Semana siguiente") {
-                    await model.next()
-                }
-            }
-            views
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .kCard(elevated: true)
-        .animation(reduceMotion ? nil : .snappy, value: model.view)
-        .animation(reduceMotion ? nil : .snappy, value: title)
-        .sensoryFeedback(.selection, trigger: model.view)
-    }
-
-    /// One row; two rows of two when the letter is large, and one under another when it is very large.
-    @ViewBuilder private var views: some View {
-        let kinds = Array(ScheduleViewKind.allCases)
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: 4) { ForEach(kinds) { segment($0) } }
-            } else if typeSize >= .xxLarge {
-                VStack(spacing: 4) {
-                    HStack(spacing: 4) { ForEach(kinds.prefix(2)) { segment($0) } }
-                    HStack(spacing: 4) { ForEach(kinds.dropFirst(2)) { segment($0) } }
-                }
-            } else {
-                HStack(spacing: 4) { ForEach(kinds) { segment($0) } }
-            }
-        }
-        .padding(4)
-        .background(KColor.background)
-        .clipShape(RoundedRectangle(cornerRadius: KMetrics.tileRadius, style: .continuous))
-    }
-
-    private func segment(_ kind: ScheduleViewKind) -> some View {
-        let selected = kind == model.view
-        return Button { model.show(kind) } label: {
-            Text(kind.title)
-                .font(KType.link)
-                .lineLimit(1)
-                // The selected view is not an action, so it is not pink: the brand purple, filled.
-                .foregroundStyle(selected ? Color.white : KColor.text)
-                .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
-                .background {
-                    if selected {
-                        RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous)
-                            .fill(KColor.selectedFill)
-                            .matchedGeometryEffect(id: "view", in: fill)
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
-    }
-
-    private func arrow(_ symbol: String, label: String, action: @escaping () async -> Void) -> some View {
-        Button { Task { await action() } } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(KColor.action)
-                .frame(width: KMetrics.buttonHeight, height: KMetrics.buttonHeight)
-                .background(Circle().fill(KColor.action.opacity(0.10)))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(label)
-    }
-}
-
-/// What sits under the card: the view that was chosen.
+/// What sits under the header: the view that was chosen.
 private struct Views: View {
     let model: ScheduleModel
+    let onScroll: (BarScroll) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             switch model.view {
             case .day:
-                DayStrip(model: model)
-                DayArea(model: model, days: [model.selectedDay])
+                DayArea(model: model, days: [model.selectedDay], onScroll: onScroll)
             case .twoDays:
-                DayStrip(model: model)
                 // The chosen day and the next; from Sunday, Saturday and Sunday, so it stays in the week.
                 let first = min(model.selectedDay, 5)
-                DayArea(model: model, days: [first, first + 1])
+                DayArea(model: model, days: [first, first + 1], onScroll: onScroll)
             case .week:
                 let withClasses = (0..<7).filter { !model.classes(onWeekday: $0).isEmpty }
                 ForEach(withClasses, id: \.self) { day in
@@ -218,65 +146,6 @@ private struct Views: View {
     private func heading(_ day: Int) -> String {
         let date = model.calendar.adding(days: day, to: model.weekStart)
         return "\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))"
-    }
-}
-
-/// The seven days of the week on screen, to pick the one the day views start on. All seven fit:
-/// when large text leaves no room for them, the strip scrolls rather than cutting the last one.
-private struct DayStrip: View {
-    let model: ScheduleModel
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The chosen day's fill slides from one day to the next.
-    @Namespace private var fill
-
-    var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                // The strip scrolls: the chosen day is brought into sight, Sunday included.
-                ScrollViewReader { scroller in
-                    ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, 2) }
-                        .onAppear { scroller.scrollTo(model.selectedDay, anchor: .center) }
-                        .onChange(of: model.selectedDay) { _, day in
-                            withAnimation(reduceMotion ? nil : .snappy) { scroller.scrollTo(day, anchor: .center) }
-                        }
-                }
-            } else {
-                row
-            }
-        }
-        .padding(.top, 12)
-        .animation(reduceMotion ? nil : .snappy, value: model.selectedDay)
-        .sensoryFeedback(.selection, trigger: model.selectedDay)
-    }
-
-    private var row: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<7, id: \.self) { day in
-                let selected = day == model.selectedDay
-                let date = model.calendar.adding(days: day, to: model.weekStart)
-                let isToday = model.calendar.isSameDay(date, model.today)
-                Button { model.select(day: day) } label: {
-                    VStack(spacing: 2) {
-                        Text(ScheduleText.weekdayShort[day]).font(KType.label).lineLimit(1).minimumScaleFactor(0.8)
-                        Text("\(model.calendar.dayOfMonth(date))").font(KType.rowTitle)
-                        // Today is marked with a dot, not a colour: it has to read without colour.
-                        Circle().fill(isToday ? (selected ? Color.white : KColor.brandText) : Color.clear).frame(width: 5, height: 5).padding(.bottom, 4)
-                    }
-                    .foregroundStyle(selected ? Color.white : KColor.text)
-                    .frame(minWidth: typeSize.isAccessibilitySize ? 76 : 44, maxWidth: .infinity, minHeight: KMetrics.buttonHeight + 10)
-                    .background {
-                        let shape = RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous)
-                        shape.fill(KColor.surface)
-                        if selected { shape.fill(KColor.selectedFill).matchedGeometryEffect(id: "day", in: fill) }
-                    }
-                }
-                .buttonStyle(PressStyle())
-                .id(day)
-                .accessibilityLabel("\(ScheduleText.weekdays[day]) \(model.calendar.dayOfMonth(date))\(isToday ? ", hoy" : "")")
-                .accessibilityAddTraits(selected ? [.isSelected] : [])
-            }
-        }
     }
 }
 

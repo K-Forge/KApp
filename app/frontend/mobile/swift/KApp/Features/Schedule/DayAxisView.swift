@@ -15,6 +15,8 @@ struct DayArea: View {
     let model: ScheduleModel
     /// Weekday indices, 0 being Monday: one for Día, two for 2 días.
     let days: [Int]
+    /// Where the hours stand as they are moved.
+    var onScroll: (BarScroll) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -35,7 +37,7 @@ struct DayArea: View {
                 VStack(alignment: .leading, spacing: 8) {
                     WalkWarnings(model: model, days: days)
                     TimelineView(.everyMinute) { context in
-                        AxisDays(model: model, axis: axis, days: days, now: AppClock.at(context.date))
+                        AxisDays(model: model, axis: axis, days: days, now: AppClock.at(context.date), onScroll: onScroll)
                     }
                 }
             } else {
@@ -95,6 +97,7 @@ private struct AxisDays: View {
     let axis: TimeAxis
     let days: [Int]
     let now: Date
+    let onScroll: (BarScroll) -> Void
 
     /// Points per minute: an hour is 64 pt, so a 45-minute class still holds a name and a room.
     private let scale: CGFloat = 64.0 / 60.0
@@ -133,25 +136,32 @@ private struct AxisDays: View {
                         }
                     }
                 }
-                // The hours scroll by themselves, so that opening at the current one leaves the title, the views and the
-                // days of the week where they are.
+                // The hours scroll by themselves, so that opening at the current one leaves the header where it is.
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         grid
                         columns
                         nowLine
-                        // Invisible marks; the one at the day's focus is scrolled to.
+                    }
+                    .frame(height: CGFloat(axis.length) * scale, alignment: .top)
+                    .padding(.vertical, 8)
+                    // Invisible marks; the one at the day's focus is scrolled to. Measured from the very top of
+                    // what scrolls, so that opening on the first class leaves its hour and its edge whole.
+                    .overlay(alignment: .topLeading) {
                         VStack(spacing: 0) {
                             Color.clear.frame(width: 1, height: max(CGFloat(focusMinute) * scale - 12, 0))
                             Color.clear.frame(width: 1, height: 1).id("focus")
                         }
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     }
-                    .frame(height: CGFloat(axis.length) * scale, alignment: .top)
-                    .padding(.vertical, 8)
+                    .background { ScrollWatcher(report: onScroll) }
                 }
+                // These hours take the drag, so pull to refresh has to be theirs too.
+                .refreshable { await model.reload() }
+                // Down to just above the floating bar: the page is what the header leaves.
                 .containerRelativeFrame(.vertical) { page, _ in
-                    min(CGFloat(axis.length) * scale + 16, max(page * 0.5, 320))
+                    min(CGFloat(axis.length) * scale + 16, max(page - KMetrics.barContentPadding - 12, 320))
                 }
             }
             .padding(.top, 12)
