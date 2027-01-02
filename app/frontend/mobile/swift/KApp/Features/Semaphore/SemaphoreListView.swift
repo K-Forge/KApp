@@ -12,6 +12,8 @@ struct SemaphoreListView<Header: View>: View {
     var hint = "Muestra lo que exige y lo que abre"
     /// Room at the bottom for what floats over the list, like Planear's palette.
     var bottomExtra: CGFloat = 0
+    /// The light that is on in the header: the list keeps only its courses.
+    var light: SemaphoreLight?
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -20,13 +22,13 @@ struct SemaphoreListView<Header: View>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 header()
-                ForEach(data.levels.filter { !$0.items.isEmpty }, id: \.level) { level in
+                ForEach(data.levels.filter { !shown($0).isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Semestre \(romanSemester(level.level)) · \(SemaphoreStyle.credits(level.credits))")
                             .font(KType.section)
                             .foregroundStyle(KColor.text)
                             .accessibilityAddTraits(.isHeader)
-                        ForEach(level.items, id: \.course.pensumItemCode) { item in
+                        ForEach(shown(level), id: \.course.pensumItemCode) { item in
                             Button { onSelect(item.course.pensumItemCode) } label: {
                                 Row(item: item, semester: data.semesters[item.course.pensumItemCode], data: data)
                             }
@@ -40,6 +42,10 @@ struct SemaphoreListView<Header: View>: View {
             .padding(.top, 4)
             .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
         }
+    }
+
+    private func shown(_ level: SemaphoreLevel) -> [SemaphoreItem] {
+        level.items.filter { light == nil || light == SemaphoreLight($0.status) }
     }
 
     private struct Row: View {

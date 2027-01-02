@@ -169,6 +169,8 @@ enum PlanNotice: Equatable {
 final class SemaphoreModel: PlanStore {
     private(set) var state: Loadable<SemaphoreData> = .loading
     var colouring: CanvasColouring = .semester
+    /// The light that is on in the header, nil with all of them alike.
+    var light: SemaphoreLight?
     /// What the student chose, nil until they do: then the screen picks by their accessibility settings.
     var preferredMode: SemaphoreMode?
     /// The course the student tapped, by `pensumItemCode`. Its chain is lit and its card is open.
@@ -395,6 +397,8 @@ final class SemaphoreModel: PlanStore {
     func startPlanning(defaultName: String) async {
         planning = true
         selected = nil
+        // Every course can be painted: none is left dimmed or out of the list.
+        light = nil
         notice = nil
         if plansUnread {
             await readPlans()
