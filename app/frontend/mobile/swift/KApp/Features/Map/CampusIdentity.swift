@@ -13,6 +13,8 @@ struct CampusIdentity: Decodable, Equatable {
         let short: String
         let use: String
         let symbol: String
+        /// Written on its sign when two buildings share everything else.
+        let mark: String?
         let light: String
         let dark: String
         let services: [Service]

@@ -169,6 +169,17 @@ final class MapModel {
         }
     }
 
+    /// Reads the other floors of the building on screen, so the ride between them draws them. A floor that cannot be
+    /// read is left for when it is chosen.
+    func preload() async {
+        guard let building = buildingCode else { return }
+        for floor in floors where seen["\(building)/\(floor.code)"] == nil {
+            let reading = try? await repository.floor(building: building, floor: floor.code)
+            guard !Task.isCancelled, buildingCode == building else { return }
+            if let reading { seen["\(building)/\(floor.code)"] = reading.plan }
+        }
+    }
+
     func choose(building code: String, floor floorCode: String? = nil) async {
         pending = nil
         guard case .loaded(let all) = buildings, let building = all.first(where: { $0.code == code }) else { return }

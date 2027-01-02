@@ -24,25 +24,32 @@ enum CampusStreets {
         return angle
     }
 
-    /// One name per street, on its longest stretch in sight. `near` is the ground by the university: seen from far,
-    /// only the streets there are named.
+    /// Where each street's name could go, the best first: along its stretches in sight, the longest before. The drawing
+    /// takes the first of each that is free. `near` is the ground by the university: seen from far, only the streets
+    /// there are named.
     static func written(
         _ streets: [CampusMapGeometry.Street], frame: CampusFrame, in size: CGSize, near: CGRect?, length: CGFloat = 46
     ) -> [Written] {
         let view = CGRect(origin: .zero, size: size).insetBy(dx: 14, dy: 14)
-        var best: [String: (length: CGFloat, written: Written)] = [:]
+        var found: [(length: CGFloat, part: Int, written: Written)] = []
         for street in streets {
             for (a, b) in zip(street.path, street.path.dropFirst()) {
                 if let near, !near.contains(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)) { continue }
                 let from = frame.place(a, in: size), to = frame.place(b, in: size)
-                let centre = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
                 let stretch = hypot(to.x - from.x, to.y - from.y)
-                guard stretch >= length, view.contains(centre), stretch > best[street.name]?.length ?? 0 else { continue }
-                best[street.name] = (stretch, Written(text: short(street.name), centre: centre, angle: angle(from: from, to: to)))
+                guard stretch >= length else { continue }
+                // The middle first; either quarter when something is on it.
+                for (part, share) in [CGFloat(0.5), 0.25, 0.75].enumerated() {
+                    let centre = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+                    guard view.contains(centre) else { continue }
+                    found.append((stretch, part, Written(text: short(street.name), centre: centre, angle: angle(from: from, to: to))))
+                }
             }
         }
-        // The longest first, by name when equal, so the same view always writes the same.
-        return best.sorted { $0.value.length == $1.value.length ? $0.key < $1.key : $0.value.length > $1.value.length }
-            .map(\.value.written)
+        // By name when all else is equal, so the same view always writes the same.
+        return found.sorted {
+            $0.part != $1.part ? $0.part < $1.part : $0.length != $1.length ? $0.length > $1.length : $0.written.text < $1.written.text
+        }
+        .map(\.written)
     }
 }

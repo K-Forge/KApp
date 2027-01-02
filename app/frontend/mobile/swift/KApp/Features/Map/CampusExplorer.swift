@@ -2,29 +2,99 @@ import SwiftUI
 
 /// How the campus is moved under the finger: pure arithmetic, so it is tested without a screen.
 struct CampusViewport: Equatable {
-    /// The whole campus: what is shown first, and the farthest one can go out.
+    /// What Mapa opens on: the buildings as big as they can be. One or two far from the rest are left out and
+    /// pointed at from the edge.
     let home: CampusFrame
+    /// All of them: the farthest one can go out.
+    let full: CampusFrame
     /// What the centre can reach.
     let limits: CGRect
+    private let centres: [String: CGPoint]
 
-    init(_ geometry: CampusMapGeometry) {
-        home = geometry.frame(target: nil, origin: nil)
-        limits = CampusMapGeometry.box(geometry.buildings.flatMap { $0.rings.flatMap { $0 } })
+    /// The air around the drawing, in points: the zoom buttons' side is the right.
+    private static let air = (top: CGFloat(28), left: CGFloat(16), bottom: CGFloat(40), right: CGFloat(16))
+    /// Ground around the outer roofs, in metres.
+    private static let margin: CGFloat = 16
+
+    init(_ geometry: CampusMapGeometry, size: CGSize = CGSize(width: 402, height: 560)) {
+        let boxes = geometry.buildings.map { CampusMapGeometry.box($0.rings.flatMap { $0 }) }
+        centres = Dictionary(geometry.buildings.map { ($0.code, CGPoint(x: $0.bounds.midX, y: $0.bounds.midY)) }) { first, _ in first }
+        let width = max(size.width - Self.air.left - Self.air.right, 1)
+        let height = max(size.height - Self.air.top - Self.air.bottom, 1)
+        let shorter = max(min(size.width, size.height), 1)
+
+        func union(_ these: [CGRect]) -> CGRect { these.dropFirst().reduce(these.first ?? .zero) { $0.union($1) } }
+        func scale(_ these: [CGRect]) -> CGFloat {
+            let box = union(these)
+            return min(width / (box.width + Self.margin), height / (box.height + Self.margin))
+        }
+        func frame(_ these: [CGRect]) -> CampusFrame {
+            let box = union(these), points = scale(these)
+            return CampusFrame(
+                x: box.midX - (Self.air.left - Self.air.right) / 2 / points,
+                y: box.midY - (Self.air.top - Self.air.bottom) / 2 / points,
+                side: max(shorter / points, CampusMapGeometry.minimumSide)
+            )
+        }
+        /// The best that can be shown leaving `count` buildings out.
+        func without(_ count: Int) -> [CGRect]? {
+            guard boxes.count - count >= 3 else { return nil }
+            var sets: [Set<Int>] = [[]]
+            for _ in 0..<count {
+                sets = sets.flatMap { set in boxes.indices.filter { $0 > set.max() ?? -1 }.map { set.union([$0]) } }
+            }
+            return sets.map { out in boxes.indices.filter { !out.contains($0) }.map { boxes[$0] } }
+                .max { scale($0) < scale($1) }
+        }
+
+        var shown = boxes
+        let all = scale(boxes), one = without(1), two = without(2)
+        if let two, scale(two) >= all * 1.5, scale(two) >= (one.map(scale) ?? all) * 1.3 {
+            shown = two
+        } else if let one, scale(one) >= all * 1.3 {
+            shown = one
+        }
+        home = frame(shown)
+        full = frame(boxes)
+        limits = union(boxes)
     }
 
     private func held(_ frame: CampusFrame) -> CampusFrame {
-        let side = min(max(frame.side, CampusMapGeometry.minimumSide), home.side)
-        return CampusFrame(
-            x: min(max(frame.x, limits.minX), limits.maxX),
-            y: min(max(frame.y, limits.minY), limits.maxY),
-            side: side
-        )
+        let side = min(max(frame.side, CampusMapGeometry.minimumSide), max(full.side, home.side))
+        var x = min(max(frame.x, limits.minX), limits.maxX)
+        var y = min(max(frame.y, limits.minY), limits.maxY)
+        // Never only streets: the nearest building stays in sight.
+        if let near = nearest(CGPoint(x: x, y: y)) {
+            let reach = side * 0.4
+            x = min(max(x, near.x - reach), near.x + reach)
+            y = min(max(y, near.y - reach), near.y + reach)
+        }
+        return CampusFrame(x: x, y: y, side: side)
     }
 
-    /// Nearer for a `factor` above one, around the middle of the view.
-    func zoomed(_ frame: CampusFrame, by factor: CGFloat) -> CampusFrame {
+    private func nearest(_ point: CGPoint) -> CGPoint? {
+        centres.values.min { hypot($0.x - point.x, $0.y - point.y) < hypot($1.x - point.x, $1.y - point.y) }
+    }
+
+    /// Nearer for a `factor` above one, towards the chosen building or else the one closest to the middle.
+    func zoomed(_ frame: CampusFrame, by factor: CGFloat, toward chosen: String? = nil) -> CampusFrame {
         guard factor > 0 else { return frame }
-        return held(CampusFrame(x: frame.x, y: frame.y, side: frame.side / factor))
+        let side = min(max(frame.side / factor, CampusMapGeometry.minimumSide), max(full.side, home.side))
+        if factor < 1 {
+            return held(side >= full.side ? full : CampusFrame(x: frame.x, y: frame.y, side: side))
+        }
+        guard let anchor = chosen.flatMap({ centres[$0] }) ?? nearest(CGPoint(x: frame.x, y: frame.y)) else {
+            return held(CampusFrame(x: frame.x, y: frame.y, side: side))
+        }
+        let left = side / frame.side
+        return held(CampusFrame(x: anchor.x + (frame.x - anchor.x) * left, y: anchor.y + (frame.y - anchor.y) * left, side: side))
+    }
+
+    /// The frame that leaves a building in sight above a card `covered` points tall.
+    func revealing(_ code: String, from frame: CampusFrame, in size: CGSize, covered: CGFloat) -> CampusFrame {
+        let shorter = min(size.width, size.height)
+        guard let centre = centres[code], shorter > 0 else { return frame }
+        return CampusFrame(x: centre.x, y: centre.y + covered / 2 * frame.side / shorter, side: frame.side)
     }
 
     /// The ground follows a finger that moved `distance` points over a view of `size`.
@@ -74,12 +144,13 @@ struct CampusExplorer: View {
     @GestureState private var dragging = false
     @GestureState private var pinching = false
     @State private var chosen: String?
+    @State private var cardHeight: CGFloat = 230
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let viewport = CampusViewport(geometry)
-        let shown = frame ?? viewport.home
         GeometryReader { proxy in
+            let viewport = CampusViewport(geometry, size: proxy.size)
+            let shown = frame ?? viewport.home
             // No name goes under the credit and the bar at the foot.
             CampusMapCanvas(
                 geometry: geometry, focus: CampusMapFocus(target: chosen, color: "#D51A65"), frame: shown,
@@ -109,7 +180,7 @@ struct CampusExplorer: View {
                             let start = pinchStart ?? shown
                             pinchStart = start
                             let from = CampusFrame(x: shown.x, y: shown.y, side: start.side)
-                            frame = viewport.zoomed(from, by: pinch.magnification)
+                            frame = viewport.zoomed(from, by: pinch.magnification, toward: chosen)
                         }
                 )
                 .onChange(of: dragging) { _, held in if !held { dragStart = nil } }
@@ -118,18 +189,27 @@ struct CampusExplorer: View {
                 .accessibilityLabel("Mapa del campus")
                 .accessibilityHint("Elige un edificio en los botones de abajo")
                 .accessibilityAddTraits(.isImage)
+                .overlay { pointers(shown, in: proxy.size) }
+                .overlay(alignment: .bottomTrailing) {
+                    if chosen == nil {
+                        VStack(spacing: 8) {
+                            zoomButton("plus", "Acercar") { move(to: viewport.zoomed(shown, by: 1.5)) }
+                            zoomButton("minus", "Alejar") { move(to: viewport.zoomed(shown, by: 1 / 1.5)) }
+                        }
+                        .padding(12)
+                        .padding(.bottom, 24)
+                    }
+                }
+                .onChange(of: chosen) { _, code in reveal(code, viewport, shown, proxy.size) }
+                .onChange(of: cardHeight) { reveal(chosen, viewport, shown, proxy.size) }
         }
         .clipped()
-        .overlay(alignment: .topTrailing) {
-            VStack(spacing: 8) {
-                zoomButton("plus", "Acercar") { move(to: viewport.zoomed(shown, by: 1.5)) }
-                zoomButton("minus", "Alejar") { move(to: viewport.zoomed(shown, by: 1 / 1.5)) }
-            }
-            .padding(12)
-        }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let building = geometry.building(chosen) { card(building) }
+                if let building = geometry.building(chosen) {
+                    card(building)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                }
                 // The licence of the city's data (CC BY 4.0) asks to be named where the map is shown.
                 Text(geometry.credit).font(KFont.text(.caption2)).foregroundStyle(KColor.textSoft)
                     .multilineTextAlignment(.center)
@@ -138,6 +218,40 @@ struct CampusExplorer: View {
             .padding(.bottom, 6)
         }
         .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    private func reveal(_ code: String?, _ viewport: CampusViewport, _ shown: CampusFrame, _ size: CGSize) {
+        guard let code else { return }
+        move(to: viewport.revealing(code, from: shown, in: size, covered: cardHeight))
+    }
+
+    /// The buildings out of sight, each pointed at from the edge it lies beyond.
+    private func pointers(_ shown: CampusFrame, in size: CGSize) -> some View {
+        let sight = CGRect(origin: .zero, size: size)
+        return ZStack {
+            ForEach(geometry.buildings, id: \.code) { building in
+                let at = shown.place(CGPoint(x: building.bounds.midX, y: building.bounds.midY), in: size)
+                if !sight.contains(at) {
+                    let identity = CampusIdentity.bundled.of(building.code)
+                    let edge = CGPoint(x: min(max(at.x, 66), size.width - 66), y: min(max(at.y, 22), size.height - 48))
+                    Button { withAnimation(reduceMotion ? nil : .snappy) { chosen = building.code } } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "location.north.fill")
+                                .rotationEffect(.radians(atan2(at.x - edge.x, edge.y - at.y)))
+                            Text(CampusIdentity.bundled.name(building.code, else: building.name)).lineLimit(1)
+                        }
+                        .font(KFont.fixed(11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .background(identity.color, in: Capsule())
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(PressStyle())
+                    .position(edge)
+                }
+            }
+        }
     }
 
     private func move(to next: CampusFrame) {
@@ -198,8 +312,11 @@ struct BuildingMark: View {
     var size: CGFloat = 28
 
     var body: some View {
-        Image(systemName: identity.symbol)
-            .font(.system(size: size * 0.46, weight: .semibold))
+        HStack(spacing: 1) {
+            Image(systemName: identity.symbol)
+            if let mark = identity.mark { Text(mark) }
+        }
+            .font(.system(size: size * (identity.mark == nil ? 0.46 : 0.36), weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(identity.color, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
@@ -213,10 +330,17 @@ struct BuildingShortcuts: View {
     let buildings: [Building]
     let onChoose: (String) -> Void
 
+    /// The ones with more floors first, as they are the ones looked for; the map's order among equals.
+    static func ordered(_ buildings: [Building]) -> [Building] {
+        buildings.enumerated()
+            .sorted { $0.element.floors.count == $1.element.floors.count ? $0.offset < $1.offset : $0.element.floors.count > $1.element.floors.count }
+            .map(\.element)
+    }
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(buildings) { building in
+                ForEach(Self.ordered(buildings)) { building in
                     let identity = CampusIdentity.bundled.of(building.code)
                     Button { onChoose(building.code) } label: {
                         HStack(spacing: 8) {

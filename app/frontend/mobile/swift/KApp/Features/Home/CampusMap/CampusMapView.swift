@@ -155,7 +155,9 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         let texts = roofs.map {
             resolve(CampusIdentity.bundled.name($0.shape.code, else: $0.shape.name), in: context, size: CGSize(width: size.width * 0.55, height: size.height))
         }
-        let places = CampusMapLabels.layout(zip(roofs, texts).map { CampusMapLabels.Named(roof: $0.roof, text: $1.size) }, in: bounds)
+        // A name keeps clear of the roof and of the sign on it.
+        let signed = roofs.map { $0.roof.union(Self.sign(on: $0.roof)) }
+        let places = CampusMapLabels.layout(zip(signed, texts).map { CampusMapLabels.Named(roof: $0, text: $1.size) }, in: bounds)
         // Every line under every name.
         for leader in places.compactMap({ $0?.line }) {
             var line = Path()
@@ -166,38 +168,59 @@ struct CampusMapCanvas: View, Animatable, Equatable {
         for (text, place) in zip(texts, places) {
             if let place { draw(text.text, in: place.box, &context) }
         }
-        return places.compactMap { $0.map { CampusMapLabels.chip($0.box) } } + roofs.map(\.roof)
+        return places.compactMap { $0.map { CampusMapLabels.chip($0.box) } } + signed
     }
 
-    /// On each roof, the building's symbol; near enough, the symbols of what is found inside.
+    static let signSide: CGFloat = 24
+
+    private static func sign(on roof: CGRect) -> CGRect {
+        CGRect(x: roof.midX - signSide / 2, y: roof.midY - signSide / 2, width: signSide, height: signSide)
+    }
+
+    /// On each roof its sign, the same size however small the roof; near enough, what is found inside, by name.
     private func badges(in context: inout GraphicsContext, size: CGSize) {
         for shape in geometry.buildings {
             let roof = screen(shape, size)
             let identity = CampusIdentity.bundled.of(shape.code)
-            let side: CGFloat = min(min(roof.width, roof.height) * 0.6, 20)
-            guard side >= 8 else { continue }
-            let all = identity.services.map(\.symbol)
-            let row = CGFloat(all.count) * (side + 6)
-            let symbols = min(roof.width, roof.height) >= 56 && row <= roof.width ? all : [identity.symbol]
-            var x = roof.midX - CGFloat(symbols.count - 1) * (side + 6) / 2
-            for symbol in symbols {
-                var image = context.resolve(Image(systemName: symbol))
-                image.shading = .color(.white)
-                let scale = side / max(image.size.width, image.size.height, 1)
-                let fitted = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-                context.draw(image, in: CGRect(x: x - fitted.width / 2, y: roof.midY - fitted.height / 2, width: fitted.width, height: fitted.height))
-                x += side + 6
+            let rows = roof.width >= 96 && roof.height >= Self.signSide + CGFloat(identity.services.count) * 15 + 16 ? identity.services : []
+            let top = roof.midY - (Self.signSide + CGFloat(rows.count) * 15) / 2
+            let sign = CGRect(x: roof.midX - Self.signSide / 2, y: rows.isEmpty ? roof.midY - Self.signSide / 2 : top, width: Self.signSide, height: Self.signSide)
+            context.fill(Path(ellipseIn: sign), with: .color(identity.color))
+            context.stroke(Path(ellipseIn: sign), with: .color(.white), lineWidth: 2)
+            symbol(identity.symbol, side: identity.mark == nil ? 13 : 10, at: CGPoint(x: sign.midX - (identity.mark == nil ? 0 : 3), y: sign.midY), in: &context)
+            if let mark = identity.mark {
+                context.draw(
+                    context.resolve(Text(mark).font(KFont.fixed(10, weight: .bold)).foregroundStyle(.white)),
+                    at: CGPoint(x: sign.midX + 6, y: sign.midY)
+                )
+            }
+            for (index, service) in rows.enumerated() {
+                let y = sign.maxY + 10 + CGFloat(index) * 15
+                symbol(service.symbol, side: 10, at: CGPoint(x: roof.midX - 38, y: y), in: &context)
+                context.draw(
+                    context.resolve(Text(service.name).font(KFont.fixed(10, weight: .medium)).foregroundStyle(.white)),
+                    at: CGPoint(x: roof.midX - 28, y: y), anchor: .leading
+                )
             }
         }
+    }
+
+    private func symbol(_ name: String, side: CGFloat, at point: CGPoint, in context: inout GraphicsContext) {
+        var image = context.resolve(Image(systemName: name))
+        image.shading = .color(.white)
+        let scale = side / max(image.size.width, image.size.height, 1)
+        let fitted = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        context.draw(image, in: CGRect(x: point.x - fitted.width / 2, y: point.y - fitted.height / 2, width: fitted.width, height: fitted.height))
     }
 
     /// Small and quiet, along the street, only where no building or name is.
     private func streets(in context: inout GraphicsContext, size: CGSize, clearOf taken: [CGRect]) {
         let campus = CampusMapGeometry.box(geometry.buildings.flatMap { $0.rings.flatMap { $0 } })
         // Seen whole, the streets by the university; from nearer, all of them.
-        let near = frame.side > max(campus.width, campus.height) * 0.75 ? campus.insetBy(dx: -45, dy: -45) : nil
+        let near = frame.side > campus.width * 1.2 ? campus.insetBy(dx: -45, dy: -45) : nil
         var used = taken
-        for street in CampusStreets.written(geometry.streets, frame: frame, in: size, near: near) {
+        var named = Set<String>()
+        for street in CampusStreets.written(geometry.streets, frame: frame, in: size, near: near, length: 34) where !named.contains(street.text) {
             let text = context.resolve(Text(street.text).font(KFont.fixed(9, weight: .medium)).foregroundStyle(KColor.textSoft))
             let measured = text.measure(in: CGSize(width: 120, height: 20))
             let turned = CGRect(x: -measured.width / 2, y: -measured.height / 2, width: measured.width, height: measured.height)
@@ -205,6 +228,7 @@ struct CampusMapCanvas: View, Animatable, Equatable {
                 .offsetBy(dx: street.centre.x, dy: street.centre.y)
             guard !used.contains(where: { $0.intersects(turned) }) else { continue }
             used.append(turned)
+            named.insert(street.text)
             var tilted = context
             tilted.translateBy(x: street.centre.x, y: street.centre.y)
             tilted.rotate(by: .radians(street.angle))

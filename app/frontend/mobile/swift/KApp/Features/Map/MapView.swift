@@ -93,8 +93,11 @@ struct MapView: View {
                     CampusSearchResults(model: model)
                 }
                 CampusSearchField(model: model) { searching = $0 }
-                    // The keyboard pushes the bar up with it, over the foot of the screen.
-                    .padding(.bottom, searching ? KMetrics.tabBarHeight + KMetrics.tabBarBottom : bottomInset)
+                    // Nothing with the keyboard up: it covers the bar, which stays where it is on Mapa.
+                    .padding(.bottom, bottomInset)
+            }
+            .task(id: showsCampus ? nil : model.buildingCode) {
+                if !showsCampus { await model.preload() }
             }
             .onChange(of: Place(building: model.buildingCode, floor: model.floorCode)) { old, new in startRide(from: old, to: new) }
             .task(id: ride) {

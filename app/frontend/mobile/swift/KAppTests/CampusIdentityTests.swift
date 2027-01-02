@@ -49,10 +49,10 @@ final class CampusStreetsTests: XCTestCase {
         XCTAssertEqual(CampusStreets.angle(from: .zero, to: CGPoint(x: 0, y: -10)), .pi / 2, accuracy: 0.001)
     }
 
-    func testEachStreetIsWrittenOnceOnItsLongestStretchInSight() {
+    func testAStreetIsOfferedOnItsLongestStretchInSightFirst() {
         let street = CampusMapGeometry.Street(name: "Calle 62", path: [CGPoint(x: -150, y: 0), CGPoint(x: -90, y: 0), CGPoint(x: 100, y: 0)])
         let written = CampusStreets.written([street], frame: frame, in: size, near: nil)
-        XCTAssertEqual(written.map(\.text), ["Cl. 62"])
+        XCTAssertEqual(Set(written.map(\.text)), ["Cl. 62"])
         XCTAssertEqual(written.first?.centre, CGPoint(x: 205, y: 200))
     }
 

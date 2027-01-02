@@ -49,8 +49,9 @@ struct MainShell<Screen: View>: View {
                         onLongPress: onLongPress
                     )
                     // The gap is measured from the edge of the screen, not from the home indicator's safe area.
-                    // Only the container's: the keyboard still pushes the bar up.
-                    .ignoresSafeArea(.container, edges: .bottom)
+                    // Only the container's: the keyboard still pushes the bar up. Not on Mapa, whose search sits at the
+                    // foot and would be left with no room for the map.
+                    .ignoresSafeArea(selection == .map ? [.container, .keyboard] : .container, edges: .bottom)
                 }
             }
         }

@@ -49,4 +49,15 @@ final class CampusViewportTests: XCTestCase {
         XCTAssertEqual(CampusViewport.building(at: roof, in: size, frame: frame, of: geometry), "B")
         XCTAssertNil(CampusViewport.building(at: CGPoint(x: -500, y: -500), in: size, frame: frame, of: geometry))
     }
+
+    func testABuildingFarFromTheRestIsLeftOutSoTheOthersAreBig() throws {
+        let spots = [(-74.0620, 4.6480), (-74.0614, 4.6480), (-74.0620, 4.6486), (-74.0560, 4.6480)]
+        let campus = try XCTUnwrap(CampusMapGeometry(
+            ground: CampusGround(campus: "Sede", source: "prueba", blocks: []),
+            buildings: spots.enumerated().map { Building(code: "B\($0.offset)", name: "Edificio", campus: "Sede", footprint: [square($0.element.0, $0.element.1)]) }
+        ))
+        let viewport = CampusViewport(campus)
+        XCTAssertLessThan(viewport.home.side, viewport.full.side / 2)
+        XCTAssertEqual(viewport.zoomed(viewport.home, by: 0.01).side, viewport.full.side)
+    }
 }

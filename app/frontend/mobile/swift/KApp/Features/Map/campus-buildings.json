@@ -29,6 +29,7 @@
     },
     "CPC1": {
       "short": "Clínica 1",
+      "mark": "1",
       "use": "Consultorios de psicología",
       "symbol": "brain.head.profile",
       "light": "#0E7C80",
@@ -46,6 +47,7 @@
     },
     "CPC2": {
       "short": "Clínica 2",
+      "mark": "2",
       "use": "Consultorios de psicología, piso 4",
       "symbol": "brain.head.profile",
       "light": "#0E7C80",
