@@ -44,6 +44,11 @@ final class InicioTopBarTests: XCTestCase {
         event.tap()
         let inDay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "en tu día")).firstMatch
         XCTAssertTrue(inDay.waitForExistence(timeout: 10))
+        // It exists even when it is cut off: it also has to fall inside the strip that shows it.
+        let strip = app.scrollViews["today-strip"]
+        XCTAssertTrue(strip.exists)
+        XCTAssertTrue(strip.frame.intersects(inDay.frame), "the event's bar is in sight")
+        XCTAssertLessThanOrEqual(inDay.frame.maxY, strip.frame.maxY + 1)
         save(app, "inicio-tu-dia-evento")
 
         let deadline = Date().addingTimeInterval(20)
