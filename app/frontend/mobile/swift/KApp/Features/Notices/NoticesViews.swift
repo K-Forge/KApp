@@ -8,32 +8,40 @@ struct NoticesDrawer<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @GestureState private var drag: CGFloat = 0
+    @State private var room: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far from the left edge a finger can start to pull the panel out, so that no screen loses its own drags.
     private static var edge: CGFloat { 16 }
 
+    private var width: CGFloat { min(340, room * 0.86) }
+
+    // Only modifiers over the screen, no container around it: closed, it is laid out and touched as if alone. A
+    // GeometryReader and a stack around it kept the folded bar from opening.
     var body: some View {
-        GeometryReader { proxy in
-            let width = min(340, proxy.size.width * 0.86)
-            let shown = min(width, max(0, (isOpen ? width : 0) + drag))
-            ZStack(alignment: .leading) {
+        let width = width
+        let shown = min(width, max(0, (isOpen ? width : 0) + drag))
+        content()
+            .accessibilityHidden(isOpen)
+            .overlay {
                 if shown > 0 {
-                    NoticesPanel(model: model, onClose: { isOpen = false })
-                        .frame(width: width)
+                    Button { isOpen = false } label: { Color.black.opacity(0.35 * shown / width) }
+                        .buttonStyle(.plain)
+                        .ignoresSafeArea()
+                        .accessibilityLabel("Cerrar avisos")
                 }
-                content()
-                    .accessibilityHidden(isOpen)
-                    .overlay {
-                        if shown > 0 {
-                            Button { isOpen = false } label: { Color.black.opacity(0.35 * shown / width) }
-                                .buttonStyle(.plain)
-                                .ignoresSafeArea()
-                                .accessibilityLabel("Cerrar avisos")
-                        }
-                    }
-                    .offset(x: shown)
             }
+            .offset(x: shown)
+            .background(alignment: .leading) {
+                if shown > 0 {
+                    ZStack(alignment: .leading) {
+                        KColor.surface.ignoresSafeArea()
+                        NoticesPanel(model: model, onClose: { isOpen = false })
+                            .frame(width: width)
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { room = $0 }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 20, coordinateSpace: .local)
                     .updating($drag) { value, state, _ in
@@ -48,9 +56,7 @@ struct NoticesDrawer<Content: View>: View {
                     }
             )
             .animation(reduceMotion ? nil : .spring(duration: 0.3), value: isOpen)
-        }
-        .background(KColor.surface.ignoresSafeArea())
-        .task { await model.load() }
+            .task { await model.load() }
     }
 }
 
