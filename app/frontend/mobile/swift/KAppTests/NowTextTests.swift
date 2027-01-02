@@ -17,7 +17,7 @@ final class NowTextTests: XCTestCase {
         XCTAssertEqual(t.headline, "Te quedan 40 minutos")
         XCTAssertEqual(t.short, "Termina 10:00")
         XCTAssertEqual(t.progress, 0.7)
-        XCTAssertEqual(t.after, "Después, Redes II, 14:00. Salón 612")
+        XCTAssertEqual(t.after, "Después: Redes II\n14:00 · Salón 612")
         XCTAssertEqual(t.target, databases)
     }
 
@@ -25,7 +25,10 @@ final class NowTextTests: XCTestCase {
         let t = text(.startingSoon(networks, startsIn: 20, leaveIn: 16, walkMinutes: 4, progress: 0.3, event: nil))
         XCTAssertEqual(t.headline, "Sal en 16 minutos")
         XCTAssertEqual(t.short, "Sal en 16 min")
-        XCTAssertEqual(t.place, "Salón 612. Unos 4 min a pie")
+        XCTAssertEqual(t.place, "Salón 612")
+        XCTAssertEqual(t.subject, "Redes II")
+        XCTAssertEqual(t.time, "14:00")
+        XCTAssertEqual(t.walk, "4 min a pie")
     }
 
     func testLeaveNowAndWithoutTheWalk() {
@@ -33,7 +36,7 @@ final class NowTextTests: XCTestCase {
         let unknownWalk = text(.startingSoon(networks, startsIn: 20, leaveIn: nil, walkMinutes: nil, progress: 0.3, event: nil))
         XCTAssertEqual(unknownWalk.headline, "Empieza en 20 minutos")
         XCTAssertEqual(unknownWalk.short, "En 20 min")
-        XCTAssertEqual(unknownWalk.place, "Salón 612", "no walk is said when none was read")
+        XCTAssertNil(unknownWalk.walk, "no walk is said when none was read")
     }
 
     func testAnEventKeepsTheNextClassInView() {
@@ -47,17 +50,17 @@ final class NowTextTests: XCTestCase {
     func testFreeTimeSaysUntilWhenAndWhatComesAfter() {
         let t = text(.free(next: networks, freeMinutes: 240))
         XCTAssertEqual(t.headline, "Libre hasta las 14:00")
-        XCTAssertEqual(t.short, "Libre, 4 h")
-        XCTAssertEqual(t.subject, "Después, Redes II")
+        XCTAssertEqual(t.short, "Libre 4 h")
+        XCTAssertEqual(t.subject, "Después: Redes II")
         XCTAssertNil(t.progress)
     }
 
     func testTheDayDoneNamesTomorrowOnlyWhenItIsKnown() {
         let tomorrow = UpcomingDay(date: calendar.adding(days: 1, to: calendar.calendar.startOfDay(for: now)), classes: [databases])
-        XCTAssertEqual(text(.doneForToday(next: tomorrow)).subject, "Mañana, Bases de Datos a las 08:00")
+        XCTAssertEqual(text(.doneForToday(next: tomorrow)).subject, "Mañana · 08:00\nBases de Datos")
         XCTAssertNil(text(.doneForToday(next: nil)).subject)
         let later = UpcomingDay(date: calendar.adding(days: 3, to: calendar.calendar.startOfDay(for: now)), classes: [databases])
-        XCTAssertEqual(text(.noClassesToday(next: later)).subject, "Jueves 24, Bases de Datos a las 08:00")
+        XCTAssertEqual(text(.noClassesToday(next: later)).subject, "Jueves 24 · 08:00\nBases de Datos")
         XCTAssertEqual(text(.noClassesToday(next: nil)).headline, "Hoy no tienes clases")
     }
 

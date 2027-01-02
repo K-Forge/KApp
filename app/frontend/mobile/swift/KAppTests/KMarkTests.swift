@@ -36,16 +36,22 @@ final class KMarkTests: XCTestCase {
         XCTAssertNotEqual(KPose.of(.inClass, piece: 1), KPose())
     }
 
-    func testTheFootstepsWalkUpOneAfterAnother() {
-        let step = KSteps.period / 3
-        for index in 0..<3 {
-            XCTAssertEqual(KSteps.opacity(index, at: Double(index) * step), 1, accuracy: 0.0001, "print \(index) is stepped on")
-            XCTAssertLessThan(KSteps.opacity(index, at: Double(index) * step + step), 1, "and then fades")
+    func testTwoFootprintsSlideDownAndTakeTurns() {
+        let start = KSteps.prints(at: 0), soon = KSteps.prints(at: 0.1)
+        XCTAssertEqual(start.count, 2)
+        XCTAssertNotEqual(start[0].x, start[1].x, "one of each foot")
+        for foot in 0..<2 { XCTAssertGreaterThan(soon[foot].y, start[foot].y, "the ground slides down") }
+        // Half a walk later each foot is where the other one was.
+        let later = KSteps.prints(at: KSteps.period / 2)
+        XCTAssertEqual(later[0].y, start[1].y, accuracy: 0.0001)
+        XCTAssertEqual(later[1].y, start[0].y, accuracy: 0.0001)
+        for step in 0..<32 {
+            let prints = KSteps.prints(at: Double(step) * KSteps.period / 32)
+            XCTAssertGreaterThanOrEqual(prints.map(\.opacity).max() ?? 0, 0.99, "one is always whole")
         }
-        XCTAssertEqual(KSteps.opacity(0, at: KSteps.period), 1, accuracy: 0.0001, "the walk starts over")
     }
 
-    func testStandingStillEveryFootprintShows() {
-        for index in 0..<3 { XCTAssertEqual(KSteps.opacity(index, at: nil), 1) }
+    func testStandingStillBothFootprintsShow() {
+        XCTAssertEqual(KSteps.prints(at: nil).map(\.opacity), [1, 1])
     }
 }

@@ -18,16 +18,37 @@ struct CampusMapView: View {
     /// How far the view fades out under the covered top and above its bottom edge: no name is written there.
     var fades = EdgeInsets()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let frame = geometry.frame(target: focus.target, origin: focus.origin)
         CampusMapCanvas(geometry: geometry, focus: focus, frame: frame, covered: covered, fades: fades)
             // Inicio is drawn again each minute; the picture only when what it shows changes.
             .equatable()
+            .overlay { walk(frame) }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: frame)
             .accessibilityElement()
             .accessibilityLabel(Self.spoken(geometry, focus))
             .accessibilityAddTraits(.isImage)
+    }
+
+    /// The dotted line from where the person is coming to where they are going, its dots walking there. Straight and over
+    /// the roofs: it joins two places and is not mistaken for a way to walk. Drawn apart from the map, which is then not
+    /// drawn again on each step of the dots. Still with "reduce motion".
+    @ViewBuilder private func walk(_ frame: CampusFrame) -> some View {
+        if let origin = geometry.building(focus.origin), let target = geometry.building(focus.target) {
+            let line = CampusWalkLine(
+                from: CGPoint(x: origin.bounds.midX, y: origin.bounds.midY), to: CGPoint(x: target.bounds.midX, y: target.bounds.midY),
+                frame: frame, covered: covered
+            )
+            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || scenePhase != .active)) { context in
+                line.stroke(KColor.action, style: StrokeStyle(
+                    lineWidth: 4, lineCap: .round, dash: CampusWalkLine.dash,
+                    dashPhase: reduceMotion ? 0 : CampusWalkLine.phase(at: context.date.timeIntervalSinceReferenceDate)
+                ))
+            }
+            .allowsHitTesting(false)
+        }
     }
 
     /// What VoiceOver says of the picture. The dotted line joins two buildings, it is not a way through the streets,
@@ -83,11 +104,6 @@ struct CampusMapCanvas: View, Animatable, Equatable {
                 let origin = geometry.building(focus.origin)
                 if let origin {
                     let start = frame.place(CGPoint(x: origin.bounds.midX, y: origin.bounds.midY), in: size)
-                    // Straight and dotted, over the roofs: it joins two places and is not mistaken for a way to walk.
-                    var line = Path()
-                    line.move(to: start)
-                    line.addLine(to: end)
-                    context.stroke(line, with: .color(KColor.action), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [0.1, 9]))
                     let dot = Path(ellipseIn: CGRect(x: start.x - 6, y: start.y - 6, width: 12, height: 12))
                     context.fill(dot, with: .color(KColor.action))
                     context.stroke(dot, with: .color(.white), lineWidth: 3)
@@ -173,5 +189,39 @@ struct CampusMapCanvas: View, Animatable, Equatable {
     private func draw(_ text: GraphicsContext.ResolvedText, in box: CGRect, _ context: inout GraphicsContext) {
         context.fill(Path(roundedRect: CampusMapLabels.chip(box), cornerRadius: 8), with: .color(Self.ground))
         context.draw(text, in: box)
+    }
+}
+
+/// The line of the walk, placed as the map places its buildings, and gliding with it.
+struct CampusWalkLine: Shape {
+    let from: CGPoint
+    let to: CGPoint
+    var frame: CampusFrame
+    let covered: CGFloat
+
+    static let dash: [CGFloat] = [0.1, 9]
+    /// Points a second the dots go.
+    private static let speed = 16.0
+
+    /// Negative and falling: the pattern then moves from the start of the line towards its end.
+    static func phase(at time: TimeInterval) -> CGFloat {
+        let period = Double(dash.reduce(0, +))
+        return -CGFloat((time * speed).truncatingRemainder(dividingBy: period))
+    }
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(frame.side, AnimatablePair(frame.x, frame.y)) }
+        set { frame = CampusFrame(x: newValue.second.first, y: newValue.second.second, side: newValue.first) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let size = CGSize(width: rect.width, height: max(rect.height - covered, 1))
+        var path = Path()
+        for (index, point) in [from, to].enumerated() {
+            let placed = frame.place(point, in: size)
+            let shifted = CGPoint(x: placed.x, y: placed.y + covered)
+            if index == 0 { path.move(to: shifted) } else { path.addLine(to: shifted) }
+        }
+        return path
     }
 }

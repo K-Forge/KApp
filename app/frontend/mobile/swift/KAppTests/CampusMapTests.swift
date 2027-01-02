@@ -259,4 +259,10 @@ private final class CampusService: MapService {
     func searchSpaces(query: String?, type: String?, page: Int, size: Int) async throws -> SpacePage { throw APIError.notFound }
     func spaceTypes() async throws -> [SpaceType] { [] }
     func directions(to room: String, building: String, stepFree: Bool) async throws -> Directions { throw APIError.notFound }
+
+    func testTheDotsOfTheWalkGoTowardsTheDestination() {
+        XCTAssertEqual(CampusWalkLine.phase(at: 0), 0)
+        XCTAssertLessThan(CampusWalkLine.phase(at: 0.2), 0, "a falling phase moves the dots towards the end of the line")
+        XCTAssertGreaterThan(CampusWalkLine.phase(at: 100), -9.2, "and stays within one gap")
+    }
 }

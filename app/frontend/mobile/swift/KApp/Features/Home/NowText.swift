@@ -9,20 +9,24 @@ struct NowText: Equatable {
     let headline: String
     /// What the K's label says next to it, short: "Termina 20:30".
     let short: String
-    /// The class or event, with its time when useful: "Estadística, 11:00".
+    /// The class or event. What goes with it goes on its own line, never after a comma.
     let subject: String?
-    /// "Salón 612 · Edificio Central", and the walk when it is known.
+    /// "Salón 612 · Edificio Central".
     let place: String?
     /// The class that "Ver clase y cómo llegar" opens; nil when there is none to open.
     let target: ClassOccurrence?
     /// The ring around the K, 0...1; nil when nothing is under way.
     let progress: Double?
-    /// "Después, Redes II en el Salón 612", when a class follows.
+    /// What follows, a line for each thing, when a class does.
     let after: String?
     /// Whether the state carries an event, which the sheet then does not deny knowing about.
     var hasEvent = false
     /// It is time to go, or nearly: the way there is offered.
     var goes = false
+    /// When the class that is coming starts.
+    var time: String?
+    /// "4 min a pie", when the map said how long.
+    var walk: String?
 
     static let unknownHeadline = "Todavía no sabemos qué pasa ahora"
 
@@ -31,7 +35,7 @@ struct NowText: Equatable {
         func hour(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
         func hour(_ text: String) -> String { Clock.minutes(text).map(hour) ?? text }
         func after(_ next: ClassOccurrence?) -> String? {
-            next.map { "Después, \(CourseName.shown($0.courseName)), \(hour($0.startTime)). \(placeOf($0))" }
+            next.map { "Después: \(CourseName.shown($0.courseName))\n\(hour($0.startTime)) · \(placeOf($0))" }
         }
         switch state {
         case .unknown:
@@ -41,7 +45,7 @@ struct NowText: Equatable {
             return NowText(
                 headline: remaining(left), short: "Termina \(hour(lesson.endTime))",
                 subject: CourseName.shown(lesson.courseName), place: placeOf(lesson), target: lesson, progress: progress,
-                after: [event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, after(next)].compactMap { $0 }.joined(separator: ". ").nilIfEmpty,
+                after: [event.map { "Ahora: \($0.name)\nHasta las \(hour($0.endMinute))" }, after(next)].compactMap { $0 }.joined(separator: "\n").nilIfEmpty,
                 hasEvent: event != nil
             )
 
@@ -53,12 +57,11 @@ struct NowText: Equatable {
             case .some(0): (headline, short) = ("Sal ya", "Sal ya")
             case .some(let minutes): (headline, short) = ("Sal en \(Clock.duration(minutes))", "Sal en \(BarShort.duration(minutes))")
             }
-            let walking = walk.map { ". Unos \($0) min a pie" } ?? ""
             return NowText(
-                headline: headline, short: short, subject: "\(CourseName.shown(lesson.courseName)), \(hour(lesson.startTime))",
-                place: placeOf(lesson) + walking, target: lesson, progress: progress,
-                after: event.map { "Ahora, hasta las \(hour($0.endMinute)): \($0.name)" }, hasEvent: event != nil,
-                goes: true
+                headline: headline, short: short, subject: CourseName.shown(lesson.courseName),
+                place: placeOf(lesson), target: lesson, progress: progress,
+                after: event.map { "Ahora: \($0.name)\nHasta las \(hour($0.endMinute))" }, hasEvent: event != nil,
+                goes: true, time: hour(lesson.startTime), walk: walk.map { "\($0) min a pie" }
             )
 
         case .inEvent(let event, _, let progress, let next):
@@ -69,8 +72,8 @@ struct NowText: Equatable {
 
         case .free(let next, let minutes):
             return NowText(
-                headline: "Libre hasta las \(hour(next.startTime))", short: "Libre, \(BarShort.duration(minutes))",
-                subject: "Después, \(CourseName.shown(next.courseName))", place: placeOf(next), target: next, progress: nil, after: nil
+                headline: "Libre hasta las \(hour(next.startTime))", short: "Libre \(BarShort.duration(minutes))",
+                subject: "Después: \(CourseName.shown(next.courseName))", place: placeOf(next), target: next, progress: nil, after: nil
             )
 
         case .doneForToday(let next):
@@ -86,7 +89,7 @@ struct NowText: Equatable {
         "Te \(minutes == 1 || minutes == 60 ? "queda" : "quedan") \(Clock.duration(minutes))"
     }
 
-    /// "Mañana, Redes II a las 07:00", or the day's name when it is not tomorrow; nil when nothing was read for it.
+    /// "Mañana · 07:00" over the class, or the day's name when it is not tomorrow; nil when nothing was read for it.
     private static func tomorrow(_ next: UpcomingDay?, _ now: Date, _ calendar: ScheduleCalendar, _ hour: (String) -> String) -> String? {
         guard let next, let first = next.classes.min(by: { (Clock.minutes($0.startTime) ?? .max) < (Clock.minutes($1.startTime) ?? .max) })
         else { return nil }
@@ -94,7 +97,7 @@ struct NowText: Equatable {
         let day = calendar.isSameDay(next.date, calendar.adding(days: 1, to: today))
             ? "Mañana"
             : "\(ScheduleText.weekdays[calendar.weekdayIndex(next.date)]) \(calendar.dayOfMonth(next.date))"
-        return "\(day), \(CourseName.shown(first.courseName)) a las \(hour(first.startTime))"
+        return "\(day) · \(hour(first.startTime))\n\(CourseName.shown(first.courseName))"
     }
 }
 
