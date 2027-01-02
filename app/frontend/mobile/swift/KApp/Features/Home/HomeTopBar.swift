@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What the three things on Inicio's top open (#496): the K, the bell and the avatar.
+/// What Inicio's top opens (#496): the K and the bell.
 enum TopSheet: String, Identifiable {
-    case now, alerts, account
+    case now, alerts
     var id: String { rawValue }
 }
 
@@ -12,6 +12,11 @@ struct NowSheet: View {
     var hasRoute = false
     /// Nil for a role with no map.
     var onDirections: ((ClassOccurrence) -> Void)?
+    /// This build has somewhere to read events from.
+    var readsEvents = false
+
+    static let noEventsSource = "Todavía no leemos los eventos de la universidad en esta app."
+    static let noEventNow = "No hay eventos en este momento."
 
     var body: some View {
         ScrollView {
@@ -39,8 +44,8 @@ struct NowSheet: View {
                     Text("Ahora en la universidad")
                         .font(KType.section).foregroundStyle(KColor.text)
                         .padding(.top, 14)
-                    // Nothing reads events yet, and the sheet does not pretend otherwise.
-                    Text("Todavía no leemos los eventos de la universidad en esta app.")
+                    // Without a source the sheet does not pretend there is one.
+                    Text(readsEvents ? Self.noEventNow : Self.noEventsSource)
                         .font(KType.body).foregroundStyle(KColor.textSoft)
                 }
             }
@@ -63,32 +68,6 @@ struct AlertsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
-    }
-}
-
-/// The avatar's sheet: who is signed in, their profile and the way out. What is done at the university is on Inicio, once.
-struct AccountSheet: View {
-    let name: String
-    let detail: String?
-    var onProfile: () -> Void
-    var onSignOut: () -> Void
-    @State private var confirmingSignOut = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(name).font(KFont.text(.title2, weight: .bold)).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
-                if let detail { Text(detail).font(KType.body).foregroundStyle(KColor.textSoft) }
-                VStack(spacing: 0) {
-                    InicioRow(icon: "person", title: "Mi perfil", subtitle: "Foto y datos de tu cuenta", action: onProfile)
-                    InicioRow(icon: "rectangle.portrait.and.arrow.right", title: "Cerrar sesión") { confirmingSignOut = true }
-                }
-                .padding(.top, 8)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-        }
-        .signOutConfirmation(isPresented: $confirmingSignOut, onSignOut: onSignOut)
     }
 }
 

@@ -63,6 +63,8 @@ final class HomeModel {
 
     /// The map's name for a building, once the campus was read, so the K and the headline can say where.
     @ObservationIgnored var buildingName: ((String) -> String?)?
+    /// Today's events, once something reads them.
+    @ObservationIgnored var events: ((Date) -> [NowEvent])?
 
     init(service: ScheduleService, walks: Walks? = nil, rooms: RoomNames? = nil, copies: OfflineCache.Account? = nil, calendar: ScheduleCalendar = ScheduleCalendar()) {
         self.copies = copies

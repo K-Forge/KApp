@@ -68,7 +68,8 @@ final class AppModel {
     static func live(
         environment: APIEnvironment = .fromLaunchConfiguration(),
         microsoft: MicrosoftSignIn? = nil,
-        urlSession: URLSession = .shared
+        urlSession: URLSession = .shared,
+        events: CampusEventsSource? = nil
     ) -> AppModel {
         let client = APIClient(environment: environment, urlSession: urlSession)
         // Filled in below: the profile service asks the model which example to request.
@@ -85,7 +86,8 @@ final class AppModel {
             lostFound: RemoteLostFoundService(client: client),
             damageReports: RemoteDamageReportService(client: client),
             visitorPasses: RemoteVisitorPassService(client: client),
-            avatar: LocalAvatar.standard()
+            avatar: LocalAvatar.standard(),
+            events: events
         )
         let store = KeychainSessionStore()
         // Before the session is read: what an earlier install left in the Keychain is not anybody's here.
@@ -211,6 +213,8 @@ final class Workspace {
     private let barStore: UserDefaults
     /// Horario's state. Born with the workspace, so a second account never sees the first one's.
     let schedule: ScheduleModel
+    /// The university's events, read for Inicio.
+    let events: EventsModel
     /// Inicio's reading of the same timetable.
     let home: HomeModel
     /// The semáforo's state, born with the workspace like Horario's.
@@ -260,6 +264,9 @@ final class Workspace {
         let rooms = RoomNames(map: services.map)
         schedule = ScheduleModel(service: services.schedule, map: services.map, walks: walks, rooms: rooms, copies: copies)
         home = HomeModel(service: services.schedule, walks: walks, rooms: rooms, copies: copies)
+        let events = EventsModel(source: services.events, account: session.userId, defaults: barStore)
+        self.events = events
+        home.events = { events.today(at: $0) }
         semaphore = SemaphoreModel(service: services.semaphore, copies: copies)
         semester = SemesterModel(service: services.semaphore)
         map = MapModel(service: services.map)

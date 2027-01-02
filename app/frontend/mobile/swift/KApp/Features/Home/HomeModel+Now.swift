@@ -5,7 +5,7 @@ extension HomeModel {
     func nowState(at now: Date) -> NowState {
         guard case .loaded(let weeks) = weeks else { return NowModel.state(weeks: nil, now: now, calendar: calendar) }
         let todays = weeks.classes(on: now, calendar: calendar) ?? []
-        return NowModel.state(weeks: weeks, now: now, calendar: calendar) { target in
+        return NowModel.state(weeks: weeks, now: now, calendar: calendar, events: events?(now) ?? []) { target in
             Leave.previousInOtherBuilding(todays, target)
                 .flatMap { Leave.key($0, target) }
                 .flatMap { walks?.minutes[$0] }

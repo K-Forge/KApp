@@ -79,12 +79,6 @@ final class DemoProfilePhotoTests: XCTestCase {
         app.buttons["Listo"].tap()
 
         XCTAssertEqual(app.buttons["profile-photo-button"].label, "Cambiar tu foto", "Perfil shows it")
-        app.buttons["Inicio"].tap()
-        let home = app.buttons["Tu cuenta"]
-        XCTAssertTrue(home.waitForExistence(timeout: 20))
-        XCTAssertEqual(home.value as? String, "con tu foto", "Inicio shows it")
-
-        app.buttons["Perfil"].tap()
         app.buttons["profile-photo-button"].tap()
         XCTAssertTrue(app.staticTexts["Tu foto"].waitForExistence(timeout: 10))
         removePhotoIfThere(app)

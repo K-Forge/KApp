@@ -43,7 +43,8 @@ final class NowTextTests: XCTestCase {
         let fair = NowEvent(name: "Feria de clubes", startMinute: 780, endMinute: 930, place: "Edificio Central")
         let t = text(.inEvent(fair, minutesLeft: 100, progress: 0.2, next: networks))
         XCTAssertEqual(t.headline, "Feria de clubes")
-        XCTAssertEqual(t.subject, "Hasta las 15:30")
+        XCTAssertEqual(t.subject, "Desde las 13:00")
+        XCTAssertNil(t.progress, "an event does not end on the dot")
         XCTAssertNotNil(t.after)
     }
 

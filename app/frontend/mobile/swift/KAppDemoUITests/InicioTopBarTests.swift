@@ -1,6 +1,6 @@
 import XCTest
 
-/// The K, the bell and the avatar on Inicio's band each open something (#496), in the demo build.
+/// The Pulse and the bell on Inicio's band each open something (#496), in the demo build.
 final class InicioTopBarTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
@@ -28,28 +28,35 @@ final class InicioTopBarTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Qué pasa ahora")).firstMatch
     }
 
-    func testTheKOpensWhatIsHappeningNow() {
+    private func eventHalf(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Evento ahora")).firstMatch
+    }
+
+    /// The demo opens at 17:46 with a class at 18:15 in another building and an event on: the Pulse is split.
+    func testEachHalfOfTheSplitPulseOpensItsOwn() {
         let app = launch()
         let k = kButton(app)
         XCTAssertTrue(k.waitForExistence(timeout: 20))
-        // The demo opens at 17:46 with a class at 18:15 in another building: it is about leaving.
+        let event = eventHalf(app)
+        XCTAssertTrue(event.waitForExistence(timeout: 20))
+        save(app, "inicio-pulse-dividido")
+        event.tap()
+        XCTAssertTrue(app.buttons["Agregar al calendario"].waitForExistence(timeout: 10))
+        save(app, "inicio-evento-hoja")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.buttons["Agregar al calendario"].waitForNonExistence(timeout: 10))
+
         let deadline = Date().addingTimeInterval(20)
         while !k.label.contains("Sal en"), Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
         k.tap()
-        XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForExistence(timeout: 10))
-        save(app, "inicio-k-hoja")
-        // It is time to leave, from another building: the sheet offers the route, which opens Mapa.
-        let route = app.sheets.buttons["Ver la ruta"].exists ? app.sheets.buttons["Ver la ruta"] : app.buttons.matching(identifier: "Ver la ruta").allElementsBoundByIndex.last!
-        save(app, "inicio-k-hoja")
-        route.tap()
-        XCTAssertTrue(app.staticTexts["Ahora en la universidad"].waitForNonExistence(timeout: 10), "the sheet leaves for Mapa")
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: app.buttons["Mapa"])
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed, "the footsteps go to the way there")
     }
 
     func testWithVeryLargeTextTheSameBarStandsOverTheScreensOwnGround() {
         let app = launch(textSize: "UICTContentSizeCategoryAccessibilityL")
         XCTAssertTrue(kButton(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Avisos"].exists)
-        XCTAssertTrue(app.buttons["Tu cuenta"].exists)
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mapa del campus")).firstMatch.exists)
         save(app, "inicio-sin-mapa")
     }
@@ -91,15 +98,5 @@ final class InicioTopBarTests: XCTestCase {
         let app = launch()
         app.buttons["Avisos"].tap()
         XCTAssertTrue(app.staticTexts["Todavía no recibes avisos en esta app. Cuando los haya, los verás aquí."].waitForExistence(timeout: 10))
-    }
-
-    func testTheAvatarOpensTheAccountAndTheProfile() {
-        let app = launch()
-        app.buttons["Tu cuenta"].tap()
-        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mi perfil")).firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        save(app, "inicio-cuenta-hoja")
-        profile.tap()
-        XCTAssertTrue(app.buttons["profile-photo-button"].waitForExistence(timeout: 10), "Perfil opens")
     }
 }
