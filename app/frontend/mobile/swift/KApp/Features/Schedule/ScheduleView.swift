@@ -64,10 +64,13 @@ extension ClassOccurrence: Identifiable {
     var id: String { "\(sectionCode)-\(startTime)-\(room ?? "")" }
 }
 
-/// The range shown, the arrows to the last and the next, and the four views.
+/// The range shown, the arrows to the last and the next, and the four views in one control.
 private struct WeekCard: View {
     let model: ScheduleModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The chosen view's fill slides from one to the other.
+    @Namespace private var fill
 
     private var title: String {
         if model.view == .month { return ScheduleText.monthTitle(model.month, model.calendar) }
@@ -77,54 +80,96 @@ private struct WeekCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 10) {
             HStack {
                 arrow("chevron.left", label: model.view == .month ? "Mes anterior" : "Semana anterior") {
                     await model.previous()
                 }
-                Text(title)
-                    .font(KType.section)
-                    .foregroundStyle(KColor.text)
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
+                    Text(title)
+                        .font(KType.subject)
+                        .foregroundStyle(KColor.text)
+                        .multilineTextAlignment(.center)
+                        .contentTransition(.numericText())
+                    // Hoy is an action, and it is only there when something else is open.
+                    if !model.isOnToday {
+                        Button { Task { await model.goToToday() } } label: {
+                            Label("Hoy", systemImage: "arrow.uturn.backward")
+                                .font(KType.fieldLabel)
+                                .foregroundStyle(KColor.action)
+                                .padding(.horizontal, 12)
+                                .frame(minWidth: KMetrics.buttonHeight, minHeight: KMetrics.buttonHeight)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle())
+                        .accessibilityHint("Vuelve al día de hoy")
+                        .transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity)
                 arrow("chevron.right", label: model.view == .month ? "Mes siguiente" : "Semana siguiente") {
                     await model.next()
                 }
             }
-            // A grid, so that with large text the buttons wrap onto a second line instead of being cut.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : typeSize >= .xxLarge ? 110 : 76), spacing: 6)], alignment: .leading, spacing: 6) {
-                ForEach(ScheduleViewKind.allCases) { kind in
-                    let selected = kind == model.view
-                    Button(kind.title) { model.show(kind) }
-                        .buttonStyle(PressStyle())
-                        .font(KType.link)
-                        // The selected view is not an action, so it is not pink: the brand purple, filled.
-                        .foregroundStyle(selected ? Color.white : KColor.text)
-                        .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
-                        .background(selected ? KColor.selectedFill : KColor.background)
-                        .clipShape(Capsule())
-                        .accessibilityAddTraits(selected ? [.isSelected] : [])
-                }
-                // Hoy is an action, and it is only there when something else is open.
-                if !model.isOnToday {
-                    Button("Hoy") { Task { await model.goToToday() } }
-                        .font(KType.link)
-                        .foregroundStyle(KColor.action)
-                        .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
-                        .accessibilityHint("Vuelve al día de hoy")
-                }
-            }
+            views
         }
         .padding(12)
         .frame(maxWidth: .infinity)
         .kCard(elevated: true)
+        .animation(reduceMotion ? nil : .snappy, value: model.view)
+        .animation(reduceMotion ? nil : .snappy, value: title)
+        .sensoryFeedback(.selection, trigger: model.view)
+    }
+
+    /// One row; two rows of two when the letter is large, and one under another when it is very large.
+    @ViewBuilder private var views: some View {
+        let kinds = Array(ScheduleViewKind.allCases)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 4) { ForEach(kinds) { segment($0) } }
+            } else if typeSize >= .xxLarge {
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) { ForEach(kinds.prefix(2)) { segment($0) } }
+                    HStack(spacing: 4) { ForEach(kinds.dropFirst(2)) { segment($0) } }
+                }
+            } else {
+                HStack(spacing: 4) { ForEach(kinds) { segment($0) } }
+            }
+        }
+        .padding(4)
+        .background(KColor.background)
+        .clipShape(RoundedRectangle(cornerRadius: KMetrics.tileRadius, style: .continuous))
+    }
+
+    private func segment(_ kind: ScheduleViewKind) -> some View {
+        let selected = kind == model.view
+        return Button { model.show(kind) } label: {
+            Text(kind.title)
+                .font(KType.link)
+                .lineLimit(1)
+                // The selected view is not an action, so it is not pink: the brand purple, filled.
+                .foregroundStyle(selected ? Color.white : KColor.text)
+                .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: KMetrics.fieldRadius, style: .continuous)
+                            .fill(KColor.selectedFill)
+                            .matchedGeometryEffect(id: "view", in: fill)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private func arrow(_ symbol: String, label: String, action: @escaping () async -> Void) -> some View {
         Button { Task { await action() } } label: {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(KColor.action)
                 .frame(width: KMetrics.buttonHeight, height: KMetrics.buttonHeight)
+                .background(Circle().fill(KColor.action.opacity(0.10)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -286,32 +331,71 @@ private struct ClassRow: View {
                 Rectangle()
                     .fill(Color(apiHex: occurrence.color))
                     .frame(width: 5)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(occurrence.startTime) – \(occurrence.endTime)")
-                        .font(KFont.text(.caption, weight: .semibold))
+                // The hours in their own column; above the name when it is narrow or the letter is large.
+                let stacked = compact || typeSize.isAccessibilitySize
+                let layout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+                layout {
+                    times(stacked: stacked)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(CourseName.shown(occurrence.courseName))
+                            .font(compact ? KFont.fixed(13, weight: .semibold) : KType.rowTitle)
+                            .foregroundStyle(KColor.text)
+                            .lineLimit(compact ? 3 : 2)
+                            .multilineTextAlignment(.leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if occurrence.room != nil, !compact {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .font(KType.label)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(roomLine)
+                                .font(KType.label)
+                                .italic(occurrence.room == nil)
+                                // At accessibility sizes the place goes to another line instead of being cut.
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                        }
                         .foregroundStyle(KColor.textSoft)
-                    Text(CourseName.shown(occurrence.courseName))
-                        .font(compact ? KFont.fixed(13, weight: .semibold) : KType.rowTitle)
-                        .foregroundStyle(KColor.text)
-                        .lineLimit(compact ? 3 : 2)
-                        .multilineTextAlignment(.leading)
-                    Text(roomLine)
-                        .font(KType.label)
-                        .italic(occurrence.room == nil)
-                        .foregroundStyle(KColor.textSoft)
-                        // At accessibility sizes the place goes to another line instead of being cut.
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if !compact {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KColor.iconIdle)
+                        .padding(.trailing, 12)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(minHeight: 64)
             .kCard(radius: KMetrics.rowRadius)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+    }
+
+    @ViewBuilder private func times(stacked: Bool) -> some View {
+        if stacked {
+            Text("\(occurrence.startTime) – \(occurrence.endTime)")
+                .font(KFont.text(.caption, weight: .semibold))
+                .foregroundStyle(KColor.textSoft)
+        } else {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(occurrence.startTime)
+                    .font(KType.rowTitle)
+                    .foregroundStyle(KColor.text)
+                Text(occurrence.endTime)
+                    .font(KType.label)
+                    .foregroundStyle(KColor.textSoft)
+            }
+            .monospacedDigit()
+            .fixedSize()
+        }
     }
 
     private var roomLine: String {
