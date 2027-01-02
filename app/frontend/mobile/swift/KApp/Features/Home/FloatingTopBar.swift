@@ -60,7 +60,7 @@ struct TopVeil: View {
     let inset: CGFloat
 
     /// Solid down to under the pill: half a button showing through behind it reads as a fault.
-    private static func solid(_ inset: CGFloat) -> CGFloat { inset + FloatingTopBar.top + FloatingTopBar.smallK + 10 }
+    static func solid(_ inset: CGFloat) -> CGFloat { inset + FloatingTopBar.top + FloatingTopBar.smallK + 10 }
 
     /// Where the veil ends, from the top of the display. Barely a fade below the solid part: a longer one leaves a smear
     /// of whatever is coloured under it.

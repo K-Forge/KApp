@@ -47,7 +47,7 @@ struct InicioScreen<Map: View, TopBar: View, Content: View>: View {
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { pageHeight = $0 })
                         Color.clear.frame(height: InicioEnd.room(
                             button: button, content: pageHeight, viewport: proxy.size.height + inset,
-                            clear: TopVeil.height(inset: inset)
+                            solid: TopVeil.solid(inset), clear: TopVeil.height(inset: inset)
                         ))
                     }
                     .environment(\.inicioButton) { button = $0 }
