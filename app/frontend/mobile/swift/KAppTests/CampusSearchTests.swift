@@ -36,6 +36,14 @@ final class CampusSearchTests: XCTestCase {
         CampusSearchModel(search: CampusSearch(map: api), pause: .milliseconds(30))
     }
 
+    func testARequestToFocusIsTakenOnce() {
+        let model = make(Search())
+        XCTAssertFalse(model.takeFocusRequest())
+        model.askForFocus()
+        XCTAssertTrue(model.takeFocusRequest(), "a field built after the request still answers it")
+        XCTAssertFalse(model.takeFocusRequest(), "a later visit does not raise the keyboard again")
+    }
+
     func testNothingTypedAsksNothing() async {
         let api = Search()
         let model = make(api)

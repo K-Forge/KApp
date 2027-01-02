@@ -36,6 +36,16 @@ final class CampusSearchModel {
 
     func askForFocus() { focusRequests += 1 }
 
+    private var focusesTaken = 0
+
+    /// Whether a request is still unanswered, once: Mapa may be built after it was asked, and a later visit must not
+    /// raise the keyboard again for an old one.
+    func takeFocusRequest() -> Bool {
+        guard focusesTaken < focusRequests else { return false }
+        focusesTaken = focusRequests
+        return true
+    }
+
     private let search: CampusSearch
     private let pause: Duration
     private var job: Task<Void, Never>?

@@ -50,7 +50,12 @@ struct CampusSearchField: View {
         .padding(.horizontal, KMetrics.screenPadding)
         .padding(.vertical, 8)
         .task { await search.loadShortcuts() }
-        .onChange(of: search.focusRequests) { focused = true }
+        .onChange(of: search.focusRequests) { if search.takeFocusRequest() { focused = true } }
+        .task {
+            // A beat for the tab to be on screen: a field that is not there yet cannot take the keyboard.
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled, search.takeFocusRequest() { focused = true }
+        }
         .onChange(of: focused) { _, now in onFocus(now) }
     }
 }
