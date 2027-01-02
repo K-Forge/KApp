@@ -105,6 +105,7 @@ struct ReportSheet: View {
     private var header: some View {
         HStack(alignment: .top) {
             Text("Reportar un daño").font(KType.subject).foregroundStyle(KColor.text).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("report-sheet-title")
             Spacer(minLength: 8)
             Button { if dirty && model.state != .sent && model.state != .unsure { asking = true } else { onClose(false) } } label: {
                 Image(systemName: "xmark").font(KType.rowTitle).foregroundStyle(KColor.text).frame(width: 44, height: 44).contentShape(Rectangle())
