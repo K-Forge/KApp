@@ -22,27 +22,27 @@ struct SemaphoreHeader: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 crest
-                Button { collapsed = false } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Semáforo")
-                            .font(KType.bandTitle)
-                            .tracking(-0.4)
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        // What the tank's figure is of.
-                        if tally != nil, !small {
-                            Text("del plan aprobado")
-                                .font(KType.meta)
-                                .foregroundStyle(KColor.onBrandSoft)
-                        }
+                // Not a button: "Semáforo" is already the name of one, the tab's.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Semáforo")
+                        .font(KType.bandTitle)
+                        .tracking(-0.4)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    // What the tank's figure is of.
+                    if tally != nil, !small {
+                        Text("del plan aprobado")
+                            .font(KType.meta)
+                            .foregroundStyle(KColor.onBrandSoft)
                     }
-                    .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Semáforo")
+                .frame(maxWidth: .infinity, minHeight: KMetrics.buttonHeight, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { collapsed = false }
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityAction { collapsed = false }
                 if let tally {
                     if !small {
                         SemaphoreTank(percent: tally.percent)
