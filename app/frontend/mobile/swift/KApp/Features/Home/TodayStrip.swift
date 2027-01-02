@@ -177,6 +177,10 @@ struct TodayStrip: View {
                     .offset(x: CGFloat(clash.start - span.start) * layout.scale)
             }
             Text(event.name).font(KType.label).foregroundStyle(KColor.text).lineLimit(1).padding(.horizontal, 7)
+                // Scrolled past the bar's start, the name comes along, as far as the bar's end.
+                .visualEffect { content, proxy in
+                    content.offset(x: min(max(0, -proxy.frame(in: .scrollView(axis: .horizontal)).minX), max(0, width - proxy.size.width)))
+                }
         }
         .frame(width: width, height: 28)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

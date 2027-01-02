@@ -83,9 +83,9 @@ private struct SignedInView: View {
                 }
             }
             .overlay {
-                if workspace.selectedTab == .map, let event = workspace.events.live(at: AppClock.now()).first {
+                if workspace.selectedTab == .map, workspace.map.search.state == .idle, let event = workspace.events.live(at: AppClock.now()).first {
                     MapEventCard(
-                        event: event, hidden: workspace.hiddenEventID == event.id,
+                        event: event, hidden: workspace.hiddenEventID == event.id, compact: !workspace.map.showsCampus,
                         onHide: { workspace.hiddenEventID = event.id }, onShow: { workspace.hiddenEventID = nil },
                         onOpen: {
                             if let target = event.target { workspace.showOnMap(target) } else { workspace.showBuilding(event.buildingCode) }

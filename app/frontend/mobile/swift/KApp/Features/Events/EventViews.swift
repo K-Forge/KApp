@@ -151,23 +151,22 @@ private struct EventRow: View {
     }
 }
 
-/// What is on, over Mapa. It can be put away to the right edge: not everybody who opens the map is going.
+/// What is on, over Mapa. It can be put away to the right edge: not everybody who opens the map is going. It stands at
+/// the top: the foot of the map has the zoom buttons and the credit its data's licence asks to keep in sight.
 struct MapEventCard: View {
     let event: CampusEvent
     let hidden: Bool
+    /// Inside a building, where the top has its own buttons: only the tab, which opens the event.
+    var compact = false
     var onHide: () -> Void
     var onShow: () -> Void
     var onOpen: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Over the search and the bar.
-    private static let bottom: CGFloat = 170
-
     var body: some View {
         VStack {
-            Spacer()
-            if hidden {
-                Button(action: onShow) {
+            if hidden || compact {
+                Button(action: compact ? onOpen : onShow) {
                     HandLive(side: 10)
                         .foregroundStyle(Color.white)
                         .frame(width: 14, height: 56)
@@ -179,12 +178,13 @@ struct MapEventCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Mostrar el evento en vivo")
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.top, compact ? 64 : 8)
                 .transition(.move(edge: .trailing))
             } else {
-                card.transition(.move(edge: .trailing))
+                card.padding(.top, 8).transition(.move(edge: .trailing))
             }
+            Spacer()
         }
-        .padding(.bottom, Self.bottom)
         .animation(reduceMotion ? nil : .spring(duration: 0.3), value: hidden)
     }
 
