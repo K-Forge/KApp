@@ -29,4 +29,13 @@ final class CampusLabelClearanceTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(CampusMapLabels.clear(text, of: roof, in: bounds, avoiding: ring)).led, true)
         XCTAssertNil(CampusMapLabels.clear(text, of: roof, in: bounds, avoiding: [bounds]))
     }
+
+    func testALineNeverRunsBehindAnotherName() throws {
+        let roof = CGRect(x: 190, y: 240, width: 20, height: 12)
+        // Another building's name right under the roof: a name further down would need a line through it.
+        let name = CGRect(x: 150, y: 256, width: 100, height: 22)
+        let place = try XCTUnwrap(CampusMapLabels.clear(text, of: roof, in: bounds, avoiding: [], names: [name]))
+        XCTAssertFalse(CampusMapLabels.chip(place.box).intersects(name))
+        if place.led { XCTAssertFalse(CampusMapLabels.crosses(CampusMapLabels.leader(from: roof, to: place.box), [name])) }
+    }
 }

@@ -145,16 +145,20 @@ struct CampusMapCanvas: View, Animatable, Equatable {
             return first != second ? first : $0.roof.width * $0.roof.height > $1.roof.width * $1.roof.height
         }
         var chips: [CGRect] = []
+        // The lines drawn so far, which no later name may cover.
+        var lines: [CGRect] = []
         for (shape, roof) in roofs where bounds.intersects(roof) {
             let name = resolve(shape.name, in: context, size: CGSize(width: size.width * 0.55, height: size.height))
             // No name over any roof: the small buildings are the ones a label would hide whole.
             let others = roofs.filter { $0.shape.code != shape.code }.map(\.roof)
-            guard let place = CampusMapLabels.clear(name.size, of: roof, in: bounds, avoiding: chips + others) else { continue }
+            guard let place = CampusMapLabels.clear(name.size, of: roof, in: bounds, avoiding: others + lines, names: chips) else { continue }
             if place.led {
-                let chip = CampusMapLabels.chip(place.box)
+                let leader = CampusMapLabels.leader(from: roof, to: place.box)
                 var line = Path()
-                line.move(to: CGPoint(x: roof.midX, y: roof.midY))
-                line.addLine(to: CGPoint(x: min(max(roof.midX, chip.minX), chip.maxX), y: min(max(roof.midY, chip.minY), chip.maxY)))
+                line.move(to: leader.start)
+                line.addLine(to: leader.end)
+                lines.append(CGRect(x: min(leader.start.x, leader.end.x), y: min(leader.start.y, leader.end.y),
+                                    width: abs(leader.end.x - leader.start.x), height: abs(leader.end.y - leader.start.y)).insetBy(dx: -1, dy: -1))
                 context.stroke(line, with: .color(KColor.text.opacity(0.4)), lineWidth: 1)
             }
             draw(name.text, in: place.box, &context)
