@@ -87,11 +87,14 @@ private struct RoleFigure: View {
         ZStack {
             RoleBust(cap: badge == .cap).frame(width: size, height: size)
             if case .thing(let symbol) = badge {
+                // Fitted whole in its disc, wide or tall, and the disc whole inside the avatar's circle.
                 Image(systemName: symbol)
-                    .font(.system(size: size * 0.24))
-                    .padding(size * 0.05)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size * 0.22, height: size * 0.22)
+                    .frame(width: size * 0.34, height: size * 0.34)
                     .background(KColor.surface, in: Circle())
-                    .offset(x: size * 0.24, y: size * 0.24)
+                    .offset(x: size * 0.19, y: size * 0.19)
             }
         }
         .accessibilityHidden(true)
