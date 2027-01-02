@@ -14,6 +14,8 @@ struct SemaphoreListView<Header: View>: View {
     var bottomExtra: CGFloat = 0
     /// The light that is on in the header: the list keeps only its courses.
     var light: SemaphoreLight?
+    /// Where the list stands, for the header above it.
+    var onScroll: (BarScroll) -> Void = { _ in }
     /// The notice and the choice of view, which scroll away with the list so large text is not left
     /// with a screen they fill.
     @ViewBuilder var header: () -> Header
@@ -24,7 +26,8 @@ struct SemaphoreListView<Header: View>: View {
                 header()
                 ForEach(data.levels.filter { !shown($0).isEmpty }, id: \.level) { level in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Semestre \(romanSemester(level.level)) · \(SemaphoreStyle.credits(level.credits))")
+                        // The credits of what is listed: with a light on, not those of the whole semester.
+                        Text("Semestre \(romanSemester(level.level)) · \(SemaphoreStyle.credits(shown(level).reduce(0) { $0 + $1.course.credits }))")
                             .font(KType.section)
                             .foregroundStyle(KColor.text)
                             .accessibilityAddTraits(.isHeader)
@@ -41,6 +44,7 @@ struct SemaphoreListView<Header: View>: View {
             .padding(.horizontal, KMetrics.screenPadding)
             .padding(.top, 4)
             .padding(.bottom, KMetrics.barContentPadding + bottomExtra)
+            .background { ScrollWatcher { onScroll($0) } }
         }
     }
 

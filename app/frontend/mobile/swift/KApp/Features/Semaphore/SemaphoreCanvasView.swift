@@ -13,6 +13,8 @@ struct SemaphoreCanvasView: View {
     @Binding var memory: CanvasMemory?
     /// The light that is on in the header: only its courses stand out.
     var light: SemaphoreLight?
+    /// The person moved or zoomed the canvas. Told when the finger lifts, so its size never changes under it.
+    var onMove: () -> Void = {}
     /// The course tapped, if any: its chain is lit and its card is open.
     let selected: String?
     let onSelect: (String?) -> Void
@@ -203,6 +205,7 @@ struct SemaphoreCanvasView: View {
             }
             .onEnded { value in
                 lastTranslation = .zero
+                onMove()
                 guard let speed = tracker.finish(timeMs: milliseconds(value.time)), !pinching else { return }
                 startFling(speed, frame)
             }
@@ -218,6 +221,7 @@ struct SemaphoreCanvasView: View {
                 viewport = viewport.zoomed(frame, factor: factor, px: value.startLocation.x, py: value.startLocation.y)
             }
             .onEnded { _ in
+                onMove()
                 lastMagnification = 1
                 pinching = false
             }
